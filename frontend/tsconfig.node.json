@@ -1,0 +1,11 @@
+{
+  "compilerOptions": {
+    "composite": true,
+    "lib": ["ESNext"],
+    "module": "ESNext",
+    "moduleResolution": "Node",
+    "allowSyntheticDefaultImports": true
+  },
+  "files": ["vite.config.ts"],
+  "include": ["vite.config.ts", "vite.config.js"]
+}
