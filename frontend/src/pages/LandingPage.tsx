@@ -99,6 +99,7 @@ const LandingPage = () => {
               <option value="br">Brazil</option>
             </select>
           </div>
+        </div>
         <div className="flex flex-col items-center gap-6">
           <Globe className="animate-spin-slow text-leaf-green w-16 h-16 drop-shadow-[0_0_15px_rgba(74,222,128,0.5)]" />
           <motion.h1 

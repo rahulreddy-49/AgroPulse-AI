@@ -25,12 +25,6 @@ const Dashboard = () => {
     market: 'Main Market'
   });
 
-  useEffect(() => {
-    fetchMetrics();
-    const interval = setInterval(fetchMetrics, 300000); // 5 mins
-    return () => clearInterval(interval);
-  }, [location]);
-
   const fetchMetrics = async () => {
     try {
       const data = await getMarketData();
@@ -39,6 +33,12 @@ const Dashboard = () => {
       console.error("Failed to fetch market data", err);
     }
   };
+
+  useEffect(() => {
+    fetchMetrics();
+    const interval = setInterval(fetchMetrics, 300000); // 5 mins
+    return () => clearInterval(interval);
+  }, [location]);
 
   const menuItems = [
     { id: 'overview', icon: LayoutDashboard, label: 'Overview' },
