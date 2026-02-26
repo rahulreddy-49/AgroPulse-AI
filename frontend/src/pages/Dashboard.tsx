@@ -64,7 +64,7 @@ const Dashboard: React.FC<DashboardProps> = ({ toggleDarkMode, isDarkMode }) => 
   const MetricCard = ({ title, value, icon: Icon, trend, colorClass }: any) => (
     <motion.div 
       whileHover={{ y: -5 }}
-      className={`glass p-6 rounded-[2rem] shadow-premium relative overflow-hidden group transition-all duration-300 ${isDarkMode ? 'hover:bg-slate-800' : 'hover:bg-white'}`}
+      className={`glass p-6 rounded-4xl shadow-premium relative overflow-hidden group transition-all duration-300 ${isDarkMode ? 'hover:bg-slate-800' : 'hover:bg-white'}`}
     >
       <div className={`absolute -right-4 -top-4 w-24 h-24 blur-3xl opacity-10 ${colorClass}`} />
       <div className="flex justify-between items-start relative z-10">
@@ -174,7 +174,7 @@ const Dashboard: React.FC<DashboardProps> = ({ toggleDarkMode, isDarkMode }) => 
               {activeTab === 'overview' && (
                 <div className="space-y-8">
                   {/* Location Selector */}
-                  <div className={`flex flex-wrap items-center gap-4 p-6 rounded-[2rem] ${isDarkMode ? 'bg-slate-900' : 'bg-white'} border border-transparent shadow-premium`}>
+                  <div className={`flex flex-wrap items-center gap-4 p-6 rounded-4xl ${isDarkMode ? 'bg-slate-900' : 'bg-white'} border border-transparent shadow-premium`}>
                     <MapPin className="text-emerald-500" size={24} />
                     <div className="flex flex-wrap gap-8">
                       {Object.entries(location).map(([key, value]) => (
@@ -204,7 +204,7 @@ const Dashboard: React.FC<DashboardProps> = ({ toggleDarkMode, isDarkMode }) => 
 
                   <div className="grid grid-cols-1 xl:grid-cols-3 gap-8">
                     <div className="xl:col-span-2 space-y-8">
-                      <div className={`p-8 rounded-[2rem] ${isDarkMode ? 'bg-slate-900' : 'bg-white'} shadow-premium`}>
+                      <div className={`p-8 rounded-4xl ${isDarkMode ? 'bg-slate-900' : 'bg-white'} shadow-premium`}>
                         <div className="flex justify-between items-center mb-8">
                           <h3 className="text-xl font-black">Market Trend Analysis</h3>
                         </div>

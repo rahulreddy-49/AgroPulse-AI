@@ -62,7 +62,7 @@ const MarketCharts = ({ size = "medium", variant = "overview" }: any) => {
         </div>
       </div>
 
-      <div className={`w-full ${size === 'large' ? 'h-[450px]' : 'h-[300px]'} animate-in`}>
+      <div className={`w-full ${size === 'large' ? 'h-112.5' : 'h-75'} animate-in`}>
         <ResponsiveContainer width="100%" height="100%">
           {variant === 'overview' ? (
             <AreaChart data={data} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
@@ -137,26 +137,6 @@ const MarketCharts = ({ size = "medium", variant = "overview" }: any) => {
         <div className="flex items-center gap-2">
           <div className="w-3 h-3 rounded-full bg-amber-500" />
           <span className="text-[10px] font-black text-slate-500 uppercase">Peak Demand</span>
-        </div>
-      </div>
-    </div>
-  );
-};
-
-export default MarketCharts;
-
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <div className="p-4 bg-white/5 rounded-2xl border border-white/5 flex flex-col items-center justify-center">
-          <p className="text-[10px] font-black uppercase tracking-widest text-emerald-400">Monthly Avg</p>
-          <span className="text-xl font-black text-white italic">$42.15</span>
-        </div>
-        <div className="p-4 bg-white/5 rounded-2xl border border-white/5 flex flex-col items-center justify-center">
-          <p className="text-[10px] font-black uppercase tracking-widest text-emerald-400">Peak Demand</p>
-          <span className="text-xl font-black text-white italic">June 15th</span>
-        </div>
-        <div className="p-4 bg-white/5 rounded-2xl border border-white/5 flex flex-col items-center justify-center">
-          <p className="text-[10px] font-black uppercase tracking-widest text-emerald-400">Growth Rate</p>
-          <span className="text-xl font-black text-leaf-green">+12.4%</span>
         </div>
       </div>
     </div>

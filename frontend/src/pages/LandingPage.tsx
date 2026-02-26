@@ -155,7 +155,7 @@ const LandingPage: React.FC<LandingPageProps> = ({ toggleDarkMode, isDarkMode })
             Agro<span className="text-emerald-500">Pulse</span> AI
           </h1>
           
-          <div className="min-h-[40px] flex items-center justify-center">
+          <div className="min-h-10 flex items-center justify-center">
             <p className="text-xl md:text-3xl font-medium text-slate-500 dark:text-slate-400 typing-cursor">
               {typedText}
             </p>

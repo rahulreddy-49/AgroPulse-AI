@@ -62,7 +62,7 @@ const WeatherPanel = ({ fullPage }: any) => {
     <motion.div 
       initial={{ opacity: 0, scale: 0.98 }}
       animate={{ opacity: 1, scale: 1 }}
-      className={`glass p-8 rounded-[2.5rem] relative overflow-hidden flex flex-col gap-8 shadow-premium ${fullPage ? 'min-h-[500px]' : ''}`}
+      className={`glass p-8 rounded-5xl relative overflow-hidden flex flex-col gap-8 shadow-premium ${fullPage ? 'min-h-125' : ''}`}
     >
       <div className="flex justify-between items-center">
         <div className="flex items-center gap-3">

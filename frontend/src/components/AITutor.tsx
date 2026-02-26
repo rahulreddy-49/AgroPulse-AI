@@ -12,7 +12,7 @@ const SUGGESTIONS = [
 const AITutor = () => {
   const [isOpen, setIsOpen] = useState(false);
   const [input, setInput] = useState('');
-  const [messages, setMessages] = useState(() => {
+  const [messages, setMessages] = useState<Array<{ role: string; content: string }>>(() => {
     const saved = localStorage.getItem('agro_chat_history');
     return saved ? JSON.parse(saved) : [
       { role: 'bot', content: 'Warm greetings! I am your AgroPulse Strategic Advisor. How can I optimize your yield today?' }
@@ -36,7 +36,7 @@ const AITutor = () => {
     if (!text.trim()) return;
 
     const userMsg = { role: 'user', content: text };
-    setMessages(prev => [...prev, userMsg]);
+    setMessages((prev: Array<{ role: string; content: string }>) => [...prev, userMsg]);
     setInput('');
     setIsTyping(true);
 
@@ -54,28 +54,28 @@ const AITutor = () => {
       }
       
       const botMsg = { role: 'bot', content: botContent };
-      setMessages(prev => [...prev, botMsg]);
+      setMessages((prev: Array<{ role: string; content: string }>) => [...prev, botMsg]);
       setIsTyping(false);
     }, 1200);
   };
 
   const clearHistory = () => {
     if (confirm('Delete all mission logs?')) {
-      const initial = [{ role: 'bot', content: 'Advisor reset. All systems operational. Ready for new queries.' }];
+      const initial: Array<{ role: string; content: string }> = [{ role: 'bot', content: 'Advisor reset. All systems operational. Ready for new queries.' }];
       setMessages(initial);
       localStorage.setItem('agro_chat_history', JSON.stringify(initial));
     }
   };
 
   return (
-    <div className="fixed bottom-6 right-6 md:bottom-10 md:right-10 z-[100]">
+    <div className="fixed bottom-6 right-6 md:bottom-10 md:right-10 z-100">
       <AnimatePresence>
         {isOpen && (
           <motion.div
             initial={{ opacity: 0, y: 50, scale: 0.9, filter: 'blur(40px)' }}
             animate={{ opacity: 1, y: 0, scale: 1, filter: 'blur(0px)' }}
             exit={{ opacity: 0, y: 50, scale: 0.9, filter: 'blur(40px)' }}
-            className="mb-6 w-[90vw] md:w-104 h-[600px] glass p-1 rounded-[32px] shadow-premium overflow-hidden flex flex-col border border-emerald-500/10"
+            className="mb-6 w-[90vw] md:w-104 h-150 glass p-1 rounded-4xl shadow-premium overflow-hidden flex flex-col border border-emerald-500/10"
           >
             {/* Ultra Premium Header */}
             <div className="bg-emerald-500/5 backdrop-blur-3xl p-6 flex justify-between items-center border-b border-emerald-500/10">
@@ -113,7 +113,7 @@ const AITutor = () => {
                   <button 
                     key={idx} 
                     onClick={() => handleSend(s)}
-                    className="flex-shrink-0 px-4 py-2 bg-emerald-500/5 hover:bg-emerald-500/10 border border-emerald-500/10 rounded-full text-[11px] font-bold text-emerald-600 transition-all"
+                    className="shrink-0 px-4 py-2 bg-emerald-500/5 hover:bg-emerald-500/10 border border-emerald-500/10 rounded-full text-[11px] font-bold text-emerald-600 transition-all"
                   >
                     {s}
                   </button>
@@ -188,56 +188,13 @@ const AITutor = () => {
         whileHover={{ scale: 1.05, rotate: 5 }}
         whileTap={{ scale: 0.95 }}
         onClick={() => setIsOpen(!isOpen)}
-        className="relative group p-5 bg-emerald-500 text-white rounded-[24px] shadow-premium hover:shadow-emerald-500/40 transition-all"
+        className="relative group p-5 bg-emerald-500 text-white rounded-3xl shadow-premium hover:shadow-emerald-500/40 transition-all"
       >
-        <div className="absolute inset-0 bg-white/20 rounded-[24px] blur-xl group-hover:blur-2xl transition-all" />
+        <div className="absolute inset-0 bg-white/20 rounded-3xl blur-xl group-hover:blur-2xl transition-all" />
         <div className="relative flex items-center gap-3">
           {isOpen ? <X size={26} strokeWidth={3} /> : <Sparkles size={26} strokeWidth={3} />}
           {!isOpen && <span className="hidden md:block text-sm font-black tracking-tighter pr-2">AI ADVISOR</span>}
         </div>
-      </motion.button>
-    </div>
-  );
-};
-
-export default AITutor;
-
-            {/* Input Footer */}
-            <div className="p-6 bg-black/20 backdrop-blur-xl">
-              <div className="flex gap-2 p-2 bg-white/5 border border-white/10 rounded-2xl focus-within:border-emerald-500/50 transition-all">
-                <input 
-                  type="text" 
-                  value={input}
-                  onChange={e => setInput(e.target.value)}
-                  onKeyPress={e => e.key === 'Enter' && handleSend()}
-                  placeholder="Ask me anything about farming..."
-                  className="flex-1 bg-transparent border-none outline-none p-3 text-sm font-medium"
-                />
-                <button 
-                  onClick={handleSend}
-                  className="p-3 bg-emerald-500 hover:bg-emerald-400 text-white rounded-xl transition-all shadow-lg shadow-emerald-500/20"
-                >
-                  <Send size={18} />
-                </button>
-              </div>
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      <motion.button
-        whileHover={{ scale: 1.1, rotate: 10 }}
-        whileTap={{ scale: 0.9 }}
-        onClick={() => setIsOpen(!isOpen)}
-        className="w-20 h-20 bg-emerald-500 text-white rounded-full flex items-center justify-center shadow-2xl relative group overflow-hidden"
-      >
-        <div className="absolute inset-0 bg-linear-to-tr from-transparent via-white/30 to-transparent translate-x-[-150%] group-hover:translate-x-[150%] transition-transform duration-700" />
-        {isOpen ? <X size={32} /> : <MessageSquare size={32} />}
-        {!isOpen && (
-          <div className="absolute -top-1 -right-1 w-6 h-6 bg-golden-yellow text-emerald-950 text-[10px] font-black rounded-full flex items-center justify-center border-2 border-emerald-900">
-            1
-          </div>
-        )}
       </motion.button>
     </div>
   );
