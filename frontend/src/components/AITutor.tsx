@@ -9,7 +9,7 @@ const AITutor = () => {
     { role: 'bot', content: 'Hello! I am your AI Farming Tutor. How can I help you today?' }
   ]);
   const [isTyping, setIsTyping] = useState(false);
-  const scrollRef = useRef(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (scrollRef.current) {
@@ -45,7 +45,7 @@ const AITutor = () => {
             initial={{ opacity: 0, y: 50, scale: 0.8, filter: 'blur(20px)' }}
             animate={{ opacity: 1, y: 0, scale: 1, filter: 'blur(0px)' }}
             exit={{ opacity: 0, y: 50, scale: 0.8, filter: 'blur(20px)' }}
-            className="mb-6 w-96 h-[550px] glass p-1 rounded-[40px] shadow-2xl overflow-hidden flex flex-col border border-white/20"
+            className="mb-6 w-96 h-137.5 glass p-1 rounded-[40px] shadow-2xl overflow-hidden flex flex-col border border-white/20"
           >
             {/* Header */}
             <div className="bg-emerald-500/20 backdrop-blur-xl p-6 flex justify-between items-center rounded-t-[40px]">
