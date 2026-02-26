@@ -2,54 +2,105 @@
 @config "../tailwind.config.js";
 
 :root {
-  background: #064e3b;
-  color: white;
+  --primary: #10b981; /* Emerald 500 */
+  --primary-dark: #064e3b; /* Emerald 900 */
+  --accent: #f59e0b; /* Amber 500 (Gold) */
+  --bg-light: #f8fafc; /* Slate 50 */
+  --bg-dark: #020617; /* Slate 950 */
+  --card-light: rgba(255, 255, 255, 0.8);
+  --card-dark: rgba(15, 23, 42, 0.8);
+}
+
+.dark {
+  background: var(--bg-dark);
+  color: #f1f5f9;
 }
 
 body {
   margin: 0;
-  font-family: 'Inter', system-ui, Avenir, Helvetica, Arial, sans-serif;
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
   overflow-x: hidden;
+  transition: background-color 0.3s ease;
 }
 
+/* Glassmorphism */
 .glass {
-  background: rgba(255, 255, 255, 0.1);
-  backdrop-filter: blur(10px);
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+  background: rgba(255, 255, 255, 0.05);
+  backdrop-filter: blur(16px) saturate(180%);
+  -webkit-backdrop-filter: blur(16px) saturate(180%);
+  border: 1px solid rgba(255, 255, 255, 0.125);
+}
+
+.dark .glass {
+  background: rgba(15, 23, 42, 0.6);
+  border: 1px solid rgba(255, 255, 255, 0.08);
 }
 
 .glass-emerald {
-  background: rgba(16, 185, 129, 0.15);
+  background: rgba(16, 185, 129, 0.1);
   backdrop-filter: blur(12px);
-  border: 1px solid rgba(16, 185, 129, 0.3);
+  border: 1px solid rgba(16, 185, 129, 0.2);
 }
 
-.gradient-bg {
-  background: linear-gradient(135deg, #064e3b 0%, #065f46 25%, #059669 50%, #047857 100%);
-  background-size: 400% 400%;
-  animation: gradient 15s ease infinite;
+/* Advanced Gradients */
+.gradient-emerald-gold {
+  background: linear-gradient(135deg, #064e3b 0%, #10b981 50%, #f59e0b 100%);
 }
 
-@keyframes gradient {
-  0% { background-position: 0% 50%; }
-  50% { background-position: 100% 50%; }
-  100% { background-position: 0% 50%; }
+.text-gradient {
+  background: linear-gradient(to right, #10b981, #f59e0b);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
 }
 
-.particle {
-  position: absolute;
-  background: rgba(255, 255, 255, 0.1);
-  border-radius: 50%;
-  pointer-events: none;
+/* Slogan Typing Animation */
+.typing-cursor::after {
+  content: '|';
+  animation: blink 0.8s infinite;
 }
 
-/* Animations from Lucide/Framer */
-.animate-in {
-  animation: animate-in 0.5s ease-out;
+@keyframes blink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0; }
 }
 
-@keyframes animate-in {
-  from { opacity: 0; transform: translateY(10px); }
-  to { opacity: 1; transform: translateY(0); }
+/* Parallax Components */
+.parallax-bg {
+  transform-style: preserve-3d;
+  perspective: 1000px;
+}
+
+/* Shimmer/Skeleton Effect */
+.shimmer {
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(255, 255, 255, 0.05) 50%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  background-size: 200% 100%;
+  animation: shimmer 1.5s infinite;
+}
+
+@keyframes shimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+
+/* Modern Shadows */
+.shadow-premium {
+  box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.3);
+}
+
+.hover-glow:hover {
+  box-shadow: 0 0 20px rgba(16, 185, 129, 0.4);
+}
+
+/* Hide scrollbar but allow scrolling */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
 }
