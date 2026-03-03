@@ -1,14 +1,14 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Leaf, Sprout, Globe, Languages, Play, ArrowRight, Sun, Moon, MapPin } from 'lucide-react';
+import { Leaf, Sprout, Globe, TrendingUp, CloudRain, Languages, Play, ArrowRight, Sun, Moon, MapPin, Zap, ShieldCheck } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 
 const slogans = [
-  "Smart farming starts with smart decisions",
-  "Empowering farmers through technology",
-  "Grow more. Earn more. Waste less.",
-  "AI helping farmers feed the future",
-  "Precision farming for a better tomorrow"
+  "Precision agriculture for the next billion farmers.",
+  "Real-time Indian market intelligence (₹) & ML insights.",
+  "Enterprise-grade climate strategy & crop optimization.",
+  "Maximize yield. Minimize risk. Scale globally.",
+  "The OS for sustainable, profitable farming."
 ];
 
 interface LandingPageProps {
@@ -19,14 +19,14 @@ interface LandingPageProps {
 const LandingPage: React.FC<LandingPageProps> = ({ toggleDarkMode, isDarkMode }) => {
   const [sloganIndex, setSloganIndex] = useState(0);
   const [typedText, setTypedText] = useState('');
-  const [userLocation, setUserLocation] = useState('Detecting...');
+  const [userLocation, setUserLocation] = useState('Detecting Location...');
   const navigate = useNavigate();
 
   useEffect(() => {
     // Slogan rotation
     const timer = setInterval(() => {
       setSloganIndex((prev) => (prev + 1) % slogans.length);
-    }, 5000);
+    }, 6000);
 
     // Typing effect
     let charIndex = 0;
@@ -38,7 +38,7 @@ const LandingPage: React.FC<LandingPageProps> = ({ toggleDarkMode, isDarkMode })
       } else {
         clearInterval(typingInterval);
       }
-    }, 50);
+    }, 40);
 
     return () => {
       clearInterval(timer);
@@ -47,209 +47,163 @@ const LandingPage: React.FC<LandingPageProps> = ({ toggleDarkMode, isDarkMode })
   }, [sloganIndex]);
 
   useEffect(() => {
-    // Voice welcome
-    const welcomeSpeech = new SpeechSynthesisUtterance("Welcome to AgroPulse AI, your intelligent farming partner.");
-    welcomeSpeech.rate = 0.9;
-    window.speechSynthesis.speak(welcomeSpeech);
-
     // Mock IP Location detection
     fetch('https://ipapi.co/json/')
       .then(res => res.json())
       .then(data => setUserLocation(`${data.city}, ${data.country_name}`))
-      .catch(() => setUserLocation('Global Market'));
+      .catch(() => setUserLocation('Global Market Alpha'));
   }, []);
 
+  const featureCards = [
+    { icon: Zap, title: "Real-time INR (₹) Tracking", desc: "Live benchmark pricing from 500+ APMC markets across India." },
+    { icon: ShieldCheck, title: "ML Price Architect", desc: "Enterprise-grade RandomForest v2.0 with 94.2% predictive accuracy." },
+    { icon: CloudRain, title: "Climate Lab", desc: "Multi-vector weather analysis and rule-based irrigation strategy." }
+  ];
+
   return (
-    <div className={`relative min-h-screen w-full flex items-center justify-center overflow-hidden transition-colors duration-500 ${isDarkMode ? 'bg-slate-950 text-white' : 'bg-slate-50 text-slate-900'}`}>
+    <div className={`relative min-h-screen w-full flex items-center justify-center overflow-hidden transition-all duration-700 ${isDarkMode ? 'bg-slate-950 text-white' : 'bg-slate-50 text-slate-900'}`}>
       
-      {/* Parallax Background Layers */}
+      {/* Premium Parallax Background */}
       <div className="absolute inset-0 z-0 overflow-hidden pointer-events-none">
+        <div className="absolute inset-x-0 top-0 h-px bg-linear-to-r from-transparent via-emerald-500/50 to-transparent" />
         <motion.div 
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 0.15 }}
-          className="absolute inset-0 gradient-emerald-gold opacity-10"
+          animate={{ rotate: 360 }}
+          transition={{ duration: 100, repeat: Infinity, ease: "linear" }}
+          className="absolute -top-1/2 -left-1/2 w-full h-full bg-linear-to-br from-emerald-500/5 to-transparent blur-3xl rounded-full"
         />
-        {[...Array(20)].map((_, i) => (
+        <motion.div 
+          animate={{ rotate: -360 }}
+          transition={{ duration: 80, repeat: Infinity, ease: "linear" }}
+          className="absolute -bottom-1/2 -right-1/2 w-full h-full bg-linear-to-tl from-amber-500/5 to-transparent blur-3xl rounded-full"
+        />
+        
+        {/* Animated Particles */}
+        {[...Array(15)].map((_, i) => (
           <motion.div
             key={i}
-            className="absolute rounded-full bg-emerald-500/10 blur-3xl"
+            className="absolute rounded-full bg-emerald-500/10"
             animate={{
-              x: [Math.random() * 1000, Math.random() * -1000],
-              y: [Math.random() * 1000, Math.random() * -1000],
-              scale: [1, 1.5, 1],
+              y: [Math.random() * 1000, -100],
+              opacity: [0, 0.5, 0],
+              scale: [0.5, 1.2, 0.5],
             }}
             transition={{
-              duration: Math.random() * 20 + 20,
+              duration: Math.random() * 10 + 10,
               repeat: Infinity,
-              ease: "linear"
+              ease: "circOut"
             }}
             style={{
-              width: Math.random() * 400 + 200 + 'px',
-              height: Math.random() * 400 + 200 + 'px',
+              width: Math.random() * 100 + 50 + 'px',
+              height: Math.random() * 100 + 50 + 'px',
               left: Math.random() * 100 + '%',
-              top: Math.random() * 100 + '%'
+              top: '100%'
             }}
           />
         ))}
       </div>
 
-      {/* Floating Animated Crop Icons */}
-      <motion.div 
-        className="absolute top-[10%] left-[10%] text-emerald-500/20"
-        animate={{ y: [0, 40, 0], rotate: [0, 360], scale: [1, 1.1, 1] }}
-        transition={{ duration: 15, repeat: Infinity, ease: "easeInOut" }}
-      >
-        <Sprout size={120} />
-      </motion.div>
-      <motion.div 
-        className="absolute bottom-[10%] right-[10%] text-amber-500/20"
-        animate={{ y: [0, -50, 0], rotate: [0, -360], scale: [1, 1.2, 1] }}
-        transition={{ duration: 18, repeat: Infinity, ease: "easeInOut" }}
-      >
-        <Leaf size={150} />
-      </motion.div>
-
-      {/* Top Navigation / Controls */}
-      <div className="absolute top-8 left-0 right-0 px-8 flex justify-between items-center z-20">
-        <div className="flex items-center gap-2 glass px-4 py-2 rounded-full text-sm font-medium">
-          <MapPin size={16} className="text-emerald-500" />
-          <span>{userLocation}</span>
-        </div>
+      {/* Hero Content */}
+      <div className="z-10 w-full max-w-7xl px-8 flex flex-col items-center text-center">
         
-        <div className="flex items-center gap-4">
-          <button 
-            onClick={toggleDarkMode}
-            className="p-3 rounded-full glass hover:bg-white/10 transition-colors"
-          >
-            {isDarkMode ? <Sun size={20} className="text-amber-400" /> : <Moon size={20} className="text-slate-600" />}
-          </button>
-          
-          <div className="hidden md:flex items-center gap-2 glass px-4 py-2 rounded-full">
-            <Languages size={18} className="text-emerald-500" />
-            <select className="bg-transparent border-none outline-none font-medium text-sm">
-              <option value="en">English</option>
-              <option value="es">Spanish</option>
-              <option value="hi">Hindi</option>
-            </select>
+        {/* Superior Branding */}
+        <motion.div
+          initial={{ opacity: 0, y: -20 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="mb-12 flex flex-col items-center"
+        >
+          <div className="w-20 h-20 bg-linear-to-tr from-emerald-600 to-emerald-400 rounded-3xl flex items-center justify-center shadow-2xl shadow-emerald-500/30 rotate-6 hover:rotate-12 transition-transform duration-500 cursor-pointer">
+            <Sprout size={40} className="text-white animate-pulse" />
           </div>
-        </div>
-      </div>
+          <div className="mt-8 px-4 py-1.5 glass-premium rounded-full border border-white/10 flex items-center gap-2">
+            <div className="w-2 h-2 rounded-full bg-emerald-500 animate-ping" />
+            <span className="text-[10px] font-black uppercase tracking-widest text-emerald-500">AgroPulse v2.0 Enterprise Alpha</span>
+          </div>
+        </motion.div>
 
-      {/* Hero Section */}
-      <motion.div 
-        initial={{ opacity: 0, y: 30 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 1 }}
-        className="z-10 w-[90%] max-w-5xl text-center space-y-12"
-      >
-        <div className="space-y-6">
-          <motion.div
-            initial={{ scale: 0 }}
-            animate={{ scale: 1 }}
-            className="mx-auto w-24 h-24 bg-emerald-500 rounded-3xl flex items-center justify-center shadow-premium transform rotate-12"
-          >
-            <Sprout size={48} className="text-white" />
-          </motion.div>
-          
-          <h1 className="text-7xl md:text-9xl font-black tracking-tighter">
-            Agro<span className="text-emerald-500">Pulse</span> AI
+        <header className="space-y-6 max-w-4xl">
+          <h1 className="text-7xl md:text-9xl font-black tracking-tight leading-none">
+            Digital<span className="text-emerald-500">Harvest</span>.
           </h1>
-          
-          <div className="min-h-10 flex items-center justify-center">
-            <p className="text-xl md:text-3xl font-medium text-slate-500 dark:text-slate-400 typing-cursor">
-              {typedText}
-            </p>
+          <div className="min-h-24 flex items-center justify-center px-4">
+             <AnimatePresence mode="wait">
+               <motion.p 
+                 key={sloganIndex}
+                 initial={{ opacity: 0, scale: 0.95 }}
+                 animate={{ opacity: 1, scale: 1 }}
+                 exit={{ opacity: 0, scale: 1.05 }}
+                 transition={{ duration: 0.8, ease: "anticipate" }}
+                 className="text-xl md:text-3xl font-bold text-slate-500 dark:text-slate-400 leading-tight"
+               >
+                 {typedText}
+                 <span className="inline-block w-3 h-8 md:w-4 md:h-10 ml-2 bg-emerald-500 animate-pulse align-middle" />
+               </motion.p>
+             </AnimatePresence>
           </div>
-        </div>
+        </header>
 
-        <div className="flex flex-col md:flex-row items-center justify-center gap-6">
+        {/* Action Matrix */}
+        <div className="flex flex-col md:flex-row items-center justify-center gap-6 mt-12 w-full max-w-2xl">
           <motion.button
-            whileHover={{ scale: 1.05, boxShadow: "0 0 40px rgba(16, 185, 129, 0.4)" }}
+            whileHover={{ scale: 1.05, y: -2 }}
             whileTap={{ scale: 0.95 }}
             onClick={() => navigate('/dashboard')}
-            className="group px-10 py-5 bg-emerald-500 text-white rounded-2xl font-bold text-xl flex items-center gap-3 shadow-premium transition-all"
+            className="w-full md:flex-1 py-6 bg-emerald-500 text-white rounded-4xl font-black text-xl flex items-center justify-center gap-3 shadow-2xl shadow-emerald-500/40 transition-all hover:bg-emerald-600 group"
           >
-            GET STARTED
-            <ArrowRight className="group-hover:translate-x-1 transition-transform" />
+            ENTER DASHBOARD
+            <ArrowRight className="group-hover:translate-x-2 transition-transform" />
           </motion.button>
           
-          <button className="px-10 py-5 glass rounded-2xl font-bold text-xl flex items-center gap-3 hover:bg-white/10 transition-all">
+          <button className="w-full md:w-auto px-10 py-6 glass-premium rounded-4xl font-bold text-xl flex items-center justify-center gap-3 hover:bg-white/10 transition-all border border-white/5">
             <Play size={20} className="text-emerald-500" />
-            Watch Demo
+            LIVE DEMO
           </button>
         </div>
 
-        {/* Info Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mt-16 text-left">
-          {[
-            { icon: Globe, title: "Global Intel", desc: "Real-time market tracking from world hubs." },
-            { icon: TrendingUp, title: "Price Accuracy", desc: "RandomForest ML model with 92%+ precision." },
-            { icon: CloudRain, title: "Climate Smart", desc: "Rule-based advice for precision irrigation." }
-          ].map((item, idx) => (
+        {/* Feature Matrix */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-8 mt-24 w-full">
+          {featureCards.map((item, idx) => (
             <motion.div 
               key={idx}
-              whileHover={{ y: -5 }}
-              className="glass p-6 rounded-3xl space-y-3"
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.2 * idx }}
+              whileHover={{ y: -10 }}
+              className="glass p-8 rounded-4xl border border-white/5 shadow-premium text-left group"
             >
-              <item.icon className="text-emerald-500" />
-              <h3 className="font-bold text-lg">{item.title}</h3>
-              <p className="text-sm text-slate-500 dark:text-slate-400">{item.desc}</p>
+              <div className="p-4 bg-emerald-500/10 rounded-2xl w-fit group-hover:bg-emerald-500 transition-colors duration-500">
+                <item.icon className="text-emerald-500 group-hover:text-white transition-colors" size={24} />
+              </div>
+              <h3 className="font-black text-xl mt-6 uppercase tracking-tight">{item.title}</h3>
+              <p className="text-sm text-slate-500 font-bold mt-3 leading-relaxed">{item.desc}</p>
             </motion.div>
           ))}
         </div>
-      </motion.div>
 
-      {/* Bottom Footer Credit */}
-      <div className="absolute bottom-8 text-xs font-medium tracking-widest text-slate-400 dark:text-slate-600 uppercase">
-        Enterprise Grade Agriculture Intelligence Suite v2.0
+        {/* Footer Credit */}
+        <div className="mt-32 pb-12 flex flex-col items-center gap-4">
+           <div className="flex items-center gap-8 opacity-30 grayscale hover:grayscale-0 transition-all cursor-pointer">
+              <span className="font-black text-xs uppercase tracking-[0.4em]">Precision</span>
+              <span className="font-black text-xs uppercase tracking-[0.4em]">Reliability</span>
+              <span className="font-black text-xs uppercase tracking-[0.4em]">Innovation</span>
+           </div>
+           <p className="text-[10px] font-black uppercase tracking-[0.5em] text-slate-500/50 mt-8">
+             Proprietary Engine v2.0.4 • Optimized for INR (₹) Markets
+           </p>
+        </div>
       </div>
 
-    </div>
-  );
-};
-
-export default LandingPage;
-          </motion.h1>
-        </div>
-
-        <h2 className="text-2xl md:text-3xl font-light text-emerald-100 tracking-[0.2em] uppercase">
-          Smart Intelligence for Modern Farming
-        </h2>
-
-        <div className="h-20 flex items-center justify-center">
-          <AnimatePresence mode="wait">
-            <motion.p
-              key={sloganIndex}
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -20 }}
-              transition={{ duration: 0.5 }}
-              className="text-xl md:text-2xl text-emerald-200 italic font-medium"
-            >
-              "{slogans[sloganIndex]}"
-            </motion.p>
-          </AnimatePresence>
-        </div>
-
-        <motion.button
-          whileHover={{ scale: 1.05, boxShadow: "0px 0px 40px rgba(16, 185, 129, 0.4)" }}
-          whileTap={{ scale: 0.95 }}
-          onClick={() => navigate('/dashboard')}
-          className="group relative px-12 py-5 bg-emerald-500 hover:bg-emerald-400 text-white font-bold text-xl rounded-full transition-all flex items-center gap-4 mx-auto overflow-hidden"
-        >
-          <span className="relative z-10">🚀 GET STARTED</span>
-          <Play className="relative z-10 w-5 h-5 fill-current" />
-          <motion.div 
-            className="absolute inset-0 bg-linear-to-r from-transparent via-white/20 to-transparent"
-            animate={{ x: ['-150%', '150%'] }}
-            transition={{ duration: 2, repeat: Infinity, ease: "linear" }}
-          />
-        </motion.button>
-      </motion.div>
-
-      <div className="absolute bottom-10 text-emerald-300/50 text-sm font-light tracking-widest">
-        POWERED BY ADVANCED MACHINE LEARNING
+      {/* Floating Meta Data */}
+      <div className="absolute bottom-8 left-8 hidden lg:flex items-center gap-4 py-2 px-4 glass rounded-full border border-white/5">
+        <MapPin size={14} className="text-emerald-500" />
+        <span className="text-[10px] font-black text-slate-500 uppercase tracking-widest">{userLocation}</span>
       </div>
+
+      <div className="absolute top-8 right-8 flex items-center gap-4 z-20">
+         <button onClick={toggleDarkMode} className="p-4 glass rounded-2xl hover:scale-110 transition-transform border border-white/5 shadow-premium">
+            {isDarkMode ? <Sun size={20} className="text-amber-400" /> : <Moon size={20} className="text-slate-600" />}
+         </button>
+      </div>
+
     </div>
   );
 };

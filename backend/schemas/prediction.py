@@ -1,19 +1,23 @@
-from pydantic import BaseModel, Field, validator
-from typing import List, Optional, Dict
+from pydantic import BaseModel, Field, field_validator, ConfigDict
+from typing import List, Optional, Dict, Union
+from datetime import datetime
+
+# --- Pydantic v2 compliant schemas ---
 
 class PredictionInput(BaseModel):
-    crop_name: str = Field(..., min_length=2, max_length=50)
-    rainfall: float = Field(..., ge=0, le=10000, description="Annual rainfall in mm")
-    temperature: float = Field(..., ge=-20, le=60, description="Temperature in Celsius")
-    demand: float = Field(..., ge=1, le=10, description="Market demand index 1-10")
+    crop_name: str = Field(..., min_length=2, max_length=50, examples=["Wheat"])
+    rainfall: float = Field(..., ge=0, le=5000, description="Annual rainfall in mm")
+    temperature: float = Field(..., ge=-10, le=60, description="Temperature in Celsius")
+    demand: float = Field(..., ge=0, le=10, description="Market demand index 0-10")
     region_id: int = Field(0, ge=0, le=100)
 
 class PredictionOutput(BaseModel):
-    predicted_price: float
-    trend: str = Field(..., regex="^(Rising|Falling|Stable)$")
+    predicted_price_inr: float = Field(..., description="Predicted price in Indian Rupees")
+    trend: str = Field(..., pattern="^(Rising|Falling|Stable)$")
     confidence_score: float = Field(..., ge=0, le=1)
     model_version: str
     crop_name: str
+    feature_importance: Dict[str, float]
 
 class WeatherData(BaseModel):
     location: str
@@ -27,27 +31,31 @@ class WeatherData(BaseModel):
     risk_level: str
     sunrise: str
     sunset: str
+    last_updated: str
 
 class HistoricalPrice(BaseModel):
     month: str
-    price: float
+    price_inr: float
 
 class MarketData(BaseModel):
-    avg_price: float
-    highest_price: float
-    lowest_price: float
+    avg_price_inr: float
+    highest_price_inr: float
+    lowest_price_inr: float
     volatility_index: float
-    demand_index: float
+    demand_score: float
     monthly_trend: List[HistoricalPrice]
+    timestamp: datetime = Field(default_factory=datetime.now)
 
 class FarmingAdvice(BaseModel):
     advice: str
     risk_indicator: str
     best_crop: str
     profit_estimation: str
+    predicted_trend: str
 
 class UploadResponse(BaseModel):
     message: str
     status: str
     accuracy_metrics: Dict[str, float]
     model_version: str
+    training_timestamp: datetime = Field(default_factory=datetime.now)

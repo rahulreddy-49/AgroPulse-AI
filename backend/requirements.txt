@@ -9,8 +9,6 @@ httpx
 python-dotenv
 pydantic
 pydantic-settings
-cors
+jinja2
 loguru
 cachetools
-python-jose[cryptography]
-passlib[bcrypt]

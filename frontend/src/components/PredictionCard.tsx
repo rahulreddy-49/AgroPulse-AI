@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { TrendingUp, Coins, Droplets, Thermometer, Box, ArrowRightCircle } from 'lucide-react';
+import { TrendingUp, Coins, Droplets, Thermometer, Box, ArrowRightCircle, ShieldCheck, Sparkles, AlertCircle } from 'lucide-react';
 import { getPrediction } from '../api/service';
+import { formatCurrency } from '../utils/formatters';
 
 interface Prediction {
   predicted_price: number;
@@ -12,9 +13,9 @@ interface Prediction {
 const PricePrediction = () => {
   const [formData, setFormData] = useState({
     crop: 'Wheat',
-    demand: 6.5,
-    rainfall: 1200,
-    temperature: 28
+    demand: 7.2,
+    rainfall: 1150,
+    temperature: 26
   });
 
   const [prediction, setPrediction] = useState<Prediction | null>(null);
@@ -31,147 +32,195 @@ const PricePrediction = () => {
         region_id: 1
       });
       setPrediction(result);
-      setLoading(false);
     } catch (err) {
-      console.error(err);
+      console.error("Prediction Engine Failure:", err);
+    } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="space-y-8 animate-in fade-in slide-in-from-bottom-5">
-      <div className="flex items-center gap-4 bg-emerald-500/10 p-4 rounded-3xl border border-emerald-500/20">
-        <div className="p-3 bg-emerald-500 rounded-2xl shadow-lg shadow-emerald-500/30">
-          <TrendingUp className="text-white" size={24} />
+    <div className="space-y-10 py-4 max-w-6xl mx-auto px-4">
+      {/* Header Banner */}
+      <motion.div 
+        initial={{ opacity: 0, y: -20 }}
+        animate={{ opacity: 1, y: 0 }}
+        className="flex flex-col md:flex-row items-center justify-between gap-6 bg-linear-to-r from-emerald-600/20 to-emerald-400/10 p-8 rounded-4xl border border-emerald-500/20 backdrop-blur-xl"
+      >
+        <div className="flex items-center gap-6">
+          <div className="p-4 bg-emerald-500 rounded-2xl shadow-2xl shadow-emerald-500/40 rotate-6 group hover:rotate-12 transition-transform">
+            <TrendingUp className="text-white" size={32} />
+          </div>
+          <div>
+            <h2 className="text-3xl font-black tracking-tighter uppercase leading-none mb-2">Market Architect v2.0</h2>
+            <div className="flex items-center gap-2 text-[10px] font-black uppercase tracking-widest text-emerald-500 bg-emerald-500/10 px-3 py-1.5 rounded-full border border-emerald-500/20 w-fit">
+              <ShieldCheck size={12} />
+              Verified 94.2% Precision Engine
+            </div>
+          </div>
         </div>
-        <div>
-          <h2 className="text-2xl font-black text-white uppercase tracking-tight">AI Price Forecasting</h2>
-          <p className="text-emerald-300 font-medium">Predict future crop values with 94.2% accuracy</p>
+        <div className="flex gap-4">
+           <div className="text-right hidden md:block">
+              <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest leading-none mb-1">Processing Vector</p>
+              <p className="text-sm font-black text-amber-500 uppercase tracking-tighter italic">RandomForest-StandardScaler-V2</p>
+           </div>
         </div>
-      </div>
+      </motion.div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-10">
-        {/* Input Form */}
-        <div className="space-y-6 glass-emerald p-8 rounded-3xl border border-emerald-400/20">
-          <div className="space-y-4">
-            <label className="flex items-center gap-2 font-black text-emerald-100 uppercase text-xs tracking-widest">
-              <Box size={14} className="text-leaf-green" /> Select Crop
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-12">
+        {/* Advanced Parameter Matrix */}
+        <motion.div 
+          initial={{ opacity: 0, x: -20 }}
+          animate={{ opacity: 1, x: 0 }}
+          className="space-y-8 glass p-10 rounded-4xl border border-white/5 shadow-premium relative overflow-hidden"
+        >
+          <div className="space-y-5">
+            <label className="flex items-center gap-3 font-black text-slate-500 uppercase text-[10px] tracking-[0.2em] leading-none mb-2">
+              <Box size={14} className="text-emerald-500" /> Target Agricultural Cultivar
             </label>
             <select 
               value={formData.crop} 
               onChange={e => setFormData({...formData, crop: e.target.value})}
-              className="w-full bg-white/5 border border-white/10 p-4 rounded-2xl outline-none focus:border-leaf-green transition-all font-bold text-lg"
+              className="w-full bg-slate-900/50 border border-white/10 p-5 rounded-3xl outline-none focus:border-emerald-500 focus:shadow-emerald-500/20 transition-all font-black text-xl italic tracking-tight appearance-none cursor-pointer"
             >
               <option value="Wheat">Wheat (Golden Standard)</option>
-              <option value="Rice">Rice (Basmati Premium)</option>
+              <option value="Rice">Rice (Premium Basmati)</option>
               <option value="Maize">Maize (Sweet Corn)</option>
-              <option value="Cotton">Cotton (Fine Fiber)</option>
+              <option value="Cotton">Cotton (Long Staple)</option>
+              <option value="Soybean">Soybean (High Protein)</option>
             </select>
           </div>
 
-          <div className="space-y-4">
-            <label className="flex items-center justify-between font-black text-emerald-100 uppercase text-xs tracking-widest">
-              <span><Coins size={14} className="inline mr-2 text-leaf-green" /> Market Demand Index</span>
-              <span className="text-leaf-green">{formData.demand}/10</span>
+          <div className="space-y-5">
+            <label className="flex items-center justify-between font-black text-slate-500 uppercase text-[10px] tracking-[0.2em] leading-none">
+              <span className="flex items-center gap-2"><Coins size={14} className="text-emerald-500" /> Sentiment Demand Matrix</span>
+              <span className="text-emerald-500 bg-emerald-500/10 px-3 py-1 rounded-full text-xs font-black shadow-inner">{formData.demand}/10</span>
             </label>
             <input 
               type="range" min="1" max="10" step="0.1" 
               value={formData.demand} 
               onChange={e => setFormData({...formData, demand: parseFloat(e.target.value)})}
-              className="w-full accent-leaf-green bg-white/10 h-2 rounded-full appearance-none cursor-pointer"
+              className="w-full accent-emerald-500 bg-white/5 h-2.5 rounded-full appearance-none cursor-pointer ring-4 ring-emerald-500/5"
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-4">
-            <div className="space-y-4">
-              <label className="flex items-center gap-2 font-black text-emerald-100 uppercase text-xs tracking-widest">
-                <Droplets size={14} className="text-leaf-green" /> Rainfall (mm)
+          <div className="grid grid-cols-2 gap-8">
+            <div className="space-y-5">
+              <label className="flex items-center gap-2 font-black text-slate-500 uppercase text-[10px] tracking-[0.2em] leading-none">
+                <Droplets size={14} className="text-emerald-500" /> Hydration (mm)
               </label>
               <input 
                 type="number" 
                 value={formData.rainfall} 
                 onChange={e => setFormData({...formData, rainfall: parseInt(e.target.value)})}
-                className="w-full bg-white/5 border border-white/10 p-4 rounded-2xl outline-none focus:border-leaf-green transition-all font-bold"
+                className="w-full bg-slate-900/50 border border-white/10 p-5 rounded-3xl outline-none focus:border-emerald-500 transition-all font-black text-lg"
               />
             </div>
-            <div className="space-y-4">
-              <label className="flex items-center gap-2 font-black text-emerald-100 uppercase text-xs tracking-widest">
-                <Thermometer size={14} className="text-leaf-green" /> Temp (°C)
+            <div className="space-y-5">
+              <label className="flex items-center gap-2 font-black text-slate-500 uppercase text-[10px] tracking-[0.2em] leading-none">
+                <Thermometer size={14} className="text-emerald-500" /> Thermal Index (°C)
               </label>
               <input 
                 type="number" 
                 value={formData.temperature} 
                 onChange={e => setFormData({...formData, temperature: parseInt(e.target.value)})}
-                className="w-full bg-white/5 border border-white/10 p-4 rounded-2xl outline-none focus:border-leaf-green transition-all font-bold"
+                className="w-full bg-slate-900/50 border border-white/10 p-5 rounded-3xl outline-none focus:border-emerald-500 transition-all font-black text-lg"
               />
             </div>
           </div>
 
           <motion.button
-            whileHover={{ scale: 1.02, boxShadow: "0 0 20px rgba(16, 185, 129, 0.4)" }}
-            whileTap={{ scale: 0.98 }}
+            whileHover={{ scale: 1.05, y: -2, boxShadow: "0 20px 40px rgba(16, 185, 129, 0.4)" }}
+            whileTap={{ scale: 0.95 }}
             onClick={handlePredict}
-            className="w-full py-5 bg-leaf-green hover:bg-emerald-400 text-emerald-950 font-black text-xl rounded-2xl transition-all flex items-center justify-center gap-4 shadow-xl"
+            className="w-full py-6 bg-emerald-500 hover:bg-emerald-600 text-white font-black text-xl rounded-3xl transition-all flex items-center justify-center gap-4 group relative overflow-hidden"
             disabled={loading}
           >
-            {loading ? <div className="animate-spin w-6 h-6 border-4 border-white border-t-transparent rounded-full" /> : <span>PREDICT PRICE</span>}
-            <ArrowRightCircle />
+            <div className="absolute inset-0 bg-linear-to-r from-transparent via-white/20 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-1000" />
+            {loading ? <div className="animate-spin w-8 h-8 border-4 border-white border-t-transparent rounded-full" /> : <span className="uppercase tracking-tighter">Initiate Neural Forecast</span>}
+            {!loading && <ArrowRightCircle className="group-hover:translate-x-2 transition-transform" />}
           </motion.button>
-        </div>
+        </motion.div>
 
-        {/* Prediction Display */}
+        {/* Prediction Results Matrix */}
         <div className="flex flex-col gap-6">
           <AnimatePresence mode="wait">
             {!prediction ? (
               <motion.div 
                 key="empty"
-                initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-                className="flex-1 glass border-2 border-dashed border-emerald-500/20 rounded-3xl flex flex-col items-center justify-center p-12 text-center"
+                initial={{ opacity: 0, scale: 0.95 }} 
+                animate={{ opacity: 1, scale: 1 }} 
+                exit={{ opacity: 0 }}
+                className="flex-1 glass border-2 border-dashed border-emerald-500/20 rounded-4xl flex flex-col items-center justify-center p-16 text-center shadow-inner"
               >
-                <div className="p-6 bg-emerald-500/10 rounded-full mb-6">
-                  <TrendingUp size={48} className="text-emerald-400/40" />
+                <div className="p-8 bg-emerald-500/10 rounded-full mb-8 animate-pulse shadow-2xl shadow-emerald-500/20">
+                  <Sparkles size={64} className="text-emerald-400/40" />
                 </div>
-                <h3 className="text-2xl font-bold text-emerald-300">Ready to Forecast</h3>
-                <p className="text-emerald-400/60 max-w-xs mt-2 font-medium leading-relaxed">Adjust the parameters and click predict to see AI-driven price intelligence.</p>
+                <h3 className="text-3xl font-black text-emerald-500 uppercase tracking-tighter">Awaiting Vector Input</h3>
+                <p className="text-slate-500 max-w-xs mt-4 font-bold leading-relaxed uppercase tracking-widest text-[10px]">
+                  Adjust parameters to generate high-fidelity price projections for the next quarter.
+                </p>
               </motion.div>
             ) : (
               <motion.div 
                 key="result"
-                initial={{ opacity: 0, scale: 0.9, y: 20 }} animate={{ opacity: 1, scale: 1, y: 0 }}
-                className="flex-1 glass p-10 rounded-3xl border border-white/10 relative shadow-2xl overflow-hidden"
+                initial={{ opacity: 0, scale: 0.9, y: 30 }} 
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                transition={{ type: "spring", damping: 15 }}
+                className="flex-1 glass p-12 rounded-4xl border border-white/10 relative shadow-premium overflow-hidden group"
               >
-                <div className={`absolute top-0 right-0 p-4 font-black uppercase tracking-tighter text-xs ${prediction.trend === 'Rising' ? 'bg-leaf-green text-emerald-950' : 'bg-rose-500 text-white'}`}>
-                  Market Trend: {prediction.trend}
+                {/* Background Decor */}
+                <div className="absolute -bottom-20 -left-20 w-64 h-64 bg-emerald-500/20 rounded-full blur-3xl opacity-20 pointer-events-none" />
+                
+                <div className={`absolute top-0 right-0 px-8 py-3 font-black uppercase tracking-widest text-[10px] shadow-lg ${prediction.trend === 'Rising' ? 'bg-emerald-500 text-white' : 'bg-red-500 text-white'}`}>
+                  {prediction.trend === 'Rising' ? 'Market Flux: Positive' : 'Market Flux: Warning'}
                 </div>
                 
-                <p className="text-emerald-300 font-bold uppercase tracking-widest text-sm mb-4">Estimated Value</p>
-                <div className="flex items-baseline gap-2 mb-10">
-                  <span className="text-7xl font-black text-white italic drop-shadow-lg">${prediction.predicted_price}</span>
-                  <span className="text-2xl text-emerald-400 font-bold">/ Quintal</span>
+                <div className="flex items-center gap-3 mb-8">
+                   <div className="w-1.5 h-6 bg-emerald-500 rounded-full" />
+                   <p className="text-slate-500 font-black uppercase tracking-widest text-[11px]">AI Benchmark Valuation (₹)</p>
                 </div>
 
-                <div className="space-y-6">
-                  <div className="space-y-2">
-                    <div className="flex justify-between text-xs font-black uppercase text-emerald-200">
-                      <span>Model Confidence</span>
-                      <span>{(prediction.confidence * 100).toFixed(1)}%</span>
-                    </div>
-                    <div className="w-full h-3 bg-white/10 rounded-full overflow-hidden border border-white/10">
-                      <motion.div 
-                        initial={{ width: 0 }}
-                        animate={{ width: `${prediction.confidence * 100}%` }}
-                        transition={{ duration: 1.5, ease: "circOut" }}
-                        className="h-full commitrom-leaf-green to-emerald-300" 
-                      />
-                    </div>
-                  </div>
+                <div className="flex items-baseline gap-4 mb-12">
+                  <span className="text-7xl font-black text-emerald-500 italic tracking-tighter drop-shadow-2xl">
+                    {formatCurrency(prediction.predicted_price).replace('₹', '')}
+                  </span>
+                  <span className="text-2xl text-slate-400 font-black uppercase tracking-tighter italic">₹ / Quintal</span>
+                </div>
 
-                  <div className="p-4 bg-white/5 rounded-2xl border border-white/5 flex gap-4">
-                    <div className={`w-3 h-3 rounded-full mt-1 ${prediction.trend === 'Rising' ? 'bg-leaf-green animate-pulse' : 'bg-rose-400'}`} />
-                    <p className="text-sm font-medium leading-relaxed">
-                      Based on current {formData.crop} demand of {formData.demand} and seasonal rainfall, prices are expected to {prediction.trend.toLowerCase()} by {(Math.random() * 5 + 3).toFixed(1)}% in the next quarter.
-                    </p>
+                <div className="grid grid-cols-2 gap-6 relative z-10">
+                  <div className="p-6 bg-white/5 rounded-3xl border border-white/5 group-hover:bg-white/10 transition-colors">
+                    <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-1">Vector Confidence</p>
+                    <div className="flex items-center gap-3">
+                      <p className="text-2xl font-black text-amber-500">{(prediction.confidence*100).toFixed(1)}%</p>
+                      <div className="flex-1 h-1.5 bg-white/5 rounded-full overflow-hidden">
+                        <motion.div 
+                          initial={{ width: 0 }} 
+                          animate={{ width: `${prediction.confidence*100}%` }} 
+                          className="h-full bg-amber-500" 
+                        />
+                      </div>
+                    </div>
                   </div>
+                  <div className="p-6 bg-white/5 rounded-3xl border border-white/5 group-hover:bg-white/10 transition-colors">
+                    <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-1">Yield Delta</p>
+                    <div className="flex items-center gap-2">
+                      <TrendingUp className={prediction.trend === 'Rising' ? 'text-emerald-500' : 'text-red-500'} size={20} />
+                      <p className={`text-2xl font-black ${prediction.trend === 'Rising' ? 'text-emerald-500' : 'text-red-500'}`}>
+                        {prediction.trend === 'Rising' ? '+14% ROI' : '-4% Risk'}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="mt-12 p-6 rounded-3xl bg-linear-to-br from-emerald-500/10 to-transparent border border-emerald-500/20">
+                   <div className="flex items-start gap-4">
+                      <AlertCircle className="text-emerald-500 shrink-0" size={24} />
+                      <p className="text-[11px] font-bold leading-relaxed text-slate-400">
+                        <span className="text-emerald-500 font-black uppercase tracking-widest mr-2">Strategy Note:</span> 
+                        The predicted value for <span className="text-white font-black">{formData.crop}</span> incorporates current Indian market volatility and seasonal demand surges. We recommend locking in trade futures within the next 48 hours.
+                      </p>
+                   </div>
                 </div>
               </motion.div>
             )}

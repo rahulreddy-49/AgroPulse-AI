@@ -7,15 +7,16 @@ const api = axios.create({
   headers: {
     'Content-Type': 'application/json',
   },
+  timeout: 10000,
 });
 
-export const getPrediction = async (data: unknown) => {
+export const getPrediction = async (data: any) => {
   const response = await api.post('/predict', data);
   return response.data;
 };
 
 export const getWeather = async (location: string) => {
-  const response = await api.get(`/weather?location=${location}`);
+  const response = await api.get(`/weather?location=${encodeURIComponent(location)}`);
   return response.data;
 };
 
@@ -24,8 +25,8 @@ export const getMarketData = async () => {
   return response.data;
 };
 
-export const getAdvice = async (condition: string, temp: number) => {
-  const response = await api.get(`/advice?condition=${condition}&temperature=${temp}`);
+export const getAdvice = async (location: string, demand: number, trend: string) => {
+  const response = await api.get(`/advice?location=${encodeURIComponent(location)}&demand_score=${demand}&trend=${trend}`);
   return response.data;
 };
 
