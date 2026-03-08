@@ -19,6 +19,34 @@ body {
   box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
 }
 
+.shadow-premium {
+  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+}
+
+.h-125 {
+  height: 31.25rem;
+}
+
+.rounded-4xl {
+  border-radius: 2rem;
+}
+
+/* Leaflet Draw Overrides */
+.leaflet-draw-toolbar a {
+  background-color: #1e293b !important;
+  border-color: #334155 !important;
+  color: #10b981 !important;
+}
+
+.leaflet-draw-actions {
+  background-color: #1e293b !important;
+}
+
+.leaflet-draw-actions li a {
+  background-color: #334155 !important;
+  color: white !important;
+}
+
 .glass-emerald {
   background: rgba(16, 185, 129, 0.15);
   backdrop-filter: blur(12px);

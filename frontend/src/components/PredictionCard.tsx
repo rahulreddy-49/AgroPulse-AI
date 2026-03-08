@@ -1,7 +1,9 @@
 import React, { useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { TrendingUp, Coins, Droplets, Thermometer, Box, ArrowRightCircle, ShieldCheck, Sparkles, AlertCircle } from 'lucide-react';
 import { getPrediction } from '../api/service';
+import { getDemoPrediction } from '../services/demoService';
 import { formatCurrency } from '../utils/formatters';
 
 interface Prediction {
@@ -11,6 +13,9 @@ interface Prediction {
 }
 
 const PricePrediction = () => {
+  const locationPath = useLocation();
+  const isDemo = new URLSearchParams(locationPath.search).get('mode') === 'demo';
+
   const [formData, setFormData] = useState({
     crop: 'Wheat',
     demand: 7.2,
@@ -18,19 +23,21 @@ const PricePrediction = () => {
     temperature: 26
   });
 
-  const [prediction, setPrediction] = useState<Prediction | null>(null);
+  const [prediction, setPrediction] = useState<any>(null);
   const [loading, setLoading] = useState(false);
 
   const handlePredict = async () => {
     setLoading(true);
     try {
-      const result = await getPrediction({
-        crop_name: formData.crop,
-        demand: formData.demand,
-        rainfall: formData.rainfall,
-        temperature: formData.temperature,
-        region_id: 1
-      });
+      const result = isDemo 
+        ? getDemoPrediction(formData.crop)
+        : await getPrediction({
+            crop_name: formData.crop,
+            rainfall: formData.rainfall,
+            temperature: formData.temperature,
+            demand: formData.demand,
+            region_id: 1
+          });
       setPrediction(result);
     } catch (err) {
       console.error("Prediction Engine Failure:", err);

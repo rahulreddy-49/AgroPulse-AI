@@ -1,16 +1,29 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, lazy, Suspense } from 'react';
+import { useLocation } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
   LayoutDashboard, TrendingUp, CloudRain, ShoppingCart, 
   MessageSquare, UploadCloud, MapPin, Search, Sprout,
-  Sun, Moon, Bell, User, LogOut, ChevronRight, ArrowUpRight, ArrowDownRight, RefreshCcw
+  Sun, Moon, Bell, User, LogOut, ChevronRight, ArrowUpRight, ArrowDownRight, RefreshCcw,
+  Zap, AlertTriangle, Sparkles
 } from 'lucide-react';
 import WeatherPanel from '../components/WeatherPanel';
 import PricePrediction from '../components/PredictionCard';
 import MarketCharts from '../components/MarketCharts';
 import AITutor from '../components/AITutor';
 import DataUpload from '../components/DataUpload';
-import { getMarketData } from '../api/service';
+import LocationSelector from '../components/LocationSelector';
+import LocationMap from '../components/LocationMap';
+import GeoIntelligenceMap from '../components/GeoIntelligenceMap';
+import CropSelector from '../components/CropSelector';
+
+// Lazy Load Advanced Modules
+const DiseaseScanner = lazy(() => import('../components/DiseaseScanner'));
+const ArbitragePanel = lazy(() => import('../components/ArbitragePanel'));
+const ProfitSimulator = lazy(() => import('../components/ProfitSimulator'));
+
+import { getMarketData, getSpecificMarketPrice } from '../api/service';
+import { getDemoMarketData } from '../services/demoService';
 import { formatCurrency } from '../utils/formatters';
 
 interface DashboardProps {
@@ -19,9 +32,19 @@ interface DashboardProps {
 }
 
 const Dashboard: React.FC<DashboardProps> = ({ toggleDarkMode, isDarkMode }) => {
+  const locationPath = useLocation();
+  const searchParams = new URLSearchParams(locationPath.search);
+  const isDemo = searchParams.get('mode') === 'demo';
+
   const [activeTab, setActiveTab] = useState('overview');
   const [isLoading, setIsLoading] = useState(true);
+  const [selectedCrop, setSelectedCrop] = useState('Rice');
   const [lastUpdated, setLastUpdated] = useState(new Date());
+
+  const [marketData, setMarketData] = useState<any>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [isAutoDetected, setIsAutoDetected] = useState(false);
+
   const [metrics, setMetrics] = useState({
     avg_price_inr: 0,
     highest_price_inr: 0,
@@ -32,34 +55,124 @@ const Dashboard: React.FC<DashboardProps> = ({ toggleDarkMode, isDarkMode }) => 
 
   const [location, setLocation] = useState({
     country: 'India',
-    state: 'Maharashtra',
-    district: 'Pune',
-    market: 'APMC Market'
+    state: 'Telangana',
+    district: 'Hyderabad',
+    market: 'Vikarabad',
+    lat: 17.3850,
+    lng: 78.4867
   });
 
-  const fetchMetrics = useCallback(async () => {
+  // Auto-detection logic
+  useEffect(() => {
+    const detectLocation = async () => {
+      // Try multiple APIs because some have strict rate limits or 403 blocks
+      const apis = [
+        ["http://ip-api.com/json/", "ip-api.com (HTTP)"],
+        ["https://ipinfo.io/json", "ipinfo.io"],
+        ["https://api.ipify.org?format=json", "ipify"]
+      ];
+
+      for (const [apiUrl, apiName] of apis) {
+        try {
+          console.log(`Auto-detecting via ${apiName}...`);
+          const response = await fetch(apiUrl);
+          if (!response.ok) {
+            console.warn(`${apiName} returned status ${response.status}`);
+            continue;
+          }
+          const data = await response.json();
+          
+          // Unified detection logic for various API responses
+          let city = data.city || "Hyderabad";
+          let state = data.region || data.region_name || data.regionName || "Telangana";
+          let country = data.country || data.country_name || "India";
+          let latLng = [0, 0];
+
+          if (data.loc) { // ipinfo.io format "lat,lng"
+            latLng = data.loc.split(',').map(Number);
+          } else {
+            latLng = [data.lat || data.latitude || 17.3850, data.lon || data.longitude || 78.4867];
+          }
+
+          // Special case for Hyderabad-specific defaults
+          if (city.toLowerCase() === "hyderabad" || state.toLowerCase() === "telangana") {
+            city = "Hyderabad";
+            state = "Telangana";
+          }
+
+          setLocation(prev => ({
+            ...prev,
+            country: country.length === 2 ? "India" : country, // Handle ISO codes
+            state,
+            district: city,
+            market: 'Vikarabad', // Relevant market for Hyderabad/Telangana area
+            lat: latLng[0],
+            lng: latLng[1]
+          }));
+          setIsAutoDetected(true);
+          console.log(`Location auto-detected via ${apiName}: ${city}, ${state}`);
+          break; // Stop if successful
+        } catch (err) {
+          console.error(`Failed to auto-detect location via ${apiName}`, err);
+        }
+      }
+    };
+    detectLocation();
+  }, []);
+
+  const fetchSpecificMarketData = useCallback(async () => {
+    if (!location.market || !selectedCrop) return;
     setIsLoading(true);
+    setError(null);
     try {
-      const data = await getMarketData();
-      setMetrics(data);
+      const data = await getSpecificMarketPrice(
+        location.country,
+        location.state,
+        location.district,
+        location.market,
+        selectedCrop
+      );
+      setMarketData(data);
+      setMetrics({
+        avg_price_inr: data.price_per_quintal,
+        highest_price_inr: data.price_per_quintal * 1.1, // Mocking these for backward compat if needed
+        lowest_price_inr: data.price_per_quintal * 0.9,
+        volatility_index: data.volatility / 100,
+        demand_score: data.demand_index,
+      });
       setLastUpdated(new Date());
       setIsLoading(false);
     } catch (err) {
-      console.error("Failed to fetch market data", err);
+      console.error("Failed to fetch specific market data", err);
+      setError("No market data available for this crop in the selected market.");
       setIsLoading(false);
     }
-  }, []);
+  }, [location, selectedCrop]);
+
+  const fetchMetrics = useCallback(async () => {
+    if (isDemo) {
+      setIsLoading(true);
+      const data = getDemoMarketData(selectedCrop);
+      setMetrics(data);
+      setLastUpdated(new Date());
+      setIsLoading(false);
+    } else {
+      fetchSpecificMarketData();
+    }
+  }, [isDemo, selectedCrop, fetchSpecificMarketData]);
 
   useEffect(() => {
     fetchMetrics();
-    // Real-time refresh every 30 seconds as requested
-    const interval = setInterval(fetchMetrics, 30000); 
+    // In demo mode, update every 5 seconds as requested
+    const interval = setInterval(fetchMetrics, isDemo ? 5000 : 30000); 
     return () => clearInterval(interval);
-  }, [fetchMetrics]);
+  }, [fetchMetrics, isDemo, location]);
 
   const menuItems = [
     { id: 'overview', icon: LayoutDashboard, label: 'Enterprise Overview' },
-    { id: 'prediction', icon: TrendingUp, label: 'ML Price Engine' },
+    { id: 'ai-health', icon: Sparkles, label: 'AI Crop Health' }, // New
+    { id: 'arbitrage', icon: TrendingUp, label: 'Market Arbitrage' }, // New
+    { id: 'prediction', icon: Zap, label: 'ML Price Engine' },
     { id: 'weather', icon: CloudRain, label: 'Climate Intelligence' },
     { id: 'market', icon: ShoppingCart, label: 'Market Analytics' },
     { id: 'tutor', icon: MessageSquare, label: 'AI Strategy Tutor' },
@@ -115,20 +228,44 @@ const Dashboard: React.FC<DashboardProps> = ({ toggleDarkMode, isDarkMode }) => 
           <span className="hidden lg:block font-black text-2xl tracking-tighter text-emerald-500">AgroPulse AI</span>
         </div>
 
-        <nav className="flex-1 space-y-2">
+        <nav className="flex-1 space-y-2 overflow-y-auto no-scrollbar scroll-smooth pr-1">
           {menuItems.map((item) => (
             <button key={item.id} onClick={() => setActiveTab(item.id)}
-              className={`w-full flex items-center gap-4 p-4 rounded-2xl transition-all group ${
+              className={`w-full flex items-center justify-start gap-4 p-4 rounded-2xl transition-all group ${
                 activeTab === item.id 
                 ? 'bg-emerald-500 text-white shadow-xl shadow-emerald-500/30' 
                 : 'text-slate-500 hover:bg-emerald-500/5 hover:text-emerald-500'
               }`}
             >
               <item.icon size={22} className={activeTab === item.id ? 'animate-bounce' : 'group-hover:scale-110 transition-transform'} />
-              <span className="hidden lg:block font-bold text-sm tracking-tight">{item.label}</span>
-              {activeTab === item.id && <motion.div layoutId="activePill" className="ml-auto hidden lg:block"><ChevronRight size={16} /></motion.div>}
+              <div className="hidden lg:flex flex-col items-start overflow-hidden">
+                <span className="font-black text-xs tracking-tight uppercase whitespace-nowrap">{item.label}</span>
+                <span className={`text-[8px] font-bold uppercase tracking-widest ${activeTab === item.id ? 'text-white/60' : 'text-slate-500/60'}`}>Intelligence Module</span>
+              </div>
+              {activeTab === item.id && <motion.div layoutId="activePill" className="ml-auto hidden lg:block"><ChevronRight size={14} /></motion.div>}
             </button>
           ))}
+
+          {/* Location Selector in Sidebar */}
+          <div className="mt-8 pt-8 border-t border-emerald-500/10 hidden lg:block">
+            <div className="flex items-center justify-between mb-4 px-2">
+              <h4 className="text-[10px] font-black uppercase tracking-widest text-slate-500">Location Selector</h4>
+              {isAutoDetected && (
+                <span className="text-[9px] bg-emerald-500/10 text-emerald-500 px-2 py-0.5 rounded-full font-bold">
+                  Auto Detected
+                </span>
+              )}
+            </div>
+            <div className="px-2">
+              <LocationSelector 
+                onLocationChange={(newLoc: any) => {
+                  setLocation(prev => ({ ...prev, ...newLoc }));
+                  setIsAutoDetected(false); // Manually overridden
+                }} 
+                currentLocation={location}
+              />
+            </div>
+          </div>
         </nav>
 
         <div className={`mt-auto p-5 rounded-3xl ${isDarkMode ? 'bg-slate-800/50' : 'bg-slate-100'} hidden lg:block border border-white/5`}>
@@ -150,6 +287,26 @@ const Dashboard: React.FC<DashboardProps> = ({ toggleDarkMode, isDarkMode }) => 
 
       {/* Main Content */}
       <main className="flex-1 overflow-y-auto no-scrollbar relative flex flex-col">
+        {/* Demo Mode Banner */}
+        <AnimatePresence>
+          {isDemo && (
+            <motion.div 
+              initial={{ height: 0, opacity: 0 }}
+              animate={{ height: 'auto', opacity: 1 }}
+              exit={{ height: 0, opacity: 0 }}
+              className="bg-linear-to-r from-amber-500/10 via-amber-500/20 to-amber-500/10 border-b border-amber-500/20 backdrop-blur-md overflow-hidden"
+            >
+              <div className="px-8 py-3 flex items-center justify-center gap-3">
+                <Zap size={14} className="text-amber-500 animate-pulse fill-amber-500" />
+                <span className="text-[10px] font-black uppercase tracking-[0.3em] text-amber-500">
+                  ⚡ DEMO MODE ACTIVE – Showing Simulated Real-Time Data (Updates every 5s)
+                </span>
+                <Zap size={14} className="text-amber-500 animate-pulse fill-amber-500" />
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
         {/* Top Header */}
         <header className={`sticky top-0 z-10 px-8 py-6 flex items-center justify-between backdrop-blur-xl transition-colors ${isDarkMode ? 'bg-slate-950/80 border-b border-white/5' : 'bg-slate-50/80 border-b border-black/5'}`}>
           <div className="flex items-center gap-6">
@@ -185,33 +342,26 @@ const Dashboard: React.FC<DashboardProps> = ({ toggleDarkMode, isDarkMode }) => 
             >
               {activeTab === 'overview' && (
                 <div className="space-y-8">
-                  {/* Location Selector */}
-                  <div className={`flex flex-wrap items-center gap-4 p-6 rounded-4xl ${isDarkMode ? 'bg-emerald-950/20' : 'bg-white'} border border-white/5 shadow-premium overflow-x-auto no-scrollbar`}>
-                    <div className="p-3 bg-emerald-500 rounded-2xl"><MapPin className="text-white" size={20} /></div>
-                    <div className="flex flex-nowrap gap-8 whitespace-nowrap">
-                      {Object.entries(location).map(([key, value]) => (
-                        <div key={key} className="space-y-1">
-                          <p className="text-[10px] uppercase font-black text-slate-500 tracking-widest">{key}</p>
-                          <select 
-                            value={value} 
-                            onChange={e => setLocation({...location, [key]: e.target.value})}
-                            className="bg-transparent border-none outline-none text-xs font-black cursor-pointer hover:text-emerald-500 transition-colors"
-                          >
-                            <option value={value}>{value}</option>
-                            <option value="Karnataka">Karnataka</option>
-                            <option value="Punjab">Punjab</option>
-                            <option value="Gujarat">Gujarat</option>
-                          </select>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
+                  {/* Error Notification */}
+                  <AnimatePresence>
+                    {error && (
+                      <motion.div
+                        initial={{ opacity: 0, height: 0 }}
+                        animate={{ opacity: 1, height: 'auto' }}
+                        exit={{ opacity: 0, height: 0 }}
+                        className="bg-red-500/10 border border-red-500/20 text-red-500 p-4 rounded-3xl flex items-center gap-3 font-bold text-sm"
+                      >
+                        <AlertTriangle size={18} />
+                        {error}
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
 
                   {/* Metrics Grid */}
                   <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
                     <MetricCard title="Market Benchmark (Quintal)" value={metrics.avg_price_inr} icon={TrendingUp} trend={4.2} colorClass="bg-emerald-500" isCurrency={true} />
-                    <MetricCard title="Market Volatility" value={`${(metrics.volatility_index * 100).toFixed(1)}%`} icon={LayoutDashboard} trend={-1.5} colorClass="bg-amber-500" />
-                    <MetricCard title="Demand Factor" value={`${metrics.demand_score.toFixed(1)} / 10`} icon={ShoppingCart} trend={12} colorClass="bg-emerald-600" />
+                    <MetricCard title="Market Volatility" value={marketData ? `${marketData.volatility}%` : `${(metrics.volatility_index * 100).toFixed(1)}%`} icon={LayoutDashboard} trend={-1.5} colorClass="bg-amber-500" />
+                    <MetricCard title="Demand Factor" value={marketData ? `${marketData.demand_index} / 10` : `${metrics.demand_score.toFixed(1)} / 10`} icon={ShoppingCart} trend={12} colorClass="bg-emerald-600" />
                     <MetricCard title="SaaS Model Health" value="98.1%" icon={Sprout} trend={0.5} colorClass="bg-emerald-400" />
                   </div>
 
@@ -223,38 +373,122 @@ const Dashboard: React.FC<DashboardProps> = ({ toggleDarkMode, isDarkMode }) => 
                             <h3 className="text-xl font-black tracking-tight leading-none mb-2 text-emerald-500">Real-time Price Vectors</h3>
                             <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Yearly Indian Market Trend (₹)</p>
                           </div>
-                          <div className="flex gap-2">
-                             <div className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
-                             <div className="w-2.5 h-2.5 rounded-full bg-amber-500" />
+                          <div className="flex gap-4 items-center">
+                             <CropSelector 
+                               selectedCrop={selectedCrop} 
+                               onChange={setSelectedCrop} 
+                               isDarkMode={isDarkMode} 
+                             />
+                             <div className="flex gap-2">
+                                <div className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
+                                <div className="w-2.5 h-2.5 rounded-full bg-amber-500" />
+                             </div>
                           </div>
                         </div>
-                        <MarketCharts />
+                        <MarketCharts 
+                          activeCrop={selectedCrop} 
+                          onCropChange={setSelectedCrop} 
+                          dataOverride={marketData?.monthly_prices} 
+                          location={location}
+                        />
+                      </div>
+
+                      {/* Location Intelligence Map (NEW SECTION) */}
+                      <LocationMap 
+                        onLocationChange={(newLoc) => {
+                          setLocation(prev => ({ ...prev, ...newLoc }));
+                        }}
+                        currentCoords={[location.lat, location.lng]}
+                      />
+
+                      {/* Strategic Agri-Vector Advisory - Now directly below the Map */}
+                      <div className={`p-8 rounded-4xl border border-white/5 bg-slate-900 shadow-premium relative overflow-hidden group mt-8`}>
+                        <div className="flex justify-between items-center mb-10">
+                          <div className="flex items-center gap-3">
+                            <div className="w-1.5 h-8 bg-emerald-500 rounded-full" />
+                            <h4 className="text-xs font-black uppercase tracking-widest text-emerald-500">Strategic Agri-Vector Advisory</h4>
+                          </div>
+                          <div className="bg-emerald-500 text-white text-[10px] font-black px-4 py-1.5 rounded-full uppercase tracking-tighter">
+                            Enterprise Grade AI
+                          </div>
+                        </div>
+
+                        <div className="space-y-12">
+                          {/* Advisory Content */}
+                          <div className="flex items-start gap-4">
+                            <span className="text-3xl font-black text-emerald-500">"</span>
+                            <p className="text-lg font-black tracking-tight leading-relaxed italic text-white">
+                              🚀 {marketData?.trend === 'rising' ? "Market peak: Hold inventory for maximum INR gains." : "Market stable: Gradual distribution recommended."}
+                            </p>
+                          </div>
+
+                          {/* Metrics Bar */}
+                          <div className="grid grid-cols-3 gap-8 pt-8 border-t border-white/5">
+                            <div>
+                              <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-2">Optimal Cultivar</p>
+                              <p className="text-sm font-black text-emerald-500">{selectedCrop === 'Wheat' ? 'Basmati Rice' : selectedCrop === 'Rice' ? 'Basmati Rice' : selectedCrop + ' (Premium)'}</p>
+                            </div>
+                            <div>
+                              <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-2">Yield Risk</p>
+                              <p className="text-sm font-black text-amber-500">Low</p>
+                            </div>
+                            <div>
+                              <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-2">ROI Projection</p>
+                              <p className="text-sm font-black text-emerald-500">High Growth (+{(metrics.demand_score * 1.5).toFixed(0)}%)</p>
+                            </div>
+                          </div>
+                        </div>
                       </div>
                     </div>
                     <div className="space-y-8">
-                      <WeatherPanel />
-                      <div className={`p-8 rounded-[2.5rem] ${isDarkMode ? 'bg-linear-to-br from-emerald-900/40 to-slate-900/40' : 'bg-emerald-50'} border border-emerald-500/10 relative overflow-hidden group`}>
-                        <div className="absolute top-0 right-0 p-4 opacity-10 group-hover:scale-150 transition-transform duration-700">
-                          <Sprout size={80} />
-                        </div>
-                        <h4 className="font-black flex items-center gap-2 mb-4 text-emerald-500 uppercase tracking-widest text-[10px]">
-                          <div className="w-2 h-2 rounded-full bg-emerald-500 animate-ping" />
-                          AI Strategic Suggestion
-                        </h4>
-                        <p className="text-sm font-bold leading-relaxed">
-                          Climate data indicates optimal humidity for <span className="text-emerald-500">Basmati Rice</span>. Market demand is peaking—potential ROI increase: <span className="text-emerald-500 font-black">+18.4%</span>.
-                        </p>
+                      <WeatherPanel 
+                        selectedLocation={location.district} 
+                        demandScore={metrics.demand_score} 
+                        trend={metrics.avg_price_inr > (selectedCrop === 'Corn' ? 3500 : selectedCrop === 'Wheat' ? 4000 : 3000) ? "Rising" : "Stable"} 
+                      />
+                    </div>
+                  </div>
+
+                  {/* GeoSpatial Intelligence Center (NEW SECTION) */}
+                  <div className="mt-8">
+                    <GeoIntelligenceMap 
+                      location={location} 
+                      crop={selectedCrop}
+                    />
+                  </div>
+
+                  {/* AI Strategic Suggestion Section */}
+                  <div className="space-y-8 mt-8">
+                    <div className={`p-8 rounded-[2.5rem] ${isDarkMode ? 'bg-linear-to-br from-emerald-900/40 to-slate-900/40' : 'bg-emerald-50'} border border-emerald-500/10 relative overflow-hidden group w-full`}>
+                      <div className="absolute top-0 right-0 p-4 opacity-10 group-hover:scale-150 transition-transform duration-700">
+                        <Sprout size={80} />
                       </div>
+                      <h4 className="font-black flex items-center gap-2 mb-4 text-emerald-500 uppercase tracking-widest text-[10px]">
+                        <div className="w-2 h-2 rounded-full bg-emerald-500 animate-ping" />
+                        AI Strategic Suggestion
+                      </h4>
+                      <p className="text-sm font-bold leading-relaxed">
+                        Climate data indicates optimal humidity for <span className="text-emerald-500">{selectedCrop}</span>. Market demand is peaking—potential ROI increase: <span className="text-emerald-500 font-black">+{(metrics.demand_score * 2.5).toFixed(1)}%</span>.
+                      </p>
                     </div>
                   </div>
                 </div>
               )}
 
-              {activeTab === 'prediction' && <PricePrediction />}
+              {activeTab === 'ai-health' && <Suspense fallback={<div className="h-96 flex items-center justify-center text-emerald-500 font-black animate-pulse uppercase tracking-[0.3em]">Loading Neural Core...</div>}><div className="space-y-8"><DiseaseScanner /></div></Suspense>}
+              {activeTab === 'arbitrage' && <Suspense fallback={<div className="h-96 flex items-center justify-center text-emerald-500 font-black animate-pulse uppercase tracking-[0.3em]">Scoping Markets...</div>}><div className="space-y-8"><ArbitragePanel crop={selectedCrop} /></div></Suspense>}
+              {activeTab === 'prediction' && (
+                <div className="space-y-8">
+                  <PricePrediction />
+                  <Suspense fallback={null}>
+                    <ProfitSimulator initialCrop={selectedCrop} marketPrice={metrics.avg_price_inr} />
+                  </Suspense>
+                </div>
+              )}
               {activeTab === 'weather' && <div className="max-w-4xl mx-auto"><WeatherPanel fullPage={true} /></div>}
-              {activeTab === 'market' && <div className={`p-8 rounded-4xl ${isDarkMode ? 'bg-white/5' : 'bg-white'} shadow-premium border border-white/5`}><MarketCharts size="large" /></div>}
+              {activeTab === 'market' && <div className={`p-8 rounded-4xl ${isDarkMode ? 'bg-white/5' : 'bg-white'} shadow-premium border border-white/5`}><MarketCharts size="large" activeCrop={selectedCrop} onCropChange={setSelectedCrop} /></div>}
               {activeTab === 'tutor' && <AITutor />}
-              {activeTab === 'upload' && <DataUpload />}
+              {activeTab === 'upload' && <DataUpload isDemo={isDemo} />}
             </motion.div>
           </AnimatePresence>
         </div>

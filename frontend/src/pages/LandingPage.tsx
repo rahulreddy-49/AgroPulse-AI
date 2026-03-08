@@ -122,7 +122,7 @@ const LandingPage: React.FC<LandingPageProps> = ({ toggleDarkMode, isDarkMode })
 
         <header className="space-y-6 max-w-4xl">
           <h1 className="text-7xl md:text-9xl font-black tracking-tight leading-none">
-            Digital<span className="text-emerald-500">Harvest</span>.
+            AgroPulse<span className="text-emerald-500">-AI</span>.
           </h1>
           <div className="min-h-24 flex items-center justify-center px-4">
              <AnimatePresence mode="wait">
@@ -153,10 +153,15 @@ const LandingPage: React.FC<LandingPageProps> = ({ toggleDarkMode, isDarkMode })
             <ArrowRight className="group-hover:translate-x-2 transition-transform" />
           </motion.button>
           
-          <button className="w-full md:w-auto px-10 py-6 glass-premium rounded-4xl font-bold text-xl flex items-center justify-center gap-3 hover:bg-white/10 transition-all border border-white/5">
-            <Play size={20} className="text-emerald-500" />
+          <motion.button 
+            whileHover={{ scale: 1.05, y: -2 }}
+            whileTap={{ scale: 0.95 }}
+            onClick={() => navigate('/dashboard?mode=demo')}
+            className="w-full md:flex-1 px-10 py-6 glass-premium rounded-4xl font-bold text-xl flex items-center justify-center gap-3 hover:bg-white/10 transition-all border border-white/5 shadow-2xl group"
+          >
+            <Play size={20} className="text-emerald-500 group-hover:fill-emerald-500 transition-all" />
             LIVE DEMO
-          </button>
+          </motion.button>
         </div>
 
         {/* Feature Matrix */}

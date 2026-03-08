@@ -37,6 +37,15 @@ class HistoricalPrice(BaseModel):
     month: str
     price_inr: float
 
+class MarketPriceResponse(BaseModel):
+    crop: str
+    market: str
+    price_per_quintal: float
+    volatility: float
+    demand_index: float
+    trend: str
+    monthly_prices: List[Dict[str, Union[str, float]]]
+
 class MarketData(BaseModel):
     avg_price_inr: float
     highest_price_inr: float
@@ -52,6 +61,8 @@ class FarmingAdvice(BaseModel):
     best_crop: str
     profit_estimation: str
     predicted_trend: str
+    ai_insight: Optional[str] = None
+    gemini_insight: Optional[str] = None
 
 class UploadResponse(BaseModel):
     message: str

@@ -1,7 +1,9 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import { useLocation } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { CloudRain, Sun, Wind, Droplets, Thermometer, Info, Sunrise, Sunset, AlertTriangle, RefreshCcw } from 'lucide-react';
+import { CloudRain, Sun, Wind, Droplets, Thermometer, Info, Sunrise, Sunset, AlertTriangle, RefreshCcw, Sparkles } from 'lucide-react';
 import { getWeather, getAdvice } from '../api/service';
+import { getDemoWeatherData, getDemoAdvice } from '../services/demoService';
 
 const WeatherStat = ({ icon, label, value, color }: any) => (
   <div className="flex items-center gap-4 group">
@@ -15,11 +17,20 @@ const WeatherStat = ({ icon, label, value, color }: any) => (
   </div>
 );
 
-const WeatherPanel: React.FC<{ fullPage?: boolean, demandScore?: number, trend?: string }> = ({ 
+const WeatherPanel: React.FC<{ 
+  fullPage?: boolean, 
+  demandScore?: number, 
+  trend?: string,
+  selectedLocation?: string 
+}> = ({ 
   fullPage, 
   demandScore = 7.5, 
-  trend = "Rising" 
+  trend = "Rising",
+  selectedLocation = "Mumbai"
 }) => {
+  const locationPath = useLocation();
+  const isDemo = new URLSearchParams(locationPath.search).get('mode') === 'demo';
+
   const [data, setData] = useState({
     temperature: 24.5,
     humidity: 55,
@@ -34,7 +45,7 @@ const WeatherPanel: React.FC<{ fullPage?: boolean, demandScore?: number, trend?:
     uv_index: 4
   });
   
-  const [adviceData, setAdviceData] = useState({
+  const [adviceData, setAdviceData] = useState<any>({
     advice: "Strategic assessment pending...",
     risk_indicator: "Low",
     best_crop: "Precision Analyzed",
@@ -47,11 +58,10 @@ const WeatherPanel: React.FC<{ fullPage?: boolean, demandScore?: number, trend?:
   const fetchWeather = useCallback(async () => {
     setIsLoading(true);
     try {
-      const weather = await getWeather("Mumbai, India"); 
+      const weather = isDemo ? getDemoWeatherData(selectedLocation) : await getWeather(selectedLocation); 
       setData(prev => ({ ...prev, ...weather }));
       
-      // Call getAdvice with correct parameters as per backend/service.ts
-      const advice = await getAdvice("Mumbai", demandScore, trend);
+      const advice = isDemo ? getDemoAdvice(weather, demandScore, trend) : await getAdvice(selectedLocation, demandScore, trend);
       setAdviceData(advice);
       setLastRefreshed(new Date());
     } catch (err) {
@@ -59,13 +69,13 @@ const WeatherPanel: React.FC<{ fullPage?: boolean, demandScore?: number, trend?:
     } finally {
       setIsLoading(false);
     }
-  }, [demandScore, trend]);
+  }, [demandScore, trend, isDemo, selectedLocation]);
 
   useEffect(() => {
     fetchWeather();
-    const interval = setInterval(fetchWeather, 300000); // 5 mins for weather
+    const interval = setInterval(fetchWeather, isDemo ? 10000 : 300000); // 10s for demo, 5 mins for weather
     return () => clearInterval(interval);
-  }, [fetchWeather]);
+  }, [fetchWeather, isDemo]);
 
   return (
     <motion.div 
@@ -105,6 +115,9 @@ const WeatherPanel: React.FC<{ fullPage?: boolean, demandScore?: number, trend?:
             <img 
               src={`https://openweathermap.org/img/wn/${data.condition_icon}@4x.png`} 
               alt={data.condition}
+              onError={(e) => {
+                (e.target as HTMLImageElement).src = "https://cdn-icons-png.flaticon.com/512/869/869869.png";
+              }}
               className="w-24 h-24 lg:w-32 lg:h-32 drop-shadow-2xl relative z-10"
             />
           </motion.div>
@@ -163,6 +176,53 @@ const WeatherPanel: React.FC<{ fullPage?: boolean, demandScore?: number, trend?:
         <p className="text-sm font-bold leading-relaxed relative z-10 italic mb-6">
           "{adviceData.advice}"
         </p>
+
+        {/* Dynamic AI Insights from Groq/Gemini */}
+        <div className="space-y-4 relative z-10">
+          {adviceData.ai_insight && (
+            <div className="p-4 bg-emerald-500/5 border border-emerald-500/10 rounded-2xl">
+              <h5 className="text-[9px] font-black uppercase text-emerald-500 mb-2 flex items-center gap-2">
+                <Sparkles size={10} /> Groq Neural Analysis
+              </h5>
+              <p className="text-xs text-slate-300 leading-relaxed font-medium line-clamp-4 hover:line-clamp-none transition-all cursor-pointer">
+                {adviceData.ai_insight}
+              </p>
+            </div>
+          )}
+
+          {adviceData.gemini_insight && !adviceData.gemini_insight.includes("quota exceeded") && (
+            <div className="p-4 bg-blue-500/5 border border-blue-500/10 rounded-2xl">
+              <h5 className="text-[9px] font-black uppercase text-blue-400 mb-2 flex items-center gap-2">
+                <Sparkles size={10} /> Gemini Core Synthesis
+              </h5>
+              <p className="text-xs text-slate-300 leading-relaxed font-medium line-clamp-4 hover:line-clamp-none transition-all cursor-pointer">
+                {adviceData.gemini_insight}
+              </p>
+            </div>
+          )}
+        </div>
+
+        {adviceData.ai_insight && (
+          <div className="mb-6 p-4 bg-emerald-500/5 border border-emerald-500/10 rounded-2xl relative z-10">
+            <h5 className="text-[9px] font-black uppercase text-emerald-500 mb-2 flex items-center gap-2">
+              <Sparkles size={10} /> Groq Neural Analysis
+            </h5>
+            <p className="text-xs text-slate-300 leading-relaxed font-medium">
+              {adviceData.ai_insight}
+            </p>
+          </div>
+        )}
+
+        {adviceData.gemini_insight && !adviceData.gemini_insight.includes("quota exceeded") && (
+          <div className="mb-6 p-4 bg-blue-500/5 border border-blue-500/10 rounded-2xl relative z-10">
+            <h5 className="text-[9px] font-black uppercase text-blue-400 mb-2 flex items-center gap-2">
+              <Sparkles size={10} /> Gemini Core Synthesis
+            </h5>
+            <p className="text-xs text-slate-300 leading-relaxed font-medium">
+              {adviceData.gemini_insight}
+            </p>
+          </div>
+        )}
         
         <div className="grid grid-cols-3 gap-6 pt-6 border-t border-emerald-500/10 relative z-10">
           <div className="space-y-1">

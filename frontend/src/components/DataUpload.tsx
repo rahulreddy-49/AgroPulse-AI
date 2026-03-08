@@ -13,13 +13,14 @@ import {
 } from 'lucide-react';
 import { uploadDataset } from '../api/service';
 
-const DataUpload = () => {
+const DataUpload = ({ isDemo }: { isDemo?: boolean }) => {
   const [file, setFile] = useState<File | null>(null);
   const [status, setStatus] = useState<'idle' | 'uploading' | 'success' | 'error'>('idle');
   const [message, setMessage] = useState('');
 
   const onDrop = (e: React.DragEvent) => {
     e.preventDefault();
+    if (isDemo) return;
     const droppedFile = e.dataTransfer.files[0];
     if (droppedFile && droppedFile.name.endsWith('.csv')) {
       setFile(droppedFile);
@@ -28,7 +29,7 @@ const DataUpload = () => {
   };
 
   const handleUpload = async () => {
-    if (!file) return;
+    if (!file || isDemo) return;
     setStatus('uploading');
     try {
       await uploadDataset(file);
@@ -83,7 +84,13 @@ const DataUpload = () => {
                 key="empty" initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 1.1 }}
                 className="flex flex-col items-center gap-8 text-center"
               >
-                <div className="relative group cursor-pointer">
+                {isDemo && (
+                  <div className="absolute top-10 flex items-center gap-2 px-6 py-3 glass-premium border border-amber-500/30 rounded-full animate-bounce z-30">
+                    <AlertCircle size={14} className="text-amber-500" />
+                    <span className="text-[10px] font-black uppercase tracking-widest text-amber-500">Disabled in Demo Mode</span>
+                  </div>
+                )}
+                <div className={`relative group ${isDemo ? 'opacity-50 grayscale cursor-not-allowed' : 'cursor-pointer'}`}>
                   <div className="absolute inset-0 bg-emerald-500/20 rounded-full blur-2xl group-hover:scale-150 transition-transform duration-700 opacity-0 group-hover:opacity-100" />
                   <div className="w-32 h-32 bg-slate-900/50 rounded-4xl flex items-center justify-center border border-white/5 group-hover:border-emerald-500/40 transition-all duration-500 relative z-10">
                     <FileText size={56} className="text-emerald-500/40 group-hover:text-emerald-400 group-hover:scale-110 transition-all duration-500" />
@@ -97,11 +104,13 @@ const DataUpload = () => {
                    <div className="px-6 py-3 bg-white/5 rounded-2xl border border-white/10 text-[10px] font-black uppercase tracking-widest text-slate-400">Drag & Drop</div>
                    <div className="px-6 py-3 bg-emerald-500/10 rounded-2xl border border-emerald-500/20 text-[10px] font-black uppercase tracking-widest text-emerald-500">Explorer Load</div>
                 </div>
-                <input 
-                  type="file" accept=".csv" 
-                  onChange={e => setFile(e.target.files?.[0] || null)}
-                  className="absolute inset-0 opacity-0 cursor-pointer z-20"
-                />
+                {!isDemo && (
+                  <input 
+                    type="file" accept=".csv" 
+                    onChange={e => setFile(e.target.files?.[0] || null)}
+                    className="absolute inset-0 opacity-0 cursor-pointer z-20"
+                  />
+                )}
               </motion.div>
             )}
 

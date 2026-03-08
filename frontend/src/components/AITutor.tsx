@@ -1,8 +1,12 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { useLocation } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { MessageSquare, X, Send, User, Bot, Sparkles } from 'lucide-react';
 
 const AITutor = () => {
+  const locationPath = useLocation();
+  const isDemo = new URLSearchParams(locationPath.search).get('mode') === 'demo';
+
   const [isOpen, setIsOpen] = useState(false);
   const [input, setInput] = useState('');
   const [messages, setMessages] = useState([
@@ -22,19 +26,39 @@ const AITutor = () => {
 
     const userMsg = { role: 'user', content: input };
     setMessages(prev => [...prev, userMsg]);
+    const currentInput = input;
     setInput('');
     setIsTyping(true);
 
-    // Simulated AI response for Enterprise Feel
-    setTimeout(() => {
-      let botContent = "Analyzing cross-referenced market vectors... I recommend scaling your nitrogen inputs by 12% to capitalize on the upcoming thermal surge.";
-      if (input.toLowerCase().includes('price')) botContent = "Predictive analytics indicate a bullish trend for Grade-A Wheat. Current ROI projections suggest holding inventory for 14 more days.";
-      if (input.toLowerCase().includes('weather')) botContent = "Satellite telemetry shows a high-pressure system forming. This will likely impact Basmati irrigation cycles by next Tuesday.";
+    if (isDemo) {
+      setTimeout(() => {
+        let botContent = "DEMO MODE: High-resolution market simulation indicates a bullish trend. Proceed with strategic allocation.";
+        if (currentInput.toLowerCase().includes('price')) botContent = "DEMO: Predictive vectors for Wheat show a +5.2% deviation over the next cycle.";
+        
+        const botMsg = { role: 'bot', content: botContent };
+        setMessages(prev => [...prev, botMsg]);
+        setIsTyping(false);
+      }, 1000);
+      return;
+    }
+
+    try {
+      const response = await fetch('http://localhost:8000/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message: currentInput })
+      });
       
-      const botMsg = { role: 'bot', content: botContent };
+      const data = await response.json();
+      const botMsg = { role: 'bot', content: data.response || "Neural link stable, but response data empty." };
       setMessages(prev => [...prev, botMsg]);
+    } catch (error) {
+      console.error("Link Error:", error);
+      const errorMsg = { role: 'bot', content: "⚠️ Warning: Signal disruption in the Neural Link. Check backend status." };
+      setMessages(prev => [...prev, errorMsg]);
+    } finally {
       setIsTyping(false);
-    }, 1200);
+    }
   };
 
   return (
