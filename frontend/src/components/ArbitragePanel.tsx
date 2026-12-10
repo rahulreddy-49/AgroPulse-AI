@@ -1,34 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { TrendingUp, ArrowRightLeft, MapPin, BadgePercent, ChevronRight, Scale, Truck } from 'lucide-react';
+import { TrendingUp, ArrowRightLeft, MapPin, BadgePercent, ChevronRight, Scale, Truck, AlertTriangle } from 'lucide-react';
 import { getMarketArbitrage } from '../api/service';
-
-interface ArbitrageOpportunity {
-  buy_market: string;
-  buy_price: number;
-  sell_market: string;
-  sell_price: number;
-  gross_margin: number;
-  estimated_transport: number;
-  net_profit: number;
-  roi_percent: number;
-  distance_km: number;
-}
-
-interface ArbitrageData {
-  crop: string;
-  buy_market: string;
-  buy_price: number;
-  sell_market: string;
-  sell_price: number;
-  profit_margin: number;
-  estimated_transport: number;
-  net_profit: number;
-  roi_percent: number;
-  distance_km: number;
-  opportunities: ArbitrageOpportunity[];
-}
+import { resolveMarketProvenance, type ArbitrageData } from '../utils/provenance';
 
 const ArbitragePanel: React.FC<{ crop: string; onViewMap?: () => void }> = ({ crop, onViewMap }) => {
   const locationPath = useLocation();
@@ -54,6 +29,11 @@ const ArbitragePanel: React.FC<{ crop: string; onViewMap?: () => void }> = ({ cr
             net_profit: 437,
             roi_percent: 14.1,
             distance_km: 145,
+            data_classification: 'SYNTHETIC_DEMO_DATA',
+            source_name: 'AgroPulse Demo Mode Arbitrage Simulator',
+            as_of_date: null,
+            is_synthetic: true,
+            disclaimer: 'Synthetic Demo Data — Not Real Market Prices. Offline demo arbitrage spread.',
             opportunities: [
               {
                 buy_market: 'APMC Nashik (Lasalgaon)',
@@ -105,10 +85,12 @@ const ArbitragePanel: React.FC<{ crop: string; onViewMap?: () => void }> = ({ cr
     );
   }
 
+  const provenance = resolveMarketProvenance(data, isDemo);
+
   return (
     <div className="space-y-8">
       <div className="glass border border-emerald-500/20 rounded-3xl p-8 shadow-premium">
-        <div className="flex flex-wrap items-center justify-between gap-4 mb-8">
+        <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
           <div className="flex items-center gap-4">
             <div className="w-12 h-12 bg-emerald-500/15 rounded-2xl flex items-center justify-center text-emerald-500">
               <TrendingUp size={24} />
@@ -116,13 +98,24 @@ const ArbitragePanel: React.FC<{ crop: string; onViewMap?: () => void }> = ({ cr
             <div>
               <h3 className="text-2xl font-black uppercase tracking-tight">Market Arbitrage Finder</h3>
               <p className="text-emerald-500/80 font-medium text-sm">
-                Cross-mandi spread analysis net of freight for {crop}
+                Simulated cross-mandi spread analysis net of estimated freight for {crop}
               </p>
             </div>
           </div>
-          <div className="bg-emerald-500 text-white px-4 py-1.5 rounded-full text-[10px] font-black uppercase tracking-widest">
-            Best Opportunity
+          <div
+            className={`px-4 py-1.5 rounded-full text-[10px] font-black uppercase tracking-widest border ${
+              provenance.isSynthetic
+                ? 'bg-amber-500/15 text-amber-400 border-amber-500/25'
+                : 'bg-emerald-500 text-white border-emerald-500'
+            }`}
+          >
+            {provenance.label}
           </div>
+        </div>
+
+        <div className="mb-6 p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/25 flex items-center gap-2.5 text-xs font-bold text-amber-300">
+          <AlertTriangle size={15} className="shrink-0 text-amber-400" />
+          <span>{provenance.disclaimer}</span>
         </div>
 
         <AnimatePresence mode="wait">
@@ -140,7 +133,7 @@ const ArbitragePanel: React.FC<{ crop: string; onViewMap?: () => void }> = ({ cr
                 </div>
                 <h4 className="text-lg font-black text-white truncate">{data.buy_market}</h4>
                 <p className="text-3xl font-black text-white">₹{data.buy_price.toLocaleString()}</p>
-                <p className="text-[11px] text-emerald-400 font-bold">Lowest Regional Quote / qtl</p>
+                <p className="text-[11px] text-amber-400 font-bold">Simulated Low Hub / qtl</p>
               </div>
 
               <div className="flex flex-col items-center justify-center gap-3 text-center">
@@ -149,13 +142,13 @@ const ArbitragePanel: React.FC<{ crop: string; onViewMap?: () => void }> = ({ cr
                 </div>
                 <div>
                   <p className="text-emerald-400 font-bold uppercase text-[10px] tracking-widest">
-                    Net Arbitrage Profit
+                    Simulated Net Spread
                   </p>
                   <p className="text-3xl font-black text-emerald-400">
                     ₹{data.net_profit.toLocaleString()}
                   </p>
                   <p className="text-slate-400 text-[11px] font-semibold mt-0.5">
-                    Gross ₹{data.profit_margin.toLocaleString()} − Freight ₹{data.estimated_transport.toLocaleString()} ({data.distance_km} km)
+                    Gross ₹{data.profit_margin.toLocaleString()} − Est. Freight ₹{data.estimated_transport.toLocaleString()} ({data.distance_km} km)
                   </p>
                 </div>
               </div>
@@ -167,7 +160,7 @@ const ArbitragePanel: React.FC<{ crop: string; onViewMap?: () => void }> = ({ cr
                 </div>
                 <h4 className="text-lg font-black text-white truncate">{data.sell_market}</h4>
                 <p className="text-3xl font-black text-amber-400">₹{data.sell_price.toLocaleString()}</p>
-                <p className="text-[11px] text-amber-400 font-bold">Highest Regional Realization / qtl</p>
+                <p className="text-[11px] text-amber-400 font-bold">Simulated High Hub / qtl</p>
               </div>
             </motion.div>
           )}

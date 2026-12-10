@@ -241,6 +241,45 @@ class CropPriceModel:
         with self._state_lock:
             return str(self.metadata.get("training_source") or self.training_source)
 
+    def get_provenance(self, for_model_info: bool = False) -> dict[str, object]:
+        """Return consistent provenance metadata without mutating persisted artifacts."""
+        with self._state_lock:
+            source = str(self.metadata.get("training_source") or self.training_source)
+            last_updated = self.metadata.get("last_updated")
+        is_synthetic = source == TRAINING_SOURCE_SYNTHETIC
+        model_updated_at = str(last_updated).strip() if last_updated else None
+        provenance_status = "synthetic" if is_synthetic else "user_uploaded_unverified"
+        is_verified_real_data = False
+        # Model artifact timestamp reflects when weights were trained/saved, not agricultural observation date.
+        as_of_date = None
+        source_name = (
+            "AgroPulse RandomForest (Synthetic Baseline)"
+            if is_synthetic
+            else "AgroPulse RandomForest (User-Uploaded CSV — Unverified Provenance)"
+        )
+        if is_synthetic:
+            disclaimer = (
+                "ML Prediction — Trained on Synthetic Data. Model metrics reflect synthetic baseline fit, not real-world market accuracy."
+                if for_model_info
+                else "ML Prediction — Trained on Synthetic Data. Forecast relies on synthetic baseline data and crop reference tiers, not live mandi history."
+            )
+        else:
+            disclaimer = (
+                "User-Uploaded CSV (Unverified Provenance). Uploaded dataset origin, observation dates, and real-world accuracy have not been verified."
+                if for_model_info
+                else "ML Prediction — User-Uploaded CSV (Unverified Provenance). Dataset origin and observation dates are unverified; not a verified or live mandi quote."
+            )
+        return {
+            "data_classification": "MODEL_PREDICTION",
+            "provenance_status": provenance_status,
+            "is_verified_real_data": is_verified_real_data,
+            "source_name": source_name,
+            "as_of_date": as_of_date,
+            "model_updated_at": model_updated_at,
+            "is_synthetic": is_synthetic,
+            "disclaimer": disclaimer,
+        }
+
     def get_numeric_metrics(self) -> dict[str, float]:
         with self._state_lock:
             return {
@@ -278,7 +317,7 @@ class CropPriceModel:
         source_note = (
             "Estimate derived from synthetic baseline model + crop tier multiplier (not trained on live mandi history)."
             if is_synthetic
-            else "Estimate derived from uploaded CSV dataset + crop tier benchmark."
+            else "Estimate derived from user-uploaded CSV dataset (unverified provenance) + crop tier benchmark."
         )
 
         if predicted_price > crop_base * 1.04:
@@ -309,6 +348,7 @@ class CropPriceModel:
             for feat, val in zip(self.features, model.feature_importances_)
         }
 
+        provenance = self.get_provenance(for_model_info=False)
         return {
             "predicted_price_inr": round(predicted_price, 2),
             "trend": trend,
@@ -319,7 +359,14 @@ class CropPriceModel:
             "price_range_max": price_max,
             "recommendation": recommendation,
             "training_source": training_source,
+            "data_classification": provenance["data_classification"],
+            "provenance_status": provenance["provenance_status"],
+            "is_verified_real_data": provenance["is_verified_real_data"],
+            "source_name": provenance["source_name"],
+            "as_of_date": provenance["as_of_date"],
+            "model_updated_at": provenance["model_updated_at"],
             "is_synthetic": is_synthetic,
+            "disclaimer": provenance["disclaimer"],
         }
 
     def _validate_and_prepare_dataframe(self, csv_path: str) -> pd.DataFrame:

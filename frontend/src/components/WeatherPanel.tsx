@@ -4,6 +4,7 @@ import { motion } from 'framer-motion';
 import { CloudRain, Wind, Droplets, Info, Sunrise, Sunset, AlertTriangle, RefreshCcw, Sparkles } from 'lucide-react';
 import { getWeather, getAdvice } from '../api/service';
 import { getDemoWeatherData, getDemoAdvice } from '../services/demoService';
+import { resolveWeatherProvenance, type WeatherResult } from '../utils/provenance';
 
 const WeatherStat = ({ icon, label, value, color }: any) => (
   <div className="flex items-center gap-3 group">
@@ -26,7 +27,7 @@ const WeatherPanel: React.FC<{
   const locationPath = useLocation();
   const isDemo = new URLSearchParams(locationPath.search).get('mode') === 'demo';
 
-  const [data, setData] = useState({
+  const [data, setData] = useState<WeatherResult>({
     temperature: 28,
     humidity: 55,
     wind_speed: 12.5,
@@ -38,7 +39,13 @@ const WeatherPanel: React.FC<{
     sunrise: '06:12 AM',
     sunset: '06:45 PM',
     uv_index: 5,
-    source: 'live',
+    last_updated: '',
+    source: 'regional-model',
+    data_classification: 'SYNTHETIC_DEMO_DATA',
+    source_name: 'AgroPulse Weather Fallback Simulator',
+    as_of_date: null,
+    is_synthetic: true,
+    disclaimer: 'Weather Fallback — Estimated Demo Data.',
   });
 
   const [adviceData, setAdviceData] = useState<any>({
@@ -77,6 +84,8 @@ const WeatherPanel: React.FC<{
     const interval = setInterval(fetchWeather, isDemo ? 15000 : 300000);
     return () => clearInterval(interval);
   }, [fetchWeather, isDemo]);
+
+  const weatherProvenance = resolveWeatherProvenance(data, isDemo);
 
   return (
     <motion.div
@@ -165,10 +174,21 @@ const WeatherPanel: React.FC<{
               Agri-Climate Advisory
             </h4>
           </div>
-          <span className="text-[9px] font-black bg-emerald-500 text-white px-2.5 py-1 rounded-full uppercase tracking-widest">
-            {data.source === 'open-meteo-live' ? 'Live Telemetry' : 'Regional Model'}
+          <span
+            className={`text-[9px] font-black px-2.5 py-1 rounded-full uppercase tracking-widest border ${
+              weatherProvenance.isLiveExternal
+                ? 'bg-emerald-500 text-white border-emerald-500'
+                : 'bg-amber-500/15 text-amber-400 border-amber-500/30'
+            }`}
+          >
+            {weatherProvenance.label}
           </span>
         </div>
+
+        <p className="text-[10px] font-semibold text-slate-400">
+          Source: {weatherProvenance.sourceName}
+          {weatherProvenance.asOfDate ? ` • Observation: ${weatherProvenance.asOfDate}` : ''}
+        </p>
 
         <p className="text-xs font-bold leading-relaxed italic">{adviceData.advice}</p>
 

@@ -2,6 +2,7 @@
  * Demo Service for AgroPulse-AI
  * Provides simulated data for LIVE DEMO mode
  */
+import type { PredictionResult, WeatherResult } from '../utils/provenance';
 
 const baseCropData: Record<string, { avg: number; demand: number; vol: number; high: number; low: number }> = {
   Corn: { avg: 2280, demand: 6.4, vol: 12, high: 2540, low: 2050 },
@@ -30,10 +31,15 @@ export const getDemoMarketData = (crop: string = 'Rice') => {
     demand_score: cropInfo.demand,
     monthly_trend: historical,
     timestamp: new Date().toISOString(),
+    data_classification: 'SYNTHETIC_DEMO_DATA' as const,
+    source_name: 'AgroPulse Demo Mode Market Simulator',
+    as_of_date: null,
+    is_synthetic: true,
+    disclaimer: 'Synthetic Demo Data — Not Real Market Prices. Offline simulation values.',
   };
 };
 
-export const getDemoWeatherData = (location: string = 'Hyderabad') => {
+export const getDemoWeatherData = (location: string = 'Hyderabad'): WeatherResult => {
   const conditions = ['Sunny', 'Cloudy', 'Rainy', 'Partly Cloudy', 'Mist'];
   const icons = ['01d', '03d', '10d', '02d', '50d'];
   const idx = Math.floor(Math.random() * conditions.length);
@@ -52,10 +58,15 @@ export const getDemoWeatherData = (location: string = 'Hyderabad') => {
     sunset: '06:42 PM',
     last_updated: new Date().toLocaleTimeString(),
     source: 'demo-simulation',
+    data_classification: 'SYNTHETIC_DEMO_DATA',
+    source_name: 'AgroPulse Demo Mode Weather Simulator',
+    as_of_date: null,
+    is_synthetic: true,
+    disclaimer: 'Weather Fallback — Estimated Demo Data. Demo mode weather is simulated.',
   };
 };
 
-export const getDemoPrediction = (crop_name: string) => {
+export const getDemoPrediction = (crop_name: string): PredictionResult => {
   const cropInfo = baseCropData[crop_name] || baseCropData.Rice;
   const predicted = Math.round(cropInfo.avg * (1.03 + Math.random() * 0.05));
   return {
@@ -73,8 +84,12 @@ export const getDemoPrediction = (crop_name: string) => {
     price_range_min: Math.round(predicted * 0.95),
     price_range_max: Math.round(predicted * 1.05),
     training_source: 'synthetic_baseline',
+    data_classification: 'MODEL_PREDICTION',
+    source_name: 'AgroPulse Demo Prediction Simulator',
+    as_of_date: null,
     is_synthetic: true,
-    recommendation: `Demo simulation indicates firm demand for ${crop_name}; staged mandi dispatch is optimal.`,
+    disclaimer: 'ML Prediction — Trained on Synthetic Data (Demo Mode). Not a real market price.',
+    recommendation: `Demo simulation indicates firm demand for ${crop_name}; illustrative only.`,
   };
 };
 

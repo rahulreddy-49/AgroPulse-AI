@@ -1,9 +1,10 @@
 import hashlib
 import random
-from typing import List
+from typing import List, Optional
 from fastapi import APIRouter, UploadFile, File, HTTPException, Query
 from pydantic import BaseModel
 
+from schemas.prediction import DataClassification, SYNTHETIC_ARBITRAGE_DISCLAIMER
 from services.ml_service import get_crop_baseline
 
 router = APIRouter()
@@ -42,6 +43,11 @@ class ArbitrageResponse(BaseModel):
     roi_percent: float
     distance_km: int
     opportunities: List[ArbitrageOpportunity]
+    data_classification: DataClassification = DataClassification.SYNTHETIC_DEMO_DATA
+    source_name: str = "AgroPulse Static APMC Hub Simulator"
+    as_of_date: Optional[str] = None
+    is_synthetic: bool = True
+    disclaimer: Optional[str] = SYNTHETIC_ARBITRAGE_DISCLAIMER
 
 
 DISEASES = [
@@ -194,4 +200,9 @@ async def get_arbitrage(crop: str = Query(..., description="Crop name for arbitr
         roi_percent=best.roi_percent,
         distance_km=best.distance_km,
         opportunities=opportunities,
+        data_classification=DataClassification.SYNTHETIC_DEMO_DATA,
+        source_name="AgroPulse Static APMC Hub Simulator",
+        as_of_date=None,
+        is_synthetic=True,
+        disclaimer=SYNTHETIC_ARBITRAGE_DISCLAIMER,
     )

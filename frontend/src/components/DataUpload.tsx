@@ -218,8 +218,8 @@ const DataUpload: React.FC<DataUploadProps> = ({ isDemo, onModelUpdated }) => {
                     {status === 'success' ? `Model Updated (v${newVersion})` : 'Training Failed'}
                   </h3>
                   {status === 'success' && trainingSource && (
-                    <span className="inline-block mt-1.5 px-2.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 text-[10px] font-black uppercase tracking-wider">
-                      Source: {trainingSource}
+                    <span className="inline-block mt-1.5 px-2.5 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-400 text-[10px] font-black uppercase tracking-wider">
+                      Source: {trainingSource} (Unverified Provenance)
                     </span>
                   )}
                   <p className="text-slate-300 text-sm font-medium mt-2">{message}</p>

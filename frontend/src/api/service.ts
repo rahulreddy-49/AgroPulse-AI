@@ -1,5 +1,12 @@
 /// <reference types="vite/client" />
 import axios from 'axios';
+import type {
+  ArbitrageData,
+  MarketPriceResult,
+  PredictionResult,
+  ProvenanceFields,
+  WeatherResult,
+} from '../utils/provenance';
 
 export const API_BASE_URL = (import.meta.env.VITE_API_URL as string) || 'http://localhost:8000';
 
@@ -11,7 +18,19 @@ const api = axios.create({
   timeout: 15000,
 });
 
-export const getModelInfo = async () => {
+export interface ModelInfoResult extends ProvenanceFields {
+  version: string;
+  mae: number;
+  rmse: number;
+  r2: number;
+  samples: number;
+  last_updated: string;
+  features: string[];
+  training_source: string;
+  is_synthetic: boolean;
+}
+
+export const getModelInfo = async (): Promise<ModelInfoResult> => {
   const response = await api.get('/model-info');
   return response.data;
 };
@@ -22,12 +41,12 @@ export const getPrediction = async (data: {
   temperature: number;
   demand: number;
   region_id: number;
-}) => {
+}): Promise<PredictionResult> => {
   const response = await api.post('/predict', data);
   return response.data;
 };
 
-export const getWeather = async (location: string) => {
+export const getWeather = async (location: string): Promise<WeatherResult> => {
   const response = await api.get(`/weather?location=${encodeURIComponent(location)}`);
   return response.data;
 };
@@ -44,7 +63,7 @@ export const getSpecificMarketPrice = async (
   district: string,
   market: string,
   crop: string
-) => {
+): Promise<MarketPriceResult> => {
   const response = await api.get('/market-price', {
     params: { country, state, district, market, crop },
   });
@@ -98,7 +117,7 @@ export const detectCropDisease = async (file: File) => {
   return response.data;
 };
 
-export const getMarketArbitrage = async (crop: string) => {
+export const getMarketArbitrage = async (crop: string): Promise<ArbitrageData> => {
   const response = await api.get('/api/ai/market-arbitrage', {
     params: { crop },
   });

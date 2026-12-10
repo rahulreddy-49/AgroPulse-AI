@@ -13,6 +13,7 @@ from loguru import logger
 import numpy as np
 
 from schemas.prediction import (
+    DataClassification,
     FarmingAdvice,
     HistoricalPrice,
     MarketData,
@@ -20,6 +21,7 @@ from schemas.prediction import (
     ModelInfoResponse,
     PredictionInput,
     PredictionOutput,
+    SYNTHETIC_MARKET_DISCLAIMER,
     UploadResponse,
     WeatherData,
 )
@@ -179,6 +181,7 @@ def create_app() -> FastAPI:
     def get_model_info():
         meta = crop_model.metadata or {}
         source = crop_model.get_training_source()
+        provenance = crop_model.get_provenance(for_model_info=True)
         return ModelInfoResponse(
             version=str(meta.get("version", crop_model.version)),
             mae=float(meta.get("MAE", 0.0)),
@@ -188,7 +191,16 @@ def create_app() -> FastAPI:
             last_updated=str(meta.get("last_updated", "")),
             features=crop_model.features,
             training_source=source,
-            is_synthetic=(source == TRAINING_SOURCE_SYNTHETIC),
+            is_synthetic=bool(provenance["is_synthetic"]),
+            data_classification=DataClassification(provenance["data_classification"]),
+            provenance_status=str(provenance["provenance_status"]),
+            is_verified_real_data=bool(provenance["is_verified_real_data"]),
+            source_name=str(provenance["source_name"]),
+            as_of_date=provenance["as_of_date"] if isinstance(provenance["as_of_date"], str) else None,
+            model_updated_at=(
+                str(provenance["model_updated_at"]) if provenance["model_updated_at"] else None
+            ),
+            disclaimer=str(provenance["disclaimer"]),
         )
 
     @application.post("/predict", response_model=PredictionOutput)
@@ -225,7 +237,7 @@ def create_app() -> FastAPI:
         district: str = Query("Hyderabad"),
         market: str = Query("Bowenpally Market"),
     ):
-        """Fetch calibrated market benchmark and 12-month seasonal curve for a crop and market."""
+        """Fetch formulaic demo market benchmark and synthetic 12-month seasonal curve."""
         try:
             crop_norm = crop.strip().title() or "Rice"
             base_price = get_crop_baseline(crop_norm)
@@ -279,6 +291,11 @@ def create_app() -> FastAPI:
                 demand_index=demand_index,
                 trend=trend_status,
                 monthly_prices=monthly_prices,
+                data_classification=DataClassification.SYNTHETIC_DEMO_DATA,
+                source_name="AgroPulse Formulaic Market Simulator",
+                as_of_date=None,
+                is_synthetic=True,
+                disclaimer=SYNTHETIC_MARKET_DISCLAIMER,
             )
         except Exception as e:
             logger.error(f"Market price calculation failure: {e}")
@@ -305,6 +322,11 @@ def create_app() -> FastAPI:
             volatility_index=round(float(np.std(prices)) / max(float(np.mean(prices)), 1.0), 2),
             demand_score=round(rng.uniform(5.8, 9.2), 2),
             monthly_trend=historical,
+            data_classification=DataClassification.SYNTHETIC_DEMO_DATA,
+            source_name="AgroPulse Formulaic Market Simulator",
+            as_of_date=None,
+            is_synthetic=True,
+            disclaimer=SYNTHETIC_MARKET_DISCLAIMER,
         )
 
     @application.get("/sample-csv", response_class=PlainTextResponse)

@@ -1,0 +1,234 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import test from 'node:test';
+import { transform } from 'esbuild';
+
+async function compileTsModule(relPath, customRequireImpl) {
+  const fullPath = path.resolve(relPath);
+  const source = fs.readFileSync(fullPath, 'utf8');
+  const compiled = await transform(source, {
+    loader: relPath.endsWith('.tsx') ? 'tsx' : 'ts',
+    format: 'cjs',
+    jsx: 'transform',
+  });
+  const mod = { exports: {} };
+  const fn = new Function('require', 'module', 'exports', compiled.code);
+  fn(customRequireImpl || (() => ({})), mod, mod.exports);
+  return mod.exports;
+}
+
+function createComponentRequire(overrides = {}) {
+  const reactMock = {
+    default: null,
+    createElement: (type, props, ...children) => ({ type, props: props || {}, children }),
+    Fragment: 'Fragment',
+    useState: (initial) => [initial, () => {}],
+    useEffect: () => {},
+    useCallback: (fn) => fn,
+    useMemo: (fn) => fn(),
+  };
+  reactMock.default = reactMock;
+
+  return async (provMod) => (id) => {
+    if (overrides[id]) return overrides[id];
+    if (id === 'react') return reactMock;
+    if (id === 'react-router-dom') {
+      return {
+        useLocation: () => ({ search: overrides.search || '' }),
+        useNavigate: () => () => {},
+      };
+    }
+    if (id === 'framer-motion') {
+      return {
+        motion: new Proxy({}, { get: (_, tag) => tag }),
+        AnimatePresence: ({ children }) => children,
+      };
+    }
+    if (id === 'lucide-react') {
+      return new Proxy({}, { get: (_, name) => name });
+    }
+    if (id === 'recharts') {
+      return new Proxy({}, { get: (_, tag) => tag });
+    }
+    if (id === '../utils/provenance') return provMod;
+    if (id === '../utils/formatters') {
+      return { formatCurrency: (val) => `₹${Number(val || 0).toLocaleString()}` };
+    }
+    if (id === '../data/crops.json') {
+      return { major_world_crops: ['Rice', 'Wheat'] };
+    }
+    if (id === '../api/service') {
+      return {
+        getPrediction: async () => ({}),
+        getSpecificMarketPrice: async () => ({}),
+        getMarketArbitrage: async () => ({}),
+        getWeather: async () => ({}),
+        getAdvice: async () => ({}),
+      };
+    }
+    if (id === '../services/demoService') {
+      return {
+        getDemoMarketData: () => ({ monthly_trend: [], is_synthetic: true, data_classification: 'SYNTHETIC_DEMO_DATA' }),
+        getDemoPrediction: () => ({ is_synthetic: true, data_classification: 'MODEL_PREDICTION' }),
+        getDemoWeatherData: () => ({ is_synthetic: true, data_classification: 'SYNTHETIC_DEMO_DATA' }),
+        getDemoAdvice: () => ({ advice: 'Demo' }),
+      };
+    }
+    throw new Error(`Unexpected import: ${id}`);
+  };
+}
+
+test('provenance helpers resolve all classifications and fail closed on missing metadata', async () => {
+  const prov = await compileTsModule('src/utils/provenance.ts');
+
+  // Missing provenance must NOT silently become live data
+  const missingMarket = prov.resolveMarketProvenance(undefined, false);
+  assert.equal(missingMarket.isSynthetic, true);
+  assert.equal(missingMarket.classification, 'SYNTHETIC_DEMO_DATA');
+  assert.equal(missingMarket.label, 'Synthetic Demo Data — Not Real Market Prices');
+
+  const unflaggedObject = prov.resolveMarketProvenance({}, false);
+  assert.equal(unflaggedObject.isSynthetic, true);
+  assert.equal(unflaggedObject.label, 'Synthetic Demo Data — Not Real Market Prices');
+
+  const missingPred = prov.resolvePredictionProvenance(undefined);
+  assert.equal(missingPred.isSynthetic, true);
+  assert.equal(missingPred.isVerifiedRealData, false);
+  assert.equal(missingPred.label, 'ML Prediction — Trained on Synthetic Data');
+
+  // Uploaded CSV must NOT automatically classify as verified real data
+  const uploadedCsvPred = prov.resolvePredictionProvenance(
+    {
+      training_source: 'uploaded_csv',
+      is_synthetic: false,
+      as_of_date: null,
+      model_updated_at: '2026-12-10T11:50:00',
+    },
+    false,
+    false
+  );
+  assert.equal(uploadedCsvPred.isSynthetic, false);
+  assert.equal(uploadedCsvPred.isVerifiedRealData, false);
+  assert.equal(uploadedCsvPred.provenanceStatus, 'user_uploaded_unverified');
+  assert.equal(uploadedCsvPred.asOfDate, null);
+  assert.equal(uploadedCsvPred.modelUpdatedAt, '2026-12-10T11:50:00');
+  assert.equal(uploadedCsvPred.label, 'ML Prediction — User-Uploaded CSV (Unverified)');
+
+  const missingWeather = prov.resolveWeatherProvenance({});
+  assert.equal(missingWeather.isLiveExternal, false);
+  assert.equal(missingWeather.isSynthetic, true);
+  assert.equal(missingWeather.label, 'Weather Fallback — Estimated Demo Data');
+
+  const liveWeather = prov.resolveWeatherProvenance({
+    source: 'open-meteo-live',
+    is_synthetic: false,
+    data_classification: null,
+    source_name: 'Open-Meteo Geocoding & Forecast API',
+    as_of_date: '2026-12-10T11:30',
+  });
+  assert.equal(liveWeather.isLiveExternal, true);
+  assert.equal(liveWeather.isSynthetic, false);
+  assert.equal(liveWeather.label, 'Live External Weather Data');
+});
+
+test('frontend components render provenance labels and profit simulator disclaimers', async () => {
+  const prov = await compileTsModule('src/utils/provenance.ts');
+  const makeReq = createComponentRequire();
+  const req = await makeReq(prov);
+
+  const MarketCharts = (await compileTsModule('src/components/MarketCharts.tsx', req)).default;
+  const chartText = JSON.stringify(
+    MarketCharts({
+      activeCrop: 'Wheat',
+      dataOverride: [{ month: 'Jan', price_inr: 2450 }],
+      provenanceOverride: { data_classification: 'SYNTHETIC_DEMO_DATA', is_synthetic: true },
+    })
+  );
+  assert.ok(chartText.includes('Synthetic Demo Data — Not Real Market Prices'));
+
+  const ProfitSimulator = (await compileTsModule('src/components/ProfitSimulator.tsx', req)).default;
+  const profitText = JSON.stringify(
+    ProfitSimulator({
+      initialCrop: 'Wheat',
+      marketPrice: 2450,
+      priceProvenance: { data_classification: 'SYNTHETIC_DEMO_DATA', is_synthetic: true },
+    })
+  );
+  assert.ok(profitText.includes('Synthetic Demo Data — Not Real Market Prices'));
+  assert.ok(profitText.includes('Demo Spot Input'));
+  assert.ok(profitText.includes('no guaranteed profit'));
+
+  const PredictionCard = (await compileTsModule('src/components/PredictionCard.tsx', req)).default;
+  const predText = JSON.stringify(
+    PredictionCard({
+      initialCrop: 'Rice',
+      modelSource: 'synthetic_baseline',
+      isSyntheticModel: true,
+    })
+  );
+  assert.ok(predText.includes('ML Prediction — Trained on Synthetic Data'));
+
+  const uploadedPredText = JSON.stringify(
+    PredictionCard({
+      initialCrop: 'Wheat',
+      modelSource: 'uploaded_csv',
+      provenanceStatus: 'user_uploaded_unverified',
+      isVerifiedRealData: false,
+      modelUpdatedAt: '2026-12-10T11:50:00',
+      isSyntheticModel: false,
+    })
+  );
+  assert.ok(uploadedPredText.includes('ML Prediction — User-Uploaded CSV (Unverified)'));
+
+  const ArbitragePanel = (await compileTsModule('src/components/ArbitragePanel.tsx', req)).default;
+  const arbText = JSON.stringify(ArbitragePanel({ crop: 'Onion' }));
+  assert.ok(arbText.includes('Synthetic Demo Data — Not Real Market Prices'));
+
+  const WeatherPanel = (await compileTsModule('src/components/WeatherPanel.tsx', req)).default;
+  const fallbackWxText = JSON.stringify(WeatherPanel({ selectedLocation: 'Hyderabad' }));
+  assert.ok(fallbackWxText.includes('Weather Fallback — Estimated Demo Data'));
+
+  // Verify live Open-Meteo source overrides fallback when explicitly present in state
+  const liveReact = {
+    default: null,
+    createElement: (type, props, ...children) => ({ type, props: props || {}, children }),
+    Fragment: 'Fragment',
+    useState: (initial) => {
+      if (initial && typeof initial === 'object' && 'temperature' in initial) {
+        return [
+          {
+            ...initial,
+            source: 'open-meteo-live',
+            is_synthetic: false,
+            data_classification: null,
+            source_name: 'Open-Meteo Geocoding & Forecast API',
+            as_of_date: '2026-12-10T11:30',
+          },
+          () => {},
+        ];
+      }
+      return [initial, () => {}];
+    },
+    useEffect: () => {},
+    useCallback: (fn) => fn,
+    useMemo: (fn) => fn(),
+  };
+  liveReact.default = liveReact;
+  const liveReq = await createComponentRequire({ react: liveReact })(prov);
+  const LiveWeatherPanel = (await compileTsModule('src/components/WeatherPanel.tsx', liveReq)).default;
+  const liveWxText = JSON.stringify(LiveWeatherPanel({ selectedLocation: 'Hyderabad' }));
+  assert.ok(liveWxText.includes('Live External Weather Data'));
+
+  // Missing provenance on MarketCharts must NOT silently claim live data
+  const missingProvChartText = JSON.stringify(
+    MarketCharts({
+      activeCrop: 'Wheat',
+      dataOverride: [{ month: 'Jan', price_inr: 2450 }],
+      provenanceOverride: {},
+    })
+  );
+  assert.ok(missingProvChartText.includes('Synthetic Demo Data — Not Real Market Prices'));
+  assert.equal(missingProvChartText.includes('Live Calibrated Engine'), false);
+});
+

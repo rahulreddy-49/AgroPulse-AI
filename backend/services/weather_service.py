@@ -4,6 +4,12 @@ import httpx
 from cachetools import TTLCache
 from loguru import logger
 
+from schemas.prediction import (
+    DataClassification,
+    LIVE_WEATHER_DISCLAIMER,
+    SYNTHETIC_WEATHER_DISCLAIMER,
+)
+
 # 10-minute cache for up to 256 locations
 weather_cache: TTLCache = TTLCache(maxsize=256, ttl=600)
 
@@ -60,6 +66,11 @@ def _fallback_weather(location: str) -> dict:
         "sunset": "06:45 PM",
         "last_updated": now.strftime("%Y-%m-%d %H:%M:%S"),
         "source": "regional-model",
+        "data_classification": DataClassification.SYNTHETIC_DEMO_DATA.value,
+        "source_name": "AgroPulse Weather Fallback Simulator",
+        "as_of_date": None,
+        "is_synthetic": True,
+        "disclaimer": SYNTHETIC_WEATHER_DISCLAIMER,
     }
 
 
@@ -117,6 +128,7 @@ async def fetch_weather_data(location: str) -> dict:
                         return dt.strftime("%I:%M %p")
                     return default_val
 
+                obs_time = current.get("time")
                 data = {
                     "location": resolved_name or clean_loc,
                     "temperature": temp,
@@ -131,6 +143,11 @@ async def fetch_weather_data(location: str) -> dict:
                     "sunset": _fmt_sun(daily.get("sunset"), "06:45 PM"),
                     "last_updated": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
                     "source": "open-meteo-live",
+                    "data_classification": None,
+                    "source_name": "Open-Meteo Geocoding & Forecast API",
+                    "as_of_date": str(obs_time) if obs_time else None,
+                    "is_synthetic": False,
+                    "disclaimer": LIVE_WEATHER_DISCLAIMER,
                 }
                 weather_cache[cache_key] = data
                 return data

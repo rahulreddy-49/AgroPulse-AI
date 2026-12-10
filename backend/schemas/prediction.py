@@ -1,6 +1,29 @@
+from enum import Enum
 from pydantic import BaseModel, Field
 from typing import List, Optional, Dict, Union
 from datetime import datetime
+
+
+class DataClassification(str, Enum):
+    LIVE_MARKET_PRICE = "LIVE_MARKET_PRICE"
+    HISTORICAL_OBSERVATION = "HISTORICAL_OBSERVATION"
+    MODEL_PREDICTION = "MODEL_PREDICTION"
+    ESTIMATED_VALUE = "ESTIMATED_VALUE"
+    SYNTHETIC_DEMO_DATA = "SYNTHETIC_DEMO_DATA"
+
+
+SYNTHETIC_MARKET_DISCLAIMER = (
+    "Synthetic Demo Data — Not Real Market Prices. Generated mathematically around reference benchmarks."
+)
+SYNTHETIC_ARBITRAGE_DISCLAIMER = (
+    "Synthetic Demo Data — Not Real Market Prices. Calculated from static hub multipliers and simulated freight rates."
+)
+SYNTHETIC_WEATHER_DISCLAIMER = (
+    "Weather Fallback — Estimated Demo Data. Live external weather data could not be retrieved."
+)
+LIVE_WEATHER_DISCLAIMER = (
+    "Live External Weather Data fetched from Open-Meteo external API."
+)
 
 
 class PredictionInput(BaseModel):
@@ -22,7 +45,16 @@ class PredictionOutput(BaseModel):
     price_range_max: float = 0.0
     recommendation: str = ""
     training_source: str = "synthetic_baseline"
+    data_classification: DataClassification = DataClassification.MODEL_PREDICTION
+    provenance_status: str = "synthetic"
+    is_verified_real_data: bool = False
+    source_name: str = "AgroPulse RandomForest (Synthetic Baseline)"
+    as_of_date: Optional[str] = None
+    model_updated_at: Optional[str] = None
     is_synthetic: bool = True
+    disclaimer: Optional[str] = (
+        "ML Prediction — Trained on Synthetic Data. Forecast is illustrative and not a live mandi price."
+    )
 
 
 class WeatherData(BaseModel):
@@ -39,6 +71,11 @@ class WeatherData(BaseModel):
     sunset: str
     last_updated: str
     source: str = "live"
+    data_classification: Optional[DataClassification] = DataClassification.SYNTHETIC_DEMO_DATA
+    source_name: str = "AgroPulse Weather Fallback Simulator"
+    as_of_date: Optional[str] = None
+    is_synthetic: bool = True
+    disclaimer: Optional[str] = SYNTHETIC_WEATHER_DISCLAIMER
 
 
 class HistoricalPrice(BaseModel):
@@ -56,6 +93,11 @@ class MarketPriceResponse(BaseModel):
     demand_index: float
     trend: str
     monthly_prices: List[Dict[str, Union[str, float]]]
+    data_classification: DataClassification = DataClassification.SYNTHETIC_DEMO_DATA
+    source_name: str = "AgroPulse Formulaic Market Simulator"
+    as_of_date: Optional[str] = None
+    is_synthetic: bool = True
+    disclaimer: Optional[str] = SYNTHETIC_MARKET_DISCLAIMER
 
 
 class MarketData(BaseModel):
@@ -66,6 +108,11 @@ class MarketData(BaseModel):
     demand_score: float
     monthly_trend: List[HistoricalPrice]
     timestamp: datetime = Field(default_factory=datetime.now)
+    data_classification: DataClassification = DataClassification.SYNTHETIC_DEMO_DATA
+    source_name: str = "AgroPulse Formulaic Market Simulator"
+    as_of_date: Optional[str] = None
+    is_synthetic: bool = True
+    disclaimer: Optional[str] = SYNTHETIC_MARKET_DISCLAIMER
 
 
 class FarmingAdvice(BaseModel):
@@ -84,6 +131,8 @@ class UploadResponse(BaseModel):
     accuracy_metrics: Dict[str, float]
     model_version: str
     training_source: str = "uploaded_csv"
+    provenance_status: str = "user_uploaded_unverified"
+    is_verified_real_data: bool = False
     training_timestamp: datetime = Field(default_factory=datetime.now)
 
 
@@ -97,3 +146,12 @@ class ModelInfoResponse(BaseModel):
     features: List[str]
     training_source: str = "synthetic_baseline"
     is_synthetic: bool = True
+    data_classification: DataClassification = DataClassification.MODEL_PREDICTION
+    provenance_status: str = "synthetic"
+    is_verified_real_data: bool = False
+    source_name: str = "AgroPulse RandomForest (Synthetic Baseline)"
+    as_of_date: Optional[str] = None
+    model_updated_at: Optional[str] = None
+    disclaimer: Optional[str] = (
+        "ML Prediction — Trained on Synthetic Data. Model metrics reflect synthetic baseline fit, not real-world market accuracy."
+    )

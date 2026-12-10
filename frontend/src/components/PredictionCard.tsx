@@ -16,31 +16,24 @@ import {
 import { getPrediction } from '../api/service';
 import { getDemoPrediction } from '../services/demoService';
 import { formatCurrency } from '../utils/formatters';
+import { resolvePredictionProvenance, type PredictionResult } from '../utils/provenance';
 import cropsData from '../data/crops.json';
-
-interface PredictionResult {
-  predicted_price_inr: number;
-  trend: 'Rising' | 'Falling' | 'Stable';
-  confidence_score: number;
-  model_version: string;
-  crop_name: string;
-  feature_importance: Record<string, number>;
-  price_range_min?: number;
-  price_range_max?: number;
-  recommendation?: string;
-  training_source?: string;
-  is_synthetic?: boolean;
-}
 
 const PricePrediction: React.FC<{
   initialCrop?: string;
   onCropSync?: (crop: string) => void;
   modelSource?: string;
+  provenanceStatus?: string;
+  isVerifiedRealData?: boolean;
+  modelUpdatedAt?: string | null;
   isSyntheticModel?: boolean;
 }> = ({
   initialCrop = 'Wheat',
   onCropSync,
   modelSource = 'synthetic_baseline',
+  provenanceStatus = 'synthetic',
+  isVerifiedRealData = false,
+  modelUpdatedAt = null,
   isSyntheticModel = true,
 }) => {
   const locationPath = useLocation();
@@ -94,6 +87,21 @@ const PricePrediction: React.FC<{
     Falling: 'bg-red-500 text-white',
   };
 
+  const headerProvenance = resolvePredictionProvenance(
+    {
+      training_source: modelSource,
+      provenance_status: provenanceStatus,
+      is_verified_real_data: isVerifiedRealData,
+      model_updated_at: modelUpdatedAt,
+      is_synthetic: isSyntheticModel,
+    },
+    isSyntheticModel,
+    isDemo
+  );
+  const resultProvenance = prediction
+    ? resolvePredictionProvenance(prediction, isSyntheticModel, isDemo)
+    : headerProvenance;
+
   return (
     <div className="space-y-8 max-w-6xl mx-auto">
       <motion.div
@@ -116,9 +124,9 @@ const PricePrediction: React.FC<{
           </div>
         </div>
         <div className="text-right hidden md:block">
-          <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Training Source</p>
+          <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Provenance</p>
           <p className="text-sm font-black text-amber-400 uppercase italic">
-            {isSyntheticModel ? 'Synthetic Baseline' : `Uploaded CSV (${modelSource})`}
+            {headerProvenance.label}
           </p>
         </div>
       </motion.div>
@@ -275,7 +283,7 @@ const PricePrediction: React.FC<{
                       AI Forecast — {prediction.crop_name} (v{prediction.model_version})
                     </p>
                     <span className="px-2.5 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-amber-500/15 text-amber-400 border border-amber-500/25">
-                      {(prediction.is_synthetic ?? isSyntheticModel) ? 'Synthetic Baseline' : 'Uploaded CSV Model'}
+                      {resultProvenance.label}
                     </span>
                   </div>
                   <span
@@ -344,11 +352,21 @@ const PricePrediction: React.FC<{
 
                 <div className="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 flex items-start gap-3">
                   <AlertCircle className="text-emerald-500 shrink-0 mt-0.5" size={18} />
-                  <p className="text-xs font-semibold leading-relaxed text-slate-300">
-                    <span className="text-emerald-400 font-black uppercase mr-1.5">Strategy:</span>
-                    {prediction.recommendation ||
-                      `Projected benchmark for ${prediction.crop_name} reflects current demand and weather sensitivity.`}
-                  </p>
+                  <div className="space-y-1">
+                    <p className="text-xs font-semibold leading-relaxed text-slate-300">
+                      <span className="text-emerald-400 font-black uppercase mr-1.5">Model Output Note:</span>
+                      {prediction.recommendation || resultProvenance.disclaimer}
+                    </p>
+                    <p className="text-[10px] font-bold text-amber-400/90">
+                      {resultProvenance.sourceName}
+                      {resultProvenance.modelUpdatedAt
+                        ? ` • Model Updated: ${resultProvenance.modelUpdatedAt}`
+                        : ''}
+                      {resultProvenance.asOfDate
+                        ? ` • Observation Date: ${resultProvenance.asOfDate}`
+                        : ' • Observation Date: Unknown'}
+                    </p>
+                  </div>
                 </div>
               </motion.div>
             )}

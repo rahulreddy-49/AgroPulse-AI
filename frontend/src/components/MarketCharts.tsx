@@ -13,6 +13,7 @@ import {
 import { getSpecificMarketPrice } from '../api/service';
 import { getDemoMarketData } from '../services/demoService';
 import { formatCurrency } from '../utils/formatters';
+import { resolveMarketProvenance, type ProvenanceFields } from '../utils/provenance';
 
 interface MarketChartsProps {
   size?: 'medium' | 'large';
@@ -20,6 +21,7 @@ interface MarketChartsProps {
   activeCrop?: string;
   onCropChange?: (crop: string) => void;
   dataOverride?: any[];
+  provenanceOverride?: ProvenanceFields | null;
   isDemo?: boolean;
   location?: {
     country: string;
@@ -34,10 +36,12 @@ const MarketCharts: React.FC<MarketChartsProps> = ({
   variant: initialVariant = 'overview',
   activeCrop: externalCrop,
   dataOverride,
+  provenanceOverride,
   isDemo = false,
   location,
 }) => {
   const [internalData, setInternalData] = useState<any[]>([]);
+  const [responseProvenance, setResponseProvenance] = useState<ProvenanceFields | null>(null);
   const [chartType, setChartType] = useState<'overview' | 'comparison'>(initialVariant);
   const [isLoading, setIsLoading] = useState(true);
 
@@ -50,6 +54,7 @@ const MarketCharts: React.FC<MarketChartsProps> = ({
         price_inr: Number(item.price_inr ?? item.price ?? 0),
       }));
       setInternalData(trendData);
+      setResponseProvenance(provenanceOverride ?? null);
       setIsLoading(false);
       return;
     }
@@ -59,6 +64,7 @@ const MarketCharts: React.FC<MarketChartsProps> = ({
       if (isDemo) {
         const result = getDemoMarketData(activeCrop);
         setInternalData(result.monthly_trend || []);
+        setResponseProvenance(result);
       } else {
         const result = await getSpecificMarketPrice(
           location?.country || 'India',
@@ -68,15 +74,19 @@ const MarketCharts: React.FC<MarketChartsProps> = ({
           activeCrop
         );
         setInternalData(result.monthly_prices || []);
+        setResponseProvenance(result);
       }
     } catch (err) {
       console.error('Failed to fetch market chart data:', err);
       const fallback = getDemoMarketData(activeCrop);
       setInternalData(fallback.monthly_trend || []);
+      setResponseProvenance(fallback);
     } finally {
       setIsLoading(false);
     }
-  }, [activeCrop, dataOverride, isDemo, location]);
+  }, [activeCrop, dataOverride, provenanceOverride, isDemo, location]);
+
+  const provenance = resolveMarketProvenance(provenanceOverride ?? responseProvenance, isDemo);
 
   useEffect(() => {
     fetchData();
@@ -104,7 +114,7 @@ const MarketCharts: React.FC<MarketChartsProps> = ({
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
         <div>
           <h3 className="text-lg font-black tracking-tight leading-none mb-1">
-            {chartType === 'overview' ? 'Seasonal Price Curve' : 'Monthly Price Distribution'}
+            {chartType === 'overview' ? 'Simulated Seasonal Price Curve' : 'Simulated Monthly Distribution'}
           </h3>
           <p className="text-[10px] font-black text-slate-400 uppercase tracking-[0.15em]">
             Node: {location?.country || 'India'} / {location?.state || 'Telangana'} /{' '}
@@ -214,18 +224,24 @@ const MarketCharts: React.FC<MarketChartsProps> = ({
         <div className="flex items-center gap-2">
           <div className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
           <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">
-            {activeCrop} Benchmark (₹/qtl)
+            {activeCrop} Demo Series (₹/qtl)
           </span>
         </div>
         <div className="flex items-center gap-2">
           <div className="w-2.5 h-2.5 rounded-full bg-amber-500" />
           <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">
-            Seasonal Peak Window
+            {provenance.sourceName}
           </span>
         </div>
-        <div className="ml-auto hidden sm:block">
-          <span className="text-[10px] font-black text-emerald-500 uppercase bg-emerald-500/10 px-3 py-1 rounded-full border border-emerald-500/20">
-            {isDemo ? 'Simulated Feed' : 'Live Calibrated Engine'}
+        <div className="ml-auto">
+          <span
+            className={`text-[10px] font-black uppercase px-3 py-1 rounded-full border ${
+              provenance.isSynthetic
+                ? 'text-amber-400 bg-amber-500/10 border-amber-500/25'
+                : 'text-emerald-500 bg-emerald-500/10 border-emerald-500/20'
+            }`}
+          >
+            {provenance.label}
           </span>
         </div>
       </div>

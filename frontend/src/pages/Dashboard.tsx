@@ -39,6 +39,7 @@ const ProfitSimulator = lazy(() => import('../components/ProfitSimulator'));
 import { getModelInfo, getSpecificMarketPrice } from '../api/service';
 import { getDemoMarketData } from '../services/demoService';
 import { formatCurrency } from '../utils/formatters';
+import { resolveMarketProvenance, resolvePredictionProvenance } from '../utils/provenance';
 
 interface DashboardProps {
   toggleDarkMode: () => void;
@@ -62,11 +63,17 @@ const Dashboard: React.FC<DashboardProps> = ({ toggleDarkMode, isDarkMode }) => 
     version: string;
     r2: number;
     trainingSource: string;
+    provenanceStatus: string;
+    isVerifiedRealData: boolean;
+    modelUpdatedAt: string | null;
     isSynthetic: boolean;
   }>({
     version: '2.0.0',
     r2: 0.9582,
     trainingSource: 'synthetic_baseline',
+    provenanceStatus: 'synthetic',
+    isVerifiedRealData: false,
+    modelUpdatedAt: null,
     isSynthetic: true,
   });
   const [error, setError] = useState<string | null>(null);
@@ -103,6 +110,9 @@ const Dashboard: React.FC<DashboardProps> = ({ toggleDarkMode, isDarkMode }) => 
         version: info.version || '2.0.0',
         r2: typeof info.r2 === 'number' ? info.r2 : 0.95,
         trainingSource: source,
+        provenanceStatus: info.provenance_status || (source === 'synthetic_baseline' ? 'synthetic' : 'user_uploaded_unverified'),
+        isVerifiedRealData: Boolean(info.is_verified_real_data),
+        modelUpdatedAt: info.model_updated_at ?? null,
         isSynthetic: typeof info.is_synthetic === 'boolean' ? info.is_synthetic : source === 'synthetic_baseline',
       });
     } catch {
@@ -128,6 +138,11 @@ const Dashboard: React.FC<DashboardProps> = ({ toggleDarkMode, isDarkMode }) => 
         demand_index: data.demand_score,
         trend: 'Rising',
         monthly_prices: data.monthly_trend,
+        data_classification: data.data_classification,
+        source_name: data.source_name,
+        as_of_date: data.as_of_date,
+        is_synthetic: data.is_synthetic,
+        disclaimer: data.disclaimer,
       });
       setMetrics(data);
       setLastUpdated(new Date());
@@ -154,7 +169,7 @@ const Dashboard: React.FC<DashboardProps> = ({ toggleDarkMode, isDarkMode }) => 
       setLastUpdated(new Date());
     } catch (err) {
       console.error('Failed to fetch market price:', err);
-      setError('Unable to fetch live market metrics from backend API (http://localhost:8000).');
+      setError('Unable to fetch market metrics from backend API (http://localhost:8000).');
     } finally {
       setIsLoading(false);
     }
@@ -167,15 +182,28 @@ const Dashboard: React.FC<DashboardProps> = ({ toggleDarkMode, isDarkMode }) => 
   }, [fetchMetrics, isDemo]);
 
   const menuItems = [
-    { id: 'overview', icon: LayoutDashboard, label: 'Enterprise Overview', sub: 'Live Telemetry' },
+    { id: 'overview', icon: LayoutDashboard, label: 'Enterprise Overview', sub: 'Market & Weather' },
     { id: 'ai-health', icon: Sparkles, label: 'AI Crop Health', sub: 'Leaf Scanner' },
-    { id: 'arbitrage', icon: TrendingUp, label: 'Market Arbitrage', sub: 'Mandi Spreads' },
-    { id: 'prediction', icon: Zap, label: 'ML Price Engine', sub: 'Forecast & ROI' },
+    { id: 'arbitrage', icon: TrendingUp, label: 'Market Arbitrage', sub: 'Simulated Spreads' },
+    { id: 'prediction', icon: Zap, label: 'ML Price Engine', sub: 'Forecast & Simulator' },
     { id: 'weather', icon: CloudRain, label: 'Climate Intelligence', sub: 'Weather & Advice' },
-    { id: 'market', icon: ShoppingCart, label: 'Market Analytics', sub: '12-Month Curves' },
+    { id: 'market', icon: ShoppingCart, label: 'Market Analytics', sub: 'Demo Trend Curves' },
     { id: 'tutor', icon: MessageSquare, label: 'AI Strategy Tutor', sub: 'Agronomy Chat' },
     { id: 'upload', icon: UploadCloud, label: 'Data Lab', sub: 'CSV Retraining' },
   ];
+
+  const marketProvenance = resolveMarketProvenance(marketData, isDemo);
+  const modelProvenance = resolvePredictionProvenance(
+    {
+      training_source: modelHealth.trainingSource,
+      provenance_status: modelHealth.provenanceStatus,
+      is_verified_real_data: modelHealth.isVerifiedRealData,
+      model_updated_at: modelHealth.modelUpdatedAt,
+      is_synthetic: modelHealth.isSynthetic,
+    },
+    modelHealth.isSynthetic,
+    isDemo
+  );
 
   const searchMatches = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -440,25 +468,28 @@ const Dashboard: React.FC<DashboardProps> = ({ toggleDarkMode, isDarkMode }) => 
 
                   <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
                     <MetricCard
-                      title={`${selectedCrop} Benchmark (Quintal)`}
+                      title={`${selectedCrop} Demo Benchmark (Quintal)`}
                       value={metrics.avg_price_inr}
                       icon={TrendingUp}
                       trend={marketData?.trend === 'Falling' ? -2.4 : 4.2}
+                      subLabel={marketProvenance.label}
                       colorClass="bg-emerald-500"
                       isCurrency={true}
                     />
                     <MetricCard
-                      title="Market Volatility"
+                      title="Market Volatility (Demo)"
                       value={marketData ? `${marketData.volatility}%` : `${(metrics.volatility_index * 100).toFixed(1)}%`}
                       icon={LayoutDashboard}
                       trend={-1.5}
+                      subLabel={marketProvenance.label}
                       colorClass="bg-amber-500"
                     />
                     <MetricCard
-                      title="Demand Index"
+                      title="Demand Index (Demo)"
                       value={marketData ? `${marketData.demand_index} / 10` : `${metrics.demand_score.toFixed(1)} / 10`}
                       icon={ShoppingCart}
                       trend={6.8}
+                      subLabel={marketProvenance.label}
                       colorClass="bg-emerald-600"
                     />
                     <MetricCard
@@ -470,7 +501,7 @@ const Dashboard: React.FC<DashboardProps> = ({ toggleDarkMode, isDarkMode }) => 
                       value={`R² ${modelHealth.r2.toFixed(2)}`}
                       icon={Sprout}
                       trend={0}
-                      subLabel={modelHealth.isSynthetic ? 'Synthetic Baseline (Not Live Accuracy)' : 'Uploaded CSV Dataset'}
+                      subLabel={modelProvenance.label}
                       colorClass="bg-emerald-400"
                     />
                   </div>
@@ -481,10 +512,10 @@ const Dashboard: React.FC<DashboardProps> = ({ toggleDarkMode, isDarkMode }) => 
                         <div className="flex flex-wrap justify-between items-center gap-4 mb-6">
                           <div>
                             <h3 className="text-xl font-black tracking-tight text-emerald-500">
-                              Real-Time Price Vectors
+                              Simulated Market Price Vectors
                             </h3>
-                            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">
-                              12-Month Calibrated Market Trend (₹/Quintal)
+                            <p className="text-[10px] font-bold text-amber-400 uppercase tracking-widest">
+                              {marketProvenance.label} • 12-Month Curve (₹/Quintal)
                             </p>
                           </div>
                           <CropSelector
@@ -497,6 +528,7 @@ const Dashboard: React.FC<DashboardProps> = ({ toggleDarkMode, isDarkMode }) => 
                           activeCrop={selectedCrop}
                           onCropChange={setSelectedCrop}
                           dataOverride={marketData?.monthly_prices}
+                          provenanceOverride={marketData}
                           isDemo={isDemo}
                           location={location}
                         />
@@ -515,19 +547,17 @@ const Dashboard: React.FC<DashboardProps> = ({ toggleDarkMode, isDarkMode }) => 
                           <div className="flex items-center gap-3">
                             <div className="w-1.5 h-7 bg-emerald-500 rounded-full" />
                             <h4 className="text-xs font-black uppercase tracking-widest text-emerald-500">
-                              Market Posture Summary
+                              {marketProvenance.isSynthetic
+                                ? 'Market Posture Summary (Demo Simulation)'
+                                : 'Market Posture Summary'}
                             </h4>
                           </div>
-                          <span className="bg-emerald-500 text-white text-[10px] font-black px-3.5 py-1 rounded-full uppercase">
-                            {marketData?.trend || 'Stable'}
+                          <span className="bg-amber-500/15 text-amber-400 border border-amber-500/25 text-[10px] font-black px-3.5 py-1 rounded-full uppercase">
+                            {marketProvenance.label}
                           </span>
                         </div>
                         <p className="text-base font-bold leading-relaxed italic">
-                          {marketData?.trend === 'Rising'
-                            ? `Strong upward momentum for ${selectedCrop} in ${location.district}. Staggered sales or storage hold can capture higher realization.`
-                            : marketData?.trend === 'Falling'
-                            ? `Softer seasonal pricing for ${selectedCrop}. Check Market Arbitrage to route produce to higher-bid mandis.`
-                            : `Balanced market conditions for ${selectedCrop} at ${location.market}. Standard dispatch schedules are favorable.`}
+                          {marketProvenance.disclaimer}
                         </p>
                         <div className="grid grid-cols-3 gap-6 pt-5 border-t border-white/10">
                           <div>
@@ -535,15 +565,15 @@ const Dashboard: React.FC<DashboardProps> = ({ toggleDarkMode, isDarkMode }) => 
                             <p className="text-sm font-black text-emerald-500 mt-1">{selectedCrop}</p>
                           </div>
                           <div>
-                            <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">12M Range</p>
+                            <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Simulated 12M Range</p>
                             <p className="text-sm font-black text-amber-400 mt-1">
                               {formatCurrency(metrics.lowest_price_inr)} – {formatCurrency(metrics.highest_price_inr)}
                             </p>
                           </div>
                           <div>
-                            <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Demand Lift</p>
-                            <p className="text-sm font-black text-emerald-500 mt-1">
-                              +{(metrics.demand_score * 1.6).toFixed(0)}% Est. ROI
+                            <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Simulated Trend</p>
+                            <p className="text-sm font-black text-amber-400 mt-1">
+                              {marketData?.trend || 'Stable'} (Demo)
                             </p>
                           </div>
                         </div>
@@ -585,10 +615,18 @@ const Dashboard: React.FC<DashboardProps> = ({ toggleDarkMode, isDarkMode }) => 
                     initialCrop={selectedCrop}
                     onCropSync={setSelectedCrop}
                     modelSource={modelHealth.trainingSource}
+                    provenanceStatus={modelHealth.provenanceStatus}
+                    isVerifiedRealData={modelHealth.isVerifiedRealData}
+                    modelUpdatedAt={modelHealth.modelUpdatedAt}
                     isSyntheticModel={modelHealth.isSynthetic}
                   />
                   <Suspense fallback={null}>
-                    <ProfitSimulator initialCrop={selectedCrop} marketPrice={metrics.avg_price_inr} />
+                    <ProfitSimulator
+                      initialCrop={selectedCrop}
+                      marketPrice={metrics.avg_price_inr}
+                      priceProvenance={marketData}
+                      isDemo={isDemo}
+                    />
                   </Suspense>
                 </div>
               )}
@@ -620,6 +658,7 @@ const Dashboard: React.FC<DashboardProps> = ({ toggleDarkMode, isDarkMode }) => 
                     activeCrop={selectedCrop}
                     onCropChange={setSelectedCrop}
                     dataOverride={marketData?.monthly_prices}
+                    provenanceOverride={marketData}
                     isDemo={isDemo}
                     location={location}
                   />

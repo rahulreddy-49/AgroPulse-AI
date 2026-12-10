@@ -1,15 +1,28 @@
 import React, { useState, useMemo } from 'react';
 import { motion } from 'framer-motion';
-import { Calculator, Wallet, BarChart3, TrendingUp, Truck, Package, IndianRupee, CheckCircle2 } from 'lucide-react';
+import { Calculator, Wallet, BarChart3, TrendingUp, Truck, Package, IndianRupee, CheckCircle2, AlertTriangle } from 'lucide-react';
+import { resolveMarketProvenance, type ProvenanceFields } from '../utils/provenance';
 
-const ProfitSimulator: React.FC<{ initialCrop?: string; marketPrice?: number }> = ({
+const ProfitSimulator: React.FC<{
+  initialCrop?: string;
+  marketPrice?: number;
+  priceProvenance?: ProvenanceFields | null;
+  isDemo?: boolean;
+}> = ({
   initialCrop = 'Wheat',
   marketPrice = 2500,
+  priceProvenance,
+  isDemo = false,
 }) => {
   const [area, setArea] = useState(10);
   const [yieldPerAcre, setYieldPerAcre] = useState(20);
   const [transportCost, setTransportCost] = useState(18000);
-  const effectivePrice = marketPrice > 0 ? marketPrice : 2500;
+  const hasMarketPrice = marketPrice > 0;
+  const effectivePrice = hasMarketPrice ? marketPrice : 2500;
+  const provenance = resolveMarketProvenance(
+    hasMarketPrice ? priceProvenance : null,
+    isDemo || !hasMarketPrice
+  );
 
   const simulation = useMemo(() => {
     const totalProduction = area * yieldPerAcre;
@@ -20,16 +33,28 @@ const ProfitSimulator: React.FC<{ initialCrop?: string; marketPrice?: number }> 
 
   return (
     <div className="glass border border-emerald-500/20 rounded-3xl p-8 shadow-premium max-w-6xl mx-auto">
-      <div className="flex items-center gap-4 mb-8">
-        <div className="w-12 h-12 bg-emerald-500/15 rounded-2xl flex items-center justify-center text-emerald-500">
-          <Calculator size={24} />
+      <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
+        <div className="flex items-center gap-4">
+          <div className="w-12 h-12 bg-emerald-500/15 rounded-2xl flex items-center justify-center text-emerald-500">
+            <Calculator size={24} />
+          </div>
+          <div>
+            <h3 className="text-2xl font-black uppercase tracking-tight">Farmer Profit Simulator</h3>
+            <p className="text-emerald-500/80 font-medium text-sm">
+              Illustrative arithmetic for {initialCrop} using {provenance.isSynthetic ? 'demo spot input' : 'price input'} of ₹{effectivePrice.toLocaleString()}/quintal
+            </p>
+          </div>
         </div>
-        <div>
-          <h3 className="text-2xl font-black uppercase tracking-tight">Farmer Profit Simulator</h3>
-          <p className="text-emerald-500/80 font-medium text-sm">
-            Estimate seasonal net realization for {initialCrop} at ₹{effectivePrice.toLocaleString()}/quintal
-          </p>
-        </div>
+        <span className="px-3.5 py-1.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-amber-500/15 text-amber-400 border border-amber-500/25">
+          {provenance.label}
+        </span>
+      </div>
+
+      <div className="mb-6 p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/25 flex items-center gap-2.5 text-xs font-semibold text-amber-300">
+        <AlertTriangle size={15} className="shrink-0 text-amber-400" />
+        <span>
+          Simulation input uses {provenance.label}. These figures are arithmetic illustrations only and not verified mandi prices, profit guarantees, or financial advice.
+        </span>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
@@ -84,11 +109,12 @@ const ProfitSimulator: React.FC<{ initialCrop?: string; marketPrice?: number }> 
             />
           </div>
 
-          <div className="p-3.5 bg-slate-900/70 rounded-2xl border border-white/10 flex items-center justify-between text-xs">
+          <div className="p-3.5 bg-slate-900/70 rounded-2xl border border-white/10 flex items-center justify-between text-xs gap-3">
             <span className="font-bold text-slate-400 uppercase flex items-center gap-1.5">
-              <TrendingUp size={13} className="text-emerald-500" /> Spot Benchmark
+              <TrendingUp size={13} className="text-amber-400" />{' '}
+              {provenance.isSynthetic ? 'Demo Spot Input' : 'Price Input'}
             </span>
-            <span className="text-emerald-400 font-black">₹{effectivePrice.toLocaleString()} / quintal</span>
+            <span className="text-amber-400 font-black">₹{effectivePrice.toLocaleString()} / quintal</span>
           </div>
         </div>
 
@@ -130,11 +156,14 @@ const ProfitSimulator: React.FC<{ initialCrop?: string; marketPrice?: number }> 
               <Wallet size={64} />
             </div>
             <p className="text-white/80 font-black uppercase text-xs tracking-widest mb-1 flex items-center gap-1.5">
-              <CheckCircle2 size={14} /> Estimated Net Profit
+              <CheckCircle2 size={14} /> Illustrative Net Result (Demo Calculation)
             </p>
             <h4 className="text-4xl font-black text-white">
               ₹{Math.round(simulation.totalProfit).toLocaleString()}
             </h4>
+            <p className="text-[11px] text-white/75 font-medium mt-1.5">
+              Calculated strictly from slider inputs and {provenance.sourceName} — no guaranteed profit.
+            </p>
           </motion.div>
         </div>
       </div>
