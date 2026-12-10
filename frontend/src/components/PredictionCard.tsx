@@ -1,233 +1,337 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { useLocation } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { TrendingUp, Coins, Droplets, Thermometer, Box, ArrowRightCircle, ShieldCheck, Sparkles, AlertCircle } from 'lucide-react';
+import {
+  TrendingUp,
+  Coins,
+  Droplets,
+  Thermometer,
+  Box,
+  ArrowRightCircle,
+  ShieldCheck,
+  Sparkles,
+  AlertCircle,
+  BarChart2,
+} from 'lucide-react';
 import { getPrediction } from '../api/service';
 import { getDemoPrediction } from '../services/demoService';
 import { formatCurrency } from '../utils/formatters';
+import cropsData from '../data/crops.json';
 
-interface Prediction {
-  predicted_price: number;
-  trend: 'Rising' | 'Falling';
-  confidence: number;
+interface PredictionResult {
+  predicted_price_inr: number;
+  trend: 'Rising' | 'Falling' | 'Stable';
+  confidence_score: number;
+  model_version: string;
+  crop_name: string;
+  feature_importance: Record<string, number>;
+  price_range_min?: number;
+  price_range_max?: number;
+  recommendation?: string;
 }
 
-const PricePrediction = () => {
+const PricePrediction: React.FC<{ initialCrop?: string; onCropSync?: (crop: string) => void }> = ({
+  initialCrop = 'Wheat',
+  onCropSync,
+}) => {
   const locationPath = useLocation();
   const isDemo = new URLSearchParams(locationPath.search).get('mode') === 'demo';
 
+  const allCrops = useMemo(() => {
+    const set = new Set<string>();
+    Object.values(cropsData).forEach((list) => {
+      list.forEach((c) => set.add(c));
+    });
+    return Array.from(set);
+  }, []);
+
   const [formData, setFormData] = useState({
-    crop: 'Wheat',
-    demand: 7.2,
-    rainfall: 1150,
-    temperature: 26
+    crop: initialCrop || 'Wheat',
+    demand: 7.4,
+    rainfall: 1050,
+    temperature: 25,
+    region_id: 2,
   });
 
-  const [prediction, setPrediction] = useState<any>(null);
+  const [prediction, setPrediction] = useState<PredictionResult | null>(null);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const handlePredict = async () => {
     setLoading(true);
+    setError(null);
     try {
-      const result = isDemo 
+      const result: PredictionResult = isDemo
         ? getDemoPrediction(formData.crop)
         : await getPrediction({
             crop_name: formData.crop,
-            rainfall: formData.rainfall,
-            temperature: formData.temperature,
-            demand: formData.demand,
-            region_id: 1
+            rainfall: Number(formData.rainfall) || 0,
+            temperature: Number(formData.temperature) || 25,
+            demand: Number(formData.demand) || 5,
+            region_id: Number(formData.region_id) || 1,
           });
       setPrediction(result);
-    } catch (err) {
-      console.error("Prediction Engine Failure:", err);
+    } catch (err: any) {
+      console.error('Prediction Engine Failure:', err);
+      setError(err?.response?.data?.detail || 'Unable to reach ML Prediction Engine. Verify backend is running.');
     } finally {
       setLoading(false);
     }
   };
 
+  const trendColors = {
+    Rising: 'bg-emerald-500 text-white',
+    Stable: 'bg-amber-500 text-white',
+    Falling: 'bg-red-500 text-white',
+  };
+
   return (
-    <div className="space-y-10 py-4 max-w-6xl mx-auto px-4">
-      {/* Header Banner */}
-      <motion.div 
-        initial={{ opacity: 0, y: -20 }}
+    <div className="space-y-8 max-w-6xl mx-auto">
+      <motion.div
+        initial={{ opacity: 0, y: -12 }}
         animate={{ opacity: 1, y: 0 }}
-        className="flex flex-col md:flex-row items-center justify-between gap-6 bg-linear-to-r from-emerald-600/20 to-emerald-400/10 p-8 rounded-4xl border border-emerald-500/20 backdrop-blur-xl"
+        className="flex flex-col md:flex-row items-center justify-between gap-6 bg-linear-to-r from-emerald-600/20 to-emerald-400/10 p-7 rounded-3xl border border-emerald-500/20 backdrop-blur-xl"
       >
-        <div className="flex items-center gap-6">
-          <div className="p-4 bg-emerald-500 rounded-2xl shadow-2xl shadow-emerald-500/40 rotate-6 group hover:rotate-12 transition-transform">
-            <TrendingUp className="text-white" size={32} />
+        <div className="flex items-center gap-5">
+          <div className="p-4 bg-emerald-500 rounded-2xl shadow-xl shadow-emerald-500/30">
+            <TrendingUp className="text-white" size={28} />
           </div>
           <div>
-            <h2 className="text-3xl font-black tracking-tighter uppercase leading-none mb-2">Market Architect v2.0</h2>
-            <div className="flex items-center gap-2 text-[10px] font-black uppercase tracking-widest text-emerald-500 bg-emerald-500/10 px-3 py-1.5 rounded-full border border-emerald-500/20 w-fit">
+            <h2 className="text-2xl md:text-3xl font-black tracking-tight uppercase mb-1">
+              ML Price Architect v2.0
+            </h2>
+            <div className="flex items-center gap-2 text-[10px] font-black uppercase tracking-widest text-emerald-500 bg-emerald-500/10 px-3 py-1 rounded-full border border-emerald-500/20 w-fit">
               <ShieldCheck size={12} />
-              Verified 94.2% Precision Engine
+              RandomForest-StandardScaler Pipeline
             </div>
           </div>
         </div>
-        <div className="flex gap-4">
-           <div className="text-right hidden md:block">
-              <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest leading-none mb-1">Processing Vector</p>
-              <p className="text-sm font-black text-amber-500 uppercase tracking-tighter italic">RandomForest-StandardScaler-V2</p>
-           </div>
+        <div className="text-right hidden md:block">
+          <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Active Engine</p>
+          <p className="text-sm font-black text-amber-400 uppercase italic">Calibrated INR / Quintal Regressor</p>
         </div>
       </motion.div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-12">
-        {/* Advanced Parameter Matrix */}
-        <motion.div 
-          initial={{ opacity: 0, x: -20 }}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+        {/* Parameter Controls */}
+        <motion.div
+          initial={{ opacity: 0, x: -16 }}
           animate={{ opacity: 1, x: 0 }}
-          className="space-y-8 glass p-10 rounded-4xl border border-white/5 shadow-premium relative overflow-hidden"
+          className="space-y-6 glass p-8 rounded-3xl shadow-premium"
         >
-          <div className="space-y-5">
-            <label className="flex items-center gap-3 font-black text-slate-500 uppercase text-[10px] tracking-[0.2em] leading-none mb-2">
-              <Box size={14} className="text-emerald-500" /> Target Agricultural Cultivar
+          <div className="space-y-2">
+            <label className="flex items-center gap-2 font-black text-slate-400 uppercase text-[10px] tracking-[0.2em]">
+              <Box size={14} className="text-emerald-500" /> Target Agricultural Crop
             </label>
-            <select 
-              value={formData.crop} 
-              onChange={e => setFormData({...formData, crop: e.target.value})}
-              className="w-full bg-slate-900/50 border border-white/10 p-5 rounded-3xl outline-none focus:border-emerald-500 focus:shadow-emerald-500/20 transition-all font-black text-xl italic tracking-tight appearance-none cursor-pointer"
+            <select
+              value={formData.crop}
+              onChange={(e) => {
+                const next = e.target.value;
+                setFormData({ ...formData, crop: next });
+                onCropSync?.(next);
+              }}
+              className="w-full bg-slate-900/70 text-white border border-white/10 p-4 rounded-2xl outline-none focus:border-emerald-500 font-bold text-base cursor-pointer"
             >
-              <option value="Wheat">Wheat (Golden Standard)</option>
-              <option value="Rice">Rice (Premium Basmati)</option>
-              <option value="Maize">Maize (Sweet Corn)</option>
-              <option value="Cotton">Cotton (Long Staple)</option>
-              <option value="Soybean">Soybean (High Protein)</option>
+              {allCrops.map((crop) => (
+                <option key={crop} value={crop}>
+                  {crop}
+                </option>
+              ))}
             </select>
           </div>
 
-          <div className="space-y-5">
-            <label className="flex items-center justify-between font-black text-slate-500 uppercase text-[10px] tracking-[0.2em] leading-none">
-              <span className="flex items-center gap-2"><Coins size={14} className="text-emerald-500" /> Sentiment Demand Matrix</span>
-              <span className="text-emerald-500 bg-emerald-500/10 px-3 py-1 rounded-full text-xs font-black shadow-inner">{formData.demand}/10</span>
+          <div className="space-y-3">
+            <label className="flex items-center justify-between font-black text-slate-400 uppercase text-[10px] tracking-[0.2em]">
+              <span className="flex items-center gap-2">
+                <Coins size={14} className="text-emerald-500" /> Market Demand Index
+              </span>
+              <span className="text-emerald-400 bg-emerald-500/10 px-3 py-1 rounded-full text-xs font-black">
+                {formData.demand.toFixed(1)} / 10
+              </span>
             </label>
-            <input 
-              type="range" min="1" max="10" step="0.1" 
-              value={formData.demand} 
-              onChange={e => setFormData({...formData, demand: parseFloat(e.target.value)})}
-              className="w-full accent-emerald-500 bg-white/5 h-2.5 rounded-full appearance-none cursor-pointer ring-4 ring-emerald-500/5"
+            <input
+              type="range"
+              min="1"
+              max="10"
+              step="0.1"
+              value={formData.demand}
+              onChange={(e) => setFormData({ ...formData, demand: parseFloat(e.target.value) })}
+              className="w-full accent-emerald-500 bg-slate-800 h-2 rounded-full cursor-pointer"
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-8">
-            <div className="space-y-5">
-              <label className="flex items-center gap-2 font-black text-slate-500 uppercase text-[10px] tracking-[0.2em] leading-none">
-                <Droplets size={14} className="text-emerald-500" /> Hydration (mm)
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div className="space-y-2">
+              <label className="flex items-center gap-1.5 font-black text-slate-400 uppercase text-[10px] tracking-wider">
+                <Droplets size={13} className="text-emerald-500" /> Rainfall (mm)
               </label>
-              <input 
-                type="number" 
-                value={formData.rainfall} 
-                onChange={e => setFormData({...formData, rainfall: parseInt(e.target.value)})}
-                className="w-full bg-slate-900/50 border border-white/10 p-5 rounded-3xl outline-none focus:border-emerald-500 transition-all font-black text-lg"
+              <input
+                type="number"
+                min="0"
+                max="5000"
+                value={formData.rainfall}
+                onChange={(e) => setFormData({ ...formData, rainfall: Number(e.target.value) })}
+                className="w-full bg-slate-900/70 text-white border border-white/10 p-3.5 rounded-2xl outline-none focus:border-emerald-500 font-bold"
               />
             </div>
-            <div className="space-y-5">
-              <label className="flex items-center gap-2 font-black text-slate-500 uppercase text-[10px] tracking-[0.2em] leading-none">
-                <Thermometer size={14} className="text-emerald-500" /> Thermal Index (°C)
+            <div className="space-y-2">
+              <label className="flex items-center gap-1.5 font-black text-slate-400 uppercase text-[10px] tracking-wider">
+                <Thermometer size={13} className="text-emerald-500" /> Temp (°C)
               </label>
-              <input 
-                type="number" 
-                value={formData.temperature} 
-                onChange={e => setFormData({...formData, temperature: parseInt(e.target.value)})}
-                className="w-full bg-slate-900/50 border border-white/10 p-5 rounded-3xl outline-none focus:border-emerald-500 transition-all font-black text-lg"
+              <input
+                type="number"
+                min="-10"
+                max="60"
+                value={formData.temperature}
+                onChange={(e) => setFormData({ ...formData, temperature: Number(e.target.value) })}
+                className="w-full bg-slate-900/70 text-white border border-white/10 p-3.5 rounded-2xl outline-none focus:border-emerald-500 font-bold"
               />
+            </div>
+            <div className="space-y-2">
+              <label className="flex items-center gap-1.5 font-black text-slate-400 uppercase text-[10px] tracking-wider">
+                Region Zone
+              </label>
+              <select
+                value={formData.region_id}
+                onChange={(e) => setFormData({ ...formData, region_id: Number(e.target.value) })}
+                className="w-full bg-slate-900/70 text-white border border-white/10 p-3.5 rounded-2xl outline-none focus:border-emerald-500 font-bold"
+              >
+                <option value={0}>Zone 0 (Dryland)</option>
+                <option value={1}>Zone 1 (Deccan)</option>
+                <option value={2}>Zone 2 (Irrigated Plains)</option>
+                <option value={3}>Zone 3 (Coastal Belt)</option>
+                <option value={4}>Zone 4 (Northern Hub)</option>
+                <option value={5}>Zone 5 (Export Corridor)</option>
+              </select>
             </div>
           </div>
 
+          {error && (
+            <div className="p-3.5 rounded-2xl bg-red-500/10 border border-red-500/30 text-red-400 text-xs font-bold flex items-center gap-2">
+              <AlertCircle size={16} />
+              {error}
+            </div>
+          )}
+
           <motion.button
-            whileHover={{ scale: 1.05, y: -2, boxShadow: "0 20px 40px rgba(16, 185, 129, 0.4)" }}
-            whileTap={{ scale: 0.95 }}
+            whileHover={{ scale: 1.02 }}
+            whileTap={{ scale: 0.98 }}
             onClick={handlePredict}
-            className="w-full py-6 bg-emerald-500 hover:bg-emerald-600 text-white font-black text-xl rounded-3xl transition-all flex items-center justify-center gap-4 group relative overflow-hidden"
             disabled={loading}
+            className="w-full py-5 bg-emerald-500 hover:bg-emerald-600 text-white font-black text-lg rounded-2xl transition-all flex items-center justify-center gap-3 shadow-xl shadow-emerald-500/25 cursor-pointer"
           >
-            <div className="absolute inset-0 bg-linear-to-r from-transparent via-white/20 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-1000" />
-            {loading ? <div className="animate-spin w-8 h-8 border-4 border-white border-t-transparent rounded-full" /> : <span className="uppercase tracking-tighter">Initiate Neural Forecast</span>}
-            {!loading && <ArrowRightCircle className="group-hover:translate-x-2 transition-transform" />}
+            {loading ? (
+              <div className="animate-spin w-6 h-6 border-3 border-white border-t-transparent rounded-full" />
+            ) : (
+              <>
+                <span className="uppercase tracking-tight">Run ML Price Forecast</span>
+                <ArrowRightCircle size={20} />
+              </>
+            )}
           </motion.button>
         </motion.div>
 
-        {/* Prediction Results Matrix */}
-        <div className="flex flex-col gap-6">
+        {/* Results Panel */}
+        <div className="flex flex-col">
           <AnimatePresence mode="wait">
             {!prediction ? (
-              <motion.div 
+              <motion.div
                 key="empty"
-                initial={{ opacity: 0, scale: 0.95 }} 
-                animate={{ opacity: 1, scale: 1 }} 
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
-                className="flex-1 glass border-2 border-dashed border-emerald-500/20 rounded-4xl flex flex-col items-center justify-center p-16 text-center shadow-inner"
+                className="flex-1 glass border-2 border-dashed border-emerald-500/20 rounded-3xl flex flex-col items-center justify-center p-12 text-center min-h-[380px]"
               >
-                <div className="p-8 bg-emerald-500/10 rounded-full mb-8 animate-pulse shadow-2xl shadow-emerald-500/20">
-                  <Sparkles size={64} className="text-emerald-400/40" />
+                <div className="p-6 bg-emerald-500/10 rounded-full mb-5">
+                  <Sparkles size={48} className="text-emerald-500/60" />
                 </div>
-                <h3 className="text-3xl font-black text-emerald-500 uppercase tracking-tighter">Awaiting Vector Input</h3>
-                <p className="text-slate-500 max-w-xs mt-4 font-bold leading-relaxed uppercase tracking-widest text-[10px]">
-                  Adjust parameters to generate high-fidelity price projections for the next quarter.
+                <h3 className="text-2xl font-black text-emerald-500 uppercase tracking-tight">Awaiting Input</h3>
+                <p className="text-slate-400 max-w-xs mt-3 text-xs font-bold uppercase tracking-wider leading-relaxed">
+                  Adjust crop, demand, rainfall & temperature parameters and click Run ML Price Forecast.
                 </p>
               </motion.div>
             ) : (
-              <motion.div 
+              <motion.div
                 key="result"
-                initial={{ opacity: 0, scale: 0.9, y: 30 }} 
+                initial={{ opacity: 0, scale: 0.96, y: 12 }}
                 animate={{ opacity: 1, scale: 1, y: 0 }}
-                transition={{ type: "spring", damping: 15 }}
-                className="flex-1 glass p-12 rounded-4xl border border-white/10 relative shadow-premium overflow-hidden group"
+                className="flex-1 glass p-8 rounded-3xl border border-emerald-500/20 relative shadow-premium overflow-hidden space-y-6"
               >
-                {/* Background Decor */}
-                <div className="absolute -bottom-20 -left-20 w-64 h-64 bg-emerald-500/20 rounded-full blur-3xl opacity-20 pointer-events-none" />
-                
-                <div className={`absolute top-0 right-0 px-8 py-3 font-black uppercase tracking-widest text-[10px] shadow-lg ${prediction.trend === 'Rising' ? 'bg-emerald-500 text-white' : 'bg-red-500 text-white'}`}>
-                  {prediction.trend === 'Rising' ? 'Market Flux: Positive' : 'Market Flux: Warning'}
-                </div>
-                
-                <div className="flex items-center gap-3 mb-8">
-                   <div className="w-1.5 h-6 bg-emerald-500 rounded-full" />
-                   <p className="text-slate-500 font-black uppercase tracking-widest text-[11px]">AI Benchmark Valuation (₹)</p>
-                </div>
-
-                <div className="flex items-baseline gap-4 mb-12">
-                  <span className="text-7xl font-black text-emerald-500 italic tracking-tighter drop-shadow-2xl">
-                    {formatCurrency(prediction.predicted_price).replace('₹', '')}
+                <div className="flex items-center justify-between gap-4">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-1.5 h-5 bg-emerald-500 rounded-full" />
+                    <p className="text-slate-400 font-black uppercase tracking-widest text-[11px]">
+                      AI Forecast — {prediction.crop_name} (v{prediction.model_version})
+                    </p>
+                  </div>
+                  <span
+                    className={`px-4 py-1.5 rounded-full font-black uppercase tracking-widest text-[10px] ${
+                      trendColors[prediction.trend] || 'bg-emerald-500 text-white'
+                    }`}
+                  >
+                    Trend: {prediction.trend}
                   </span>
-                  <span className="text-2xl text-slate-400 font-black uppercase tracking-tighter italic">₹ / Quintal</span>
                 </div>
 
-                <div className="grid grid-cols-2 gap-6 relative z-10">
-                  <div className="p-6 bg-white/5 rounded-3xl border border-white/5 group-hover:bg-white/10 transition-colors">
-                    <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-1">Vector Confidence</p>
-                    <div className="flex items-center gap-3">
-                      <p className="text-2xl font-black text-amber-500">{(prediction.confidence*100).toFixed(1)}%</p>
-                      <div className="flex-1 h-1.5 bg-white/5 rounded-full overflow-hidden">
-                        <motion.div 
-                          initial={{ width: 0 }} 
-                          animate={{ width: `${prediction.confidence*100}%` }} 
-                          className="h-full bg-amber-500" 
-                        />
-                      </div>
+                <div>
+                  <div className="flex items-baseline gap-3">
+                    <span className="text-5xl md:text-6xl font-black text-emerald-500 tracking-tight">
+                      {formatCurrency(prediction.predicted_price_inr)}
+                    </span>
+                    <span className="text-lg text-slate-400 font-black uppercase">/ Quintal</span>
+                  </div>
+                  {prediction.price_range_min && prediction.price_range_max ? (
+                    <p className="text-xs font-bold text-slate-400 mt-2">
+                      95% Confidence Band: {formatCurrency(prediction.price_range_min)} –{' '}
+                      {formatCurrency(prediction.price_range_max)}
+                    </p>
+                  ) : null}
+                </div>
+
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="p-4 bg-white/5 rounded-2xl border border-white/10">
+                    <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1.5">
+                      Model Confidence
+                    </p>
+                    <p className="text-2xl font-black text-amber-400">
+                      {(prediction.confidence_score * 100).toFixed(0)}%
+                    </p>
+                    <div className="mt-2 h-1.5 bg-slate-800 rounded-full overflow-hidden">
+                      <motion.div
+                        initial={{ width: 0 }}
+                        animate={{ width: `${prediction.confidence_score * 100}%` }}
+                        className="h-full bg-amber-400"
+                      />
                     </div>
                   </div>
-                  <div className="p-6 bg-white/5 rounded-3xl border border-white/5 group-hover:bg-white/10 transition-colors">
-                    <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-1">Yield Delta</p>
-                    <div className="flex items-center gap-2">
-                      <TrendingUp className={prediction.trend === 'Rising' ? 'text-emerald-500' : 'text-red-500'} size={20} />
-                      <p className={`text-2xl font-black ${prediction.trend === 'Rising' ? 'text-emerald-500' : 'text-red-500'}`}>
-                        {prediction.trend === 'Rising' ? '+14% ROI' : '-4% Risk'}
-                      </p>
+                  <div className="p-4 bg-white/5 rounded-2xl border border-white/10">
+                    <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1.5">
+                      Feature Drivers
+                    </p>
+                    <div className="space-y-1.5">
+                      {Object.entries(prediction.feature_importance || {})
+                        .sort((a, b) => b[1] - a[1])
+                        .slice(0, 3)
+                        .map(([feat, val]) => (
+                          <div key={feat} className="flex items-center justify-between text-xs font-bold">
+                            <span className="capitalize text-slate-300 flex items-center gap-1">
+                              <BarChart2 size={11} className="text-emerald-500" />
+                              {feat.replace('_', ' ')}
+                            </span>
+                            <span className="text-emerald-400">{Math.round(val * 100)}%</span>
+                          </div>
+                        ))}
                     </div>
                   </div>
                 </div>
 
-                <div className="mt-12 p-6 rounded-3xl bg-linear-to-br from-emerald-500/10 to-transparent border border-emerald-500/20">
-                   <div className="flex items-start gap-4">
-                      <AlertCircle className="text-emerald-500 shrink-0" size={24} />
-                      <p className="text-[11px] font-bold leading-relaxed text-slate-400">
-                        <span className="text-emerald-500 font-black uppercase tracking-widest mr-2">Strategy Note:</span> 
-                        The predicted value for <span className="text-white font-black">{formData.crop}</span> incorporates current Indian market volatility and seasonal demand surges. We recommend locking in trade futures within the next 48 hours.
-                      </p>
-                   </div>
+                <div className="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 flex items-start gap-3">
+                  <AlertCircle className="text-emerald-500 shrink-0 mt-0.5" size={18} />
+                  <p className="text-xs font-semibold leading-relaxed text-slate-300">
+                    <span className="text-emerald-400 font-black uppercase mr-1.5">Strategy:</span>
+                    {prediction.recommendation ||
+                      `Projected benchmark for ${prediction.crop_name} reflects current demand and weather sensitivity.`}
+                  </p>
                 </div>
               </motion.div>
             )}

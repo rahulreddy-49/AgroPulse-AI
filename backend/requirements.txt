@@ -1,5 +1,5 @@
 fastapi
-uvicorn
+uvicorn[standard]
 pandas
 numpy
 scikit-learn
@@ -9,6 +9,7 @@ httpx
 python-dotenv
 pydantic
 pydantic-settings
-jinja2
 loguru
 cachetools
+groq
+google-generativeai

@@ -1,16 +1,37 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { MessageSquare, X, Send, User, Bot, Sparkles } from 'lucide-react';
+import { X, Send, Bot, Sparkles, Trash2 } from 'lucide-react';
+import { sendChatMessage } from '../api/service';
 
-const AITutor = () => {
+interface AITutorProps {
+  mode?: 'floating' | 'embedded';
+  crop?: string;
+  locationName?: string;
+}
+
+const STARTER_PROMPTS = [
+  'Best time to sell my harvest?',
+  'Irrigation advice for current weather',
+  'How to prevent leaf rust & blight?',
+  'Optimal NPK fertilizer split schedule',
+];
+
+const AITutor: React.FC<AITutorProps> = ({
+  mode = 'floating',
+  crop = 'Rice',
+  locationName = 'Hyderabad',
+}) => {
   const locationPath = useLocation();
   const isDemo = new URLSearchParams(locationPath.search).get('mode') === 'demo';
 
   const [isOpen, setIsOpen] = useState(false);
   const [input, setInput] = useState('');
   const [messages, setMessages] = useState([
-    { role: 'bot', content: 'Neural core online. I am your Strategic Agri-Vector Advisor. How can I optimize your harvest today?' }
+    {
+      role: 'bot',
+      content: `AgroPulse Strategy Advisor online for ${crop} in ${locationName}. Ask me about mandi pricing, irrigation timing, crop diseases, or fertilizer splits.`,
+    },
   ]);
   const [isTyping, setIsTyping] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -21,152 +42,196 @@ const AITutor = () => {
     }
   }, [messages, isTyping]);
 
-  const handleSend = async () => {
-    if (!input.trim()) return;
+  const handleSend = async (overrideText?: string) => {
+    const text = (overrideText ?? input).trim();
+    if (!text) return;
 
-    const userMsg = { role: 'user', content: input };
-    setMessages(prev => [...prev, userMsg]);
-    const currentInput = input;
-    setInput('');
+    setMessages((prev) => [...prev, { role: 'user', content: text }]);
+    if (!overrideText) setInput('');
     setIsTyping(true);
 
     if (isDemo) {
       setTimeout(() => {
-        let botContent = "DEMO MODE: High-resolution market simulation indicates a bullish trend. Proceed with strategic allocation.";
-        if (currentInput.toLowerCase().includes('price')) botContent = "DEMO: Predictive vectors for Wheat show a +5.2% deviation over the next cycle.";
-        
-        const botMsg = { role: 'bot', content: botContent };
-        setMessages(prev => [...prev, botMsg]);
+        let botContent = `DEMO STRATEGY (${crop} — ${locationName}): Demand momentum supports staged selling across 2 tranches over the next 3 weeks.`;
+        if (text.toLowerCase().includes('weather') || text.toLowerCase().includes('irrigat')) {
+          botContent = `DEMO CLIMATE (${locationName}): Water early morning (6–8 AM) to reduce evaporation loss by ~25% and pause foliar sprays before heavy rain.`;
+        } else if (text.toLowerCase().includes('disease') || text.toLowerCase().includes('rust')) {
+          botContent = `DEMO CROP HEALTH: Upload a leaf photo in AI Crop Health to classify rust/blight lesions and get targeted treatment dosages.`;
+        }
+        setMessages((prev) => [...prev, { role: 'bot', content: botContent }]);
         setIsTyping(false);
-      }, 1000);
+      }, 500);
       return;
     }
 
     try {
-      const response = await fetch('http://localhost:8000/chat', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ message: currentInput })
-      });
-      
-      const data = await response.json();
-      const botMsg = { role: 'bot', content: data.response || "Neural link stable, but response data empty." };
-      setMessages(prev => [...prev, botMsg]);
+      const data = await sendChatMessage(text, { crop, location: locationName });
+      setMessages((prev) => [
+        ...prev,
+        { role: 'bot', content: data.response || 'Advisor connected, but no response returned.' },
+      ]);
     } catch (error) {
-      console.error("Link Error:", error);
-      const errorMsg = { role: 'bot', content: "⚠️ Warning: Signal disruption in the Neural Link. Check backend status." };
-      setMessages(prev => [...prev, errorMsg]);
+      console.error('Chat link error:', error);
+      setMessages((prev) => [
+        ...prev,
+        {
+          role: 'bot',
+          content: 'Signal disruption reaching the AgroPulse advisor API. Please confirm the backend is running.',
+        },
+      ]);
     } finally {
       setIsTyping(false);
     }
   };
 
+  const resetChat = () => {
+    setMessages([
+      {
+        role: 'bot',
+        content: `Session cleared. Ready to advise on ${crop} in ${locationName}.`,
+      },
+    ]);
+  };
+
+  const ChatContent = (
+    <div
+      className={`glass rounded-3xl shadow-premium overflow-hidden flex flex-col border border-emerald-500/20 ${
+        mode === 'embedded' ? 'w-full max-w-4xl mx-auto h-[640px]' : 'mb-5 w-[380px] sm:w-[410px] h-[540px]'
+      }`}
+    >
+      {/* Header */}
+      <div className="bg-linear-to-r from-emerald-600/20 to-emerald-400/5 p-5 flex justify-between items-center border-b border-white/10">
+        <div className="flex items-center gap-3.5">
+          <div className="p-3 bg-emerald-500 rounded-2xl shadow-lg shadow-emerald-500/30">
+            <Bot className="text-white" size={22} />
+          </div>
+          <div>
+            <h3 className="text-lg font-black tracking-tight leading-none mb-1 uppercase">
+              AgroPulse AI Advisor
+            </h3>
+            <div className="flex items-center gap-1.5">
+              <span className="w-2 h-2 bg-emerald-500 rounded-full animate-pulse" />
+              <p className="text-emerald-500 text-[10px] font-black uppercase tracking-widest">
+                {crop} • {locationName}
+              </p>
+            </div>
+          </div>
+        </div>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={resetChat}
+            title="Clear conversation"
+            className="p-2.5 bg-white/5 hover:bg-white/10 rounded-xl transition-all border border-white/10 text-slate-400 hover:text-white"
+          >
+            <Trash2 size={16} />
+          </button>
+          {mode === 'floating' && (
+            <button
+              onClick={() => setIsOpen(false)}
+              className="p-2.5 bg-white/5 hover:bg-red-500/20 hover:text-red-400 rounded-xl transition-all border border-white/10"
+            >
+              <X size={16} />
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Quick Prompts */}
+      <div className="px-5 py-3 border-b border-white/5 flex flex-wrap gap-2 bg-white/[0.02]">
+        {STARTER_PROMPTS.map((q) => (
+          <button
+            key={q}
+            onClick={() => handleSend(q)}
+            className="text-[11px] font-bold px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 hover:bg-emerald-500 hover:text-white transition-all flex items-center gap-1"
+          >
+            <Sparkles size={10} />
+            {q}
+          </button>
+        ))}
+      </div>
+
+      {/* Messages */}
+      <div ref={scrollRef} className="flex-1 overflow-y-auto p-5 space-y-4 custom-scrollbar">
+        {messages.map((msg, i) => (
+          <motion.div
+            key={i}
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}
+          >
+            <div
+              className={`max-w-[85%] px-4 py-3 rounded-2xl text-sm font-medium leading-relaxed whitespace-pre-line shadow ${
+                msg.role === 'user'
+                  ? 'bg-emerald-500 text-white rounded-tr-none'
+                  : 'bg-slate-900/70 border border-white/10 text-slate-200 rounded-tl-none'
+              }`}
+            >
+              {msg.content}
+            </div>
+          </motion.div>
+        ))}
+        {isTyping && (
+          <div className="flex justify-start">
+            <div className="bg-slate-900/70 border border-white/10 px-4 py-3 rounded-2xl rounded-tl-none flex gap-1.5">
+              <span className="w-2 h-2 bg-emerald-500 rounded-full animate-bounce" />
+              <span className="w-2 h-2 bg-emerald-500 rounded-full animate-bounce [animation-delay:0.15s]" />
+              <span className="w-2 h-2 bg-emerald-500 rounded-full animate-bounce [animation-delay:0.3s]" />
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Input */}
+      <div className="p-4 bg-slate-900/50 border-t border-white/10">
+        <div className="flex gap-2 p-1.5 bg-white/5 border border-white/10 rounded-2xl focus-within:border-emerald-500/60">
+          <input
+            type="text"
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            onKeyDown={(e) => e.key === 'Enter' && handleSend()}
+            placeholder={`Ask about ${crop}, prices, weather, or soil...`}
+            className="flex-1 bg-transparent border-none outline-none px-3 py-2 text-sm font-semibold text-white placeholder:text-slate-500"
+          />
+          <button
+            onClick={() => handleSend()}
+            disabled={isTyping || !input.trim()}
+            className="p-3 bg-emerald-500 hover:bg-emerald-600 disabled:opacity-50 text-white rounded-xl shadow-lg shadow-emerald-500/25 transition-all"
+          >
+            <Send size={18} />
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+
+  if (mode === 'embedded') {
+    return ChatContent;
+  }
+
   return (
-    <div className="fixed bottom-10 right-10 z-50">
+    <div className="fixed bottom-6 right-6 z-50 flex flex-col items-end">
       <AnimatePresence>
         {isOpen && (
           <motion.div
-            initial={{ opacity: 0, y: 50, scale: 0.9, filter: 'blur(20px)' }}
-            animate={{ opacity: 1, y: 0, scale: 1, filter: 'blur(0px)' }}
-            exit={{ opacity: 0, y: 50, scale: 0.9, filter: 'blur(20px)' }}
-            className="mb-8 w-105 h-150 glass p-1 rounded-4xl shadow-premium overflow-hidden flex flex-col border border-white/10"
+            initial={{ opacity: 0, y: 24, scale: 0.95 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 24, scale: 0.95 }}
           >
-            {/* Header */}
-            <div className="bg-linear-to-r from-emerald-600/20 to-emerald-400/5 backdrop-blur-3xl p-8 flex justify-between items-center border-b border-white/5">
-              <div className="flex items-center gap-5">
-                <div className="relative">
-                  <div className="absolute inset-0 bg-emerald-500 rounded-2xl blur-lg opacity-40 animate-pulse" />
-                  <div className="p-4 bg-emerald-500 rounded-2xl relative z-10 shadow-xl shadow-emerald-500/30">
-                    <Bot className="text-white" size={28} />
-                  </div>
-                  <div className="absolute -top-1 -right-1 w-4 h-4 bg-emerald-400 border-4 border-slate-900 rounded-full z-20" />
-                </div>
-                <div>
-                  <h3 className="text-2xl font-black text-white italic tracking-tighter leading-none mb-1 uppercase">AgroPulse AI</h3>
-                  <div className="flex items-center gap-2">
-                     <span className="w-2 h-2 bg-emerald-500 rounded-full animate-ping" />
-                     <p className="text-emerald-500 text-[10px] font-black uppercase tracking-[0.2em]">Neural Node Active</p>
-                  </div>
-                </div>
-              </div>
-              <button 
-                onClick={() => setIsOpen(false)}
-                className="p-3 bg-white/5 hover:bg-red-500/20 hover:text-red-400 rounded-2xl transition-all border border-white/5"
-              >
-                <X size={20} />
-              </button>
-            </div>
-
-            {/* Chat Body */}
-            <div 
-              ref={scrollRef}
-              className="flex-1 overflow-y-auto p-8 space-y-8 bg-linear-to-b from-transparent to-slate-900/40 custom-scrollbar"
-            >
-              {messages.map((msg, i) => (
-                <motion.div 
-                  key={i} 
-                  initial={{ opacity: 0, x: msg.role === 'user' ? 20 : -20 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}
-                >
-                  <div className={`max-w-[85%] p-5 rounded-3xl text-sm font-bold leading-relaxed shadow-lg ${
-                    msg.role === 'user' 
-                      ? 'bg-emerald-500 text-white rounded-tr-none' 
-                      : 'glass border border-white/10 text-slate-300 rounded-tl-none'
-                  }`}>
-                    {msg.content}
-                  </div>
-                </motion.div>
-              ))}
-              {isTyping && (
-                <div className="flex justify-start">
-                  <div className="glass p-5 rounded-3xl rounded-tl-none flex gap-2">
-                    <motion.div animate={{ scale: [1, 1.5, 1], opacity: [0.5, 1, 0.5] }} transition={{ repeat: Infinity, duration: 1 }} className="w-2 h-2 bg-emerald-500 rounded-full" />
-                    <motion.div animate={{ scale: [1, 1.5, 1], opacity: [0.5, 1, 0.5] }} transition={{ repeat: Infinity, duration: 1, delay: 0.2 }} className="w-2 h-2 bg-emerald-500 rounded-full" />
-                    <motion.div animate={{ scale: [1, 1.5, 1], opacity: [0.5, 1, 0.5] }} transition={{ repeat: Infinity, duration: 1, delay: 0.4 }} className="w-2 h-2 bg-emerald-500 rounded-full" />
-                  </div>
-                </div>
-              )}
-            </div>
-
-            {/* Input Footer */}
-            <div className="p-8 bg-slate-900/60 backdrop-blur-3xl border-t border-white/5">
-              <div className="flex gap-3 p-2 bg-white/5 border border-white/10 rounded-2xl focus-within:border-emerald-500/50 focus-within:bg-white/10 transition-all duration-300">
-                <input 
-                  type="text" 
-                  value={input}
-                  onChange={e => setInput(e.target.value)}
-                  onKeyPress={e => e.key === 'Enter' && handleSend()}
-                  placeholder="Query semantic engine..."
-                  className="flex-1 bg-transparent border-none outline-none p-4 text-sm font-black text-white placeholder:text-slate-600 italic tracking-tight"
-                />
-                <motion.button 
-                  whileHover={{ scale: 1.1, rotate: 5 }}
-                  whileTap={{ scale: 0.9 }}
-                  onClick={handleSend}
-                  className="p-4 bg-emerald-500 text-white rounded-xl shadow-2xl shadow-emerald-500/40 transition-all"
-                >
-                  <Send size={20} />
-                </motion.button>
-              </div>
-            </div>
+            {ChatContent}
           </motion.div>
         )}
       </AnimatePresence>
 
       <motion.button
-        whileHover={{ scale: 1.1, y: -5, boxShadow: "0 20px 40px rgba(16, 185, 129, 0.4)" }}
-        whileTap={{ scale: 0.9 }}
+        whileHover={{ scale: 1.06 }}
+        whileTap={{ scale: 0.94 }}
         onClick={() => setIsOpen(!isOpen)}
-        className="w-20 h-20 bg-emerald-500 text-white rounded-3xl shadow-premium flex items-center justify-center relative group"
+        aria-label="Toggle AI Tutor"
+        className="w-16 h-16 bg-emerald-500 hover:bg-emerald-600 text-white rounded-2xl shadow-2xl shadow-emerald-500/40 flex items-center justify-center relative"
       >
-        <div className="absolute inset-0 bg-emerald-400 rounded-3xl blur-xl opacity-0 group-hover:opacity-40 transition-opacity" />
-        {isOpen ? <X size={32} className="relative z-10" /> : <Bot size={32} className="relative z-10" />}
+        {isOpen ? <X size={26} /> : <Bot size={28} />}
         {!isOpen && (
-           <span className="absolute -top-1 -right-1 flex h-6 w-6">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-              <span className="relative inline-flex rounded-full h-6 w-6 bg-emerald-600 border-2 border-slate-900 text-[10px] font-black items-center justify-center">1</span>
-           </span>
+          <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-amber-400 border-2 border-slate-950 animate-pulse" />
         )}
       </motion.button>
     </div>

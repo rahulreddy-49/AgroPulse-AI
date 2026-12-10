@@ -7,5 +7,5 @@
     "allowSyntheticDefaultImports": true
   },
   "files": ["vite.config.ts"],
-  "include": ["vite.config.ts", "vite.config.js"]
+  "include": ["vite.config.ts"]
 }

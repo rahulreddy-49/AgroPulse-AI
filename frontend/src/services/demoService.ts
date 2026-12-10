@@ -3,80 +3,92 @@
  * Provides simulated data for LIVE DEMO mode
  */
 
-const baseCropData: any = {
-  Corn: { avg: 3685, demand: 5.9, vol: 18, high: 4120, low: 3240 },
-  Wheat: { avg: 4120, demand: 7.2, vol: 14, high: 4580, low: 3850 },
-  Rice: { avg: 3050, demand: 6.1, vol: 20, high: 3420, low: 2780 }
+const baseCropData: Record<string, { avg: number; demand: number; vol: number; high: number; low: number }> = {
+  Corn: { avg: 2280, demand: 6.4, vol: 12, high: 2540, low: 2050 },
+  Maize: { avg: 2280, demand: 6.4, vol: 12, high: 2540, low: 2050 },
+  Wheat: { avg: 2520, demand: 7.4, vol: 9, high: 2790, low: 2310 },
+  Rice: { avg: 3290, demand: 7.8, vol: 11, high: 3650, low: 2980 },
+  Cotton: { avg: 6950, demand: 8.1, vol: 14, high: 7450, low: 6420 },
+  Soybean: { avg: 4650, demand: 6.9, vol: 10, high: 5020, low: 4320 },
 };
 
-export const getDemoMarketData = (crop: string = 'Corn') => {
-  const cropInfo = baseCropData[crop] || baseCropData.Corn;
-  const basePrice = cropInfo.avg + Math.random() * 200 - 100;
-  const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-  
-  const historical = months.map(m => ({
+export const getDemoMarketData = (crop: string = 'Rice') => {
+  const cropInfo = baseCropData[crop] || baseCropData.Rice;
+  const basePrice = Math.round(cropInfo.avg + (Math.random() * 140 - 70));
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+  const historical = months.map((m, idx) => ({
     month: m,
-    price_inr: Math.round(basePrice * (0.9 + Math.random() * 0.2))
+    price_inr: Math.round(basePrice * (0.94 + 0.08 * Math.sin(idx / 2) + Math.random() * 0.04)),
   }));
 
   return {
-    avg_price_inr: Math.round(basePrice),
-    highest_price_inr: Math.round(cropInfo.high + Math.random() * 100),
-    lowest_price_inr: Math.round(cropInfo.low - Math.random() * 10),
-    volatility_index: cropInfo.vol,
+    avg_price_inr: basePrice,
+    highest_price_inr: Math.max(...historical.map((h) => h.price_inr), cropInfo.high),
+    lowest_price_inr: Math.min(...historical.map((h) => h.price_inr), cropInfo.low),
+    volatility_index: cropInfo.vol / 100,
     demand_score: cropInfo.demand,
     monthly_trend: historical,
-    timestamp: new Date().toISOString()
+    timestamp: new Date().toISOString(),
   };
 };
 
-export const getDemoWeatherData = (location: string = "Mumbai") => {
-  const conditions = ["Sunny", "Cloudy", "Rainy", "Partly Cloudy", "Mist"];
-  const icons = ["01d", "03d", "10d", "02d", "50d"];
+export const getDemoWeatherData = (location: string = 'Hyderabad') => {
+  const conditions = ['Sunny', 'Cloudy', 'Rainy', 'Partly Cloudy', 'Mist'];
+  const icons = ['01d', '03d', '10d', '02d', '50d'];
   const idx = Math.floor(Math.random() * conditions.length);
 
   return {
     location,
-    temperature: 22 + Math.random() * 15,
-    humidity: 40 + Math.random() * 40,
-    wind_speed: 5 + Math.random() * 20,
-    rainfall_forecast: idx === 2 ? 15 + Math.random() * 20 : Math.random() * 5,
+    temperature: Number((24 + Math.random() * 11).toFixed(1)),
+    humidity: Math.round(45 + Math.random() * 35),
+    wind_speed: Number((6 + Math.random() * 16).toFixed(1)),
+    rainfall_forecast: Number((idx === 2 ? 14 + Math.random() * 16 : Math.random() * 4).toFixed(1)),
     condition: conditions[idx],
     condition_icon: icons[idx],
-    uv_index: 1 + Math.floor(Math.random() * 10),
-    risk_level: idx > 2 ? "Medium" : "Low",
-    sunrise: "06:15 AM",
-    sunset: "06:42 PM",
-    last_updated: new Date().toLocaleTimeString()
+    uv_index: 3 + Math.floor(Math.random() * 7),
+    risk_level: idx === 2 ? 'Medium' : 'Low',
+    sunrise: '06:15 AM',
+    sunset: '06:42 PM',
+    last_updated: new Date().toLocaleTimeString(),
+    source: 'demo-simulation',
   };
 };
 
 export const getDemoPrediction = (crop_name: string) => {
-  const basePrice = 4200 + Math.random() * 500;
+  const cropInfo = baseCropData[crop_name] || baseCropData.Rice;
+  const predicted = Math.round(cropInfo.avg * (1.03 + Math.random() * 0.05));
   return {
-    predicted_price_inr: Math.round(basePrice),
-    trend: Math.random() > 0.5 ? "Rising" : "Stable",
-    confidence_score: 0.85 + Math.random() * 0.1,
-    model_version: "v2.0-demo",
-    crop_name: crop_name,
+    predicted_price_inr: predicted,
+    trend: 'Rising' as const,
+    confidence_score: 0.91,
+    model_version: '2.0.0-demo',
+    crop_name,
     feature_importance: {
-      "rainfall": 0.45,
-      "temperature": 0.25,
-      "demand": 0.20,
-      "region_id": 0.10
-    }
+      demand: 0.49,
+      temperature: 0.25,
+      rainfall: 0.22,
+      region_id: 0.04,
+    },
+    price_range_min: Math.round(predicted * 0.95),
+    price_range_max: Math.round(predicted * 1.05),
+    recommendation: `Demo simulation indicates firm demand for ${crop_name}; staged mandi dispatch is optimal.`,
   };
 };
 
 export const getDemoAdvice = (weather: any, demand: number, trend: string) => {
   return {
-    advice: "DEMO MODE: Strategic rotation suggested. " + 
-            (trend === "Rising" ? "Hold stock for better gains." : "Consider early harvest."),
-    risk_indicator: weather.risk_level,
-    best_crop: "Wheat (Demo)",
-    profit_estimation: "High (+15%)",
+    advice:
+      'DEMO MODE: ' +
+      (trend === 'Rising'
+        ? 'Demand exceeds seasonal average — consider holding graded inventory for peak bids.'
+        : 'Stable market velocity — proceed with scheduled APMC dispatch.'),
+    risk_indicator: weather.risk_level || 'Low',
+    best_crop: 'Basmati Rice / Wheat',
+    profit_estimation: 'High Growth (+14%)',
     predicted_trend: trend,
-    ai_insight: "This is a simulated AI insight for demo purposes. In live mode, this would query Groq/Gemini.",
-    gemini_insight: "Simulated Gemini insight."
+    ai_insight:
+      '• Schedule irrigation before 8 AM to minimize moisture loss.\n• Monitor nearby APMC spreads in Market Arbitrage.',
+    gemini_insight: 'Simulated synthesis active in Demo Mode. Switch to live dashboard for Open-Meteo & ML API calls.',
   };
 };

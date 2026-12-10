@@ -1,8 +1,6 @@
 import React, { useState, useMemo, useEffect } from "react";
 import Select, { StylesConfig } from "react-select";
 import { MapPin } from "lucide-react";
-
-// Data import
 import worldData from "../data/worldLocations.json";
 
 interface Option {
@@ -10,35 +8,49 @@ interface Option {
   label: string;
 }
 
+interface DistrictNode {
+  name: string;
+  lat?: number;
+  lng?: number;
+  markets: string[];
+}
+
 interface WorldLocationData {
   countries: Array<{
     name: string;
     states: Array<{
       name: string;
-      districts: Array<{
-        name: string;
-        markets: string[];
-      }>;
+      districts: DistrictNode[];
     }>;
   }>;
 }
 
-interface LocationSelectorProps {
-  onLocationChange: (location: { country: string; state: string; district: string; market: string }) => void;
-  currentLocation?: { country: string; state: string; district: string; market: string };
+interface LocationPayload {
+  country: string;
+  state: string;
+  district: string;
+  market: string;
+  lat?: number;
+  lng?: number;
 }
 
-const customStyles: StylesConfig<Option, false> = {
+interface LocationSelectorProps {
+  onLocationChange: (location: LocationPayload) => void;
+  currentLocation?: LocationPayload;
+  isDarkMode?: boolean;
+}
+
+const buildSelectStyles = (isDarkMode: boolean): StylesConfig<Option, false> => ({
   control: (provided, state) => ({
     ...provided,
-    backgroundColor: "rgba(0, 0, 0, 0.4)",
-    borderColor: state.isFocused ? "#10b981" : "rgba(255, 255, 255, 0.1)",
+    backgroundColor: isDarkMode ? "rgba(15, 23, 42, 0.75)" : "#f8fafc",
+    borderColor: state.isFocused ? "#10b981" : isDarkMode ? "rgba(255, 255, 255, 0.1)" : "#e2e8f0",
     borderRadius: "0.75rem",
     padding: "1px",
-    minHeight: "32px",
+    minHeight: "34px",
     boxShadow: "none",
     "&:hover": {
-      borderColor: "rgba(255, 255, 255, 0.2)",
+      borderColor: "#10b981",
     },
   }),
   valueContainer: (provided) => ({
@@ -47,206 +59,254 @@ const customStyles: StylesConfig<Option, false> = {
   }),
   menu: (provided) => ({
     ...provided,
-    backgroundColor: "#1a1a1a",
+    backgroundColor: isDarkMode ? "#0f172a" : "#ffffff",
     borderRadius: "0.75rem",
-    border: "1px solid rgba(255, 255, 255, 0.1)",
-    zIndex: 100, 
+    border: isDarkMode ? "1px solid rgba(255, 255, 255, 0.1)" : "1px solid #e2e8f0",
+    zIndex: 100,
     overflow: "hidden",
-    boxShadow: "0 25px 50px -12px rgba(0, 0, 0, 0.5)",
+    boxShadow: "0 20px 40px -12px rgba(0, 0, 0, 0.35)",
   }),
   option: (provided, state) => ({
     ...provided,
-    backgroundColor: state.isSelected 
-      ? "#059669" 
-      : state.isFocused 
-        ? "rgba(16, 185, 129, 0.1)" 
-        : "transparent",
-    color: state.isSelected ? "white" : "#e2e8f0",
+    backgroundColor: state.isSelected
+      ? "#059669"
+      : state.isFocused
+      ? "rgba(16, 185, 129, 0.12)"
+      : "transparent",
+    color: state.isSelected ? "white" : isDarkMode ? "#e2e8f0" : "#1e293b",
     padding: "8px 12px",
     fontSize: "0.75rem",
     cursor: "pointer",
-    "&:active": {
-      backgroundColor: "#059669",
-    },
   }),
   singleValue: (provided) => ({
     ...provided,
-    color: "white",
+    color: isDarkMode ? "#f8fafc" : "#0f172a",
     fontSize: "0.75rem",
     fontWeight: "600",
   }),
   placeholder: (provided) => ({
     ...provided,
-    color: "#475569",
+    color: "#64748b",
     fontSize: "0.75rem",
   }),
   input: (provided) => ({
     ...provided,
-    color: "white",
+    color: isDarkMode ? "#f8fafc" : "#0f172a",
     fontSize: "0.75rem",
   }),
-  indicatorsContainer: (provided) => ({
-    ...provided,
-    color: "#64748b",
-  }),
-  indicatorSeparator: () => ({ display: 'none' }),
+  indicatorSeparator: () => ({ display: "none" }),
   dropdownIndicator: (provided) => ({
     ...provided,
     padding: "4px",
   }),
   menuList: (provided) => ({
     ...provided,
-    maxHeight: "200px",
+    maxHeight: "190px",
   }),
-};
+});
 
-const LocationSelector: React.FC<LocationSelectorProps> = ({ onLocationChange, currentLocation }) => {
-  const [selectedCountry, setSelectedCountry] = useState<Option | null>(null);
-  const [selectedState, setSelectedState] = useState<Option | null>(null);
-  const [selectedDistrict, setSelectedDistrict] = useState<Option | null>(null);
-  const [selectedMarket, setSelectedMarket] = useState<Option | null>(null);
+const LocationSelector: React.FC<LocationSelectorProps> = ({
+  onLocationChange,
+  currentLocation,
+  isDarkMode = true,
+}) => {
+  const [selectedCountry, setSelectedCountry] = useState<Option | null>(
+    currentLocation?.country ? { value: currentLocation.country, label: currentLocation.country } : null
+  );
+  const [selectedState, setSelectedState] = useState<Option | null>(
+    currentLocation?.state ? { value: currentLocation.state, label: currentLocation.state } : null
+  );
+  const [selectedDistrict, setSelectedDistrict] = useState<Option | null>(
+    currentLocation?.district ? { value: currentLocation.district, label: currentLocation.district } : null
+  );
+  const [selectedMarket, setSelectedMarket] = useState<Option | null>(
+    currentLocation?.market ? { value: currentLocation.market, label: currentLocation.market } : null
+  );
 
-  // Sync with external location (e.g. from Map or Auto-detect)
+  // Sync from external updates (auto-detect or map click) without emitting back
   useEffect(() => {
-    if (currentLocation) {
-        if (currentLocation.country && (!selectedCountry || selectedCountry.value !== currentLocation.country)) {
-            setSelectedCountry({ value: currentLocation.country, label: currentLocation.country });
-            // Do not reset others here to avoid wiping out the rest of the object
-        }
-        if (currentLocation.state && (!selectedState || selectedState.value !== currentLocation.state)) {
-            setSelectedState({ value: currentLocation.state, label: currentLocation.state });
-        }
-        if (currentLocation.district && (!selectedDistrict || selectedDistrict.value !== currentLocation.district)) {
-            setSelectedDistrict({ value: currentLocation.district, label: currentLocation.district });
-        }
-        if (currentLocation.market && (!selectedMarket || selectedMarket.value !== currentLocation.market)) {
-            setSelectedMarket({ value: currentLocation.market, label: currentLocation.market });
-        }
+    if (!currentLocation) return;
+    if (currentLocation.country) {
+      setSelectedCountry({ value: currentLocation.country, label: currentLocation.country });
+    }
+    if (currentLocation.state) {
+      setSelectedState({ value: currentLocation.state, label: currentLocation.state });
+    }
+    if (currentLocation.district) {
+      setSelectedDistrict({ value: currentLocation.district, label: currentLocation.district });
+    }
+    if (currentLocation.market) {
+      setSelectedMarket({ value: currentLocation.market, label: currentLocation.market });
     }
   }, [currentLocation?.country, currentLocation?.state, currentLocation?.district, currentLocation?.market]);
 
-  // Derive options
-  const countryOptions = useMemo(() => {
-    return (worldData as WorldLocationData).countries.map(c => ({ value: c.name, label: c.name }));
-  }, []);
+  const data = worldData as WorldLocationData;
+
+  const countryOptions = useMemo(
+    () => data.countries.map((c) => ({ value: c.name, label: c.name })),
+    [data]
+  );
 
   const stateOptions = useMemo(() => {
     if (!selectedCountry) return [];
-    const country = (worldData as WorldLocationData).countries.find(c => c.name === selectedCountry.value);
-    if (!country) return [];
-    return country.states.map(s => ({ value: s.name, label: s.name }));
-  }, [selectedCountry]);
+    const country = data.countries.find((c) => c.name === selectedCountry.value);
+    return country ? country.states.map((s) => ({ value: s.name, label: s.name })) : [];
+  }, [data, selectedCountry]);
 
-  const districtOptions = useMemo(() => {
+  const districtNodes = useMemo(() => {
     if (!selectedCountry || !selectedState) return [];
-    const country = (worldData as WorldLocationData).countries.find(c => c.name === selectedCountry.value);
-    const state = country?.states?.find(s => s.name === selectedState.value);
-    if (!state) return [];
-    return state.districts.map(d => ({ value: d.name, label: d.name }));
-  }, [selectedCountry, selectedState]);
+    const country = data.countries.find((c) => c.name === selectedCountry.value);
+    const state = country?.states.find((s) => s.name === selectedState.value);
+    return state ? state.districts : [];
+  }, [data, selectedCountry, selectedState]);
+
+  const districtOptions = useMemo(
+    () => districtNodes.map((d) => ({ value: d.name, label: d.name })),
+    [districtNodes]
+  );
 
   const marketOptions = useMemo(() => {
-    if (!selectedCountry || !selectedState || !selectedDistrict) return [];
-    const country = (worldData as WorldLocationData).countries.find(c => c.name === selectedCountry.value);
-    const state = country?.states?.find(s => s.name === selectedState.value);
-    const district = state?.districts?.find(d => d.name === selectedDistrict.value);
-    if (!district) return [];
-    return district.markets.map(m => ({ value: m, label: m }));
-  }, [selectedCountry, selectedState, selectedDistrict]);
+    if (!selectedDistrict) return [];
+    const dist = districtNodes.find((d) => d.name === selectedDistrict.value);
+    return dist ? dist.markets.map((m) => ({ value: m, label: m })) : [];
+  }, [districtNodes, selectedDistrict]);
 
   const handleCountryChange = (option: Option | null) => {
+    if (!option) return;
+    const countryObj = data.countries.find((c) => c.name === option.value);
+    const firstState = countryObj?.states[0];
+    const firstDist = firstState?.districts[0];
+    const firstMarket = firstDist?.markets[0] || "Central Market";
+
     setSelectedCountry(option);
-    setSelectedState(null);
-    setSelectedDistrict(null);
-    setSelectedMarket(null);
+    setSelectedState(firstState ? { value: firstState.name, label: firstState.name } : null);
+    setSelectedDistrict(firstDist ? { value: firstDist.name, label: firstDist.name } : null);
+    setSelectedMarket({ value: firstMarket, label: firstMarket });
+
+    onLocationChange({
+      country: option.value,
+      state: firstState?.name || "",
+      district: firstDist?.name || "",
+      market: firstMarket,
+      lat: firstDist?.lat,
+      lng: firstDist?.lng,
+    });
   };
 
   const handleStateChange = (option: Option | null) => {
+    if (!option || !selectedCountry) return;
+    const countryObj = data.countries.find((c) => c.name === selectedCountry.value);
+    const stateObj = countryObj?.states.find((s) => s.name === option.value);
+    const firstDist = stateObj?.districts[0];
+    const firstMarket = firstDist?.markets[0] || "Central Market";
+
     setSelectedState(option);
-    setSelectedDistrict(null);
-    setSelectedMarket(null);
+    setSelectedDistrict(firstDist ? { value: firstDist.name, label: firstDist.name } : null);
+    setSelectedMarket({ value: firstMarket, label: firstMarket });
+
+    onLocationChange({
+      country: selectedCountry.value,
+      state: option.value,
+      district: firstDist?.name || "",
+      market: firstMarket,
+      lat: firstDist?.lat,
+      lng: firstDist?.lng,
+    });
   };
 
   const handleDistrictChange = (option: Option | null) => {
+    if (!option || !selectedCountry || !selectedState) return;
+    const distObj = districtNodes.find((d) => d.name === option.value);
+    const firstMarket = distObj?.markets[0] || "Central Market";
+
     setSelectedDistrict(option);
-    setSelectedMarket(null);
+    setSelectedMarket({ value: firstMarket, label: firstMarket });
+
+    onLocationChange({
+      country: selectedCountry.value,
+      state: selectedState.value,
+      district: option.value,
+      market: firstMarket,
+      lat: distObj?.lat,
+      lng: distObj?.lng,
+    });
   };
 
   const handleMarketChange = (option: Option | null) => {
+    if (!option || !selectedCountry || !selectedState || !selectedDistrict) return;
+    const distObj = districtNodes.find((d) => d.name === selectedDistrict.value);
     setSelectedMarket(option);
+
+    onLocationChange({
+      country: selectedCountry.value,
+      state: selectedState.value,
+      district: selectedDistrict.value,
+      market: option.value,
+      lat: distObj?.lat,
+      lng: distObj?.lng,
+    });
   };
 
-  useEffect(() => {
-    onLocationChange({
-      country: selectedCountry?.label || "",
-      state: selectedState?.label || "",
-      district: selectedDistrict?.label || "",
-      market: selectedMarket?.label || "",
-    });
-  }, [selectedCountry?.label, selectedState?.label, selectedDistrict?.label, selectedMarket?.label]);
+  const styles = useMemo(() => buildSelectStyles(isDarkMode), [isDarkMode]);
 
   return (
     <div className="flex flex-col gap-3">
       <div className="space-y-1">
-        <label className="flex items-center gap-2 text-emerald-400 text-[9px] font-black uppercase tracking-wider ml-1">
+        <label className="flex items-center gap-1.5 text-emerald-500 text-[9px] font-black uppercase tracking-wider ml-1">
           <MapPin size={10} /> Country
         </label>
         <Select
           options={countryOptions}
           value={selectedCountry}
           onChange={handleCountryChange}
-          styles={customStyles}
+          styles={styles}
           placeholder="Select Country"
           isSearchable
-          noOptionsMessage={() => "No country found"}
         />
       </div>
 
       <div className="space-y-1">
-        <label className="text-emerald-400 text-[9px] font-black uppercase tracking-wider ml-1">
-          State/Province
+        <label className="text-emerald-500 text-[9px] font-black uppercase tracking-wider ml-1">
+          State / Province
         </label>
         <Select
           options={stateOptions}
           value={selectedState}
           onChange={handleStateChange}
-          styles={customStyles}
-          placeholder={selectedCountry ? "Select State" : "Select Country first"}
+          styles={styles}
+          placeholder="Select State"
           isDisabled={!selectedCountry || stateOptions.length === 0}
           isSearchable
-          noOptionsMessage={() => "No states found"}
         />
       </div>
 
       <div className="space-y-1">
-        <label className="text-emerald-400 text-[9px] font-black uppercase tracking-wider ml-1">
-          District/County
+        <label className="text-emerald-500 text-[9px] font-black uppercase tracking-wider ml-1">
+          District / City
         </label>
         <Select
           options={districtOptions}
           value={selectedDistrict}
           onChange={handleDistrictChange}
-          styles={customStyles}
-          placeholder={selectedState ? "Select District" : "Select State first"}
+          styles={styles}
+          placeholder="Select District"
           isDisabled={!selectedState || districtOptions.length === 0}
           isSearchable
-          noOptionsMessage={() => "No districts found"}
         />
       </div>
 
       <div className="space-y-1">
-        <label className="text-emerald-400 text-[9px] font-black uppercase tracking-wider ml-1">
+        <label className="text-emerald-500 text-[9px] font-black uppercase tracking-wider ml-1">
           Market Center
         </label>
         <Select
           options={marketOptions}
           value={selectedMarket}
           onChange={handleMarketChange}
-          styles={customStyles}
-          placeholder={selectedDistrict ? "Select Market" : "Select District first"}
+          styles={styles}
+          placeholder="Select Market"
           isDisabled={!selectedDistrict || marketOptions.length === 0}
           isSearchable
-          noOptionsMessage={() => "No markets found"}
         />
       </div>
     </div>
