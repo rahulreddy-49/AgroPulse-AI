@@ -1,0 +1,213 @@
+from dataclasses import dataclass, asdict
+import json
+from pathlib import Path
+import re
+from typing import Dict, List, Optional
+
+
+REPO_ROOT = Path(__file__).resolve().parent.parent.parent
+LOCATIONS_JSON_PATH = REPO_ROOT / "frontend" / "src" / "data" / "worldLocations.json"
+
+GENERIC_MARKET_SUFFIXES = (
+    "market yard",
+    "grain market",
+    "anaj mandi",
+    "krishi upaj mandi",
+    "krishi mandi",
+    "wholesale market",
+    "produce market",
+    "regulated market",
+    "apmc",
+    "mandi",
+    "market",
+)
+
+
+def _slugify(value: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "-", (value or "").strip().lower()).strip("-")
+
+
+def normalize_geo_token(value: str) -> str:
+    return re.sub(r"\s+", " ", (value or "").strip().lower())
+
+
+def _strip_market_suffix(market_name: str) -> str:
+    token = normalize_geo_token(market_name)
+    for suffix in GENERIC_MARKET_SUFFIXES:
+        if token.endswith(f" {suffix}"):
+            token = token[: -len(suffix)].strip()
+            break
+        if token.startswith(f"{suffix} "):
+            token = token[len(suffix) :].strip()
+            break
+    return token
+
+
+@dataclass(frozen=True)
+class CanonicalMandi:
+    market_id: str
+    country: str
+    state: str
+    district: str
+    market_name: str
+    aliases: tuple[str, ...]
+    lat: Optional[float]
+    lng: Optional[float]
+    coordinate_granularity: str
+
+    def to_dict(self) -> dict:
+        data = asdict(self)
+        data["aliases"] = list(self.aliases)
+        return data
+
+
+@dataclass
+class MandiMatchResult:
+    status: str  # "matched" | "unmapped" | "ambiguous"
+    mandi: Optional[CanonicalMandi] = None
+    candidate_ids: tuple[str, ...] = ()
+    reason: str = ""
+
+
+class MandiRegistry:
+    """Canonical mandi lookup registry seeded strictly from verified worldLocations.json entries."""
+
+    def __init__(self, locations_json_path: Path = LOCATIONS_JSON_PATH):
+        self.locations_json_path = locations_json_path
+        self._markets: Dict[str, CanonicalMandi] = {}
+        self._unmapped_log: Dict[str, dict] = {}
+        self._load()
+
+    def _load(self) -> None:
+        raw = json.loads(self.locations_json_path.read_text(encoding="utf-8"))
+        for country_entry in raw.get("countries", []):
+            country = country_entry["name"]
+            for state_entry in country_entry.get("states", []):
+                state = state_entry["name"]
+                for dist_entry in state_entry.get("districts", []):
+                    district = dist_entry["name"]
+                    lat = dist_entry.get("lat")
+                    lng = dist_entry.get("lng")
+                    for mkt in dist_entry.get("markets", []):
+                        market_id = f"{_slugify(country)}_{_slugify(state)}_{_slugify(district)}_{_slugify(mkt)}"
+                        stripped = _strip_market_suffix(mkt)
+                        aliases = [mkt]
+                        if stripped and stripped != normalize_geo_token(mkt):
+                            aliases.append(stripped)
+                        record = CanonicalMandi(
+                            market_id=market_id,
+                            country=country,
+                            state=state,
+                            district=district,
+                            market_name=mkt,
+                            aliases=tuple(dict.fromkeys(aliases)),
+                            lat=float(lat) if lat is not None else None,
+                            lng=float(lng) if lng is not None else None,
+                            coordinate_granularity="district_centroid" if lat is not None and lng is not None else "none",
+                        )
+                        self._markets[market_id] = record
+
+    def get_all_mandis(self, country: Optional[str] = None) -> List[CanonicalMandi]:
+        if country is None:
+            return list(self._markets.values())
+        norm_c = normalize_geo_token(country)
+        return [m for m in self._markets.values() if normalize_geo_token(m.country) == norm_c]
+
+    def resolve_mandi(
+        self,
+        *,
+        state: str,
+        district: str,
+        market: str,
+        country: str = "India",
+    ) -> MandiMatchResult:
+        c_norm = normalize_geo_token(country)
+        s_norm = normalize_geo_token(state)
+        d_norm = normalize_geo_token(district)
+        m_norm = normalize_geo_token(market)
+        m_stripped = _strip_market_suffix(market)
+
+        if not s_norm or not m_norm:
+            return MandiMatchResult(status="unmapped", reason="State and market name are required.")
+
+        state_candidates = [
+            m
+            for m in self._markets.values()
+            if normalize_geo_token(m.country) == c_norm and normalize_geo_token(m.state) == s_norm
+        ]
+        if not state_candidates:
+            self._record_unmapped(country, state, district, market, "state_not_in_registry")
+            return MandiMatchResult(status="unmapped", reason=f"State '{state}' has no registered markets.")
+
+        # 1. Exact full-name match within (state, district) if district is supplied
+        if d_norm:
+            dist_candidates = [m for m in state_candidates if normalize_geo_token(m.district) == d_norm]
+            exact = [m for m in dist_candidates if normalize_geo_token(m.market_name) == m_norm]
+            if len(exact) == 1:
+                return MandiMatchResult(status="matched", mandi=exact[0])
+
+            # 2. Safe stripped-suffix alias match ONLY inside exact district and ONLY if unique
+            if m_stripped:
+                alias_hits = [
+                    m
+                    for m in dist_candidates
+                    if m_norm in {normalize_geo_token(a) for a in m.aliases}
+                    or m_stripped in {normalize_geo_token(a) for a in m.aliases}
+                ]
+                if len(alias_hits) == 1:
+                    return MandiMatchResult(status="matched", mandi=alias_hits[0])
+                if len(alias_hits) > 1:
+                    return MandiMatchResult(
+                        status="ambiguous",
+                        candidate_ids=tuple(m.market_id for m in alias_hits),
+                        reason=f"Ambiguous market '{market}' matched multiple mandis in district '{district}'.",
+                    )
+
+        # 3. Exact market-name match at state level ONLY if strictly unique across entire state
+        state_exact = [m for m in state_candidates if normalize_geo_token(m.market_name) == m_norm]
+        if len(state_exact) == 1:
+            return MandiMatchResult(status="matched", mandi=state_exact[0])
+        if len(state_exact) > 1:
+            return MandiMatchResult(
+                status="ambiguous",
+                candidate_ids=tuple(m.market_id for m in state_exact),
+                reason=f"Market name '{market}' is ambiguous across districts in state '{state}'.",
+            )
+
+        # Never silently fuzzy-match across districts/similar tokens
+        self._record_unmapped(country, state, district, market, "market_not_found")
+        return MandiMatchResult(
+            status="unmapped",
+            reason=f"Market '{market}' in '{district}, {state}' is not present in canonical registry.",
+        )
+
+    def _record_unmapped(self, country: str, state: str, district: str, market: str, reason: str) -> None:
+        key = f"{normalize_geo_token(country)}|{normalize_geo_token(state)}|{normalize_geo_token(district)}|{normalize_geo_token(market)}"
+        entry = self._unmapped_log.get(key)
+        if entry:
+            entry["seen_count"] += 1
+        else:
+            self._unmapped_log[key] = {
+                "country": country,
+                "state": state,
+                "district": district,
+                "market": market,
+                "reason": reason,
+                "seen_count": 1,
+            }
+
+    def get_unmapped_markets(self) -> List[dict]:
+        return list(self._unmapped_log.values())
+
+    def get_summary(self) -> dict:
+        all_m = list(self._markets.values())
+        india_m = [m for m in all_m if m.country == "India"]
+        return {
+            "total_markets": len(all_m),
+            "india_markets": len(india_m),
+            "unmapped_observed_count": len(self._unmapped_log),
+        }
+
+
+mandi_registry = MandiRegistry()
+

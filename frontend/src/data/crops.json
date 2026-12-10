@@ -23,19 +23,22 @@
     "Sugarcane",
     "Sugar Beet",
     "Cassava",
-    "Potato",
     "Sweet Potato",
     "Yam",
     "Taro"
+  ],
+  "pulses": [
+    "Chickpea (Chana)",
+    "Pigeonpea (Tur)",
+    "Lentil (Masoor)",
+    "Green Gram (Moong)",
+    "Black Gram (Urad)"
   ],
   "medicinal_crops": [
     "Aloe Vera",
     "Ashwagandha",
     "Tulsi",
     "Neem",
-    "Turmeric",
-    "Ginger",
-    "Garlic",
     "Mint",
     "Lemongrass",
     "Brahmi",
@@ -76,10 +79,7 @@
     "Coconut",
     "Oil Palm",
     "Arecanut",
-    "Cashew",
-    "Black Pepper",
-    "Cardamom",
-    "Vanilla"
+    "Cashew"
   ],
   "spices": [
     "Black Pepper",
@@ -98,7 +98,6 @@
     "Vanilla",
     "Bay Leaf",
     "Dill",
-    "Mustard Seed",
     "Paprika",
     "Chili Pepper"
   ],
@@ -152,7 +151,6 @@
     "Dragon Fruit",
     "Lychee",
     "Jackfruit",
-    "Coconut",
     "Avocado",
     "Fig",
     "Date",

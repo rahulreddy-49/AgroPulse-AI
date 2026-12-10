@@ -230,5 +230,24 @@ test('frontend components render provenance labels and profit simulator disclaim
   );
   assert.ok(missingProvChartText.includes('Synthetic Demo Data — Not Real Market Prices'));
   assert.equal(missingProvChartText.includes('Live Calibrated Engine'), false);
+
+  // Deduplicated crops.json contains zero duplicates and includes all 5 Indian pulses
+  const cropsJson = JSON.parse(fs.readFileSync(path.resolve('src/data/crops.json'), 'utf8'));
+  const allCropEntries = Object.values(cropsJson).flat();
+  const uniqueLower = new Set(allCropEntries.map((c) => c.toLowerCase()));
+  assert.equal(allCropEntries.length, uniqueLower.size, 'crops.json must have zero duplicates');
+  assert.ok(Array.isArray(cropsJson.pulses) && cropsJson.pulses.length === 5);
+
+  // Verify HISTORICAL_OBSERVATION resolves honestly without claiming synthetic or live quote
+  const histProv = prov.resolveMarketProvenance({
+    data_classification: 'HISTORICAL_OBSERVATION',
+    is_synthetic: false,
+    is_verified_real_data: true,
+    as_of_date: '2026-11-20',
+    source_name: 'data.gov.in AGMARKNET',
+  });
+  assert.equal(histProv.classification, 'HISTORICAL_OBSERVATION');
+  assert.equal(histProv.isSynthetic, false);
+  assert.equal(histProv.label, 'Historical Observation');
 });
 

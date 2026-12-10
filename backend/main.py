@@ -26,10 +26,17 @@ from schemas.prediction import (
     WeatherData,
 )
 from services.ai_service import router as ai_router
+from services.crop_registry import crop_registry
 from services.gemini_service import gemini_service
 from services.groq_service import groq_service
+from services.mandi_registry import mandi_registry
+from services.market_ingest_service import DATA_GOV_RESOURCE_DAILY, MarketIngestService
+from services.market_price_service import MarketPriceService
 from services.ml_service import TRAINING_SOURCE_SYNTHETIC, crop_model, get_crop_baseline
 from services.weather_service import fetch_weather_data, get_farming_advice
+
+market_price_service = MarketPriceService()
+market_ingest_service = MarketIngestService(repository=market_price_service.repository)
 
 DEFAULT_MAX_UPLOAD_BYTES = 5 * 1024 * 1024  # 5 MB
 UPLOAD_CHUNK_BYTES = 64 * 1024  # 64 KB
@@ -237,68 +244,18 @@ def create_app() -> FastAPI:
         district: str = Query("Hyderabad"),
         market: str = Query("Bowenpally Market"),
     ):
-        """Fetch formulaic demo market benchmark and synthetic 12-month seasonal curve."""
+        """Fetch verified local/historical/estimated market price or explicit synthetic demo fallback."""
         try:
-            crop_norm = crop.strip().title() or "Rice"
-            base_price = get_crop_baseline(crop_norm)
-
-            st_lower = state.strip().lower()
-            region_premium = 1.0
-            if st_lower in {"maharashtra", "punjab", "haryana", "karnataka"}:
-                region_premium = 1.05
-            elif st_lower in {"telangana", "andhra pradesh", "gujarat"}:
-                region_premium = 1.03
-            elif country.strip().lower() not in {"india", ""}:
-                region_premium = 1.08
-
-            seed_str = f"{crop_norm}|{country}|{state}|{district}|{market}"
-            rng = random.Random(seed_str)
-            fluctuation = 1.0 + rng.uniform(-0.04, 0.05)
-
-            months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
-            phase = (sum(ord(c) for c in crop_norm) % 6) * 0.5
-            monthly_prices = []
-            for idx, m in enumerate(months):
-                seasonality = 1.0 + 0.09 * np.sin(2 * np.pi * (idx + 1) / 12 + phase)
-                noise = 1.0 + rng.uniform(-0.025, 0.025)
-                hist_price = round(float(base_price * region_premium * seasonality * noise), 2)
-                monthly_prices.append({"month": m, "price_inr": hist_price})
-
-            prices = [p["price_inr"] for p in monthly_prices]
-            current_price = round(float(base_price * region_premium * fluctuation), 2)
-            last_3_avg = sum(prices[-3:]) / 3.0
-            first_3_avg = sum(prices[:3]) / 3.0
-
-            if last_3_avg > first_3_avg * 1.025:
-                trend_status = "Rising"
-            elif last_3_avg < first_3_avg * 0.975:
-                trend_status = "Falling"
-            else:
-                trend_status = "Stable"
-
-            volatility = round((float(np.std(prices)) / max(float(np.mean(prices)), 1.0)) * 100, 1)
-            demand_index = round(rng.uniform(5.8, 9.3), 1)
-
-            market_label = f"{market}, {district}" if market and district else market or district or "Central APMC"
-
-            return MarketPriceResponse(
-                crop=crop_norm,
-                market=market_label,
-                price_per_quintal=current_price,
-                highest_price_inr=round(max(prices + [current_price]), 2),
-                lowest_price_inr=round(min(prices + [current_price]), 2),
-                volatility=volatility,
-                demand_index=demand_index,
-                trend=trend_status,
-                monthly_prices=monthly_prices,
-                data_classification=DataClassification.SYNTHETIC_DEMO_DATA,
-                source_name="AgroPulse Formulaic Market Simulator",
-                as_of_date=None,
-                is_synthetic=True,
-                disclaimer=SYNTHETIC_MARKET_DISCLAIMER,
+            payload = market_price_service.get_market_price(
+                crop=crop,
+                country=country,
+                state=state,
+                district=district,
+                market=market,
             )
+            return MarketPriceResponse(**payload)
         except Exception as e:
-            logger.error(f"Market price calculation failure: {e}")
+            logger.error(f"Market price resolution failure: {e}")
             raise HTTPException(status_code=500, detail="Market price calculation failed")
 
     @application.get("/market-data", response_model=MarketData)
@@ -447,6 +404,46 @@ def create_app() -> FastAPI:
         }
         response_text = await groq_service.chat(user_message, context=context)
         return {"response": response_text}
+
+    @application.get("/registry/summary")
+    def get_registry_summary():
+        """Inspect canonical crop/mandi taxonomy coverage and curated repository stats."""
+        return {
+            "crops": crop_registry.get_summary(),
+            "mandis": mandi_registry.get_summary(),
+            "repository": market_price_service.repository.get_stats(),
+        }
+
+    @application.post(
+        "/admin/ingest/data-gov",
+        dependencies=[Depends(require_admin_api_key)],
+    )
+    async def trigger_data_gov_ingest(
+        resource_id: str = Query(DATA_GOV_RESOURCE_DAILY, description="data.gov.in AGMARKNET resource UUID"),
+        max_records: int = Query(100, ge=1, le=1000, description="Maximum records to fetch in one bounded run"),
+        offset: int = Query(0, ge=0),
+        state: str = Query("", description="Optional state filter"),
+        commodity: str = Query("", description="Optional commodity filter"),
+    ):
+        """Admin-triggered bounded synchronization from data.gov.in AGMARKNET API."""
+        filters = {}
+        if state.strip():
+            filters["State"] = state.strip()
+        if commodity.strip():
+            filters["Commodity"] = commodity.strip()
+        result = await market_ingest_service.sync_data_gov_resource(
+            resource_id=resource_id,
+            max_records=max_records,
+            start_offset=offset,
+            filters=filters or None,
+        )
+        if result["status"] == "unavailable":
+            raise HTTPException(status_code=503, detail=result["message"])
+        if result["status"] == "auth_failed":
+            raise HTTPException(status_code=502, detail=result["message"])
+        if result["status"] == "rate_limited" and result["fetched"] == 0:
+            raise HTTPException(status_code=429, detail=result["message"])
+        return result
 
     return application
 

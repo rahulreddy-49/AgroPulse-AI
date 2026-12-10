@@ -94,6 +94,11 @@ class MarketPriceResponse(BaseModel):
     trend: str
     monthly_prices: List[Dict[str, Union[str, float]]]
     data_classification: DataClassification = DataClassification.SYNTHETIC_DEMO_DATA
+    provenance_status: str = "synthetic"
+    is_verified_real_data: bool = False
+    price_unit: str = "INR/quintal"
+    canonical_crop_id: Optional[str] = None
+    canonical_market_id: Optional[str] = None
     source_name: str = "AgroPulse Formulaic Market Simulator"
     as_of_date: Optional[str] = None
     is_synthetic: bool = True
@@ -109,6 +114,11 @@ class MarketData(BaseModel):
     monthly_trend: List[HistoricalPrice]
     timestamp: datetime = Field(default_factory=datetime.now)
     data_classification: DataClassification = DataClassification.SYNTHETIC_DEMO_DATA
+    provenance_status: str = "synthetic"
+    is_verified_real_data: bool = False
+    price_unit: str = "INR/quintal"
+    canonical_crop_id: Optional[str] = None
+    canonical_market_id: Optional[str] = None
     source_name: str = "AgroPulse Formulaic Market Simulator"
     as_of_date: Optional[str] = None
     is_synthetic: bool = True

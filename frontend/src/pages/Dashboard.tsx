@@ -468,7 +468,11 @@ const Dashboard: React.FC<DashboardProps> = ({ toggleDarkMode, isDarkMode }) => 
 
                   <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
                     <MetricCard
-                      title={`${selectedCrop} Demo Benchmark (Quintal)`}
+                      title={
+                        marketProvenance.isSynthetic
+                          ? `${selectedCrop} Demo Benchmark (Quintal)`
+                          : `${selectedCrop} Market Price (Quintal)`
+                      }
                       value={metrics.avg_price_inr}
                       icon={TrendingUp}
                       trend={marketData?.trend === 'Falling' ? -2.4 : 4.2}
@@ -477,7 +481,7 @@ const Dashboard: React.FC<DashboardProps> = ({ toggleDarkMode, isDarkMode }) => 
                       isCurrency={true}
                     />
                     <MetricCard
-                      title="Market Volatility (Demo)"
+                      title={marketProvenance.isSynthetic ? 'Market Volatility (Demo)' : 'Price Volatility'}
                       value={marketData ? `${marketData.volatility}%` : `${(metrics.volatility_index * 100).toFixed(1)}%`}
                       icon={LayoutDashboard}
                       trend={-1.5}
@@ -485,8 +489,14 @@ const Dashboard: React.FC<DashboardProps> = ({ toggleDarkMode, isDarkMode }) => 
                       colorClass="bg-amber-500"
                     />
                     <MetricCard
-                      title="Demand Index (Demo)"
-                      value={marketData ? `${marketData.demand_index} / 10` : `${metrics.demand_score.toFixed(1)} / 10`}
+                      title={marketProvenance.isSynthetic ? 'Demand Index (Demo)' : 'Demand Signal'}
+                      value={
+                        marketData
+                          ? marketData.is_verified_real_data && Number(marketData.demand_index) === 0
+                            ? 'N/A'
+                            : `${marketData.demand_index} / 10`
+                          : `${metrics.demand_score.toFixed(1)} / 10`
+                      }
                       icon={ShoppingCart}
                       trend={6.8}
                       subLabel={marketProvenance.label}
