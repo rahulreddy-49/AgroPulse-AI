@@ -5,6 +5,8 @@ import google.generativeai as genai
 
 load_dotenv()
 
+DEFAULT_GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.8-flash")
+
 
 def _local_agronomic_synthesis(weather_data: dict, demand_score: float, trend: str) -> str:
     temp = float(weather_data.get("temperature", 26))
@@ -40,7 +42,7 @@ class GeminiService:
         )
 
         try:
-            model = genai.GenerativeModel("gemini-2.0-flash")
+            model = genai.GenerativeModel(DEFAULT_GEMINI_MODEL)
             response = await model.generate_content_async(prompt)
             return response.text or _local_agronomic_synthesis(weather_data, demand_score, trend)
         except Exception as e:

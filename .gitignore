@@ -1,4 +1,7 @@
 # Environments
+.env
+.env.*
+!.env.example
 .venv/
 venv/
 venv_new/

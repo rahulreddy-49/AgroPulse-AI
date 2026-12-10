@@ -6,6 +6,8 @@ from loguru import logger
 
 load_dotenv()
 
+DEFAULT_GROQ_MODEL = os.getenv("GROQ_MODEL", "openai/gpt-oss-120b")
+
 
 def build_local_strategy(weather_data: dict, demand_score: float, trend: str) -> str:
     loc = weather_data.get("location", "your region")
@@ -57,7 +59,7 @@ class GroqService:
             try:
                 completion = await asyncio.to_thread(
                     self.client.chat.completions.create,
-                    model="llama-3.3-70b-versatile",
+                    model=DEFAULT_GROQ_MODEL,
                     messages=[
                         {
                             "role": "system",
@@ -138,7 +140,7 @@ class GroqService:
         try:
             completion = await asyncio.to_thread(
                 self.client.chat.completions.create,
-                model="llama-3.3-70b-versatile",
+                model=DEFAULT_GROQ_MODEL,
                 messages=[
                     {"role": "system", "content": "You are a concise, data-driven agricultural consultant."},
                     {"role": "user", "content": prompt},
