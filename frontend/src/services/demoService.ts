@@ -72,6 +72,8 @@ export const getDemoPrediction = (crop_name: string) => {
     },
     price_range_min: Math.round(predicted * 0.95),
     price_range_max: Math.round(predicted * 1.05),
+    training_source: 'synthetic_baseline',
+    is_synthetic: true,
     recommendation: `Demo simulation indicates firm demand for ${crop_name}; staged mandi dispatch is optimal.`,
   };
 };

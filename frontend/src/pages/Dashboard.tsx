@@ -58,9 +58,16 @@ const Dashboard: React.FC<DashboardProps> = ({ toggleDarkMode, isDarkMode }) => 
   const [searchQuery, setSearchQuery] = useState('');
 
   const [marketData, setMarketData] = useState<any>(null);
-  const [modelHealth, setModelHealth] = useState<{ version: string; r2: number }>({
+  const [modelHealth, setModelHealth] = useState<{
+    version: string;
+    r2: number;
+    trainingSource: string;
+    isSynthetic: boolean;
+  }>({
     version: '2.0.0',
-    r2: 0.96,
+    r2: 0.9582,
+    trainingSource: 'synthetic_baseline',
+    isSynthetic: true,
   });
   const [error, setError] = useState<string | null>(null);
 
@@ -91,9 +98,12 @@ const Dashboard: React.FC<DashboardProps> = ({ toggleDarkMode, isDarkMode }) => 
     if (isDemo) return;
     try {
       const info = await getModelInfo();
+      const source = info.training_source || 'synthetic_baseline';
       setModelHealth({
         version: info.version || '2.0.0',
         r2: typeof info.r2 === 'number' ? info.r2 : 0.95,
+        trainingSource: source,
+        isSynthetic: typeof info.is_synthetic === 'boolean' ? info.is_synthetic : source === 'synthetic_baseline',
       });
     } catch {
       // Keep default if offline
@@ -176,7 +186,7 @@ const Dashboard: React.FC<DashboardProps> = ({ toggleDarkMode, isDarkMode }) => 
     };
   }, [searchQuery, allCropNames]);
 
-  const MetricCard = ({ title, value, icon: Icon, trend, colorClass, isCurrency = false }: any) => (
+  const MetricCard = ({ title, value, icon: Icon, trend, colorClass, isCurrency = false, subLabel }: any) => (
     <motion.div
       whileHover={{ y: -3 }}
       className="glass p-6 rounded-3xl shadow-premium relative overflow-hidden transition-all"
@@ -195,13 +205,19 @@ const Dashboard: React.FC<DashboardProps> = ({ toggleDarkMode, isDarkMode }) => 
                 value
               )}
             </h2>
-            <div className={`flex items-center gap-1 text-[10px] font-bold ${trend >= 0 ? 'text-emerald-500' : 'text-amber-500'}`}>
-              <span className={`inline-flex items-center px-1.5 py-0.5 rounded-full ${trend >= 0 ? 'bg-emerald-500/10' : 'bg-amber-500/10'}`}>
-                {trend >= 0 ? <ArrowUpRight size={10} /> : <ArrowDownRight size={10} />}
-                {Math.abs(trend)}%
+            {subLabel ? (
+              <span className="inline-flex w-fit items-center px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-amber-500/15 text-amber-400 border border-amber-500/25">
+                {subLabel}
               </span>
-              <span className="text-slate-400 font-medium">vs benchmark</span>
-            </div>
+            ) : (
+              <div className={`flex items-center gap-1 text-[10px] font-bold ${trend >= 0 ? 'text-emerald-500' : 'text-amber-500'}`}>
+                <span className={`inline-flex items-center px-1.5 py-0.5 rounded-full ${trend >= 0 ? 'bg-emerald-500/10' : 'bg-amber-500/10'}`}>
+                  {trend >= 0 ? <ArrowUpRight size={10} /> : <ArrowDownRight size={10} />}
+                  {Math.abs(trend)}%
+                </span>
+                <span className="text-slate-400 font-medium">vs benchmark</span>
+              </div>
+            )}
           </div>
         </div>
         <div className={`p-3.5 rounded-2xl ${colorClass.replace('bg-', 'text-')} bg-emerald-500/10`}>
@@ -446,10 +462,15 @@ const Dashboard: React.FC<DashboardProps> = ({ toggleDarkMode, isDarkMode }) => 
                       colorClass="bg-emerald-600"
                     />
                     <MetricCard
-                      title={`ML Model R² (v${modelHealth.version})`}
-                      value={`${(modelHealth.r2 * 100).toFixed(1)}%`}
+                      title={
+                        modelHealth.isSynthetic
+                          ? `Synthetic Baseline Fit (v${modelHealth.version})`
+                          : `CSV Holdout Fit (v${modelHealth.version})`
+                      }
+                      value={`R² ${modelHealth.r2.toFixed(2)}`}
                       icon={Sprout}
-                      trend={1.2}
+                      trend={0}
+                      subLabel={modelHealth.isSynthetic ? 'Synthetic Baseline (Not Live Accuracy)' : 'Uploaded CSV Dataset'}
                       colorClass="bg-emerald-400"
                     />
                   </div>
@@ -560,7 +581,12 @@ const Dashboard: React.FC<DashboardProps> = ({ toggleDarkMode, isDarkMode }) => 
 
               {activeTab === 'prediction' && (
                 <div className="space-y-8">
-                  <PricePrediction initialCrop={selectedCrop} onCropSync={setSelectedCrop} />
+                  <PricePrediction
+                    initialCrop={selectedCrop}
+                    onCropSync={setSelectedCrop}
+                    modelSource={modelHealth.trainingSource}
+                    isSyntheticModel={modelHealth.isSynthetic}
+                  />
                   <Suspense fallback={null}>
                     <ProfitSimulator initialCrop={selectedCrop} marketPrice={metrics.avg_price_inr} />
                   </Suspense>

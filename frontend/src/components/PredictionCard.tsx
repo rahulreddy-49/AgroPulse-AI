@@ -28,11 +28,20 @@ interface PredictionResult {
   price_range_min?: number;
   price_range_max?: number;
   recommendation?: string;
+  training_source?: string;
+  is_synthetic?: boolean;
 }
 
-const PricePrediction: React.FC<{ initialCrop?: string; onCropSync?: (crop: string) => void }> = ({
+const PricePrediction: React.FC<{
+  initialCrop?: string;
+  onCropSync?: (crop: string) => void;
+  modelSource?: string;
+  isSyntheticModel?: boolean;
+}> = ({
   initialCrop = 'Wheat',
   onCropSync,
+  modelSource = 'synthetic_baseline',
+  isSyntheticModel = true,
 }) => {
   const locationPath = useLocation();
   const isDemo = new URLSearchParams(locationPath.search).get('mode') === 'demo';
@@ -107,8 +116,10 @@ const PricePrediction: React.FC<{ initialCrop?: string; onCropSync?: (crop: stri
           </div>
         </div>
         <div className="text-right hidden md:block">
-          <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Active Engine</p>
-          <p className="text-sm font-black text-amber-400 uppercase italic">Calibrated INR / Quintal Regressor</p>
+          <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Training Source</p>
+          <p className="text-sm font-black text-amber-400 uppercase italic">
+            {isSyntheticModel ? 'Synthetic Baseline' : `Uploaded CSV (${modelSource})`}
+          </p>
         </div>
       </motion.div>
 
@@ -258,11 +269,14 @@ const PricePrediction: React.FC<{ initialCrop?: string; onCropSync?: (crop: stri
                 className="flex-1 glass p-8 rounded-3xl border border-emerald-500/20 relative shadow-premium overflow-hidden space-y-6"
               >
                 <div className="flex items-center justify-between gap-4">
-                  <div className="flex items-center gap-2.5">
+                  <div className="flex items-center gap-2.5 flex-wrap">
                     <div className="w-1.5 h-5 bg-emerald-500 rounded-full" />
                     <p className="text-slate-400 font-black uppercase tracking-widest text-[11px]">
                       AI Forecast — {prediction.crop_name} (v{prediction.model_version})
                     </p>
+                    <span className="px-2.5 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-amber-500/15 text-amber-400 border border-amber-500/25">
+                      {(prediction.is_synthetic ?? isSyntheticModel) ? 'Synthetic Baseline' : 'Uploaded CSV Model'}
+                    </span>
                   </div>
                   <span
                     className={`px-4 py-1.5 rounded-full font-black uppercase tracking-widest text-[10px] ${
@@ -282,7 +296,7 @@ const PricePrediction: React.FC<{ initialCrop?: string; onCropSync?: (crop: stri
                   </div>
                   {prediction.price_range_min && prediction.price_range_max ? (
                     <p className="text-xs font-bold text-slate-400 mt-2">
-                      95% Confidence Band: {formatCurrency(prediction.price_range_min)} –{' '}
+                      Estimator Tree Spread: {formatCurrency(prediction.price_range_min)} –{' '}
                       {formatCurrency(prediction.price_range_max)}
                     </p>
                   ) : null}
@@ -290,11 +304,14 @@ const PricePrediction: React.FC<{ initialCrop?: string; onCropSync?: (crop: stri
 
                 <div className="grid grid-cols-2 gap-4">
                   <div className="p-4 bg-white/5 rounded-2xl border border-white/10">
-                    <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1.5">
-                      Model Confidence
+                    <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">
+                      RF Tree Agreement
                     </p>
                     <p className="text-2xl font-black text-amber-400">
                       {(prediction.confidence_score * 100).toFixed(0)}%
+                    </p>
+                    <p className="text-[10px] text-slate-400 mt-1">
+                      Tree consistency score (not calibrated probability)
                     </p>
                     <div className="mt-2 h-1.5 bg-slate-800 rounded-full overflow-hidden">
                       <motion.div

@@ -1,5 +1,8 @@
-from pathlib import Path
 from datetime import datetime
+import os
+from pathlib import Path
+import threading
+import uuid
 import joblib
 import numpy as np
 import pandas as pd
@@ -13,6 +16,11 @@ MODEL_DIR = Path(__file__).resolve().parent.parent / "models"
 MODEL_PATH = MODEL_DIR / "crop_price_v2.joblib"
 SCALER_PATH = MODEL_DIR / "scaler_v2.joblib"
 METADATA_PATH = MODEL_DIR / "metadata_v2.joblib"
+
+MIN_TRAINING_ROWS = 20
+MAX_TRAINING_ROWS = 100_000
+TRAINING_SOURCE_SYNTHETIC = "synthetic_baseline"
+TRAINING_SOURCE_UPLOADED = "uploaded_csv"
 
 # Realistic crop baseline multipliers (relative to Wheat = 1.0 benchmark ~ 2500 INR/quintal)
 CROP_BENCHMARKS_INR = {
@@ -57,26 +65,45 @@ def get_crop_baseline(crop_name: str) -> float:
 
 
 class CropPriceModel:
-    def __init__(self):
+    def __init__(
+        self,
+        model_dir: Path | None = None,
+        auto_init: bool = True,
+    ):
+        self.model_dir = Path(model_dir) if model_dir else MODEL_DIR
+        self.model_path = self.model_dir / "crop_price_v2.joblib"
+        self.scaler_path = self.model_dir / "scaler_v2.joblib"
+        self.metadata_path = self.model_dir / "metadata_v2.joblib"
+
+        self._train_lock = threading.Lock()
+        self._state_lock = threading.RLock()
+
         self.model = None
         self.scaler = None
         self.features = ["rainfall", "temperature", "demand", "region_id"]
         self.version = "2.0.0"
+        self.training_source = TRAINING_SOURCE_SYNTHETIC
         self.metadata = {
             "MAE": 0.0,
             "RMSE": 0.0,
             "R2": 0.0,
             "samples": 1200,
             "version": self.version,
+            "training_source": self.training_source,
             "last_updated": datetime.now().isoformat(),
         }
-        self._ensure_model_exists()
-        self.load_all()
+        if auto_init:
+            self._ensure_model_exists()
+            self.load_all()
 
     def _ensure_model_exists(self):
-        MODEL_DIR.mkdir(parents=True, exist_ok=True)
-        if not MODEL_PATH.exists() or not SCALER_PATH.exists() or not METADATA_PATH.exists():
-            logger.info("Training initial enterprise RandomForest model...")
+        self.model_dir.mkdir(parents=True, exist_ok=True)
+        if (
+            not self.model_path.exists()
+            or not self.scaler_path.exists()
+            or not self.metadata_path.exists()
+        ):
+            logger.info("Training initial synthetic baseline RandomForest model...")
             self.train_initial_model()
 
     def train_initial_model(self):
@@ -88,7 +115,6 @@ class CropPriceModel:
         demand = rng.uniform(1.0, 10.0, size)
         region_id = rng.integers(0, 6, size)
 
-        # Realistic agronomic price response centered around ~2500-4500 INR/quintal
         optimal_rain_factor = -0.0012 * ((rainfall - 1050) ** 2)
         optimal_temp_factor = -4.5 * ((temperature - 25) ** 2)
         regional_premium = region_id * 110.0
@@ -111,10 +137,18 @@ class CropPriceModel:
             }
         )
 
-        self._fit_and_persist(df, version="2.0.0")
-        logger.success(f"Enterprise Model v{self.version} initialized (R2={self.metadata['R2']}).")
+        with self._train_lock:
+            self._fit_and_persist(df, version="2.0.0", training_source=TRAINING_SOURCE_SYNTHETIC)
+        logger.success(
+            f"Baseline Model v{self.version} initialized (source={self.training_source}, R2={self.metadata['R2']})."
+        )
 
-    def _fit_and_persist(self, df: pd.DataFrame, version: str):
+    def _fit_and_persist(
+        self,
+        df: pd.DataFrame,
+        version: str,
+        training_source: str = TRAINING_SOURCE_UPLOADED,
+    ):
         X = df[self.features]
         y = df["price"]
 
@@ -124,7 +158,7 @@ class CropPriceModel:
         X_train_scaled = scaler.fit_transform(X_train)
         X_test_scaled = scaler.transform(X_test)
 
-        model = RandomForestRegressor(n_estimators=160, max_depth=14, random_state=42, n_jobs=-1)
+        model = RandomForestRegressor(n_estimators=160, max_depth=14, random_state=42, n_jobs=1)
         model.fit(X_train_scaled, y_train)
 
         preds = model.predict(X_test_scaled)
@@ -132,9 +166,7 @@ class CropPriceModel:
         rmse = round(float(np.sqrt(mean_squared_error(y_test, preds))), 2)
         r2 = round(float(r2_score(y_test, preds)), 4)
 
-        MODEL_DIR.mkdir(parents=True, exist_ok=True)
-        joblib.dump(model, MODEL_PATH)
-        joblib.dump(scaler, SCALER_PATH)
+        _ = model.predict(X_test_scaled[:1])
 
         metadata = {
             "MAE": mae,
@@ -142,80 +174,131 @@ class CropPriceModel:
             "R2": r2,
             "samples": int(len(df)),
             "version": version,
+            "training_source": training_source,
             "last_updated": datetime.now().isoformat(),
         }
-        joblib.dump(metadata, METADATA_PATH)
 
-        self.model = model
-        self.scaler = scaler
-        self.metadata = metadata
-        self.version = version
+        self.model_dir.mkdir(parents=True, exist_ok=True)
+        suffix = f".tmp.{uuid.uuid4().hex}"
+        tmp_model = self.model_dir / f"{self.model_path.name}{suffix}"
+        tmp_scaler = self.model_dir / f"{self.scaler_path.name}{suffix}"
+        tmp_meta = self.model_dir / f"{self.metadata_path.name}{suffix}"
+
+        try:
+            joblib.dump(model, tmp_model)
+            joblib.dump(scaler, tmp_scaler)
+            joblib.dump(metadata, tmp_meta)
+
+            with self._state_lock:
+                os.replace(tmp_model, self.model_path)
+                os.replace(tmp_scaler, self.scaler_path)
+                os.replace(tmp_meta, self.metadata_path)
+                self.model = model
+                self.scaler = scaler
+                self.metadata = metadata
+                self.version = version
+                self.training_source = training_source
+        finally:
+            for tmp_file in (tmp_model, tmp_scaler, tmp_meta):
+                if tmp_file.exists():
+                    try:
+                        tmp_file.unlink()
+                    except OSError:
+                        pass
 
     def load_all(self):
-        if MODEL_PATH.exists() and SCALER_PATH.exists() and METADATA_PATH.exists():
-            self.model = joblib.load(MODEL_PATH)
-            self.scaler = joblib.load(SCALER_PATH)
-            loaded_meta = joblib.load(METADATA_PATH)
-            # Upgrade automatically if legacy negative-R2 model is detected
-            if float(loaded_meta.get("R2", 0.0)) < 0.5:
-                logger.warning("Detected underperforming legacy model (R2 < 0.5); rebuilding calibrated v2.0.0 model.")
+        with self._state_lock:
+            if (
+                self.model_path.exists()
+                and self.scaler_path.exists()
+                and self.metadata_path.exists()
+            ):
+                model = joblib.load(self.model_path)
+                scaler = joblib.load(self.scaler_path)
+                loaded_meta = dict(joblib.load(self.metadata_path))
+                if float(loaded_meta.get("R2", 0.0)) < 0.5:
+                    logger.warning(
+                        "Detected underperforming legacy model (R2 < 0.5); rebuilding baseline v2.0.0 model."
+                    )
+                    self.train_initial_model()
+                    return
+                version = str(loaded_meta.get("version", "2.0.0"))
+                inferred_source = (
+                    TRAINING_SOURCE_SYNTHETIC if version == "2.0.0" else TRAINING_SOURCE_UPLOADED
+                )
+                training_source = str(loaded_meta.get("training_source") or inferred_source)
+                loaded_meta["training_source"] = training_source
+
+                self.model = model
+                self.scaler = scaler
+                self.metadata = loaded_meta
+                self.version = version
+                self.training_source = training_source
+            else:
                 self.train_initial_model()
-                return
-            self.metadata = loaded_meta
-            self.version = str(self.metadata.get("version", "2.0.0"))
-        else:
-            self.train_initial_model()
+
+    def get_training_source(self) -> str:
+        with self._state_lock:
+            return str(self.metadata.get("training_source") or self.training_source)
 
     def get_numeric_metrics(self) -> dict[str, float]:
-        return {
-            "mae": float(self.metadata.get("MAE", 0.0)),
-            "rmse": float(self.metadata.get("RMSE", 0.0)),
-            "r2": float(self.metadata.get("R2", 0.0)),
-            "samples": float(self.metadata.get("samples", 0)),
-        }
+        with self._state_lock:
+            return {
+                "mae": float(self.metadata.get("MAE", 0.0)),
+                "rmse": float(self.metadata.get("RMSE", 0.0)),
+                "r2": float(self.metadata.get("R2", 0.0)),
+                "samples": float(self.metadata.get("samples", 0)),
+            }
 
     def predict(self, rainfall: float, temperature: float, demand: float, region_id: int, crop_name: str = "Wheat"):
-        if not self.model or not self.scaler:
-            self.load_all()
+        with self._state_lock:
+            if not self.model or not self.scaler:
+                self.load_all()
+            model = self.model
+            scaler = self.scaler
+            version = self.version
+            training_source = self.get_training_source()
+
+        is_synthetic = training_source == TRAINING_SOURCE_SYNTHETIC
 
         input_df = pd.DataFrame(
             [[rainfall, temperature, demand, region_id]],
             columns=self.features,
         )
-        scaled_input = self.scaler.transform(input_df)
+        scaled_input = scaler.transform(input_df)
 
-        # Estimate tree-level mean & variance for calibrated confidence intervals
-        tree_preds = np.array([tree.predict(scaled_input)[0] for tree in self.model.estimators_])
+        tree_preds = np.array([tree.predict(scaled_input)[0] for tree in model.estimators_])
         raw_pred = float(np.mean(tree_preds))
         tree_std = float(np.std(tree_preds))
 
-        # Scale raw model benchmark (~3300 INR baseline) to selected crop's market tier
         crop_base = get_crop_baseline(crop_name)
         calibration_ratio = crop_base / 3300.0
         predicted_price = max(150.0, raw_pred * calibration_ratio)
 
-        # Compare against crop baseline to determine trend
+        source_note = (
+            "Estimate derived from synthetic baseline model + crop tier multiplier (not trained on live mandi history)."
+            if is_synthetic
+            else "Estimate derived from uploaded CSV dataset + crop tier benchmark."
+        )
+
         if predicted_price > crop_base * 1.04:
             trend = "Rising"
             recommendation = (
-                f"Projected price for {crop_name} exceeds its seasonal benchmark (₹{crop_base:,.0f}/qtl). "
-                "Consider staged selling or storage hold for peak realization."
+                f"Projected price for {crop_name} exceeds its reference tier (₹{crop_base:,.0f}/qtl). {source_note}"
             )
         elif predicted_price < crop_base * 0.96:
             trend = "Falling"
             recommendation = (
-                f"Projected price for {crop_name} is softer than its seasonal benchmark (₹{crop_base:,.0f}/qtl). "
-                "Lock forward contracts or explore nearby high-demand mandis via Arbitrage."
+                f"Projected price for {crop_name} is softer than its reference tier (₹{crop_base:,.0f}/qtl). {source_note}"
             )
         else:
             trend = "Stable"
             recommendation = (
-                f"{crop_name} pricing aligns closely with its regional benchmark (₹{crop_base:,.0f}/qtl). "
-                "Standard dispatch schedules are recommended."
+                f"{crop_name} estimate aligns closely with its reference tier (₹{crop_base:,.0f}/qtl). {source_note}"
             )
 
         cv = tree_std / max(raw_pred, 1.0)
-        confidence = round(float(np.clip(0.96 - cv * 0.65, 0.78, 0.97)), 2)
+        tree_agreement = round(float(np.clip(0.96 - cv * 0.65, 0.78, 0.97)), 2)
 
         spread = max(predicted_price * 0.045, tree_std * calibration_ratio)
         price_min = round(max(100.0, predicted_price - spread), 2)
@@ -223,63 +306,115 @@ class CropPriceModel:
 
         importance = {
             feat: round(float(val), 4)
-            for feat, val in zip(self.features, self.model.feature_importances_)
+            for feat, val in zip(self.features, model.feature_importances_)
         }
 
         return {
             "predicted_price_inr": round(predicted_price, 2),
             "trend": trend,
-            "confidence_score": confidence,
-            "model_version": self.version,
+            "confidence_score": tree_agreement,
+            "model_version": version,
             "feature_importance": importance,
             "price_range_min": price_min,
             "price_range_max": price_max,
             "recommendation": recommendation,
+            "training_source": training_source,
+            "is_synthetic": is_synthetic,
         }
 
-    def train_on_csv(self, csv_path: str):
+    def _validate_and_prepare_dataframe(self, csv_path: str) -> pd.DataFrame:
         try:
-            df = pd.read_csv(csv_path)
-            df.columns = [c.strip().lower() for c in df.columns]
+            df = pd.read_csv(csv_path, encoding="utf-8")
+        except UnicodeDecodeError:
+            raise ValueError("CSV must be UTF-8 encoded text.")
+        except pd.errors.EmptyDataError:
+            raise ValueError("Uploaded CSV dataset is empty.")
+        except pd.errors.ParserError:
+            raise ValueError("Malformed CSV structure; unable to parse rows.")
 
-            aliases = {
-                "rain": "rainfall",
-                "rainfall_mm": "rainfall",
-                "temp": "temperature",
-                "temperature_c": "temperature",
-                "demand_index": "demand",
-                "demand_score": "demand",
-                "region": "region_id",
-                "modal_price": "price",
-                "price_inr": "price",
-                "rate": "price",
-            }
-            df = df.rename(columns={k: v for k, v in aliases.items() if k in df.columns and v not in df.columns})
+        if df.empty or len(df.columns) == 0:
+            raise ValueError("Uploaded CSV dataset contains no rows.")
 
-            if "region_id" not in df.columns:
-                df["region_id"] = 1
+        if len(df) > MAX_TRAINING_ROWS:
+            raise ValueError(f"Dataset exceeds maximum row limit of {MAX_TRAINING_ROWS}.")
 
-            required = ["rainfall", "temperature", "demand", "region_id", "price"]
-            missing = [col for col in required if col not in df.columns]
-            if missing:
-                return False, f"CSV missing required columns: {', '.join(missing)}"
+        df.columns = [str(c).strip().lower() for c in df.columns]
 
-            for col in required:
-                df[col] = pd.to_numeric(df[col], errors="coerce")
-            df = df.dropna(subset=required)
+        aliases = {
+            "rain": "rainfall",
+            "rainfall_mm": "rainfall",
+            "temp": "temperature",
+            "temperature_c": "temperature",
+            "demand_index": "demand",
+            "demand_score": "demand",
+            "region": "region_id",
+            "modal_price": "price",
+            "price_inr": "price",
+            "rate": "price",
+        }
+        df = df.rename(columns={k: v for k, v in aliases.items() if k in df.columns and v not in df.columns})
 
-            if len(df) < 20:
-                return False, "Dataset must contain at least 20 valid numeric rows for retraining."
+        if "region_id" not in df.columns:
+            df["region_id"] = 1
 
-            parts = self.version.split(".")
-            major, minor, patch = int(parts[0]), int(parts[1]), int(parts[2])
-            new_version = f"{major}.{minor + 1}.{patch}"
+        required = ["rainfall", "temperature", "demand", "region_id", "price"]
+        missing = [col for col in required if col not in df.columns]
+        if missing:
+            raise ValueError(f"CSV missing required columns: {', '.join(missing)}")
 
-            self._fit_and_persist(df, version=new_version)
-            return True, f"Model retrained to v{new_version} on {len(df)} rows"
-        except Exception as e:
-            logger.error(f"Retraining failed: {e}")
-            return False, str(e)
+        total_rows = len(df)
+        for col in required:
+            df[col] = pd.to_numeric(df[col], errors="coerce")
+
+        df[required] = df[required].replace([np.inf, -np.inf], np.nan)
+        df = df.dropna(subset=required)
+
+        if len(df) < MIN_TRAINING_ROWS:
+            raise ValueError(
+                f"Dataset must contain at least {MIN_TRAINING_ROWS} valid numeric rows for retraining (found {len(df)})."
+            )
+
+        if len(df) < total_rows * 0.5:
+            raise ValueError("Too many malformed or non-numeric rows (>50% invalid); upload rejected.")
+
+        valid_mask = (
+            (df["rainfall"] >= 0) & (df["rainfall"] <= 5000)
+            & (df["temperature"] >= -10) & (df["temperature"] <= 60)
+            & (df["demand"] >= 0) & (df["demand"] <= 10)
+            & (df["region_id"] >= 0) & (df["region_id"] <= 100)
+            & (df["price"] > 0) & (df["price"] <= 1_000_000)
+        )
+        invalid_count = int((~valid_mask).sum())
+        if invalid_count > 0:
+            raise ValueError(
+                f"Dataset contains {invalid_count} out-of-range values (rainfall 0-5000, temp -10..60, demand 0-10, region_id 0-100, price >0)."
+            )
+
+        if df["price"].nunique() < 2:
+            raise ValueError("Target 'price' column must contain at least 2 distinct values.")
+
+        return df[required].copy()
+
+    def train_on_csv(self, csv_path: str):
+        with self._train_lock:
+            try:
+                df = self._validate_and_prepare_dataframe(csv_path)
+
+                with self._state_lock:
+                    current_version = self.version
+
+                parts = current_version.split(".")
+                major, minor, patch = int(parts[0]), int(parts[1]), int(parts[2])
+                new_version = f"{major}.{minor + 1}.{patch}"
+
+                self._fit_and_persist(df, version=new_version, training_source=TRAINING_SOURCE_UPLOADED)
+                return True, f"Model retrained to v{new_version} on {len(df)} rows"
+            except ValueError as e:
+                logger.warning(f"CSV validation failed: {e}")
+                return False, str(e)
+            except Exception as e:
+                logger.error(f"Retraining failed unexpectedly: {e}")
+                return False, "Model training failed due to an internal error; previous model preserved."
 
 
 crop_model = CropPriceModel()

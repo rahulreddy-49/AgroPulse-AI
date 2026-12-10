@@ -58,13 +58,17 @@ export const getAdvice = async (location: string, demand: number, trend: string)
   return response.data;
 };
 
-export const uploadDataset = async (file: File) => {
+export const uploadDataset = async (file: File, adminApiKey?: string) => {
   const formData = new FormData();
   formData.append('file', file);
+  const headers: Record<string, string> = {
+    'Content-Type': 'multipart/form-data',
+  };
+  if (adminApiKey && adminApiKey.trim()) {
+    headers['X-Admin-API-Key'] = adminApiKey.trim();
+  }
   const response = await api.post('/upload', formData, {
-    headers: {
-      'Content-Type': 'multipart/form-data',
-    },
+    headers,
     timeout: 60000,
   });
   return response.data;

@@ -9,6 +9,7 @@ import {
   RefreshCw,
   Download,
   ArrowRightCircle,
+  ShieldAlert,
 } from 'lucide-react';
 import { uploadDataset, getSampleCsvUrl } from '../api/service';
 
@@ -19,42 +20,55 @@ interface DataUploadProps {
 
 const DataUpload: React.FC<DataUploadProps> = ({ isDemo, onModelUpdated }) => {
   const [file, setFile] = useState<File | null>(null);
+  const [adminKey, setAdminKey] = useState('');
   const [status, setStatus] = useState<'idle' | 'uploading' | 'success' | 'error'>('idle');
   const [message, setMessage] = useState('');
   const [metrics, setMetrics] = useState<Record<string, number> | null>(null);
   const [newVersion, setNewVersion] = useState<string>('');
+  const [trainingSource, setTrainingSource] = useState<string>('');
+
+  const selectFile = (nextFile: File | null) => {
+    setFile(nextFile);
+    setAdminKey('');
+    setStatus('idle');
+  };
 
   const onDrop = (e: React.DragEvent) => {
     e.preventDefault();
     if (isDemo) return;
     const droppedFile = e.dataTransfer.files[0];
     if (droppedFile && droppedFile.name.toLowerCase().endsWith('.csv')) {
-      setFile(droppedFile);
-      setStatus('idle');
+      selectFile(droppedFile);
     }
   };
 
   const handleUpload = async () => {
     if (!file || isDemo) return;
     setStatus('uploading');
+    const keyToSend = adminKey;
     try {
-      const res = await uploadDataset(file);
+      const res = await uploadDataset(file, keyToSend);
       setStatus('success');
       setMessage(res.message || 'RandomForest model successfully retrained.');
       setMetrics(res.accuracy_metrics || null);
       setNewVersion(res.model_version || '');
+      setTrainingSource(res.training_source || 'uploaded_csv');
       onModelUpdated?.();
     } catch (err: any) {
       setStatus('error');
       setMessage(err.response?.data?.detail || 'Dataset validation failed.');
+    } finally {
+      setAdminKey('');
     }
   };
 
   const resetState = () => {
     setFile(null);
+    setAdminKey('');
     setStatus('idle');
     setMessage('');
     setMetrics(null);
+    setTrainingSource('');
   };
 
   return (
@@ -63,12 +77,19 @@ const DataUpload: React.FC<DataUploadProps> = ({ isDemo, onModelUpdated }) => {
         <div className="p-4 bg-emerald-500 rounded-2xl shadow-xl shadow-emerald-500/25">
           <UploadCloud size={36} className="text-white" />
         </div>
+        <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-400 text-[10px] font-black uppercase tracking-widest">
+          <ShieldAlert size={13} /> Administrator Only • Protected Endpoint
+        </div>
         <h2 className="text-3xl md:text-4xl font-black uppercase tracking-tight">
           ML Model Retraining Lab
         </h2>
         <p className="text-slate-400 max-w-xl text-sm font-medium leading-relaxed">
-          Upload historical market CSV data (<code className="text-emerald-400">rainfall, temperature, demand, region_id, price</code>)
-          to retrain and version the Random Forest pricing model.
+          Administrator workspace for uploading historical CSV datasets (
+          <code className="text-emerald-400">rainfall, temperature, demand, region_id, price</code>
+          ) to retrain and version the Random Forest pricing model.
+        </p>
+        <p className="text-[11px] text-slate-400 max-w-xl bg-white/5 border border-white/10 rounded-xl px-4 py-2">
+          Security notice: Retraining uses a temporary shared administrator API key (<code className="text-amber-300">ADMIN_API_KEY</code>) for development/admin operations. The key is held only during submission, cleared immediately after each attempt, and never saved in browser storage.
         </p>
         <a
           href={getSampleCsvUrl()}
@@ -112,7 +133,7 @@ const DataUpload: React.FC<DataUploadProps> = ({ isDemo, onModelUpdated }) => {
                   <input
                     type="file"
                     accept=".csv"
-                    onChange={(e) => setFile(e.target.files?.[0] || null)}
+                    onChange={(e) => selectFile(e.target.files?.[0] || null)}
                     className="absolute inset-0 opacity-0 cursor-pointer"
                   />
                 )}
@@ -137,11 +158,25 @@ const DataUpload: React.FC<DataUploadProps> = ({ isDemo, onModelUpdated }) => {
                     </p>
                   </div>
                   <button
-                    onClick={() => setFile(null)}
+                    onClick={resetState}
                     className="p-2 bg-red-500/15 text-red-400 hover:bg-red-500 hover:text-white rounded-xl transition-all"
                   >
                     <X size={18} />
                   </button>
+                </div>
+
+                <div className="w-full space-y-2">
+                  <label className="block text-[10px] font-black uppercase tracking-widest text-slate-400">
+                    Administrator API Key (Temporary Auth • Not Saved)
+                  </label>
+                  <input
+                    type="password"
+                    autoComplete="off"
+                    value={adminKey}
+                    onChange={(e) => setAdminKey(e.target.value)}
+                    placeholder="Enter server ADMIN_API_KEY..."
+                    className="w-full px-4 py-3 rounded-2xl bg-slate-900/70 border border-white/10 focus:border-emerald-500 outline-none text-sm font-semibold text-white"
+                  />
                 </div>
 
                 <button
@@ -182,12 +217,17 @@ const DataUpload: React.FC<DataUploadProps> = ({ isDemo, onModelUpdated }) => {
                   <h3 className={`text-2xl font-black uppercase ${status === 'success' ? 'text-emerald-400' : 'text-red-400'}`}>
                     {status === 'success' ? `Model Updated (v${newVersion})` : 'Training Failed'}
                   </h3>
+                  {status === 'success' && trainingSource && (
+                    <span className="inline-block mt-1.5 px-2.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 text-[10px] font-black uppercase tracking-wider">
+                      Source: {trainingSource}
+                    </span>
+                  )}
                   <p className="text-slate-300 text-sm font-medium mt-2">{message}</p>
                 </div>
                 {metrics && (
                   <div className="grid grid-cols-3 gap-3 w-full">
                     <div className="p-3 bg-white/5 rounded-xl border border-white/10">
-                      <p className="text-[10px] uppercase text-slate-400 font-bold">R² Score</p>
+                      <p className="text-[10px] uppercase text-slate-400 font-bold">Holdout R²</p>
                       <p className="text-base font-black text-emerald-400">{metrics.r2?.toFixed(3)}</p>
                     </div>
                     <div className="p-3 bg-white/5 rounded-xl border border-white/10">

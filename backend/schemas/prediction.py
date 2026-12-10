@@ -21,6 +21,8 @@ class PredictionOutput(BaseModel):
     price_range_min: float = 0.0
     price_range_max: float = 0.0
     recommendation: str = ""
+    training_source: str = "synthetic_baseline"
+    is_synthetic: bool = True
 
 
 class WeatherData(BaseModel):
@@ -81,6 +83,7 @@ class UploadResponse(BaseModel):
     status: str
     accuracy_metrics: Dict[str, float]
     model_version: str
+    training_source: str = "uploaded_csv"
     training_timestamp: datetime = Field(default_factory=datetime.now)
 
 
@@ -92,3 +95,5 @@ class ModelInfoResponse(BaseModel):
     samples: int
     last_updated: str
     features: List[str]
+    training_source: str = "synthetic_baseline"
+    is_synthetic: bool = True
