@@ -5,7 +5,11 @@ from pathlib import Path
 import sqlite3
 from typing import Dict, Iterator, List, Optional, Sequence
 
-from services.market_validator import QuarantinedMarketRecord, ValidatedMarketRecord
+from services.market_validator import (
+    QuarantinedMarketRecord,
+    RejectedMarketRecord,
+    ValidatedMarketRecord,
+)
 
 
 DEFAULT_DB_PATH = Path(__file__).resolve().parent.parent / "data" / "agropulse_market.db"
@@ -89,6 +93,19 @@ class MarketRepository:
                     raw_payload_json TEXT NOT NULL
                 );
 
+                CREATE TABLE IF NOT EXISTS rejected_records (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    arrival_date TEXT,
+                    state TEXT,
+                    district TEXT,
+                    market TEXT,
+                    commodity TEXT,
+                    reason TEXT NOT NULL,
+                    source_dataset_id TEXT NOT NULL,
+                    ingested_at TEXT NOT NULL,
+                    raw_payload_json TEXT NOT NULL
+                );
+
                 CREATE TABLE IF NOT EXISTS unmapped_markets (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
                     country TEXT NOT NULL DEFAULT 'India',
@@ -111,19 +128,37 @@ class MarketRepository:
                     status TEXT NOT NULL,
                     fetched_count INTEGER NOT NULL DEFAULT 0,
                     accepted_count INTEGER NOT NULL DEFAULT 0,
+                    inserted_count INTEGER NOT NULL DEFAULT 0,
+                    updated_count INTEGER NOT NULL DEFAULT 0,
                     rejected_count INTEGER NOT NULL DEFAULT 0,
                     duplicate_count INTEGER NOT NULL DEFAULT 0,
                     quarantined_count INTEGER NOT NULL DEFAULT 0,
+                    date_from TEXT,
+                    date_to TEXT,
                     error_message TEXT
                 );
                 """
             )
+            # Safe forward migration for pre-existing ingestion_runs tables without losing existing audit rows
+            existing_cols = {
+                row["name"] for row in conn.execute("PRAGMA table_info(ingestion_runs)").fetchall()
+            }
+            migrations = {
+                "inserted_count": "INTEGER NOT NULL DEFAULT 0",
+                "updated_count": "INTEGER NOT NULL DEFAULT 0",
+                "date_from": "TEXT",
+                "date_to": "TEXT",
+            }
+            for col_name, col_def in migrations.items():
+                if col_name not in existing_cols:
+                    conn.execute(f"ALTER TABLE ingestion_runs ADD COLUMN {col_name} {col_def};")
 
     def upsert_observations(
         self,
         records: Sequence[ValidatedMarketRecord],
         quarantined: Sequence[QuarantinedMarketRecord] = (),
         unmapped_mandis: Sequence[dict] = (),
+        rejected: Sequence[RejectedMarketRecord] = (),
     ) -> dict:
         """
         Safely upsert validated records inside one atomic transaction.
@@ -253,6 +288,27 @@ class MarketRepository:
                     ),
                 )
 
+            for rj in rejected:
+                conn.execute(
+                    """
+                    INSERT INTO rejected_records (
+                        arrival_date, state, district, market, commodity,
+                        reason, source_dataset_id, ingested_at, raw_payload_json
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        rj.arrival_date,
+                        rj.state,
+                        rj.district,
+                        rj.market,
+                        rj.commodity,
+                        rj.reason,
+                        rj.source_dataset_id,
+                        now_iso,
+                        rj.raw_payload_json,
+                    ),
+                )
+
             for um in unmapped_mandis:
                 conn.execute(
                     """
@@ -279,6 +335,7 @@ class MarketRepository:
             "updated": updated,
             "duplicates": duplicates,
             "quarantined": len(quarantined),
+            "rejected": len(rejected),
         }
 
     def record_ingestion_run(
@@ -290,9 +347,13 @@ class MarketRepository:
         status: str,
         fetched_count: int = 0,
         accepted_count: int = 0,
+        inserted_count: int = 0,
+        updated_count: int = 0,
         rejected_count: int = 0,
         duplicate_count: int = 0,
         quarantined_count: int = 0,
+        date_from: Optional[str] = None,
+        date_to: Optional[str] = None,
         error_message: Optional[str] = None,
     ) -> int:
         finished_at = datetime.now(timezone.utc).isoformat()
@@ -301,8 +362,10 @@ class MarketRepository:
                 """
                 INSERT INTO ingestion_runs (
                     source_dataset_id, source_name, started_at, finished_at, status,
-                    fetched_count, accepted_count, rejected_count, duplicate_count, quarantined_count, error_message
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    fetched_count, accepted_count, inserted_count, updated_count,
+                    rejected_count, duplicate_count, quarantined_count,
+                    date_from, date_to, error_message
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     source_dataset_id,
@@ -312,9 +375,13 @@ class MarketRepository:
                     status,
                     fetched_count,
                     accepted_count,
+                    inserted_count,
+                    updated_count,
                     rejected_count,
                     duplicate_count,
                     quarantined_count,
+                    date_from,
+                    date_to,
                     error_message,
                 ),
             )
@@ -357,7 +424,9 @@ class MarketRepository:
             WHERE verification_status = 'verified_official'
               AND {geo_sql}
               AND {crop_sql}
-            ORDER BY arrival_date DESC
+            ORDER BY arrival_date DESC,
+                     CASE WHEN source_dataset_id = '9ef84268-d588-465a-a308-a864a43d0070' THEN 0 ELSE 1 END,
+                     id DESC
             LIMIT ?
         """
         with self._connect() as conn:
@@ -391,7 +460,9 @@ class MarketRepository:
             WHERE verification_status = 'verified_official'
               AND LOWER(state) = LOWER(?)
               AND {crop_sql}
-            ORDER BY arrival_date DESC
+            ORDER BY arrival_date DESC,
+                     CASE WHEN source_dataset_id = '9ef84268-d588-465a-a308-a864a43d0070' THEN 0 ELSE 1 END,
+                     id DESC
             LIMIT ?
         """
         with self._connect() as conn:
@@ -405,7 +476,14 @@ class MarketRepository:
                 "SELECT COUNT(*) FROM market_observations WHERE verification_status = 'verified_official'"
             ).fetchone()[0]
             quarantined_count = conn.execute("SELECT COUNT(*) FROM quarantined_records").fetchone()[0]
+            rejected_count = conn.execute("SELECT COUNT(*) FROM rejected_records").fetchone()[0]
             unmapped_count = conn.execute("SELECT COUNT(*) FROM unmapped_markets").fetchone()[0]
+            span = conn.execute(
+                "SELECT MIN(arrival_date) AS earliest, MAX(arrival_date) AS latest FROM market_observations"
+            ).fetchone()
+            source_rows = conn.execute(
+                "SELECT source_dataset_id, COUNT(*) AS cnt FROM market_observations GROUP BY source_dataset_id"
+            ).fetchall()
             last_run = conn.execute(
                 "SELECT * FROM ingestion_runs ORDER BY id DESC LIMIT 1"
             ).fetchone()
@@ -413,7 +491,11 @@ class MarketRepository:
                 "total_observations": obs_count,
                 "verified_observations": verified_count,
                 "quarantined_records": quarantined_count,
+                "rejected_records": rejected_count,
                 "unmapped_markets": unmapped_count,
+                "earliest_arrival_date": span["earliest"] if span else None,
+                "latest_arrival_date": span["latest"] if span else None,
+                "source_dataset_counts": {r["source_dataset_id"]: r["cnt"] for r in source_rows},
                 "last_ingestion_run": dict(last_run) if last_run else None,
             }
 

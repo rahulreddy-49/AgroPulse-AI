@@ -112,12 +112,26 @@ class QuarantinedMarketRecord:
 
 
 @dataclass
+class RejectedMarketRecord:
+    arrival_date: Optional[str]
+    state: Optional[str]
+    district: Optional[str]
+    market: Optional[str]
+    commodity: Optional[str]
+    reason: str
+    source_dataset_id: str
+    raw_payload_json: str
+
+
+@dataclass
 class BatchValidationResult:
     accepted: List[ValidatedMarketRecord] = field(default_factory=list)
     quarantined: List[QuarantinedMarketRecord] = field(default_factory=list)
+    rejected: List[RejectedMarketRecord] = field(default_factory=list)
     rejected_reasons: List[str] = field(default_factory=list)
     unmapped_mandis: List[dict] = field(default_factory=list)
     duplicate_in_batch_count: int = 0
+    out_of_range_count: int = 0
 
     @property
     def accepted_count(self) -> int:
@@ -139,6 +153,8 @@ def validate_record(
     source_name: str,
     verification_status: str = "verified_official",
     reference_date: Optional[date] = None,
+    date_from: Optional[date] = None,
+    date_to: Optional[date] = None,
     crops: CropRegistry = crop_registry,
     mandis: MandiRegistry = mandi_registry,
     max_reasonable_price: float = DEFAULT_MAX_REASONABLE_PRICE_INR,
@@ -147,7 +163,7 @@ def validate_record(
     """
     Validate and normalize a single market price observation without inventing missing values.
     Returns (outcome, valid_record, quarantined_record, reject_reason, unmapped_mandi_info)
-    where outcome is 'accepted' | 'quarantined' | 'rejected'.
+    where outcome is 'accepted' | 'quarantined' | 'rejected' | 'out_of_range'.
     """
     if not isinstance(raw_record, dict):
         return ("rejected", None, None, "Record must be a JSON object/dict", None)
@@ -186,6 +202,11 @@ def validate_record(
         parsed_date = parse_market_date(_pick("arrival_date", "date"), reference_date=reference_date)
     except ValueError as exc:
         return ("rejected", None, None, str(exc), None)
+
+    if date_from is not None and parsed_date < date_from:
+        return ("out_of_range", None, None, f"Arrival date {parsed_date.isoformat()} < {date_from.isoformat()}", None)
+    if date_to is not None and parsed_date > date_to:
+        return ("out_of_range", None, None, f"Arrival date {parsed_date.isoformat()} > {date_to.isoformat()}", None)
 
     try:
         min_price = parse_positive_finite_float(_pick("min_price", "min price"), "min_price")
@@ -269,6 +290,33 @@ def validate_record(
     return ("accepted", valid_rec, None, None, unmapped_info)
 
 
+def _build_rejected_record(
+    raw_record: Any,
+    *,
+    reason: str,
+    source_dataset_id: str,
+) -> RejectedMarketRecord:
+    if isinstance(raw_record, dict):
+        lowered = {str(k).strip().lower(): v for k, v in raw_record.items()}
+        arr = normalize_text(lowered.get("arrival_date") or lowered.get("date")) or None
+        st = normalize_text(lowered.get("state")) or None
+        dist = normalize_text(lowered.get("district")) or None
+        mkt = normalize_text(lowered.get("market")) or None
+        comm = normalize_text(lowered.get("commodity")) or None
+    else:
+        arr = st = dist = mkt = comm = None
+    return RejectedMarketRecord(
+        arrival_date=arr,
+        state=st,
+        district=dist,
+        market=mkt,
+        commodity=comm,
+        reason=reason,
+        source_dataset_id=source_dataset_id,
+        raw_payload_json=json.dumps(raw_record, ensure_ascii=False, default=str),
+    )
+
+
 def validate_batch(
     raw_records: Sequence[Dict[str, Any]],
     *,
@@ -276,6 +324,8 @@ def validate_batch(
     source_name: str,
     verification_status: str = "verified_official",
     reference_date: Optional[date] = None,
+    date_from: Optional[date] = None,
+    date_to: Optional[date] = None,
     crops: CropRegistry = crop_registry,
     mandis: MandiRegistry = mandi_registry,
 ) -> BatchValidationResult:
@@ -289,13 +339,24 @@ def validate_batch(
             source_name=source_name,
             verification_status=verification_status,
             reference_date=reference_date,
+            date_from=date_from,
+            date_to=date_to,
             crops=crops,
             mandis=mandis,
         )
         if unmapped_info:
             result.unmapped_mandis.append(unmapped_info)
-        if outcome == "rejected" and reject_reason:
+        if outcome == "out_of_range":
+            result.out_of_range_count += 1
+        elif outcome == "rejected" and reject_reason:
             result.rejected_reasons.append(reject_reason)
+            result.rejected.append(
+                _build_rejected_record(
+                    raw,
+                    reason=reject_reason,
+                    source_dataset_id=source_dataset_id,
+                )
+            )
         elif outcome == "quarantined" and q_rec:
             result.quarantined.append(q_rec)
         elif outcome == "accepted" and valid_rec:

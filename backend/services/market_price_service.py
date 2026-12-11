@@ -8,6 +8,7 @@ import numpy as np
 from schemas.prediction import DataClassification, SYNTHETIC_MARKET_DISCLAIMER
 from services.crop_registry import CropRegistry, crop_registry
 from services.mandi_registry import MandiRegistry, mandi_registry
+from services.market_ingest_service import DATA_GOV_RESOURCE_HISTORICAL
 from services.market_repository import MarketRepository
 from services.ml_service import get_crop_baseline
 
@@ -96,6 +97,7 @@ class MarketPriceService:
 
         price_unit = str(rows[0].get("price_unit") or "INR/quintal")
         raw_source = str(rows[0].get("source_name") or "data.gov.in AGMARKNET")
+        source_dataset_id = str(rows[0].get("source_dataset_id") or "")
 
         if is_state_aggregate:
             classification = DataClassification.ESTIMATED_VALUE
@@ -105,14 +107,14 @@ class MarketPriceService:
                 f"Estimated Value — Exact mandi observation unavailable for {market_label}; "
                 f"computed from {len(rows)} verified record(s) across {state_name} as of {latest_date_str}."
             )
-        elif latest_date == today:
-            # Strictly same-day verified records qualify as LIVE_MARKET_PRICE
+        elif source_dataset_id != DATA_GOV_RESOURCE_HISTORICAL and latest_date == today:
+            # Strictly same-day verified records from the current-daily feed qualify as LIVE_MARKET_PRICE
             classification = DataClassification.LIVE_MARKET_PRICE
             provenance_status = "verified_real_data"
             source_name = raw_source
             disclaimer = f"Verified market price observation from {raw_source} for {latest_date_str}."
         else:
-            # Older cached/curated records are NEVER labeled as live
+            # Historical archive records or older cached rows are NEVER labeled as live
             classification = DataClassification.HISTORICAL_OBSERVATION
             provenance_status = "verified_real_data"
             source_name = raw_source

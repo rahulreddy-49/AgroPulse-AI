@@ -30,7 +30,11 @@ from services.crop_registry import crop_registry
 from services.gemini_service import gemini_service
 from services.groq_service import groq_service
 from services.mandi_registry import mandi_registry
-from services.market_ingest_service import DATA_GOV_RESOURCE_DAILY, MarketIngestService
+from services.market_ingest_service import (
+    DATA_GOV_RESOURCE_DAILY,
+    DATA_GOV_RESOURCE_HISTORICAL,
+    MarketIngestService,
+)
 from services.market_price_service import MarketPriceService
 from services.ml_service import TRAINING_SOURCE_SYNTHETIC, crop_model, get_crop_baseline
 from services.weather_service import fetch_weather_data, get_farming_advice
@@ -437,6 +441,43 @@ def create_app() -> FastAPI:
             start_offset=offset,
             filters=filters or None,
         )
+        if result["status"] == "unavailable":
+            raise HTTPException(status_code=503, detail=result["message"])
+        if result["status"] == "auth_failed":
+            raise HTTPException(status_code=502, detail=result["message"])
+        if result["status"] == "rate_limited" and result["fetched"] == 0:
+            raise HTTPException(status_code=429, detail=result["message"])
+        return result
+
+    @application.post(
+        "/admin/ingest/data-gov/historical",
+        dependencies=[Depends(require_admin_api_key)],
+    )
+    async def trigger_data_gov_historical_ingest(
+        resource_id: str = Query(DATA_GOV_RESOURCE_HISTORICAL, description="data.gov.in historical AGMARKNET resource UUID"),
+        date_from: str = Query("", description="Start arrival date (YYYY-MM-DD or DD/MM/YYYY)"),
+        date_to: str = Query("", description="End arrival date (YYYY-MM-DD or DD/MM/YYYY)"),
+        max_records: int = Query(250, ge=1, le=500, description="Bounded historical records cap (<= 500)"),
+        per_date_limit: int = Query(0, ge=0, le=500, description="Optional per-day record cap when querying exact dates"),
+        max_pages: int = Query(10, ge=1, le=20, description="Maximum API pages to fetch"),
+        state: str = Query("", description="Optional State filter"),
+        commodity: str = Query("", description="Optional Commodity filter"),
+        sort_order: str = Query("desc", description="Arrival_Date sort order ('desc' or 'asc')"),
+    ):
+        """Admin-triggered bounded historical AGMARKNET synchronization from data.gov.in."""
+        result = await market_ingest_service.sync_historical_resource(
+            resource_id=resource_id,
+            date_from=date_from or None,
+            date_to=date_to or None,
+            max_records=max_records,
+            per_date_limit=per_date_limit or None,
+            max_pages=max_pages,
+            state=state or None,
+            commodity=commodity or None,
+            sort_order=sort_order,
+        )
+        if result["status"] == "bad_request":
+            raise HTTPException(status_code=400, detail=result["message"])
         if result["status"] == "unavailable":
             raise HTTPException(status_code=503, detail=result["message"])
         if result["status"] == "auth_failed":

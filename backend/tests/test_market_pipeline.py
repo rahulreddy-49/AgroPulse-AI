@@ -3,6 +3,7 @@ from datetime import date, timedelta
 import json
 import os
 from pathlib import Path
+import sqlite3
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -14,7 +15,12 @@ import main as app_main
 from schemas.prediction import DataClassification
 from services.crop_registry import CropRegistry
 from services.mandi_registry import CanonicalMandi, MandiRegistry
-from services.market_ingest_service import MarketIngestService
+from services.market_ingest_service import (
+    DATA_GOV_RESOURCE_DAILY,
+    DATA_GOV_RESOURCE_HISTORICAL,
+    HARD_MAX_HISTORICAL_RECORDS_PER_RUN,
+    MarketIngestService,
+)
 from services.market_price_service import MarketPriceService
 from services.market_repository import MarketRepository
 from services.market_validator import parse_market_date, validate_batch, validate_record
@@ -495,6 +501,343 @@ class IngestionClientAndReadPathTests(unittest.TestCase):
         self.assertFalse(live_payload["is_synthetic"])
         self.assertEqual(live_payload["as_of_date"], "2026-12-10")
         self.assertEqual(live_payload["price_per_quintal"], 2525.0)
+
+
+class HistoricalIngestionTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.repo = MarketRepository(db_path=Path(self.tmp.name) / "hist.db")
+        self.price_svc = MarketPriceService(repository=self.repo)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    async def _no_sleep(self, _seconds: float) -> None:
+        return None
+
+    def test_historical_schema_parsing_date_filtering_idempotency_and_rejected_persistence(self):
+        secret = "HIST_SECRET_DO_NOT_LEAK"
+        seen_params: list[dict] = []
+
+        def hist_handler(request: httpx.Request) -> httpx.Response:
+            params = dict(request.url.params)
+            seen_params.append(params)
+            arr_filter = params.get("filters[Arrival_Date]")
+            if arr_filter == "10/12/2026":
+                return httpx.Response(
+                    200,
+                    json={
+                        "records": [
+                            {
+                                "Arrival_Date": "10/12/2026",
+                                "Commodity": "Wheat",
+                                "Commodity_Code": 1,
+                                "District": "Ludhiana",
+                                "Grade": "FAQ",
+                                "Market": "Khanna Grain Market",
+                                "Max_Price": 2650,
+                                "Min_Price": 2400,
+                                "Modal_Price": 2510,
+                                "State": "Punjab",
+                                "Variety": "PBW",
+                            },
+                            {
+                                # Missing Commodity + bad price should be persisted into rejected_records, never silently dropped
+                                "Arrival_Date": "10/12/2026",
+                                "Commodity": "",
+                                "District": "Ludhiana",
+                                "Grade": "FAQ",
+                                "Market": "Khanna Grain Market",
+                                "Max_Price": "2650",
+                                "Min_Price": "2400",
+                                "Modal_Price": "2510",
+                                "State": "Punjab",
+                                "Variety": "PBW",
+                            },
+                        ]
+                    },
+                )
+            if arr_filter == "09/12/2026":
+                return httpx.Response(
+                    200,
+                    json={
+                        "records": [
+                            {
+                                "Arrival_Date": "09/12/2026",
+                                "Commodity": "Paddy(Common)",
+                                "Commodity_Code": "3",
+                                "District": "Hyderabad",
+                                "Grade": "FAQ",
+                                "Market": "Bowenpally Market",
+                                "Max_Price": "3400",
+                                "Min_Price": "3100",
+                                "Modal_Price": "3250",
+                                "State": "Telangana",
+                                "Variety": "Common",
+                            }
+                        ]
+                    },
+                )
+            return httpx.Response(200, json={"records": []})
+
+        async def run_sync():
+            async with httpx.AsyncClient(transport=httpx.MockTransport(hist_handler)) as hc:
+                svc = MarketIngestService(repository=self.repo, sleep_fn=self._no_sleep)
+                r1 = await svc.sync_historical_resource(
+                    date_from="2026-12-09",
+                    date_to="2026-12-10",
+                    max_records=100,
+                    per_date_limit=50,
+                    max_pages=5,
+                    client=hc,
+                    reference_date=REF_TODAY,
+                )
+                r2 = await svc.sync_historical_resource(
+                    date_from="2026-12-09",
+                    date_to="2026-12-10",
+                    max_records=100,
+                    per_date_limit=50,
+                    max_pages=5,
+                    client=hc,
+                    reference_date=REF_TODAY,
+                )
+                return r1, r2
+
+        with patch.dict(os.environ, {"DATA_GOV_API_KEY": secret}, clear=False):
+            res1, res2 = asyncio.run(run_sync())
+
+        self.assertEqual(res1["status"], "success")
+        self.assertEqual(res1["resource_id"], DATA_GOV_RESOURCE_HISTORICAL)
+        self.assertEqual(res1["fetched"], 3)
+        self.assertEqual(res1["accepted"], 2)
+        self.assertEqual(res1["inserted"], 2)
+        self.assertEqual(res1["rejected"], 1)
+        self.assertEqual(res1["earliest_arrival_date"], "2026-12-09")
+        self.assertEqual(res1["latest_arrival_date"], "2026-12-10")
+        self.assertNotIn(secret, json.dumps(res1))
+
+        # Exact date filter params sent cleanly
+        sent_dates = [p.get("filters[Arrival_Date]") for p in seen_params]
+        self.assertIn("10/12/2026", sent_dates)
+        self.assertIn("09/12/2026", sent_dates)
+
+        # Idempotent 2nd run must create ZERO duplicates/inserts/updates
+        self.assertEqual(res2["inserted"], 0)
+        self.assertEqual(res2["updated"], 0)
+        self.assertEqual(res2["duplicates"], 2)
+
+        # Malformed/rejected record persisted in rejected_records & audit columns populated in ingestion_runs
+        stats = self.repo.get_stats()
+        self.assertEqual(stats["total_observations"], 2)
+        self.assertEqual(stats["rejected_records"], 2)  # 1 from run1 + 1 from run2
+        self.assertEqual(stats["earliest_arrival_date"], "2026-12-09")
+        self.assertEqual(stats["latest_arrival_date"], "2026-12-10")
+        self.assertEqual(stats["source_dataset_counts"][DATA_GOV_RESOURCE_HISTORICAL], 2)
+        self.assertEqual(stats["last_ingestion_run"]["inserted_count"], 0)
+        self.assertEqual(stats["last_ingestion_run"]["date_from"], "2026-12-09")
+        self.assertEqual(stats["last_ingestion_run"]["date_to"], "2026-12-10")
+
+        # Historical resource observations must NEVER be labeled LIVE_MARKET_PRICE even on reference_date
+        hist_res = self.price_svc.get_market_price(
+            crop="Wheat",
+            country="India",
+            state="Punjab",
+            district="Ludhiana",
+            market="Khanna Grain Market",
+            reference_date=REF_TODAY,
+        )
+        self.assertEqual(hist_res["data_classification"], DataClassification.HISTORICAL_OBSERVATION)
+        self.assertFalse(hist_res["is_synthetic"])
+        self.assertTrue(hist_res["is_verified_real_data"])
+        self.assertIn("Historical", hist_res["source_name"])
+
+    def test_historical_sorted_sweep_early_cutoff_pagination_cap_and_overlap_dedup(self):
+        secret = "HIST_SECRET_KEY"
+        request_count = {"n": 0}
+
+        def sorted_handler(request: httpx.Request) -> httpx.Response:
+            request_count["n"] += 1
+            offset = int(request.url.params.get("offset", "0"))
+            if offset == 0:
+                return httpx.Response(
+                    200,
+                    json={
+                        "records": [
+                            {
+                                # Newer than date_to (should be skipped as out_of_range)
+                                "Arrival_Date": "10/12/2026",
+                                "Commodity": "Wheat",
+                                "District": "Ludhiana",
+                                "Grade": "FAQ",
+                                "Market": "Khanna Grain Market",
+                                "Max_Price": "2600",
+                                "Min_Price": "2400",
+                                "Modal_Price": "2500",
+                                "State": "Punjab",
+                                "Variety": "PBW",
+                            },
+                            {
+                                # Inside [2024-01-01 .. 2025-12-31]
+                                "Arrival_Date": "15/06/2025",
+                                "Commodity": "Wheat",
+                                "District": "Ludhiana",
+                                "Grade": "FAQ",
+                                "Market": "Khanna Grain Market",
+                                "Max_Price": "2450",
+                                "Min_Price": "2250",
+                                "Modal_Price": "2350",
+                                "State": "Punjab",
+                                "Variety": "PBW",
+                            },
+                        ]
+                    },
+                )
+            # Page 2 all dates < date_from -> should stop pagination cleanly without page 3
+            return httpx.Response(
+                200,
+                json={
+                    "records": [
+                        {
+                            "Arrival_Date": "01/05/2020",
+                            "Commodity": "Wheat",
+                            "District": "Ludhiana",
+                            "Grade": "FAQ",
+                            "Market": "Khanna Grain Market",
+                            "Max_Price": "2000",
+                            "Min_Price": "1800",
+                            "Modal_Price": "1900",
+                            "State": "Punjab",
+                            "Variety": "PBW",
+                        }
+                    ]
+                },
+            )
+
+        async def run_sweep():
+            async with httpx.AsyncClient(transport=httpx.MockTransport(sorted_handler)) as hc:
+                svc = MarketIngestService(repository=self.repo, sleep_fn=self._no_sleep)
+                # Exceed HARD_MAX_HISTORICAL_RECORDS_PER_RUN intentionally; ensure bounded cap holds
+                with patch("services.market_ingest_service.MAX_PAGE_LIMIT", 2):
+                    r = await svc.sync_historical_resource(
+                        date_from="2024-01-01",
+                        date_to="2025-12-31",
+                        max_records=9999,
+                        max_pages=5,
+                        commodity="Wheat",
+                        sort_order="desc",
+                        client=hc,
+                        reference_date=REF_TODAY,
+                    )
+                # Cross-source overlap check: ingest daily record with identical key from 9ef84268-...
+                daily_res = await svc.sync_data_gov_resource(
+                    resource_id=DATA_GOV_RESOURCE_DAILY,
+                    max_records=10,
+                    client=httpx.AsyncClient(
+                        transport=httpx.MockTransport(
+                            lambda _req: httpx.Response(
+                                200,
+                                json={
+                                    "records": [
+                                        {
+                                            "state": "Punjab",
+                                            "district": "Ludhiana",
+                                            "market": "Khanna Grain Market",
+                                            "commodity": "Wheat",
+                                            "variety": "PBW",
+                                            "grade": "FAQ",
+                                            "arrival_date": "15/06/2025",
+                                            "min_price": "2250",
+                                            "max_price": "2450",
+                                            "modal_price": "2350",
+                                        }
+                                    ]
+                                },
+                            )
+                        )
+                    ),
+                    reference_date=REF_TODAY,
+                )
+                return r, daily_res
+
+        with patch.dict(os.environ, {"DATA_GOV_API_KEY": secret}, clear=False):
+            sweep_res, overlap_daily_res = asyncio.run(run_sweep())
+
+        self.assertEqual(request_count["n"], 2)  # stopped early after page 2 fell before date_from
+        self.assertLessEqual(sweep_res["fetched"], HARD_MAX_HISTORICAL_RECORDS_PER_RUN)
+        self.assertEqual(sweep_res["accepted"], 1)
+        self.assertEqual(sweep_res["out_of_range_skipped"], 2)
+        self.assertEqual(sweep_res["inserted"], 1)
+
+        # Daily resource seeing same exact composite key + price detects duplicate cleanly without overwrite
+        self.assertEqual(overlap_daily_res["status"], "success")
+        self.assertEqual(overlap_daily_res["inserted"], 0)
+        self.assertEqual(overlap_daily_res["duplicates"], 1)
+
+    def test_historical_retry_limits_invalid_date_range_and_legacy_db_migration(self):
+        # 1. Invalid date range fails fast as bad_request with 0 HTTP calls
+        svc = MarketIngestService(repository=self.repo, max_retries=2, sleep_fn=self._no_sleep)
+        bad_range = asyncio.run(
+            svc.sync_historical_resource(date_from="2026-12-10", date_to="2026-12-01", reference_date=REF_TODAY)
+        )
+        self.assertEqual(bad_range["status"], "bad_request")
+        self.assertEqual(bad_range["pages_fetched"], 0)
+
+        # 2. Upstream 503 retries up to max_retries then stops cleanly without infinite loop
+        attempts = {"n": 0}
+
+        def fail_503(_req: httpx.Request) -> httpx.Response:
+            attempts["n"] += 1
+            return httpx.Response(503, json={"error": "Service unavailable"})
+
+        async def run_503():
+            async with httpx.AsyncClient(transport=httpx.MockTransport(fail_503)) as hc:
+                return await svc.sync_historical_resource(
+                    target_dates=["2026-12-09"],
+                    max_records=10,
+                    client=hc,
+                    reference_date=REF_TODAY,
+                )
+
+        with patch.dict(os.environ, {"DATA_GOV_API_KEY": "KEY"}, clear=False):
+            res_503 = asyncio.run(run_503())
+        self.assertEqual(attempts["n"], 3)  # 1 initial + 2 retries max
+        self.assertEqual(res_503["status"], "upstream_error")
+
+        # 3. Verify pre-existing DB missing new ingestion_runs columns migrates safely in init_schema()
+        legacy_path = Path(self.tmp.name) / "legacy.db"
+        conn = sqlite3.connect(str(legacy_path))
+        conn.execute(
+            """
+            CREATE TABLE ingestion_runs (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                source_dataset_id TEXT NOT NULL,
+                source_name TEXT NOT NULL,
+                started_at TEXT NOT NULL,
+                finished_at TEXT,
+                status TEXT NOT NULL,
+                fetched_count INTEGER NOT NULL DEFAULT 0,
+                accepted_count INTEGER NOT NULL DEFAULT 0,
+                rejected_count INTEGER NOT NULL DEFAULT 0,
+                duplicate_count INTEGER NOT NULL DEFAULT 0,
+                quarantined_count INTEGER NOT NULL DEFAULT 0,
+                error_message TEXT
+            );
+            """
+        )
+        conn.commit()
+        conn.close()
+
+        migrated_repo = MarketRepository(db_path=legacy_path)
+        self.assertIsNotNone(migrated_repo)
+        check_conn = sqlite3.connect(str(legacy_path))
+        try:
+            cols = {
+                r[1]
+                for r in check_conn.execute("PRAGMA table_info(ingestion_runs)").fetchall()
+            }
+        finally:
+            check_conn.close()
+        self.assertTrue({"inserted_count", "updated_count", "date_from", "date_to"}.issubset(cols))
 
 
 if __name__ == "__main__":
