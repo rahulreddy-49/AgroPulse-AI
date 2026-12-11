@@ -231,12 +231,29 @@ test('frontend components render provenance labels and profit simulator disclaim
   assert.ok(missingProvChartText.includes('Synthetic Demo Data — Not Real Market Prices'));
   assert.equal(missingProvChartText.includes('Live Calibrated Engine'), false);
 
-  // Deduplicated crops.json contains zero duplicates and includes all 5 Indian pulses
+  assert.ok(missingProvChartText.includes('Verified market data unavailable for this selection'));
+
+  // Deduplicated crops.json contains zero duplicates across all 12 required categories & includes individual pulses
   const cropsJson = JSON.parse(fs.readFileSync(path.resolve('src/data/crops.json'), 'utf8'));
+  const expectedCategories = [
+    'cereals_and_millets',
+    'pulses_and_dals',
+    'oilseeds',
+    'vegetables',
+    'fruits',
+    'spices_and_condiments',
+    'fibre_crops',
+    'sugar_and_commercial_crops',
+    'plantation_and_beverage_crops',
+    'fodder_crops',
+    'medicinal_and_aromatic_crops',
+    'regional_and_less_common_crops',
+  ];
+  assert.deepEqual(Object.keys(cropsJson), expectedCategories);
   const allCropEntries = Object.values(cropsJson).flat();
   const uniqueLower = new Set(allCropEntries.map((c) => c.toLowerCase()));
   assert.equal(allCropEntries.length, uniqueLower.size, 'crops.json must have zero duplicates');
-  assert.ok(Array.isArray(cropsJson.pulses) && cropsJson.pulses.length === 5);
+  assert.ok(Array.isArray(cropsJson.pulses_and_dals) && cropsJson.pulses_and_dals.length >= 10);
 
   // Verify HISTORICAL_OBSERVATION resolves honestly without claiming synthetic or live quote
   const histProv = prov.resolveMarketProvenance({

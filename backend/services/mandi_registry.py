@@ -22,13 +22,26 @@ GENERIC_MARKET_SUFFIXES = (
     "market",
 )
 
+STATE_OFFICIAL_ALIASES: Dict[str, str] = {
+    "orissa": "odisha",
+    "uttaranchal": "uttarakhand",
+    "keralam": "kerala",
+    "pondicherry": "puducherry",
+}
+
 
 def _slugify(value: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", (value or "").strip().lower()).strip("-")
 
 
 def normalize_geo_token(value: str) -> str:
-    return re.sub(r"\s+", " ", (value or "").strip().lower())
+    cleaned = re.sub(r"[,/()]+", " ", (value or "").strip().lower())
+    return re.sub(r"\s+", " ", cleaned).strip()
+
+
+def normalize_state_token(value: str) -> str:
+    norm = normalize_geo_token(value)
+    return STATE_OFFICIAL_ALIASES.get(norm, norm)
 
 
 def _strip_market_suffix(market_name: str) -> str:
@@ -122,7 +135,7 @@ class MandiRegistry:
         country: str = "India",
     ) -> MandiMatchResult:
         c_norm = normalize_geo_token(country)
-        s_norm = normalize_geo_token(state)
+        s_norm = normalize_state_token(state)
         d_norm = normalize_geo_token(district)
         m_norm = normalize_geo_token(market)
         m_stripped = _strip_market_suffix(market)
@@ -133,15 +146,22 @@ class MandiRegistry:
         state_candidates = [
             m
             for m in self._markets.values()
-            if normalize_geo_token(m.country) == c_norm and normalize_geo_token(m.state) == s_norm
+            if normalize_geo_token(m.country) == c_norm and normalize_state_token(m.state) == s_norm
         ]
         if not state_candidates:
             self._record_unmapped(country, state, district, market, "state_not_in_registry")
             return MandiMatchResult(status="unmapped", reason=f"State '{state}' has no registered markets.")
 
-        # 1. Exact full-name match within (state, district) if district is supplied
         if d_norm:
             dist_candidates = [m for m in state_candidates if normalize_geo_token(m.district) == d_norm]
+            if not dist_candidates:
+                self._record_unmapped(country, state, district, market, "district_not_in_registry")
+                return MandiMatchResult(
+                    status="unmapped",
+                    reason=f"District '{district}' in state '{state}' has no registered markets.",
+                )
+
+            # 1. Exact full-name match within (state, district)
             exact = [m for m in dist_candidates if normalize_geo_token(m.market_name) == m_norm]
             if len(exact) == 1:
                 return MandiMatchResult(status="matched", mandi=exact[0])
@@ -163,7 +183,13 @@ class MandiRegistry:
                         reason=f"Ambiguous market '{market}' matched multiple mandis in district '{district}'.",
                     )
 
-        # 3. Exact market-name match at state level ONLY if strictly unique across entire state
+            self._record_unmapped(country, state, district, market, "market_not_in_district_registry")
+            return MandiMatchResult(
+                status="unmapped",
+                reason=f"Market '{market}' is not present among registered mandis for '{district}, {state}'.",
+            )
+
+        # 3. Without district supplied, allow exact market-name match ONLY if strictly unique across entire state
         state_exact = [m for m in state_candidates if normalize_geo_token(m.market_name) == m_norm]
         if len(state_exact) == 1:
             return MandiMatchResult(status="matched", mandi=state_exact[0])
@@ -174,15 +200,14 @@ class MandiRegistry:
                 reason=f"Market name '{market}' is ambiguous across districts in state '{state}'.",
             )
 
-        # Never silently fuzzy-match across districts/similar tokens
-        self._record_unmapped(country, state, district, market, "market_not_found")
+        self._record_unmapped(country, state, district, market, "market_not_in_registry")
         return MandiMatchResult(
             status="unmapped",
             reason=f"Market '{market}' in '{district}, {state}' is not present in canonical registry.",
         )
 
     def _record_unmapped(self, country: str, state: str, district: str, market: str, reason: str) -> None:
-        key = f"{normalize_geo_token(country)}|{normalize_geo_token(state)}|{normalize_geo_token(district)}|{normalize_geo_token(market)}"
+        key = f"{normalize_geo_token(country)}|{normalize_state_token(state)}|{normalize_geo_token(district)}|{normalize_geo_token(market)}"
         entry = self._unmapped_log.get(key)
         if entry:
             entry["seen_count"] += 1
@@ -210,4 +235,3 @@ class MandiRegistry:
 
 
 mandi_registry = MandiRegistry()
-

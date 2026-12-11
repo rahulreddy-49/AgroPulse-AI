@@ -24,49 +24,116 @@ REF_TODAY = date(2026, 12, 10)
 
 
 class CropAndMandiRegistryTests(unittest.TestCase):
-    def test_crop_registry_has_no_duplicates_includes_pulses_and_resolves_aliases(self):
+    def test_crop_registry_12_categories_aliases_normalization_and_distinction(self):
         reg = CropRegistry()
         summary = reg.get_summary()
         self.assertEqual(summary["source_duplicates_detected"], [])
+        self.assertEqual(len(summary["categories"]), 12)
 
-        # Aliases: Maize/Corn, Mustard/Mustard Seed, and 5 Indian pulses
+        # Duplicate aliases / crop_ids must never appear across categories
+        all_crops = reg.get_all_crops()
+        crop_ids = [c.crop_id for c in all_crops]
+        self.assertEqual(len(crop_ids), len(set(crop_ids)))
+
+        # Aliases: Maize/Corn, Mustard/Mustard Seed, and Indian pulses
         self.assertEqual(reg.resolve_crop("Corn").crop_id, reg.resolve_crop("Maize").crop_id)
         self.assertEqual(reg.resolve_crop("Mustard Seed").crop_id, reg.resolve_crop("Mustard").crop_id)
-        for pulse_alias in ["Chana", "Tur", "Masoor", "Moong", "Urad"]:
+        for pulse_alias in ["Chana", "Tur", "Masoor", "Moong", "Urad", "Kulthi", "Rajma", "Kabuli Chana"]:
             resolved = reg.resolve_crop(pulse_alias)
             self.assertIsNotNone(resolved, f"Expected pulse alias {pulse_alias} to resolve")
-            self.assertEqual(resolved.category, "pulses")
+            self.assertEqual(resolved.category, "pulses_and_dals")
             self.assertEqual(resolved.price_unit, "INR/quintal")
 
-        # Official AGMARKNET names
+        # Confirmed AGMARKNET aliases from live Phase 3B.4 data
+        self.assertEqual(reg.resolve_agmarknet_commodity("Paddy(Common)")["crop"].crop_id, "rice")
+        self.assertEqual(reg.resolve_agmarknet_commodity("Green Gram(Moong)(Whole)")["crop"].crop_id, "green_gram_moong")
+        self.assertEqual(reg.resolve_agmarknet_commodity("Red gram/Arhar/Tur(whole)")["crop"].crop_id, "pigeonpea_tur")
+        self.assertEqual(reg.resolve_agmarknet_commodity("Cucumbar(Kheera)")["crop"].crop_id, "cucumber")
         self.assertEqual(reg.resolve_agmarknet_commodity("Bengal Gram(Gram)(Whole)")["crop"].crop_id, "chickpea_chana")
-        self.assertEqual(reg.resolve_agmarknet_commodity("Arhar (Tur/Red Gram)(Whole)")["crop"].crop_id, "pigeonpea_tur")
-        self.assertEqual(reg.resolve_agmarknet_commodity("Soyabean")["crop"].crop_id, "soybean")
+        self.assertEqual(reg.resolve_agmarknet_commodity("Kabuli Chana(Chickpeas-White)")["crop"].crop_id, "kabuli_chana")
+        self.assertEqual(reg.resolve_agmarknet_commodity("Coriander(Leaves)")["crop"].crop_id, "coriander_leaves")
+        self.assertEqual(reg.resolve_agmarknet_commodity("Linseed")["crop"].crop_id, "linseed")
+        self.assertEqual(reg.resolve_agmarknet_commodity("Copra")["crop"].crop_id, "copra")
+        self.assertEqual(reg.resolve_agmarknet_commodity("Amaranthus")["crop"].crop_id, "amaranthus_greens")
+        self.assertEqual(
+            reg.resolve_agmarknet_commodity("Elephant Yam(Suran)/Amorphophallus")["crop"].crop_id,
+            "elephant_foot_yam",
+        )
 
-        # Uncertain / unmapped commodity is not guessed
-        unknown = reg.resolve_agmarknet_commodity("Mystery Herbal Root")
-        self.assertEqual(unknown["status"], "unmapped")
-        self.assertTrue(unknown["needs_review"])
+        # Whitespace and punctuation spacing normalization
+        self.assertEqual(reg.resolve_agmarknet_commodity("  Green Gram (Moong) (Whole)  ")["crop"].crop_id, "green_gram_moong")
+        self.assertEqual(reg.resolve_agmarknet_commodity("Red gram / Arhar / Tur (whole)")["crop"].crop_id, "pigeonpea_tur")
+        self.assertEqual(reg.resolve_agmarknet_commodity("  Paddy (Common) ")["crop"].crop_id, "rice")
 
-    def test_mandi_registry_exact_alias_and_ambiguity_protection(self):
+        # Similar-but-different crops must NOT merge silently
+        self.assertNotEqual(
+            reg.resolve_agmarknet_commodity("Coriander(Leaves)")["crop"].crop_id,
+            reg.resolve_crop("Coriander").crop_id,
+        )
+        self.assertNotEqual(
+            reg.resolve_agmarknet_commodity("Kabuli Chana(Chickpeas-White)")["crop"].crop_id,
+            reg.resolve_agmarknet_commodity("Bengal Gram(Gram)(Whole)")["crop"].crop_id,
+        )
+        self.assertNotEqual(
+            reg.resolve_agmarknet_commodity("Amaranthus")["crop"].crop_id,
+            reg.resolve_crop("Rajgira").crop_id,
+        )
+        self.assertNotEqual(
+            reg.resolve_agmarknet_commodity("Copra")["crop"].crop_id,
+            reg.resolve_crop("Coconut").crop_id,
+        )
+        self.assertNotEqual(
+            reg.resolve_agmarknet_commodity("Elephant Yam(Suran)/Amorphophallus")["crop"].crop_id,
+            reg.resolve_crop("Yam").crop_id,
+        )
+
+        # Uncertain/ambiguous & non-crop commodities stay needs_review / unmapped
+        basil_res = reg.resolve_agmarknet_commodity("basil")
+        self.assertEqual(basil_res["status"], "needs_review")
+        self.assertIsNone(basil_res["crop"])
+        self.assertTrue(basil_res["needs_review"])
+
+        fish_res = reg.resolve_agmarknet_commodity("Fish")
+        self.assertEqual(fish_res["status"], "unmapped")
+        self.assertTrue(fish_res["needs_review"])
+
+    def test_mandi_registry_matching_mismatch_ambiguity_and_repeat_init(self):
         reg = MandiRegistry()
+        reg_repeat = MandiRegistry()
+        self.assertEqual(reg.get_summary(), reg_repeat.get_summary())
+
         hit = reg.resolve_mandi(state="Telangana", district="Hyderabad", market="Bowenpally Market")
         self.assertEqual(hit.status, "matched")
         self.assertEqual(hit.mandi.district, "Hyderabad")
         self.assertEqual(hit.mandi.coordinate_granularity, "district_centroid")
+
+        # Punctuation normalization inside exact district
+        punct_hit = reg.resolve_mandi(state="Maharashtra", district="Mumbai", market="Vashi (APMC)")
+        self.assertEqual(punct_hit.status, "matched")
+        self.assertEqual(punct_hit.mandi.market_name, "Vashi APMC")
 
         # Stripped suffix inside exact district matches uniquely
         stripped_hit = reg.resolve_mandi(state="Maharashtra", district="Nashik", market="Lasalgaon Onion")
         self.assertEqual(stripped_hit.status, "matched")
         self.assertEqual(stripped_hit.mandi.market_name, "Lasalgaon Onion Market")
 
-        # Unmapped mandi is logged separately instead of fuzzy matching to a neighbor
-        unmapped = reg.resolve_mandi(state="Maharashtra", district="Nashik", market="Unknown Rural Yard")
-        self.assertEqual(unmapped.status, "unmapped")
-        self.assertGreaterEqual(len(reg.get_unmapped_markets()), 1)
+        # State / district mismatches must NEVER falsely match
+        wrong_state = reg.resolve_mandi(state="Karnataka", district="Hyderabad", market="Bowenpally Market")
+        self.assertEqual(wrong_state.status, "unmapped")
+        wrong_district = reg.resolve_mandi(state="Telangana", district="Warangal", market="Bowenpally Market")
+        self.assertEqual(wrong_district.status, "unmapped")
+
+        # Distinct regional tehsil market inside registered district stays unmapped (never merged into city hub)
+        kamthi = reg.resolve_mandi(state="Maharashtra", district="Nagpur", market="APMC Kamthi")
+        self.assertEqual(kamthi.status, "unmapped")
+        self.assertEqual(reg.get_unmapped_markets()[-1]["reason"], "market_not_in_district_registry")
+
+        # Unmapped district logs district_not_in_registry cleanly
+        rona = reg.resolve_mandi(state="Karnataka", district="Gadag", market="Rona APMC")
+        self.assertEqual(rona.status, "unmapped")
+        self.assertEqual(reg.get_unmapped_markets()[-1]["reason"], "district_not_in_registry")
 
         # Ambiguous markets sharing stripped name inside same district must NOT pick silently
-        # Pune already contains "Baramati APMC"; adding a second Baramati market triggers ambiguity
         reg._markets["in_mh_pune_beta_market"] = CanonicalMandi(
             market_id="in_mh_pune_beta_market",
             country="India",
@@ -81,6 +148,44 @@ class CropAndMandiRegistryTests(unittest.TestCase):
         ambig = reg.resolve_mandi(state="Maharashtra", district="Pune", market="Baramati")
         self.assertEqual(ambig.status, "ambiguous")
         self.assertEqual(len(ambig.candidate_ids), 2)
+
+    def test_existing_database_observations_preserved_and_readable_via_new_aliases(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = MarketRepository(db_path=Path(tmp) / "preserve.db")
+            # Insert an unmapped raw observation just as stored before Phase 3C.1 alias expansion
+            legacy_row = {
+                "state": "Maharashtra",
+                "district": "Nagpur",
+                "market": "APMC Katol",
+                "commodity": "Red gram/Arhar/Tur(whole)",
+                "variety": "Other",
+                "grade": "FAQ",
+                "arrival_date": "11/12/2026",
+                "min_price": 8600,
+                "max_price": 9000,
+                "modal_price": 8850,
+            }
+            batch = validate_batch(
+                [legacy_row],
+                source_dataset_id="9ef84268-d588-465a-a308-a864a43d0070",
+                source_name="data.gov.in AGMARKNET",
+                verification_status="verified_official",
+                reference_date=date(2026, 12, 11),
+            )
+            repo.upsert_observations(batch.accepted, quarantined=batch.quarantined)
+
+            svc = MarketPriceService(repository=repo, crops=CropRegistry(), mandis=MandiRegistry())
+            res = svc.get_market_price(
+                crop="Pigeonpea (Tur)",
+                country="India",
+                state="Maharashtra",
+                district="Nagpur",
+                market="APMC Katol",
+                reference_date=date(2026, 12, 12),
+            )
+            self.assertEqual(res["data_classification"], DataClassification.HISTORICAL_OBSERVATION)
+            self.assertEqual(res["price_per_quintal"], 8850.0)
+            self.assertTrue(res["is_verified_real_data"])
 
 
 class ValidationAndSqliteRepositoryTests(unittest.TestCase):

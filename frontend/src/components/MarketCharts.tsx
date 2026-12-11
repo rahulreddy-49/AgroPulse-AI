@@ -114,12 +114,23 @@ const MarketCharts: React.FC<MarketChartsProps> = ({
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
         <div>
           <h3 className="text-lg font-black tracking-tight leading-none mb-1">
-            {chartType === 'overview' ? 'Simulated Seasonal Price Curve' : 'Simulated Monthly Distribution'}
+            {provenance.isSynthetic
+              ? chartType === 'overview'
+                ? 'Simulated Seasonal Price Curve'
+                : 'Simulated Monthly Distribution'
+              : chartType === 'overview'
+              ? 'Observed Price Curve'
+              : 'Monthly Price Distribution'}
           </h3>
           <p className="text-[10px] font-black text-slate-400 uppercase tracking-[0.15em]">
             Node: {location?.country || 'India'} / {location?.state || 'Telangana'} /{' '}
             {location?.district || 'Hyderabad'} / {location?.market || 'Bowenpally Market'}
           </p>
+          {provenance.isSynthetic && (
+            <p className="text-[10px] font-bold text-amber-400 mt-1">
+              Verified market data unavailable for this selection — showing synthetic fallback.
+            </p>
+          )}
         </div>
 
         <div className="flex items-center gap-2 bg-white/5 p-1 rounded-xl border border-white/10">
