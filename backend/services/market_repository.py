@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path
 import sqlite3
+import threading
 from typing import Any, Dict, Iterator, List, Optional, Sequence
 
 from services.crop_registry import CropRegistry, crop_registry, normalize_crop_token
@@ -46,6 +47,7 @@ class MarketRepository:
 
     def __init__(self, db_path: Optional[Path] = None):
         self.db_path = Path(db_path) if db_path else get_market_db_path()
+        self._write_lock = threading.Lock()
         self.init_schema()
 
     @contextmanager
@@ -225,6 +227,180 @@ class MarketRepository:
                 if col_name not in existing_part_cols:
                     conn.execute(f"ALTER TABLE collection_partitions ADD COLUMN {col_name} {col_def};")
 
+    def _find_existing_observation(
+        self,
+        conn: sqlite3.Connection,
+        rec: ValidatedMarketRecord,
+    ) -> Optional[sqlite3.Row]:
+        return conn.execute(
+            """
+            SELECT id, min_price, max_price, modal_price, verification_status, source_dataset_id
+            FROM market_observations
+            WHERE arrival_date = ? AND state = ? AND district = ? AND market = ?
+              AND commodity = ? AND variety = ? AND grade = ?
+            """,
+            (
+                rec.arrival_date,
+                rec.state,
+                rec.district,
+                rec.market,
+                rec.commodity,
+                rec.variety,
+                rec.grade,
+            ),
+        ).fetchone()
+
+    def _apply_accepted_observation(
+        self,
+        conn: sqlite3.Connection,
+        rec: ValidatedMarketRecord,
+        existing: Optional[sqlite3.Row],
+        now_iso: str,
+    ) -> str:
+        """Persist one validated accepted observation; returns 'inserted', 'updated', or 'duplicate'."""
+        if existing is None:
+            conn.execute(
+                """
+                INSERT INTO market_observations (
+                    arrival_date, state, district, market, commodity, variety, grade,
+                    canonical_crop_id, canonical_market_id,
+                    min_price, max_price, modal_price, price_unit,
+                    source_dataset_id, source_name, ingested_at, verification_status, raw_payload_json
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    rec.arrival_date,
+                    rec.state,
+                    rec.district,
+                    rec.market,
+                    rec.commodity,
+                    rec.variety,
+                    rec.grade,
+                    rec.canonical_crop_id,
+                    rec.canonical_market_id,
+                    rec.min_price,
+                    rec.max_price,
+                    rec.modal_price,
+                    rec.price_unit,
+                    rec.source_dataset_id,
+                    rec.source_name,
+                    now_iso,
+                    rec.verification_status,
+                    rec.raw_payload_json,
+                ),
+            )
+            return "inserted"
+
+        if existing["verification_status"] == "verified_official" and rec.verification_status != "verified_official":
+            return "duplicate"
+
+        same_values = (
+            float(existing["min_price"]) == rec.min_price
+            and float(existing["max_price"]) == rec.max_price
+            and float(existing["modal_price"]) == rec.modal_price
+            and existing["verification_status"] == rec.verification_status
+        )
+        if same_values:
+            return "duplicate"
+
+        conn.execute(
+            """
+            UPDATE market_observations
+            SET canonical_crop_id = ?, canonical_market_id = ?,
+                min_price = ?, max_price = ?, modal_price = ?, price_unit = ?,
+                source_dataset_id = ?, source_name = ?, ingested_at = ?,
+                verification_status = ?, raw_payload_json = ?
+            WHERE id = ?
+            """,
+            (
+                rec.canonical_crop_id,
+                rec.canonical_market_id,
+                rec.min_price,
+                rec.max_price,
+                rec.modal_price,
+                rec.price_unit,
+                rec.source_dataset_id,
+                rec.source_name,
+                now_iso,
+                rec.verification_status,
+                rec.raw_payload_json,
+                existing["id"],
+            ),
+        )
+        return "updated"
+
+    def _insert_audit_records(
+        self,
+        conn: sqlite3.Connection,
+        *,
+        quarantined: Sequence[QuarantinedMarketRecord],
+        rejected: Sequence[RejectedMarketRecord],
+        unmapped_mandis: Sequence[dict],
+        now_iso: str,
+    ) -> None:
+        for q in quarantined:
+            conn.execute(
+                """
+                INSERT INTO quarantined_records (
+                    arrival_date, state, district, market, commodity,
+                    reason, source_dataset_id, ingested_at, raw_payload_json
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    q.arrival_date,
+                    q.state,
+                    q.district,
+                    q.market,
+                    q.commodity,
+                    q.reason,
+                    q.source_dataset_id,
+                    now_iso,
+                    q.raw_payload_json,
+                ),
+            )
+
+        for rj in rejected:
+            conn.execute(
+                """
+                INSERT INTO rejected_records (
+                    arrival_date, state, district, market, commodity,
+                    reason, source_dataset_id, ingested_at, raw_payload_json
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    rj.arrival_date,
+                    rj.state,
+                    rj.district,
+                    rj.market,
+                    rj.commodity,
+                    rj.reason,
+                    rj.source_dataset_id,
+                    now_iso,
+                    rj.raw_payload_json,
+                ),
+            )
+
+        for um in unmapped_mandis:
+            conn.execute(
+                """
+                INSERT INTO unmapped_markets (country, state, district, market, reason, first_seen_at, last_seen_at, seen_count)
+                VALUES (?, ?, ?, ?, ?, ?, ?, 1)
+                ON CONFLICT(country, state, district, market) DO UPDATE SET
+                    reason = excluded.reason,
+                    last_seen_at = excluded.last_seen_at,
+                    seen_count = unmapped_markets.seen_count + 1
+                """,
+                (
+                    um.get("country", "India"),
+                    um["state"],
+                    um["district"],
+                    um["market"],
+                    um.get("reason", "unmapped"),
+                    now_iso,
+                    now_iso,
+                ),
+            )
+
     def upsert_observations(
         self,
         records: Sequence[ValidatedMarketRecord],
@@ -241,166 +417,26 @@ class MarketRepository:
         updated = 0
         duplicates = 0
 
-        with self._connect() as conn:
+        with self._write_lock, self._connect() as conn:
             for rec in records:
                 if not (0.0 < rec.min_price <= rec.modal_price <= rec.max_price):
-                    # Defensive guard: invalid records must never enter or overwrite verified rows
                     continue
-
-                existing = conn.execute(
-                    """
-                    SELECT id, min_price, max_price, modal_price, verification_status, source_dataset_id
-                    FROM market_observations
-                    WHERE arrival_date = ? AND state = ? AND district = ? AND market = ?
-                      AND commodity = ? AND variety = ? AND grade = ?
-                    """,
-                    (
-                        rec.arrival_date,
-                        rec.state,
-                        rec.district,
-                        rec.market,
-                        rec.commodity,
-                        rec.variety,
-                        rec.grade,
-                    ),
-                ).fetchone()
-
-                if existing is None:
-                    conn.execute(
-                        """
-                        INSERT INTO market_observations (
-                            arrival_date, state, district, market, commodity, variety, grade,
-                            canonical_crop_id, canonical_market_id,
-                            min_price, max_price, modal_price, price_unit,
-                            source_dataset_id, source_name, ingested_at, verification_status, raw_payload_json
-                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                        """,
-                        (
-                            rec.arrival_date,
-                            rec.state,
-                            rec.district,
-                            rec.market,
-                            rec.commodity,
-                            rec.variety,
-                            rec.grade,
-                            rec.canonical_crop_id,
-                            rec.canonical_market_id,
-                            rec.min_price,
-                            rec.max_price,
-                            rec.modal_price,
-                            rec.price_unit,
-                            rec.source_dataset_id,
-                            rec.source_name,
-                            now_iso,
-                            rec.verification_status,
-                            rec.raw_payload_json,
-                        ),
-                    )
+                existing = self._find_existing_observation(conn, rec)
+                outcome = self._apply_accepted_observation(conn, rec, existing, now_iso)
+                if outcome == "inserted":
                     inserted += 1
-                else:
-                    # Never overwrite verified observations with unverified records
-                    if existing["verification_status"] == "verified_official" and rec.verification_status != "verified_official":
-                        duplicates += 1
-                        continue
-
-                    same_values = (
-                        float(existing["min_price"]) == rec.min_price
-                        and float(existing["max_price"]) == rec.max_price
-                        and float(existing["modal_price"]) == rec.modal_price
-                        and existing["verification_status"] == rec.verification_status
-                    )
-                    if same_values:
-                        duplicates += 1
-                        continue
-
-                    conn.execute(
-                        """
-                        UPDATE market_observations
-                        SET canonical_crop_id = ?, canonical_market_id = ?,
-                            min_price = ?, max_price = ?, modal_price = ?, price_unit = ?,
-                            source_dataset_id = ?, source_name = ?, ingested_at = ?,
-                            verification_status = ?, raw_payload_json = ?
-                        WHERE id = ?
-                        """,
-                        (
-                            rec.canonical_crop_id,
-                            rec.canonical_market_id,
-                            rec.min_price,
-                            rec.max_price,
-                            rec.modal_price,
-                            rec.price_unit,
-                            rec.source_dataset_id,
-                            rec.source_name,
-                            now_iso,
-                            rec.verification_status,
-                            rec.raw_payload_json,
-                            existing["id"],
-                        ),
-                    )
+                elif outcome == "updated":
                     updated += 1
+                else:
+                    duplicates += 1
 
-            for q in quarantined:
-                conn.execute(
-                    """
-                    INSERT INTO quarantined_records (
-                        arrival_date, state, district, market, commodity,
-                        reason, source_dataset_id, ingested_at, raw_payload_json
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-                    """,
-                    (
-                        q.arrival_date,
-                        q.state,
-                        q.district,
-                        q.market,
-                        q.commodity,
-                        q.reason,
-                        q.source_dataset_id,
-                        now_iso,
-                        q.raw_payload_json,
-                    ),
-                )
-
-            for rj in rejected:
-                conn.execute(
-                    """
-                    INSERT INTO rejected_records (
-                        arrival_date, state, district, market, commodity,
-                        reason, source_dataset_id, ingested_at, raw_payload_json
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-                    """,
-                    (
-                        rj.arrival_date,
-                        rj.state,
-                        rj.district,
-                        rj.market,
-                        rj.commodity,
-                        rj.reason,
-                        rj.source_dataset_id,
-                        now_iso,
-                        rj.raw_payload_json,
-                    ),
-                )
-
-            for um in unmapped_mandis:
-                conn.execute(
-                    """
-                    INSERT INTO unmapped_markets (country, state, district, market, reason, first_seen_at, last_seen_at, seen_count)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, 1)
-                    ON CONFLICT(country, state, district, market) DO UPDATE SET
-                        reason = excluded.reason,
-                        last_seen_at = excluded.last_seen_at,
-                        seen_count = unmapped_markets.seen_count + 1
-                    """,
-                    (
-                        um.get("country", "India"),
-                        um["state"],
-                        um["district"],
-                        um["market"],
-                        um.get("reason", "unmapped"),
-                        now_iso,
-                        now_iso,
-                    ),
-                )
+            self._insert_audit_records(
+                conn,
+                quarantined=quarantined,
+                rejected=rejected,
+                unmapped_mandis=unmapped_mandis,
+                now_iso=now_iso,
+            )
 
         return {
             "inserted": inserted,
@@ -408,6 +444,125 @@ class MarketRepository:
             "duplicates": duplicates,
             "quarantined": len(quarantined),
             "rejected": len(rejected),
+        }
+
+    def upsert_observations_bounded(
+        self,
+        ordered_events: Sequence[dict],
+        *,
+        raw_index_map: Optional[Sequence[int]] = None,
+        page_len: Optional[int] = None,
+        max_new_inserts: Optional[int] = None,
+        per_crop_remaining: Optional[Dict[str, int]] = None,
+    ) -> dict:
+        """
+        Insertion-boundary quota enforcement inside one serialized transaction.
+        Walks validated events in original response order and stops BEFORE any new insert
+        that would exceed `max_new_inserts` or `per_crop_remaining[crop_key]`.
+        Returns exact `processed_raw_count` so callers never advance pagination offsets past
+        unprocessed records and never lose fetched records across quota boundaries.
+        """
+        now_iso = datetime.now(timezone.utc).isoformat()
+        inserted = 0
+        updated = 0
+        duplicates = 0
+        dup_in_batch = 0
+        out_of_range = 0
+        warnings_count = 0
+        q_list: List[QuarantinedMarketRecord] = []
+        rj_list: List[RejectedMarketRecord] = []
+        um_list: List[dict] = []
+        inserted_by_crop: Dict[str, int] = {}
+        budget_stopped = False
+        budget_stop_reason: Optional[str] = None
+        stopped_raw_index: Optional[int] = None
+        last_processed_raw_idx = -1
+
+        crop_caps = dict(per_crop_remaining) if per_crop_remaining is not None else None
+
+        with self._write_lock, self._connect() as conn:
+            for ev in ordered_events:
+                ev_raw_idx = int(ev.get("raw_index", 0))
+                orig_raw_idx = raw_index_map[ev_raw_idx] if raw_index_map is not None else ev_raw_idx
+                kind = ev.get("kind")
+                rec = ev.get("record")
+                um = ev.get("unmapped")
+
+                if kind == "accepted" and isinstance(rec, ValidatedMarketRecord):
+                    if not (0.0 < rec.min_price <= rec.modal_price <= rec.max_price):
+                        last_processed_raw_idx = max(last_processed_raw_idx, orig_raw_idx)
+                        continue
+                    existing = self._find_existing_observation(conn, rec)
+                    if existing is None:
+                        if max_new_inserts is not None and inserted >= max_new_inserts:
+                            budget_stopped = True
+                            budget_stop_reason = "global_or_partition_insert_limit"
+                            stopped_raw_index = orig_raw_idx
+                            break
+                        crop_key = rec.canonical_crop_id or f"raw:{normalize_crop_token(rec.commodity)}"
+                        if crop_caps is not None and crop_key in crop_caps and crop_caps[crop_key] <= 0:
+                            budget_stopped = True
+                            budget_stop_reason = f"crop_insert_limit:{crop_key}"
+                            stopped_raw_index = orig_raw_idx
+                            break
+                        outcome = self._apply_accepted_observation(conn, rec, None, now_iso)
+                        if outcome == "inserted":
+                            inserted += 1
+                            inserted_by_crop[crop_key] = inserted_by_crop.get(crop_key, 0) + 1
+                            if crop_caps is not None and crop_key in crop_caps:
+                                crop_caps[crop_key] -= 1
+                    else:
+                        outcome = self._apply_accepted_observation(conn, rec, existing, now_iso)
+                        if outcome == "updated":
+                            updated += 1
+                        else:
+                            duplicates += 1
+                    if rec.warnings:
+                        warnings_count += 1
+                    if um:
+                        um_list.append(um)
+                elif kind == "quarantined" and isinstance(rec, QuarantinedMarketRecord):
+                    q_list.append(rec)
+                    if um:
+                        um_list.append(um)
+                elif kind == "rejected" and isinstance(rec, RejectedMarketRecord):
+                    rj_list.append(rec)
+                elif kind == "duplicate_in_batch":
+                    dup_in_batch += 1
+                    if um:
+                        um_list.append(um)
+                elif kind == "out_of_range":
+                    out_of_range += 1
+
+                last_processed_raw_idx = max(last_processed_raw_idx, orig_raw_idx)
+
+            self._insert_audit_records(
+                conn,
+                quarantined=q_list,
+                rejected=rj_list,
+                unmapped_mandis=um_list,
+                now_iso=now_iso,
+            )
+
+        total_page_len = page_len if page_len is not None else len(ordered_events)
+        if budget_stopped and stopped_raw_index is not None:
+            processed_raw_count = max(0, min(stopped_raw_index, total_page_len))
+        else:
+            processed_raw_count = total_page_len
+
+        return {
+            "inserted": inserted,
+            "updated": updated,
+            "duplicates": duplicates,
+            "duplicate_in_batch": dup_in_batch,
+            "quarantined": len(q_list),
+            "rejected": len(rj_list),
+            "out_of_range": out_of_range,
+            "warnings": warnings_count,
+            "inserted_by_crop": inserted_by_crop,
+            "processed_raw_count": processed_raw_count,
+            "budget_stopped": budget_stopped,
+            "budget_stop_reason": budget_stop_reason,
         }
 
     def record_ingestion_run(

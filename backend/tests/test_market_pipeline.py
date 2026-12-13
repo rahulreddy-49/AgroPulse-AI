@@ -14,11 +14,19 @@ import httpx
 import main as app_main
 from schemas.prediction import DataClassification
 from services.crop_registry import CropRegistry
+from services.global_geo_registry import GlobalGeographyRegistry
 from services.mandi_registry import CanonicalMandi, MandiRegistry
 from services.market_expansion_planner import (
+    BudgetCoordinator,
+    HARD_MAX_INSERTS_PER_CROP,
     HARD_MAX_NEW_INSERTS,
     HARD_MAX_PARTITIONS_PER_PLAN,
+    HARD_MAX_WHEAT_INSERTS,
     MarketExpansionPlanner,
+)
+from services.universal_crop_coverage import (
+    UniversalCropCoverageService,
+    UniversalCropStatus,
 )
 from services.market_ingest_service import (
     DATA_GOV_RESOURCE_DAILY,
@@ -870,7 +878,9 @@ class Phase3C3ReliabilityAndCoverageTests(unittest.TestCase):
 
     def test_phase3c3_crop_non_crop_and_mandi_token_mapping_precision(self):
         reg = CropRegistry()
-        self.assertEqual(len(reg.get_all_crops()), 193)
+        self.assertGreaterEqual(len(reg.get_all_crops()), 193)
+        self.assertIsNotNone(reg.get_crop("lemon"))
+        self.assertIsNotNone(reg.get_crop("lime"))
 
         # Confirmed food/medicinal alias resolutions discovered in pilot
         expected_crop_ids = {
@@ -1654,10 +1664,206 @@ class Phase3C7IntelligentExpansionTests(unittest.TestCase):
         full_plan = planner.build_plan(max_partitions=100, reference_date=REF_TODAY, priorities=[1])
         self.assertGreaterEqual(full_plan["skipped_completed_count"], 1)
         stats = self.repo.get_stats()
+        # Partition #1 was skipped (already complete); Partition #2 inserted 2 <= 3 (processing its rejected row Mkt R -> total rejected=2),
+        # and Partition #3 stopped at insertion #3 on Mkt A cleanly at the insertion boundary.
         self.assertEqual(stats["quarantined_records"], 2)
-        self.assertEqual(stats["rejected_records"], 1)  # m1 rejected Mkt R; m2's limit=3 capped before 4th record
+        self.assertEqual(stats["rejected_records"], 2)
         self.assertLessEqual(HARD_MAX_NEW_INSERTS, 5000)
         self.assertLessEqual(HARD_MAX_PARTITIONS_PER_PLAN, 200)
+
+
+class Phase3C8BalancedUniversalAndGeoTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.repo = MarketRepository(db_path=Path(self.tmp.name) / "phase3c8.db")
+        self.orig_price_svc = app_main.market_price_service
+        self.orig_univ = app_main.universal_crop_coverage_service
+        self.orig_geo = app_main.global_geo_registry
+        app_main.market_price_service = MarketPriceService(repository=self.repo)
+        app_main.universal_crop_coverage_service = UniversalCropCoverageService(repository=self.repo)
+        app_main.global_geo_registry = GlobalGeographyRegistry(repository=self.repo)
+        self.client = TestClient(app_main.app)
+
+    def tearDown(self):
+        app_main.market_price_service = self.orig_price_svc
+        app_main.universal_crop_coverage_service = self.orig_univ
+        app_main.global_geo_registry = self.orig_geo
+        self.tmp.cleanup()
+
+    def _rec(self, dt="15/06/2024", state="Maharashtra", district="Pune", market="Mkt 1", comm="Wheat", mn=2400, md=2500, mx=2600):
+        return {
+            "Arrival_Date": dt,
+            "State": state,
+            "District": district,
+            "Market": market,
+            "Commodity": comm,
+            "Variety": "FAQ",
+            "Grade": "FAQ",
+            "Min_Price": mn,
+            "Modal_Price": md,
+            "Max_Price": mx,
+        }
+
+    def test_insertion_boundary_midpage_slice_preserves_unprocessed_records(self):
+        async def _no_sleep(_s: float) -> None:
+            return None
+
+        svc = MarketIngestService(repository=self.repo, max_retries=0, base_backoff_seconds=0.0, sleep_fn=_no_sleep)
+        seed_row = self._rec(dt="18/06/2024", state="Punjab", market="Mkt Dup", comm="Maize")
+        val_seed = validate_batch(
+            [seed_row],
+            source_dataset_id=DATA_GOV_RESOURCE_HISTORICAL,
+            source_name="seed",
+            verification_status="verified_official",
+            reference_date=REF_TODAY,
+        )
+        self.repo.upsert_observations(val_seed.accepted)
+
+        all_6 = [
+            seed_row,                                                                          # idx 0 -> duplicate (0 budget)
+            self._rec(dt="18/06/2024", state="Punjab", market="Mkt Quar", comm="Maize", mn=10, md=2500, mx=2600),  # idx 1 -> quarantined (0 budget)
+            self._rec(dt="18/06/2024", state="Punjab", market="Mkt Rej", comm="Maize", mn=0, md=2500, mx=2600),    # idx 2 -> rejected (0 budget)
+            self._rec(dt="18/06/2024", state="Punjab", market="Mkt New 1", comm="Maize"),      # idx 3 -> insert #1
+            self._rec(dt="18/06/2024", state="Punjab", market="Mkt New 2", comm="Maize"),      # idx 4 -> insert #2
+            self._rec(dt="18/06/2024", state="Punjab", market="Mkt New 3", comm="Maize"),      # idx 5 -> stopped BEFORE insert #3
+        ]
+
+        def mock_api(req: httpx.Request) -> httpx.Response:
+            p = dict(req.url.params)
+            off = int(p.get("offset", "0"))
+            lim = int(p.get("limit", "10"))
+            return httpx.Response(200, json={"total": len(all_6), "records": all_6[off : off + lim]})
+
+        with patch.dict(os.environ, {"DATA_GOV_API_KEY": "KEY"}, clear=False):
+            res_1 = asyncio.run(
+                svc.execute_partition_checkpointed(
+                    date_str="2024-06-18",
+                    state="Punjab",
+                    commodity="Maize",
+                    page_size=10,
+                    max_records=50,
+                    max_new_inserts=2,
+                    inter_request_delay_seconds=0.0,
+                    client=httpx.AsyncClient(transport=httpx.MockTransport(mock_api)),
+                    reference_date=REF_TODAY,
+                )
+            )
+        self.assertEqual(res_1["inserted"], 2)
+        self.assertTrue(res_1["budget_stopped"])
+        self.assertEqual(res_1["status"], "partial")
+        self.assertEqual(res_1["next_offset"], 5)  # Stopped strictly before idx 5 without losing Mkt New 3!
+
+        # Resume with quota=5 -> starts at offset=5, inserts Mkt New 3, and marks complete
+        with patch.dict(os.environ, {"DATA_GOV_API_KEY": "KEY"}, clear=False):
+            res_2 = asyncio.run(
+                svc.execute_partition_checkpointed(
+                    date_str="2024-06-18",
+                    state="Punjab",
+                    commodity="Maize",
+                    page_size=10,
+                    max_records=50,
+                    max_new_inserts=5,
+                    inter_request_delay_seconds=0.0,
+                    client=httpx.AsyncClient(transport=httpx.MockTransport(mock_api)),
+                    reference_date=REF_TODAY,
+                )
+            )
+        self.assertEqual(res_2["resumed_from_offset"], 5)
+        self.assertEqual(res_2["inserted"], 1)
+        self.assertEqual(res_2["status"], "complete")
+
+    def test_concurrent_budget_coordinator_wheat_cap_and_redistribution(self):
+        async def _no_sleep(_s: float) -> None:
+            return None
+
+        svc = MarketIngestService(repository=self.repo, max_retries=0, base_backoff_seconds=0.0, sleep_fn=_no_sleep)
+        coord = BudgetCoordinator(global_max_inserts=6, global_max_partitions=10, default_crop_cap=4, wheat_cap=2)
+
+        def concurrent_mock(req: httpx.Request) -> httpx.Response:
+            p = dict(req.url.params)
+            cm = p.get("filters[Commodity]", "Wheat")
+            st = p.get("filters[State]", "Punjab")
+            dt = p.get("filters[Arrival_Date]", "18/06/2024")
+            recs = [self._rec(dt=dt, state=st, market=f"{cm} Mkt {i}", comm=cm) for i in range(10)]
+            return httpx.Response(200, json={"total": 10, "records": recs})
+
+        async def _run_concurrent():
+            async with httpx.AsyncClient(transport=httpx.MockTransport(concurrent_mock)) as cl:
+                return await asyncio.gather(
+                    coord.execute_partition_guarded(
+                        svc=svc, crop_id="wheat", date_str="2024-06-18", state="Punjab", commodity="Wheat",
+                        page_size=10, max_records=20, max_pages=1, inter_request_delay_seconds=0.0, client=cl, reference_date=REF_TODAY,
+                    ),
+                    coord.execute_partition_guarded(
+                        svc=svc, crop_id="rice", date_str="2024-06-18", state="Telangana", commodity="Paddy(Common)",
+                        page_size=10, max_records=20, max_pages=1, inter_request_delay_seconds=0.0, client=cl, reference_date=REF_TODAY,
+                    ),
+                    coord.execute_partition_guarded(
+                        svc=svc, crop_id="maize", date_str="2024-06-18", state="Maharashtra", commodity="Maize",
+                        page_size=10, max_records=20, max_pages=1, inter_request_delay_seconds=0.0, client=cl, reference_date=REF_TODAY,
+                    ),
+                )
+
+        with patch.dict(os.environ, {"DATA_GOV_API_KEY": "KEY"}, clear=False):
+            asyncio.run(_run_concurrent())
+
+        snap = coord.snapshot()
+        self.assertLessEqual(snap["global_inserted"], 6)
+        self.assertLessEqual(snap["crop_inserted"].get("wheat", 0), 2)
+        self.assertLessEqual(snap["crop_inserted"].get("rice", 0), 4)
+        self.assertLessEqual(snap["crop_inserted"].get("maize", 0), 4)
+
+    def test_universal_coverage_matrix_and_balanced_multi_crop_plan(self):
+        planner = MarketExpansionPlanner(repository=self.repo)
+        plan = planner.build_plan(max_partitions=120, reference_date=REF_TODAY)
+        self.assertEqual(plan["planned_count"], 120)
+        prios = {p["priority"] for p in plan["planned_partitions"]}
+        self.assertEqual(prios, {1, 2, 3})
+        self.assertGreaterEqual(plan["planned_distinct_crops"], 30)
+
+        async def _no_sleep(_s: float) -> None:
+            return None
+
+        svc = MarketIngestService(repository=self.repo, max_retries=0, base_backoff_seconds=0.0, sleep_fn=_no_sleep)
+        with patch.dict(os.environ, {"DATA_GOV_API_KEY": "KEY"}, clear=False):
+            exec_res = asyncio.run(
+                planner.execute_plan(
+                    ingest_service=svc,
+                    max_new_inserts=100,
+                    max_partitions=5,
+                    inter_request_delay_seconds=0.0,
+                    client=httpx.AsyncClient(
+                        transport=httpx.MockTransport(lambda _r: httpx.Response(200, json={"total": 0, "records": []}))
+                    ),
+                    reference_date=REF_TODAY,
+                )
+            )
+        self.assertEqual(exec_res["partitions_completed_empty_source"], 5)
+        self.assertEqual(exec_res["totals"]["inserted"], 0)
+        self.assertGreater(len(exec_res["budget_summary"]["redistribution_log"]), 0)
+
+        resp = self.client.get("/market/universal-coverage")
+        self.assertEqual(resp.status_code, 200)
+        matrix = resp.json()
+        self.assertGreaterEqual(matrix["total_canonical_crops"], 195)
+        self.assertEqual(len(matrix["crops"]), matrix["total_canonical_crops"])
+        valid_statuses = {s.value for s in UniversalCropStatus}
+        for row in matrix["crops"]:
+            self.assertIn(row["collection_status"], valid_statuses)
+
+    def test_global_geography_hierarchy_and_strict_layer_separation(self):
+        resp = self.client.get("/geo/hierarchy")
+        self.assertEqual(resp.status_code, 200)
+        geo = resp.json()
+        self.assertEqual(geo["world_countries_count"], 249)
+        self.assertEqual(geo["electoral_coverage_report"]["status"], "SOURCE_UNAVAILABLE")
+        self.assertEqual(geo["electoral_coverage_report"]["parliamentary_constituencies_loaded"], 0)
+        self.assertIn("IN", geo["admin_level_schemas"])
+        self.assertIn("US", geo["admin_level_schemas"])
+        in_levels = [lvl["code"] for lvl in geo["admin_level_schemas"]["IN"]["levels"]]
+        self.assertEqual(in_levels, ["state_ut", "district", "subdistrict", "block", "locality"])
+        self.assertEqual(geo["india_admin_coverage"]["subdistrict_tehsil_taluk_mandal_status"], "SOURCE_UNAVAILABLE")
+        self.assertGreaterEqual(len(geo["source_and_licensing_register"]), 6)
 
 
 if __name__ == "__main__":

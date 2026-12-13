@@ -1,11 +1,12 @@
+import asyncio
 from dataclasses import dataclass, asdict
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, timezone
 import json
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import httpx
 
-from services.crop_registry import CropRegistry, crop_registry
+from services.crop_registry import CanonicalCrop, CropRegistry, crop_registry
 from services.market_ingest_service import (
     DATA_GOV_RESOURCE_HISTORICAL,
     MAX_PAGE_LIMIT,
@@ -13,10 +14,19 @@ from services.market_ingest_service import (
     build_partition_key,
 )
 from services.market_repository import MarketRepository
+from services.universal_crop_coverage import (
+    PRIORITY_A_CROP_IDS,
+    PRIORITY_C_CROP_IDS,
+    UniversalCropCoverageService,
+)
 
 
 HARD_MAX_NEW_INSERTS = 5000
 HARD_MAX_PARTITIONS_PER_PLAN = 200
+HARD_MAX_INSERTS_PER_CROP = 400
+HARD_MAX_WHEAT_INSERTS = 300
+DEFAULT_PRIORITY_A_TARGET = 350
+DEFAULT_PRIORITY_B_TARGET = 200
 
 
 @dataclass(frozen=True)
@@ -30,211 +40,62 @@ class PlannedPartition:
     partition_key: str
     reason: str
     resume_offset: int = 0
-    per_partition_max_records: int = 120
-    per_partition_max_pages: int = 2
+    per_partition_max_records: int = 100
+    per_partition_max_pages: int = 1
 
     def to_dict(self) -> dict:
         return asdict(self)
 
 
-# Verified state/commodity target matrix grounded in Phase 3C.5/3C.6 & data.gov.in AGMARKNET seasonal availability
-PRIORITY_CROP_SPECIFICATIONS: List[dict] = [
-    # Priority 1: Wheat (PILOT_READY -> broaden longitudinal multi-mandi & 12-month seasonal coverage)
-    {
-        "priority": 1,
-        "tier_label": "priority_1_wheat",
-        "crop_id": "wheat",
-        "commodity": "Wheat",
-        "states": ("Punjab", "Maharashtra", "Madhya Pradesh", "Uttar Pradesh"),
-        "target_months": (
-            "2025-04", "2025-05", "2025-11", "2025-12",
-            "2026-01", "2026-02", "2026-03", "2026-04", "2026-05", "2026-07", "2026-09", "2026-10",
-        ),
-        "sample_days": (4, 8, 12, 16, 20, 24, 28),
-        "per_partition_max_records": 150,
-        "per_partition_max_pages": 2,
-        "plan_partition_cap": 50,
-    },
-    # Priority 2: Exploratory crops -> build multi-month + multi-mandi depth
-    {
-        "priority": 2,
-        "tier_label": "priority_2_exploratory",
-        "crop_id": "turmeric",
-        "commodity": "Turmeric",
-        "states": ("Telangana", "Maharashtra"),
-        "target_months": ("2025-11", "2026-01", "2026-03", "2026-04", "2026-06", "2026-08", "2026-10", "2026-11"),
-        "sample_days": (5, 10, 15, 20, 25),
-        "per_partition_max_records": 100,
-        "per_partition_max_pages": 1,
-        "plan_partition_cap": 10,
-    },
-    {
-        "priority": 2,
-        "tier_label": "priority_2_exploratory",
-        "crop_id": "chickpea_chana",
-        "commodity": "Bengal Gram(Gram)(Whole)",
-        "states": ("Madhya Pradesh", "Maharashtra"),
-        "target_months": ("2025-04", "2025-11", "2026-03", "2026-04", "2026-06", "2026-09", "2026-11"),
-        "sample_days": (6, 15, 24),
-        "per_partition_max_records": 100,
-        "per_partition_max_pages": 1,
-    },
-    {
-        "priority": 2,
-        "tier_label": "priority_2_exploratory",
-        "crop_id": "pigeonpea_tur",
-        "commodity": "Arhar (Tur/Red Gram)(Whole)",
-        "states": ("Maharashtra", "Madhya Pradesh", "Telangana"),
-        "target_months": ("2025-11", "2026-01", "2026-03", "2026-05", "2026-08", "2026-10"),
-        "sample_days": (7, 16, 25),
-        "per_partition_max_records": 100,
-        "per_partition_max_pages": 1,
-    },
-    {
-        "priority": 2,
-        "tier_label": "priority_2_exploratory",
-        "crop_id": "soybean",
-        "commodity": "Soyabean",
-        "states": ("Maharashtra", "Madhya Pradesh"),
-        "target_months": ("2025-11", "2026-02", "2026-05", "2026-08", "2026-10", "2026-11"),
-        "sample_days": (8, 17, 26),
-        "per_partition_max_records": 100,
-        "per_partition_max_pages": 1,
-    },
-    {
-        "priority": 2,
-        "tier_label": "priority_2_exploratory",
-        "crop_id": "groundnut",
-        "commodity": "Groundnut",
-        "states": ("Gujarat", "Rajasthan"),
-        "target_months": ("2025-11", "2026-02", "2026-05", "2026-08", "2026-10", "2026-11"),
-        "sample_days": (5, 14, 23),
-        "per_partition_max_records": 100,
-        "per_partition_max_pages": 1,
-    },
-    {
-        "priority": 2,
-        "tier_label": "priority_2_exploratory",
-        "crop_id": "green_gram_moong",
-        "commodity": "Green Gram(Moong)(Whole)",
-        "states": ("Rajasthan", "Madhya Pradesh"),
-        "target_months": ("2025-11", "2026-03", "2026-06", "2026-09", "2026-10", "2026-11"),
-        "sample_days": (6, 15, 24),
-        "per_partition_max_records": 100,
-        "per_partition_max_pages": 1,
-    },
-    {
-        "priority": 2,
-        "tier_label": "priority_2_exploratory",
-        "crop_id": "rice",
-        "commodity": "Paddy(Common)",
-        "states": ("Telangana", "Punjab", "Uttar Pradesh"),
-        "target_months": ("2025-11", "2026-01", "2026-04", "2026-08", "2026-10", "2026-11"),
-        "sample_days": (7, 15, 24),
-        "per_partition_max_records": 100,
-        "per_partition_max_pages": 1,
-    },
-    {
-        "priority": 2,
-        "tier_label": "priority_2_exploratory",
-        "crop_id": "maize",
-        "commodity": "Maize",
-        "states": ("Madhya Pradesh", "Maharashtra"),
-        "target_months": ("2025-11", "2026-02", "2026-06", "2026-09", "2026-11"),
-        "sample_days": (6, 15, 24),
-        "per_partition_max_records": 100,
-        "per_partition_max_pages": 1,
-    },
-    {
-        "priority": 2,
-        "tier_label": "priority_2_exploratory",
-        "crop_id": "potato",
-        "commodity": "Potato",
-        "states": ("Uttar Pradesh", "Maharashtra"),
-        "target_months": ("2025-11", "2026-03", "2026-06", "2026-09", "2026-11"),
-        "sample_days": (5, 15, 25),
-        "per_partition_max_records": 100,
-        "per_partition_max_pages": 1,
-    },
-    {
-        "priority": 2,
-        "tier_label": "priority_2_exploratory",
-        "crop_id": "cassava",
-        "commodity": "Tapioca",
-        "states": ("Tamil Nadu",),
-        "target_months": ("2026-03", "2026-06", "2026-09", "2026-11"),
-        "sample_days": (10, 20),
-        "per_partition_max_records": 100,
-        "per_partition_max_pages": 1,
-    },
-    {
-        "priority": 2,
-        "tier_label": "priority_2_exploratory",
-        "crop_id": "ridge_gourd",
-        "commodity": "Ridgeguard(Tori)",
-        "states": ("Maharashtra", "Telangana"),
-        "target_months": ("2026-04", "2026-08", "2026-10", "2026-11"),
-        "sample_days": (9, 19),
-        "per_partition_max_records": 100,
-        "per_partition_max_pages": 1,
-    },
-    {
-        "priority": 2,
-        "tier_label": "priority_2_exploratory",
-        "crop_id": "ivy_gourd_tindora",
-        "commodity": "Thondekai",
-        "states": ("Tamil Nadu",),
-        "target_months": ("2026-04", "2026-08", "2026-11"),
-        "sample_days": (9, 19),
-        "per_partition_max_records": 100,
-        "per_partition_max_pages": 1,
-    },
-    {
-        "priority": 2,
-        "tier_label": "priority_2_exploratory",
-        "crop_id": "radish",
-        "commodity": "Raddish",
-        "states": ("Maharashtra", "Uttar Pradesh"),
-        "target_months": ("2026-02", "2026-06", "2026-10", "2026-11"),
-        "sample_days": (11, 21),
-        "per_partition_max_records": 100,
-        "per_partition_max_pages": 1,
-    },
-    # Priority 3: Verified high-value staples (including Papaya & Pumpkin keeping verified status)
-    {
-        "priority": 3,
-        "tier_label": "priority_3_verified",
-        "crop_id": "onion",
-        "commodity": "Onion",
-        "states": ("Maharashtra", "Madhya Pradesh"),
-        "target_months": ("2026-03", "2026-06", "2026-09", "2026-11"),
-        "sample_days": (12, 22),
-        "per_partition_max_records": 100,
-        "per_partition_max_pages": 1,
-    },
-    {
-        "priority": 3,
-        "tier_label": "priority_3_verified",
-        "crop_id": "papaya",
-        "commodity": "Papaya",
-        "states": ("Maharashtra",),
-        "target_months": ("2026-05", "2026-09", "2026-11"),
-        "sample_days": (14,),
-        "per_partition_max_records": 100,
-        "per_partition_max_pages": 1,
-    },
-    {
-        "priority": 3,
-        "tier_label": "priority_3_verified",
-        "crop_id": "pumpkin",
-        "commodity": "Pumpkin",
-        "states": ("Maharashtra",),
-        "target_months": ("2026-05", "2026-09", "2026-11"),
-        "sample_days": (14,),
-        "per_partition_max_records": 100,
-        "per_partition_max_pages": 1,
-    },
-]
+# Verified state/season targets paired dynamically with CropRegistry canonical crops.
+# Any verified canonical crop not listed here automatically falls back to GENERAL_DEFAULT_STATES.
+GENERAL_DEFAULT_STATES: Tuple[str, ...] = ("Maharashtra", "Madhya Pradesh", "Uttar Pradesh")
+DEFAULT_MULTI_YEAR_MONTHS: Tuple[str, ...] = (
+    "2024-06", "2024-11",
+    "2025-01", "2025-03", "2025-07", "2025-11",
+    "2026-01", "2026-03", "2026-05", "2026-08", "2026-10", "2026-11",
+)
+DEFAULT_SAMPLE_DAYS: Tuple[int, ...] = (6, 15, 22, 11, 25)
+
+CROP_STATE_HINTS: Dict[str, Tuple[str, ...]] = {
+    "pigeonpea_tur": ("Maharashtra", "Madhya Pradesh", "Karnataka", "Telangana", "Gujarat"),
+    "groundnut": ("Gujarat", "Rajasthan", "Madhya Pradesh", "Karnataka"),
+    "green_gram_moong": ("Rajasthan", "Maharashtra", "Madhya Pradesh", "Karnataka"),
+    "soybean": ("Madhya Pradesh", "Maharashtra", "Rajasthan", "Karnataka"),
+    "rice": ("Uttar Pradesh", "Telangana", "Punjab", "West Bengal"),
+    "maize": ("Madhya Pradesh", "Maharashtra", "Karnataka"),
+    "potato": ("Uttar Pradesh", "West Bengal", "Maharashtra", "Punjab"),
+    "turmeric": ("Maharashtra", "Telangana", "Tamil Nadu"),
+    "radish": ("Uttar Pradesh", "Maharashtra", "Odisha", "Haryana"),
+    "chickpea_chana": ("Madhya Pradesh", "Maharashtra", "Rajasthan"),
+    "cassava": ("Tamil Nadu", "Keralam"),
+    "wheat": ("Punjab", "Madhya Pradesh", "Maharashtra", "Uttar Pradesh"),
+    "mustard": ("Rajasthan", "Uttar Pradesh", "Madhya Pradesh"),
+    "lentil_masoor": ("Madhya Pradesh", "Uttar Pradesh"),
+    "black_gram_urad": ("Madhya Pradesh", "Uttar Pradesh", "Maharashtra"),
+    "onion": ("Maharashtra", "Madhya Pradesh", "Karnataka"),
+    "tomato": ("Maharashtra", "Karnataka", "Uttar Pradesh"),
+    "okra": ("Maharashtra", "Uttar Pradesh", "Gujarat"),
+    "eggplant": ("Maharashtra", "Uttar Pradesh", "West Bengal"),
+    "cauliflower": ("Uttar Pradesh", "Maharashtra"),
+    "bottle_gourd": ("Uttar Pradesh", "Maharashtra"),
+    "papaya": ("Maharashtra", "Uttar Pradesh", "Gujarat"),
+    "pumpkin": ("Uttar Pradesh", "Maharashtra", "West Bengal"),
+    "ridge_gourd": ("Maharashtra", "Telangana"),
+    "ivy_gourd_tindora": ("Tamil Nadu", "Karnataka"),
+    "banana": ("Maharashtra", "Keralam", "Tamil Nadu"),
+    "cotton": ("Gujarat", "Maharashtra", "Telangana"),
+    "guar_seed": ("Rajasthan", "Gujarat"),
+    "garlic": ("Madhya Pradesh", "Rajasthan"),
+    "cumin": ("Gujarat", "Rajasthan"),
+    "lemon": ("Maharashtra", "Gujarat"),
+    "carrot": ("Uttar Pradesh", "Maharashtra"),
+    "cabbage": ("Maharashtra", "Uttar Pradesh", "West Bengal"),
+}
+
+CROP_MONTH_HINTS: Dict[str, Tuple[str, ...]] = {
+    "wheat": ("2024-06", "2025-01", "2025-07", "2025-09", "2026-02", "2026-04"),
+}
 
 
 def _pick_weekday_iso(ym: str, day_num: int, max_date: date) -> Optional[str]:
@@ -252,11 +113,210 @@ def _pick_weekday_iso(ym: str, day_num: int, max_date: date) -> Optional[str]:
     return None
 
 
+class BudgetCoordinator:
+    """
+    Async-safe insertion and partition quota governor.
+    Enforces strict global (<= 5000) and per-crop (<= 400, Wheat <= 300) ceilings
+    before and at each insertion boundary, and logs dynamic quota redistributions.
+    """
+
+    def __init__(
+        self,
+        *,
+        global_max_inserts: int = HARD_MAX_NEW_INSERTS,
+        global_max_partitions: int = HARD_MAX_PARTITIONS_PER_PLAN,
+        default_crop_cap: int = HARD_MAX_INSERTS_PER_CROP,
+        wheat_cap: int = HARD_MAX_WHEAT_INSERTS,
+        crop_targets: Optional[Dict[str, int]] = None,
+    ):
+        self._lock = asyncio.Lock()
+        self.global_max_inserts = max(1, min(int(global_max_inserts), HARD_MAX_NEW_INSERTS))
+        self.global_max_partitions = max(1, min(int(global_max_partitions), HARD_MAX_PARTITIONS_PER_PLAN))
+        self.default_crop_cap = max(1, min(int(default_crop_cap), HARD_MAX_INSERTS_PER_CROP))
+        self.wheat_cap = max(1, min(int(wheat_cap), HARD_MAX_WHEAT_INSERTS))
+
+        self.global_inserted = 0
+        self.partitions_attempted = 0
+        self.crop_inserted: Dict[str, int] = {}
+        self.crop_targets: Dict[str, int] = dict(crop_targets or {})
+        self.exhausted_crops: set[str] = set()
+        self.redistribution_log: List[dict] = []
+
+    def crop_hard_cap(self, crop_id: str) -> int:
+        if crop_id == "wheat":
+            return min(self.wheat_cap, self.default_crop_cap)
+        return self.default_crop_cap
+
+    def crop_remaining(self, crop_id: str) -> int:
+        cap = self.crop_hard_cap(crop_id)
+        used = self.crop_inserted.get(crop_id, 0)
+        return max(0, min(cap - used, self.global_max_inserts - self.global_inserted))
+
+    def global_remaining(self) -> int:
+        return max(0, self.global_max_inserts - self.global_inserted)
+
+    def can_attempt_partition(self, crop_id: str) -> bool:
+        return (
+            self.partitions_attempted < self.global_max_partitions
+            and self.global_remaining() > 0
+            and self.crop_remaining(crop_id) > 0
+        )
+
+    def snapshot(self) -> dict:
+        return {
+            "global_max_inserts": self.global_max_inserts,
+            "global_inserted": self.global_inserted,
+            "global_remaining": self.global_remaining(),
+            "global_max_partitions": self.global_max_partitions,
+            "partitions_attempted": self.partitions_attempted,
+            "default_crop_cap": self.default_crop_cap,
+            "wheat_cap": self.wheat_cap,
+            "crop_inserted": dict(sorted(self.crop_inserted.items(), key=lambda x: (-x[1], x[0]))),
+            "crop_targets": dict(self.crop_targets),
+            "exhausted_crops": sorted(self.exhausted_crops),
+            "redistribution_log": list(self.redistribution_log),
+        }
+
+    def record_crop_exhausted(self, crop_id: str, reason: str) -> None:
+        if crop_id in self.exhausted_crops:
+            return
+        self.exhausted_crops.add(crop_id)
+        target = self.crop_targets.get(crop_id, self.crop_hard_cap(crop_id))
+        used = self.crop_inserted.get(crop_id, 0)
+        unused = max(0, target - used)
+        if unused > 0:
+            self.redistribution_log.append(
+                {
+                    "crop_id": crop_id,
+                    "initial_target": target,
+                    "inserted": used,
+                    "returned_to_pool": unused,
+                    "reason": reason,
+                }
+            )
+
+    async def execute_partition_guarded(
+        self,
+        *,
+        svc: MarketIngestService,
+        crop_id: str,
+        **partition_kwargs: Any,
+    ) -> dict:
+        """
+        Execute one partition strictly inside an async lock for quota reservation + reconciliation,
+        passing the exact remaining insert ceiling to the repository insertion boundary.
+        """
+        async with self._lock:
+            if not self.can_attempt_partition(crop_id):
+                return {
+                    "partition_key": build_partition_key(
+                        partition_kwargs.get("resource_id", DATA_GOV_RESOURCE_HISTORICAL),
+                        date_str=partition_kwargs["date_str"],
+                        state=partition_kwargs.get("state", ""),
+                        commodity=partition_kwargs.get("commodity", ""),
+                    ),
+                    "resource_id": partition_kwargs.get("resource_id", DATA_GOV_RESOURCE_HISTORICAL),
+                    "date": partition_kwargs["date_str"],
+                    "state": partition_kwargs.get("state", ""),
+                    "commodity": partition_kwargs.get("commodity", ""),
+                    "status": "skipped_budget",
+                    "fetch_status": "budget_exhausted",
+                    "skipped": True,
+                    "fetched": 0,
+                    "inserted": 0,
+                    "duplicates": 0,
+                    "quarantined": 0,
+                    "rejected": 0,
+                    "warnings": 0,
+                    "budget_stopped": True,
+                    "budget_stop_reason": "coordinator_limit_reached",
+                }
+            allowed_inserts = self.crop_remaining(crop_id)
+            per_crop_caps = {crop_id: allowed_inserts}
+            self.partitions_attempted += 1
+
+            p_res = await svc.execute_partition_checkpointed(
+                max_new_inserts=allowed_inserts,
+                per_crop_remaining=per_crop_caps,
+                **partition_kwargs,
+            )
+
+            ins = int(p_res.get("inserted") or 0)
+            self.global_inserted += ins
+            self.crop_inserted[crop_id] = self.crop_inserted.get(crop_id, 0) + ins
+            for cid_k, c_ins in (p_res.get("inserted_by_crop") or {}).items():
+                if cid_k != crop_id:
+                    self.crop_inserted[cid_k] = self.crop_inserted.get(cid_k, 0) + int(c_ins)
+            return p_res
+
+
+def _build_dynamic_crop_specs(crops: CropRegistry) -> List[dict]:
+    """
+    Build balanced expansion specifications dynamically from ALL verified canonical crops
+    in CropRegistry rather than maintaining an exclusive hardcoded list.
+    """
+    specs: List[dict] = []
+    priority_a_set = set(PRIORITY_A_CROP_IDS)
+    priority_c_set = set(PRIORITY_C_CROP_IDS)
+    priority_a_order = {cid: idx for idx, cid in enumerate(PRIORITY_A_CROP_IDS)}
+
+    for crop in crops.get_all_crops():
+        if crop.mapping_status != "verified" or not crop.official_agmarknet_names:
+            continue
+        cid = crop.crop_id
+        if cid in priority_a_set:
+            priority = 1
+            tier_label = "priority_A_exploratory"
+            target_quota = DEFAULT_PRIORITY_A_TARGET
+            part_cap = 11
+            sort_order = priority_a_order[cid]
+        elif cid in priority_c_set:
+            priority = 3
+            tier_label = "priority_C_wheat"
+            target_quota = HARD_MAX_WHEAT_INSERTS
+            part_cap = 4
+            sort_order = 0
+        else:
+            priority = 2
+            tier_label = "priority_B_verified"
+            target_quota = DEFAULT_PRIORITY_B_TARGET
+            part_cap = 3
+            sort_order = 100
+
+        # Query confirmed official AGMARKNET commodity labels (limit <= 2 primary labels per crop)
+        commodities = tuple(crop.official_agmarknet_names[:2])
+        states = CROP_STATE_HINTS.get(cid, GENERAL_DEFAULT_STATES)
+        months = CROP_MONTH_HINTS.get(cid, DEFAULT_MULTI_YEAR_MONTHS)
+        specs.append(
+            {
+                "priority": priority,
+                "sort_order": sort_order,
+                "tier_label": tier_label,
+                "crop_id": cid,
+                "display_name": crop.display_name,
+                "category": crop.category,
+                "commodities": commodities,
+                "commodity": commodities[0],
+                "states": states,
+                "target_months": months,
+                "sample_days": DEFAULT_SAMPLE_DAYS,
+                "per_partition_max_records": 100,
+                "per_partition_max_pages": 1 if priority != 1 else 2,
+                "plan_partition_cap": part_cap,
+                "target_new_inserts": target_quota,
+            }
+        )
+
+    specs.sort(key=lambda s: (s["priority"], s["sort_order"], s["crop_id"]))
+    return specs
+
+
 class MarketExpansionPlanner:
     """
-    Coverage-driven historical AGMARKNET partition planner and resumable execution engine.
-    Targets missing crop-month-mandi longitudinal gaps cleanly without blindly re-downloading
-    already covered slices.
+    Universal, coverage-driven multi-crop historical AGMARKNET planner and resumable engine.
+    Dynamically reads ALL canonical crops from CropRegistry, accounts for all 195+ crops via
+    UniversalCropCoverageService, prevents Wheat starvation, enforces per-crop and global insert
+    quotas at the insertion boundary, and logs adaptive redistributions cleanly.
     """
 
     def __init__(
@@ -267,44 +327,37 @@ class MarketExpansionPlanner:
     ):
         self.repository = repository or MarketRepository()
         self.crops = crops
+        self.universal_service = UniversalCropCoverageService(
+            repository=self.repository,
+            crops=self.crops,
+        )
+
+    def get_dynamic_crop_specs(self) -> List[dict]:
+        return _build_dynamic_crop_specs(self.crops)
 
     def analyze_coverage_gaps(self) -> dict:
-        """Inspect current SQLite coverage by crop, month, state, and multi-date mandi pairs."""
-        crop_months: Dict[str, set[str]] = {}
-        crop_obs: Dict[str, int] = {}
-        crop_dates: Dict[str, set[str]] = {}
-        crop_states: Dict[str, set[str]] = {}
-        pair_dates: Dict[Tuple[str, str, str], set[str]] = {}
+        """Inspect current SQLite coverage by crop, month, state, and multi-date mandi pairs dynamically."""
+        universal = self.universal_service.build_matrix()
+        by_id = {c["crop_id"]: c for c in universal["crops"]}
 
         with self.repository._connect() as conn:
-            rows = conn.execute(
+            obs_rows = conn.execute(
                 """
-                SELECT arrival_date, state, district, market, canonical_crop_id
+                SELECT arrival_date, canonical_crop_id
                 FROM market_observations
                 WHERE verification_status = 'verified_official'
                   AND canonical_crop_id IS NOT NULL
                 """
             ).fetchall()
 
-        for r in rows:
-            cid = str(r["canonical_crop_id"])
-            dt = str(r["arrival_date"])
-            st = str(r["state"])
-            mkt = str(r["market"])
-            crop_obs[cid] = crop_obs.get(cid, 0) + 1
-            crop_months.setdefault(cid, set()).add(dt[:7])
-            crop_dates.setdefault(cid, set()).add(dt)
-            crop_states.setdefault(cid, set()).add(st)
-            pair_dates.setdefault((cid, st, mkt), set()).add(dt)
-
-        pair_depth_by_crop: Dict[str, int] = {}
-        for (cid, _st, _mkt), dates_set in pair_dates.items():
-            if len(dates_set) >= 5:
-                pair_depth_by_crop[cid] = pair_depth_by_crop.get(cid, 0) + 1
+        crop_months: Dict[str, set[str]] = {}
+        for r in obs_rows:
+            crop_months.setdefault(str(r["canonical_crop_id"]), set()).add(str(r["arrival_date"])[:7])
 
         gap_summary: List[dict] = []
-        for spec in PRIORITY_CROP_SPECIFICATIONS:
+        for spec in self.get_dynamic_crop_specs():
             cid = spec["crop_id"]
+            u_row = by_id.get(cid, {})
             covered_m = crop_months.get(cid, set())
             missing_m = [m for m in spec["target_months"] if m not in covered_m]
             gap_summary.append(
@@ -312,19 +365,22 @@ class MarketExpansionPlanner:
                     "priority": spec["priority"],
                     "tier_label": spec["tier_label"],
                     "crop_id": cid,
+                    "display_name": spec["display_name"],
                     "commodity": spec["commodity"],
-                    "current_observations": crop_obs.get(cid, 0),
-                    "current_distinct_dates": len(crop_dates.get(cid, set())),
+                    "commodities": list(spec["commodities"]),
+                    "current_observations": u_row.get("total_observations", 0),
+                    "current_distinct_dates": u_row.get("distinct_dates", 0),
                     "current_months": sorted(covered_m),
                     "missing_target_months": missing_m,
-                    "current_states": sorted(crop_states.get(cid, set())),
-                    "longitudinal_pairs_ge5_dates": pair_depth_by_crop.get(cid, 0),
+                    "longitudinal_pairs_ge5_dates": u_row.get("longitudinal_pairs_ge5_dates", 0),
+                    "ml_readiness": u_row.get("ml_readiness", "NOT_READY"),
                 }
             )
 
         return {
-            "total_verified_crop_rows": sum(crop_obs.values()),
-            "distinct_crops_with_data": len(crop_obs),
+            "total_verified_crop_rows": sum(c["total_observations"] for c in universal["crops"]),
+            "total_canonical_crops": universal["total_canonical_crops"],
+            "distinct_crops_with_data": universal["crops_with_observations"],
             "priority_gaps": gap_summary,
         }
 
@@ -332,25 +388,22 @@ class MarketExpansionPlanner:
         self,
         *,
         resource_id: str = DATA_GOV_RESOURCE_HISTORICAL,
-        max_partitions: int = 120,
+        max_partitions: int = HARD_MAX_PARTITIONS_PER_PLAN,
         reference_date: Optional[date] = None,
         priorities: Optional[Sequence[int]] = None,
         include_resumable: bool = True,
         min_existing_rows_skip: int = 5,
-        default_priority2_cap: int = 8,
-        default_priority3_cap: int = 3,
     ) -> dict:
         """
-        Build a deterministic, gap-driven collection plan honoring existing completed/partial partitions.
+        Build a deterministic, balanced round-robin multi-crop collection plan driven by CropRegistry.
         """
         ref_d = reference_date or datetime.now(timezone.utc).date()
         bounded_max_parts = max(1, min(int(max_partitions), HARD_MAX_PARTITIONS_PER_PLAN))
         allowed_priorities = set(priorities) if priorities else {1, 2, 3}
 
         gaps = self.analyze_coverage_gaps()
-        crop_months_map = {
-            g["crop_id"]: set(g["current_months"]) for g in gaps["priority_gaps"]
-        }
+        crop_months_map = {g["crop_id"]: set(g["current_months"]) for g in gaps["priority_gaps"]}
+        crop_obs_map = {g["crop_id"]: int(g["current_observations"]) for g in gaps["priority_gaps"]}
         existing_partitions = {
             p["partition_key"]: p for p in self.repository.list_partitions(source_dataset_id=resource_id)
         }
@@ -361,11 +414,25 @@ class MarketExpansionPlanner:
         skipped_completed: List[str] = []
         skipped_already_covered: List[str] = []
 
-        # 1. Queue resumable partial/failed exact-date filtered partitions first
+        # Build candidate queues per crop inside each priority bucket for round-robin balancing
+        all_specs = self.get_dynamic_crop_specs()
+        spec_by_id = {s["crop_id"]: s for s in all_specs}
+
+        # Sort Priority B dynamically by fewest existing observations so neglected verified crops advance first
+        def _spec_sort_key(s: dict) -> tuple:
+            if s["priority"] == 2:
+                return (s["priority"], crop_obs_map.get(s["crop_id"], 0), s["crop_id"])
+            return (s["priority"], s["sort_order"], s["crop_id"])
+
+        ordered_specs = sorted(
+            [s for s in all_specs if s["priority"] in allowed_priorities],
+            key=_spec_sort_key,
+        )
+
+        # 1. Queue resumable partial/failed partitions per priority tier (excluding completed/unmapped)
+        resumable_items: List[PlannedPartition] = []
         if include_resumable:
             for pkey, part in existing_partitions.items():
-                if len(planned) >= bounded_max_parts:
-                    break
                 if part.get("status") not in {"partial", "failed"}:
                     continue
                 d_from = part.get("date_from")
@@ -378,13 +445,17 @@ class MarketExpansionPlanner:
                 c_obj = resolved.get("crop")
                 if not c_obj or c_obj.mapping_status != "verified":
                     continue
+                spec = spec_by_id.get(c_obj.crop_id)
+                prio = spec["priority"] if spec else 2
+                if prio not in allowed_priorities:
+                    continue
                 next_off = int(part.get("next_offset") or 0)
                 if next_off <= 0:
                     continue
                 planned_keys.add(pkey)
-                planned.append(
+                resumable_items.append(
                     PlannedPartition(
-                        priority=1 if c_obj.crop_id == "wheat" else 2,
+                        priority=prio,
                         tier_label="resume_incomplete",
                         canonical_crop_id=c_obj.crop_id,
                         commodity=cm_f,
@@ -393,91 +464,160 @@ class MarketExpansionPlanner:
                         partition_key=pkey,
                         reason=f"Resume previously {part.get('status')} partition from offset={next_off}",
                         resume_offset=next_off,
-                        per_partition_max_records=150 if c_obj.crop_id == "wheat" else 100,
-                        per_partition_max_pages=2 if c_obj.crop_id == "wheat" else 1,
+                        per_partition_max_records=100,
+                        per_partition_max_pages=2 if prio == 1 else 1,
                     )
                 )
 
-        # 2. Generate prioritized missing-month & longitudinal gap candidates
-        sorted_specs = sorted(PRIORITY_CROP_SPECIFICATIONS, key=lambda s: (s["priority"], s["crop_id"]))
-        for spec in sorted_specs:
-            if spec["priority"] not in allowed_priorities:
-                continue
-            cid = spec["crop_id"]
-            comm = spec["commodity"]
-            # Confirm verified mapping via registry rather than collecting unverified names
-            reg_res = self.crops.resolve_agmarknet_commodity(comm)
-            if reg_res.get("status") != "verified":
-                continue
+        # Cap wheat resumables so wheat never starves Priority A/B crops in balanced runs
+        wheat_resumable_seen = 0
+        filtered_resumable: List[PlannedPartition] = []
+        resumable_items.sort(key=lambda item: (item.priority, item.canonical_crop_id, item.arrival_date))
+        for item in resumable_items:
+            if item.canonical_crop_id == "wheat":
+                if wheat_resumable_seen >= 2 and 1 in allowed_priorities:
+                    continue
+                wheat_resumable_seen += 1
+            filtered_resumable.append(item)
 
+        # 2. Generate candidate partitions per crop (prioritizing missing months first across multi-year spans)
+        per_crop_queues: Dict[Tuple[int, str], List[PlannedPartition]] = {}
+        for spec in ordered_specs:
+            cid = spec["crop_id"]
             covered_months = crop_months_map.get(cid, set())
-            # Visit missing months first, then months needing multi-mandi depth
             ordered_months = [m for m in spec["target_months"] if m not in covered_months] + [
                 m for m in spec["target_months"] if m in covered_months
             ]
-            crop_cap = int(
-                spec.get(
-                    "plan_partition_cap",
-                    50 if spec["priority"] == 1 else (default_priority2_cap if spec["priority"] == 2 else default_priority3_cap),
-                )
-            )
-            crop_added = 0
+            crop_queue: List[PlannedPartition] = []
+            crop_cap = int(spec["plan_partition_cap"])
 
-            for day_num in spec["sample_days"]:
-                for ym in ordered_months:
+            for ym in ordered_months:
+                for day_num in spec["sample_days"]:
                     iso_dt = _pick_weekday_iso(ym, day_num, ref_d)
                     if not iso_dt:
                         continue
                     for st in spec["states"]:
-                        if len(planned) >= bounded_max_parts or crop_added >= crop_cap:
-                            break
-                        pkey = build_partition_key(
-                            resource_id,
-                            date_str=iso_dt,
-                            state=st,
-                            commodity=comm,
-                        )
-                        if pkey in planned_keys:
-                            continue
-                        prev = existing_partitions.get(pkey)
-                        if prev and prev.get("status") == "complete":
-                            skipped_completed.append(pkey)
-                            continue
-                        obs_count = existing_observed.get((iso_dt, st.lower(), comm.lower()), 0)
-                        if obs_count >= min_existing_rows_skip and not (prev and prev.get("status") == "partial"):
-                            skipped_already_covered.append(pkey)
-                            continue
-
-                        planned_keys.add(pkey)
-                        crop_added += 1
-                        resume_off = int(prev.get("next_offset") or 0) if (prev and prev.get("status") in {"partial", "failed"}) else 0
-                        gap_tag = "missing_month" if ym not in covered_months else "longitudinal_depth"
-                        planned.append(
-                            PlannedPartition(
-                                priority=spec["priority"],
-                                tier_label=spec["tier_label"],
-                                canonical_crop_id=cid,
-                                commodity=comm,
+                        for comm in spec["commodities"]:
+                            if len(crop_queue) >= crop_cap:
+                                break
+                            pkey = build_partition_key(
+                                resource_id,
+                                date_str=iso_dt,
                                 state=st,
-                                arrival_date=iso_dt,
-                                partition_key=pkey,
-                                reason=f"{spec['tier_label']}:{gap_tag} ({ym})",
-                                resume_offset=resume_off,
-                                per_partition_max_records=spec["per_partition_max_records"],
-                                per_partition_max_pages=spec["per_partition_max_pages"],
+                                commodity=comm,
                             )
-                        )
-                    if len(planned) >= bounded_max_parts or crop_added >= crop_cap:
-                        break
-                if len(planned) >= bounded_max_parts or crop_added >= crop_cap:
-                    break
+                            if pkey in planned_keys:
+                                continue
+                            prev = existing_partitions.get(pkey)
+                            if prev and prev.get("status") == "complete":
+                                skipped_completed.append(pkey)
+                                continue
+                            obs_count = existing_observed.get((iso_dt, st.lower(), comm.lower()), 0)
+                            if obs_count >= min_existing_rows_skip and not (prev and prev.get("status") == "partial"):
+                                skipped_already_covered.append(pkey)
+                                continue
 
+                            planned_keys.add(pkey)
+                            resume_off = (
+                                int(prev.get("next_offset") or 0)
+                                if (prev and prev.get("status") in {"partial", "failed"})
+                                else 0
+                            )
+                            gap_tag = "missing_month" if ym not in covered_months else "longitudinal_depth"
+                            crop_queue.append(
+                                PlannedPartition(
+                                    priority=spec["priority"],
+                                    tier_label=spec["tier_label"],
+                                    canonical_crop_id=cid,
+                                    commodity=comm,
+                                    state=st,
+                                    arrival_date=iso_dt,
+                                    partition_key=pkey,
+                                    reason=f"{spec['tier_label']}:{gap_tag} ({ym})",
+                                    resume_offset=resume_off,
+                                    per_partition_max_records=spec["per_partition_max_records"],
+                                    per_partition_max_pages=spec["per_partition_max_pages"],
+                                )
+                            )
+                        if len(crop_queue) >= crop_cap:
+                            break
+                    if len(crop_queue) >= crop_cap:
+                        break
+                if len(crop_queue) >= crop_cap:
+                    break
+            if crop_queue:
+                per_crop_queues[(spec["priority"], cid)] = crop_queue
+
+        # Reserve balanced partition shares across tiers when all 3 tiers are active
+        # so Priority A (~62%), Priority B (~36%), and Priority C Wheat (~2%) all advance together.
+        bucket_limits: Dict[int, int] = {}
+        if allowed_priorities == {1, 2, 3} and bounded_max_parts >= 20:
+            p3_limit = min(4, max(1, bounded_max_parts // 50))
+            p1_limit = int(bounded_max_parts * 0.62)
+            p2_limit = max(0, bounded_max_parts - p1_limit - p3_limit)
+            bucket_limits = {1: p1_limit, 2: p2_limit, 3: p3_limit}
+
+        # 3. Interleave round-robin within each priority bucket (Priority 1 -> Priority 2 -> Priority 3)
+        # First include non-wheat Priority 1/2 resumables, keeping Priority 1 strictly at the top if present.
+        added_per_bucket: Dict[int, int] = {1: 0, 2: 0, 3: 0}
+        for item in filtered_resumable:
+            if len(planned) >= bounded_max_parts:
+                break
+            if item.priority <= 2 or 1 not in allowed_priorities:
+                planned.append(item)
+                added_per_bucket[item.priority] = added_per_bucket.get(item.priority, 0) + 1
+
+        for prio in sorted(allowed_priorities):
+            bucket_keys = [k for k in per_crop_queues if k[0] == prio]
+            idx_map = {k: 0 for k in bucket_keys}
+            prio_cap = bucket_limits.get(prio, bounded_max_parts)
+            made_progress = True
+            while (
+                len(planned) < bounded_max_parts
+                and added_per_bucket.get(prio, 0) < prio_cap
+                and made_progress
+            ):
+                made_progress = False
+                for k in bucket_keys:
+                    if len(planned) >= bounded_max_parts or added_per_bucket.get(prio, 0) >= prio_cap:
+                        break
+                    pos = idx_map[k]
+                    q = per_crop_queues[k]
+                    if pos < len(q):
+                        planned.append(q[pos])
+                        idx_map[k] = pos + 1
+                        added_per_bucket[prio] = added_per_bucket.get(prio, 0) + 1
+                        made_progress = True
+
+        # Append any remaining Priority 3 wheat resumables at the end if space remains
+        for item in filtered_resumable:
+            if len(planned) >= bounded_max_parts:
+                break
+            if item not in planned:
+                planned.append(item)
+
+        # Track already-completed partitions for crops within active priorities cleanly
+        active_crop_ids = {s["crop_id"] for s in ordered_specs}
+        skipped_completed_set: set[str] = set()
+        for pkey, prev in existing_partitions.items():
+            if prev.get("status") != "complete":
+                continue
+            cm_f = str(prev.get("commodity_filter") or "")
+            if not cm_f:
+                continue
+            res_c = self.crops.resolve_agmarknet_commodity(cm_f).get("crop")
+            if res_c and res_c.crop_id in active_crop_ids:
+                skipped_completed_set.add(pkey)
+
+        planned_crop_ids = {p.canonical_crop_id for p in planned}
+        all_skipped_completed = sorted(skipped_completed_set | set(skipped_completed))
         return {
             "resource_id": resource_id,
             "generated_at": datetime.now(timezone.utc).isoformat(),
             "coverage_gaps": gaps,
             "planned_count": len(planned),
-            "skipped_completed_count": len(skipped_completed),
+            "planned_distinct_crops": len(planned_crop_ids),
+            "skipped_completed_count": len(all_skipped_completed),
             "skipped_already_covered_count": len(skipped_already_covered),
             "planned_partitions": [p.to_dict() for p in planned],
         }
@@ -489,6 +629,8 @@ class MarketExpansionPlanner:
         resource_id: str = DATA_GOV_RESOURCE_HISTORICAL,
         max_new_inserts: int = HARD_MAX_NEW_INSERTS,
         max_partitions: int = HARD_MAX_PARTITIONS_PER_PLAN,
+        max_per_crop: int = HARD_MAX_INSERTS_PER_CROP,
+        max_wheat_inserts: int = HARD_MAX_WHEAT_INSERTS,
         page_size: int = MAX_PAGE_LIMIT,
         inter_request_delay_seconds: float = 1.25,
         priorities: Optional[Sequence[int]] = None,
@@ -496,8 +638,9 @@ class MarketExpansionPlanner:
         reference_date: Optional[date] = None,
     ) -> dict:
         """
-        Execute a bounded, checkpointed coverage-driven expansion run.
-        Enforces max_new_inserts (<= 5000), max_partitions (<= 200), pacing, and fail-safe interruption.
+        Execute a bounded, checkpointed, multi-crop balanced expansion run.
+        Enforces max_new_inserts (<= 5000), max_partitions (<= 200), per-crop cap (<= 400),
+        and wheat cap (<= 300) BOTH in the planner coordinator AND at the repository insertion boundary.
         """
         svc = ingest_service or MarketIngestService(repository=self.repository)
         bounded_inserts = max(1, min(int(max_new_inserts), HARD_MAX_NEW_INSERTS))
@@ -513,10 +656,30 @@ class MarketExpansionPlanner:
         )
         planned_items = plan["planned_partitions"]
 
+        specs_map = {s["crop_id"]: s for s in self.get_dynamic_crop_specs()}
+        crop_targets = {
+            item["canonical_crop_id"]: specs_map.get(item["canonical_crop_id"], {}).get(
+                "target_new_inserts", DEFAULT_PRIORITY_B_TARGET
+            )
+            for item in planned_items
+        }
+        coordinator = BudgetCoordinator(
+            global_max_inserts=bounded_inserts,
+            global_max_partitions=bounded_parts,
+            default_crop_cap=max_per_crop,
+            wheat_cap=max_wheat_inserts,
+            crop_targets=crop_targets,
+        )
+
+        # Count remaining planned partitions per crop so we detect crop source exhaustion cleanly
+        remaining_planned_by_crop: Dict[str, int] = {}
+        for item in planned_items:
+            cid = item["canonical_crop_id"]
+            remaining_planned_by_crop[cid] = remaining_planned_by_crop.get(cid, 0) + 1
+
         started_at = datetime.now(timezone.utc).isoformat()
         results: List[dict] = []
         total_fetched = 0
-        total_inserted = 0
         total_duplicates = 0
         total_quarantined = 0
         total_rejected = 0
@@ -535,25 +698,31 @@ class MarketExpansionPlanner:
         )
         try:
             for idx, item in enumerate(planned_items):
-                if len(results) >= bounded_parts:
+                cid = item["canonical_crop_id"]
+                remaining_planned_by_crop[cid] = max(0, remaining_planned_by_crop.get(cid, 1) - 1)
+
+                if coordinator.partitions_attempted >= bounded_parts:
                     stopped_reason = "max_partitions_reached"
                     break
-                if total_inserted >= bounded_inserts:
+                if coordinator.global_remaining() <= 0:
                     stopped_reason = "max_new_inserts_reached"
                     break
+                if coordinator.crop_remaining(cid) <= 0:
+                    skipped_parts += 1
+                    continue
 
-                if idx > 0 and inter_request_delay_seconds > 0:
+                if results and inter_request_delay_seconds > 0:
                     await svc._sleep(inter_request_delay_seconds)
 
-                remaining_inserts = bounded_inserts - total_inserted
-                part_rec_cap = min(int(item["per_partition_max_records"]), remaining_inserts)
-                p_res = await svc.execute_partition_checkpointed(
+                p_res = await coordinator.execute_partition_guarded(
+                    svc=svc,
+                    crop_id=cid,
                     resource_id=resource_id,
                     date_str=item["arrival_date"],
                     state=item["state"],
                     commodity=item["commodity"],
                     page_size=bounded_page_size,
-                    max_records=part_rec_cap,
+                    max_records=int(item["per_partition_max_records"]),
                     max_pages=int(item["per_partition_max_pages"]),
                     deterministic_sort=True,
                     resume=True,
@@ -564,12 +733,11 @@ class MarketExpansionPlanner:
                 )
                 p_res["priority"] = item["priority"]
                 p_res["tier_label"] = item["tier_label"]
-                p_res["canonical_crop_id"] = item["canonical_crop_id"]
+                p_res["canonical_crop_id"] = cid
                 p_res["plan_reason"] = item["reason"]
                 results.append(p_res)
 
                 total_fetched += int(p_res.get("fetched") or 0)
-                total_inserted += int(p_res.get("inserted") or 0)
                 total_duplicates += int(p_res.get("duplicates") or 0)
                 total_quarantined += int(p_res.get("quarantined") or 0)
                 total_rejected += int(p_res.get("rejected") or 0)
@@ -587,6 +755,12 @@ class MarketExpansionPlanner:
                 else:
                     failed_parts += 1
 
+                if remaining_planned_by_crop[cid] == 0 and coordinator.crop_remaining(cid) > 0:
+                    coordinator.record_crop_exhausted(
+                        cid,
+                        f"Completed all planned partitions ({coordinator.crop_inserted.get(cid, 0)} inserted vs cap {coordinator.crop_hard_cap(cid)}).",
+                    )
+
                 f_stat = p_res.get("fetch_status")
                 if f_stat in {"auth_failed", "rate_limited", "unavailable"}:
                     stopped_reason = f"halted_on_{f_stat}"
@@ -595,11 +769,15 @@ class MarketExpansionPlanner:
             if owns_client:
                 await async_client.aclose()
 
+        total_inserted = coordinator.global_inserted
+        if coordinator.global_remaining() <= 0:
+            stopped_reason = "max_new_inserts_reached"
+
         final_stats = self.repository.get_stats()
         dates_touched = sorted({r["date"] for r in results if not r.get("skipped") and r.get("date")})
         self.repository.record_ingestion_run(
             source_dataset_id=resource_id,
-            source_name=f"data.gov.in AGMARKNET Expansion ({resource_id})",
+            source_name=f"data.gov.in AGMARKNET Balanced Expansion ({resource_id})",
             started_at=started_at,
             status="success" if stopped_reason in {"plan_exhausted", "max_partitions_reached", "max_new_inserts_reached"} else stopped_reason,
             fetched_count=total_fetched,
@@ -619,15 +797,16 @@ class MarketExpansionPlanner:
                         "date": r["date"],
                         "state_filter": r["state"],
                         "commodity_filter": r["commodity"],
+                        "crop_id": r.get("canonical_crop_id"),
                         "status": r["status"],
-                        "api_total": r["api_total"],
+                        "api_total": r.get("api_total"),
                         "fetched": r["fetched"],
                         "inserted": r["inserted"],
                     }
                     for r in results
                 ]
             ),
-            ordering_mode="coverage_driven_planner",
+            ordering_mode="balanced_universal_planner",
             error_message=None if failed_parts == 0 else f"{failed_parts} partition(s) failed ({stopped_reason})",
         )
 
@@ -639,9 +818,12 @@ class MarketExpansionPlanner:
             "safety_limits": {
                 "max_new_inserts": bounded_inserts,
                 "max_partitions": bounded_parts,
+                "max_per_crop": coordinator.default_crop_cap,
+                "max_wheat_inserts": coordinator.wheat_cap,
                 "page_size": bounded_page_size,
                 "inter_request_delay_seconds": inter_request_delay_seconds,
             },
+            "budget_summary": coordinator.snapshot(),
             "initial_stats": initial_stats,
             "final_stats": final_stats,
             "plan_skipped_completed_count": plan["skipped_completed_count"],

@@ -1,0 +1,591 @@
+{
+  "country_iso2": "IN",
+  "country_name": "India",
+  "total_official_states_and_uts_expected": 36,
+  "states_and_uts_with_data_or_seed": 21,
+  "states_and_uts_with_live_or_historical_obs": 20,
+  "subdistrict_tehsil_taluk_mandal_status": "SOURCE_UNAVAILABLE",
+  "block_village_ulb_status": "SOURCE_UNAVAILABLE",
+  "electoral_layer_status": "SOURCE_UNAVAILABLE",
+  "lgd_code_coverage": "SOURCE_UNAVAILABLE",
+  "states": [
+    {
+      "country_iso2": "IN",
+      "canonical_state_name": "Andhra Pradesh",
+      "normalized_state_key": "andhra pradesh",
+      "lgd_state_code": null,
+      "state_status": "PARTIALLY_VERIFIED",
+      "district_layer_status": "PARTIALLY_VERIFIED",
+      "subdistrict_tehsil_taluk_mandal_status": "SOURCE_UNAVAILABLE",
+      "block_status": "SOURCE_UNAVAILABLE",
+      "village_panchayat_municipality_status": "SOURCE_UNAVAILABLE",
+      "electoral_constituency_status": "SOURCE_UNAVAILABLE",
+      "seeded_districts": 5,
+      "seeded_markets": 10,
+      "observed_observations": 0,
+      "observed_districts": 0,
+      "observed_markets": 0,
+      "source_variants": []
+    },
+    {
+      "country_iso2": "IN",
+      "canonical_state_name": "Assam",
+      "normalized_state_key": "assam",
+      "lgd_state_code": null,
+      "state_status": "VERIFIED",
+      "district_layer_status": "PARTIALLY_VERIFIED",
+      "subdistrict_tehsil_taluk_mandal_status": "SOURCE_UNAVAILABLE",
+      "block_status": "SOURCE_UNAVAILABLE",
+      "village_panchayat_municipality_status": "SOURCE_UNAVAILABLE",
+      "electoral_constituency_status": "SOURCE_UNAVAILABLE",
+      "seeded_districts": 0,
+      "seeded_markets": 0,
+      "observed_observations": 1,
+      "observed_districts": 1,
+      "observed_markets": 1,
+      "source_variants": [
+        {
+          "raw_state_name": "Assam",
+          "observations": 1,
+          "observed_districts": 1,
+          "observed_markets": 1,
+          "canonical_markets_matched": 0,
+          "distinct_crops": 1,
+          "distinct_dates": 1
+        }
+      ]
+    },
+    {
+      "country_iso2": "IN",
+      "canonical_state_name": "Chattisgarh",
+      "normalized_state_key": "chhattisgarh",
+      "lgd_state_code": null,
+      "state_status": "VERIFIED",
+      "district_layer_status": "PARTIALLY_VERIFIED",
+      "subdistrict_tehsil_taluk_mandal_status": "SOURCE_UNAVAILABLE",
+      "block_status": "SOURCE_UNAVAILABLE",
+      "village_panchayat_municipality_status": "SOURCE_UNAVAILABLE",
+      "electoral_constituency_status": "SOURCE_UNAVAILABLE",
+      "seeded_districts": 0,
+      "seeded_markets": 0,
+      "observed_observations": 1,
+      "observed_districts": 1,
+      "observed_markets": 1,
+      "source_variants": [
+        {
+          "raw_state_name": "Chattisgarh",
+          "observations": 1,
+          "observed_districts": 1,
+          "observed_markets": 1,
+          "canonical_markets_matched": 0,
+          "distinct_crops": 1,
+          "distinct_dates": 1
+        }
+      ]
+    },
+    {
+      "country_iso2": "IN",
+      "canonical_state_name": "Nct Of Delhi",
+      "normalized_state_key": "delhi",
+      "lgd_state_code": null,
+      "state_status": "VERIFIED",
+      "district_layer_status": "PARTIALLY_VERIFIED",
+      "subdistrict_tehsil_taluk_mandal_status": "SOURCE_UNAVAILABLE",
+      "block_status": "SOURCE_UNAVAILABLE",
+      "village_panchayat_municipality_status": "SOURCE_UNAVAILABLE",
+      "electoral_constituency_status": "SOURCE_UNAVAILABLE",
+      "seeded_districts": 0,
+      "seeded_markets": 0,
+      "observed_observations": 2,
+      "observed_districts": 1,
+      "observed_markets": 1,
+      "source_variants": [
+        {
+          "raw_state_name": "NCT of Delhi",
+          "observations": 2,
+          "observed_districts": 1,
+          "observed_markets": 1,
+          "canonical_markets_matched": 0,
+          "distinct_crops": 2,
+          "distinct_dates": 2
+        }
+      ]
+    },
+    {
+      "country_iso2": "IN",
+      "canonical_state_name": "Goa",
+      "normalized_state_key": "goa",
+      "lgd_state_code": null,
+      "state_status": "VERIFIED",
+      "district_layer_status": "PARTIALLY_VERIFIED",
+      "subdistrict_tehsil_taluk_mandal_status": "SOURCE_UNAVAILABLE",
+      "block_status": "SOURCE_UNAVAILABLE",
+      "village_panchayat_municipality_status": "SOURCE_UNAVAILABLE",
+      "electoral_constituency_status": "SOURCE_UNAVAILABLE",
+      "seeded_districts": 0,
+      "seeded_markets": 0,
+      "observed_observations": 2,
+      "observed_districts": 1,
+      "observed_markets": 1,
+      "source_variants": [
+        {
+          "raw_state_name": "Goa",
+          "observations": 2,
+          "observed_districts": 1,
+          "observed_markets": 1,
+          "canonical_markets_matched": 0,
+          "distinct_crops": 2,
+          "distinct_dates": 1
+        }
+      ]
+    },
+    {
+      "country_iso2": "IN",
+      "canonical_state_name": "Gujarat",
+      "normalized_state_key": "gujarat",
+      "lgd_state_code": null,
+      "state_status": "VERIFIED",
+      "district_layer_status": "PARTIALLY_VERIFIED",
+      "subdistrict_tehsil_taluk_mandal_status": "SOURCE_UNAVAILABLE",
+      "block_status": "SOURCE_UNAVAILABLE",
+      "village_panchayat_municipality_status": "SOURCE_UNAVAILABLE",
+      "electoral_constituency_status": "SOURCE_UNAVAILABLE",
+      "seeded_districts": 3,
+      "seeded_markets": 6,
+      "observed_observations": 311,
+      "observed_districts": 27,
+      "observed_markets": 140,
+      "source_variants": [
+        {
+          "raw_state_name": "Gujarat",
+          "observations": 311,
+          "observed_districts": 27,
+          "observed_markets": 140,
+          "canonical_markets_matched": 3,
+          "distinct_crops": 9,
+          "distinct_dates": 7
+        }
+      ]
+    },
+    {
+      "country_iso2": "IN",
+      "canonical_state_name": "Haryana",
+      "normalized_state_key": "haryana",
+      "lgd_state_code": null,
+      "state_status": "VERIFIED",
+      "district_layer_status": "PARTIALLY_VERIFIED",
+      "subdistrict_tehsil_taluk_mandal_status": "SOURCE_UNAVAILABLE",
+      "block_status": "SOURCE_UNAVAILABLE",
+      "village_panchayat_municipality_status": "SOURCE_UNAVAILABLE",
+      "electoral_constituency_status": "SOURCE_UNAVAILABLE",
+      "seeded_districts": 3,
+      "seeded_markets": 6,
+      "observed_observations": 6,
+      "observed_districts": 5,
+      "observed_markets": 5,
+      "source_variants": [
+        {
+          "raw_state_name": "Haryana",
+          "observations": 6,
+          "observed_districts": 5,
+          "observed_markets": 5,
+          "canonical_markets_matched": 0,
+          "distinct_crops": 2,
+          "distinct_dates": 3
+        }
+      ]
+    },
+    {
+      "country_iso2": "IN",
+      "canonical_state_name": "Himachal Pradesh",
+      "normalized_state_key": "himachal pradesh",
+      "lgd_state_code": null,
+      "state_status": "VERIFIED",
+      "district_layer_status": "PARTIALLY_VERIFIED",
+      "subdistrict_tehsil_taluk_mandal_status": "SOURCE_UNAVAILABLE",
+      "block_status": "SOURCE_UNAVAILABLE",
+      "village_panchayat_municipality_status": "SOURCE_UNAVAILABLE",
+      "electoral_constituency_status": "SOURCE_UNAVAILABLE",
+      "seeded_districts": 0,
+      "seeded_markets": 0,
+      "observed_observations": 3,
+      "observed_districts": 2,
+      "observed_markets": 3,
+      "source_variants": [
+        {
+          "raw_state_name": "Himachal Pradesh",
+          "observations": 3,
+          "observed_districts": 2,
+          "observed_markets": 3,
+          "canonical_markets_matched": 0,
+          "distinct_crops": 2,
+          "distinct_dates": 2
+        }
+      ]
+    },
+    {
+      "country_iso2": "IN",
+      "canonical_state_name": "Karnataka",
+      "normalized_state_key": "karnataka",
+      "lgd_state_code": null,
+      "state_status": "VERIFIED",
+      "district_layer_status": "PARTIALLY_VERIFIED",
+      "subdistrict_tehsil_taluk_mandal_status": "SOURCE_UNAVAILABLE",
+      "block_status": "SOURCE_UNAVAILABLE",
+      "village_panchayat_municipality_status": "SOURCE_UNAVAILABLE",
+      "electoral_constituency_status": "SOURCE_UNAVAILABLE",
+      "seeded_districts": 4,
+      "seeded_markets": 8,
+      "observed_observations": 56,
+      "observed_districts": 25,
+      "observed_markets": 43,
+      "source_variants": [
+        {
+          "raw_state_name": "Karnataka",
+          "observations": 56,
+          "observed_districts": 25,
+          "observed_markets": 43,
+          "canonical_markets_matched": 1,
+          "distinct_crops": 7,
+          "distinct_dates": 7
+        }
+      ]
+    },
+    {
+      "country_iso2": "IN",
+      "canonical_state_name": "Keralam",
+      "normalized_state_key": "kerala",
+      "lgd_state_code": null,
+      "state_status": "VERIFIED",
+      "district_layer_status": "PARTIALLY_VERIFIED",
+      "subdistrict_tehsil_taluk_mandal_status": "SOURCE_UNAVAILABLE",
+      "block_status": "SOURCE_UNAVAILABLE",
+      "village_panchayat_municipality_status": "SOURCE_UNAVAILABLE",
+      "electoral_constituency_status": "SOURCE_UNAVAILABLE",
+      "seeded_districts": 0,
+      "seeded_markets": 0,
+      "observed_observations": 35,
+      "observed_districts": 10,
+      "observed_markets": 25,
+      "source_variants": [
+        {
+          "raw_state_name": "Keralam",
+          "observations": 35,
+          "observed_districts": 10,
+          "observed_markets": 25,
+          "canonical_markets_matched": 0,
+          "distinct_crops": 9,
+          "distinct_dates": 6
+        }
+      ]
+    },
+    {
+      "country_iso2": "IN",
+      "canonical_state_name": "Madhya Pradesh",
+      "normalized_state_key": "madhya pradesh",
+      "lgd_state_code": null,
+      "state_status": "VERIFIED",
+      "district_layer_status": "PARTIALLY_VERIFIED",
+      "subdistrict_tehsil_taluk_mandal_status": "SOURCE_UNAVAILABLE",
+      "block_status": "SOURCE_UNAVAILABLE",
+      "village_panchayat_municipality_status": "SOURCE_UNAVAILABLE",
+      "electoral_constituency_status": "SOURCE_UNAVAILABLE",
+      "seeded_districts": 3,
+      "seeded_markets": 6,
+      "observed_observations": 2257,
+      "observed_districts": 55,
+      "observed_markets": 409,
+      "source_variants": [
+        {
+          "raw_state_name": "Madhya Pradesh",
+          "observations": 2257,
+          "observed_districts": 55,
+          "observed_markets": 409,
+          "canonical_markets_matched": 4,
+          "distinct_crops": 32,
+          "distinct_dates": 23
+        }
+      ]
+    },
+    {
+      "country_iso2": "IN",
+      "canonical_state_name": "Maharashtra",
+      "normalized_state_key": "maharashtra",
+      "lgd_state_code": null,
+      "state_status": "VERIFIED",
+      "district_layer_status": "PARTIALLY_VERIFIED",
+      "subdistrict_tehsil_taluk_mandal_status": "SOURCE_UNAVAILABLE",
+      "block_status": "SOURCE_UNAVAILABLE",
+      "village_panchayat_municipality_status": "SOURCE_UNAVAILABLE",
+      "electoral_constituency_status": "SOURCE_UNAVAILABLE",
+      "seeded_districts": 5,
+      "seeded_markets": 11,
+      "observed_observations": 2551,
+      "observed_districts": 39,
+      "observed_markets": 528,
+      "source_variants": [
+        {
+          "raw_state_name": "Maharashtra",
+          "observations": 2551,
+          "observed_districts": 39,
+          "observed_markets": 528,
+          "canonical_markets_matched": 7,
+          "distinct_crops": 35,
+          "distinct_dates": 25
+        }
+      ]
+    },
+    {
+      "country_iso2": "IN",
+      "canonical_state_name": "Odisha",
+      "normalized_state_key": "odisha",
+      "lgd_state_code": null,
+      "state_status": "VERIFIED",
+      "district_layer_status": "PARTIALLY_VERIFIED",
+      "subdistrict_tehsil_taluk_mandal_status": "SOURCE_UNAVAILABLE",
+      "block_status": "SOURCE_UNAVAILABLE",
+      "village_panchayat_municipality_status": "SOURCE_UNAVAILABLE",
+      "electoral_constituency_status": "SOURCE_UNAVAILABLE",
+      "seeded_districts": 0,
+      "seeded_markets": 0,
+      "observed_observations": 12,
+      "observed_districts": 8,
+      "observed_markets": 11,
+      "source_variants": [
+        {
+          "raw_state_name": "Odisha",
+          "observations": 12,
+          "observed_districts": 8,
+          "observed_markets": 11,
+          "canonical_markets_matched": 0,
+          "distinct_crops": 3,
+          "distinct_dates": 3
+        }
+      ]
+    },
+    {
+      "country_iso2": "IN",
+      "canonical_state_name": "Punjab",
+      "normalized_state_key": "punjab",
+      "lgd_state_code": null,
+      "state_status": "VERIFIED",
+      "district_layer_status": "PARTIALLY_VERIFIED",
+      "subdistrict_tehsil_taluk_mandal_status": "SOURCE_UNAVAILABLE",
+      "block_status": "SOURCE_UNAVAILABLE",
+      "village_panchayat_municipality_status": "SOURCE_UNAVAILABLE",
+      "electoral_constituency_status": "SOURCE_UNAVAILABLE",
+      "seeded_districts": 3,
+      "seeded_markets": 6,
+      "observed_observations": 239,
+      "observed_districts": 23,
+      "observed_markets": 163,
+      "source_variants": [
+        {
+          "raw_state_name": "Punjab",
+          "observations": 239,
+          "observed_districts": 23,
+          "observed_markets": 163,
+          "canonical_markets_matched": 3,
+          "distinct_crops": 6,
+          "distinct_dates": 64
+        }
+      ]
+    },
+    {
+      "country_iso2": "IN",
+      "canonical_state_name": "Rajasthan",
+      "normalized_state_key": "rajasthan",
+      "lgd_state_code": null,
+      "state_status": "VERIFIED",
+      "district_layer_status": "PARTIALLY_VERIFIED",
+      "subdistrict_tehsil_taluk_mandal_status": "SOURCE_UNAVAILABLE",
+      "block_status": "SOURCE_UNAVAILABLE",
+      "village_panchayat_municipality_status": "SOURCE_UNAVAILABLE",
+      "electoral_constituency_status": "SOURCE_UNAVAILABLE",
+      "seeded_districts": 3,
+      "seeded_markets": 6,
+      "observed_observations": 312,
+      "observed_districts": 26,
+      "observed_markets": 143,
+      "source_variants": [
+        {
+          "raw_state_name": "Rajasthan",
+          "observations": 312,
+          "observed_districts": 26,
+          "observed_markets": 143,
+          "canonical_markets_matched": 1,
+          "distinct_crops": 9,
+          "distinct_dates": 7
+        }
+      ]
+    },
+    {
+      "country_iso2": "IN",
+      "canonical_state_name": "Tamil Nadu",
+      "normalized_state_key": "tamil nadu",
+      "lgd_state_code": null,
+      "state_status": "VERIFIED",
+      "district_layer_status": "PARTIALLY_VERIFIED",
+      "subdistrict_tehsil_taluk_mandal_status": "SOURCE_UNAVAILABLE",
+      "block_status": "SOURCE_UNAVAILABLE",
+      "village_panchayat_municipality_status": "SOURCE_UNAVAILABLE",
+      "electoral_constituency_status": "SOURCE_UNAVAILABLE",
+      "seeded_districts": 4,
+      "seeded_markets": 8,
+      "observed_observations": 1060,
+      "observed_districts": 43,
+      "observed_markets": 240,
+      "source_variants": [
+        {
+          "raw_state_name": "Tamil Nadu",
+          "observations": 1060,
+          "observed_districts": 43,
+          "observed_markets": 240,
+          "canonical_markets_matched": 1,
+          "distinct_crops": 7,
+          "distinct_dates": 15
+        }
+      ]
+    },
+    {
+      "country_iso2": "IN",
+      "canonical_state_name": "Telangana",
+      "normalized_state_key": "telangana",
+      "lgd_state_code": null,
+      "state_status": "VERIFIED",
+      "district_layer_status": "PARTIALLY_VERIFIED",
+      "subdistrict_tehsil_taluk_mandal_status": "SOURCE_UNAVAILABLE",
+      "block_status": "SOURCE_UNAVAILABLE",
+      "village_panchayat_municipality_status": "SOURCE_UNAVAILABLE",
+      "electoral_constituency_status": "SOURCE_UNAVAILABLE",
+      "seeded_districts": 6,
+      "seeded_markets": 14,
+      "observed_observations": 63,
+      "observed_districts": 11,
+      "observed_markets": 16,
+      "source_variants": [
+        {
+          "raw_state_name": "Telangana",
+          "observations": 63,
+          "observed_districts": 11,
+          "observed_markets": 16,
+          "canonical_markets_matched": 4,
+          "distinct_crops": 4,
+          "distinct_dates": 23
+        }
+      ]
+    },
+    {
+      "country_iso2": "IN",
+      "canonical_state_name": "Tripura",
+      "normalized_state_key": "tripura",
+      "lgd_state_code": null,
+      "state_status": "VERIFIED",
+      "district_layer_status": "PARTIALLY_VERIFIED",
+      "subdistrict_tehsil_taluk_mandal_status": "SOURCE_UNAVAILABLE",
+      "block_status": "SOURCE_UNAVAILABLE",
+      "village_panchayat_municipality_status": "SOURCE_UNAVAILABLE",
+      "electoral_constituency_status": "SOURCE_UNAVAILABLE",
+      "seeded_districts": 0,
+      "seeded_markets": 0,
+      "observed_observations": 2,
+      "observed_districts": 2,
+      "observed_markets": 2,
+      "source_variants": [
+        {
+          "raw_state_name": "Tripura",
+          "observations": 2,
+          "observed_districts": 2,
+          "observed_markets": 2,
+          "canonical_markets_matched": 0,
+          "distinct_crops": 1,
+          "distinct_dates": 1
+        }
+      ]
+    },
+    {
+      "country_iso2": "IN",
+      "canonical_state_name": "Uttar Pradesh",
+      "normalized_state_key": "uttar pradesh",
+      "lgd_state_code": null,
+      "state_status": "VERIFIED",
+      "district_layer_status": "PARTIALLY_VERIFIED",
+      "subdistrict_tehsil_taluk_mandal_status": "SOURCE_UNAVAILABLE",
+      "block_status": "SOURCE_UNAVAILABLE",
+      "village_panchayat_municipality_status": "SOURCE_UNAVAILABLE",
+      "electoral_constituency_status": "SOURCE_UNAVAILABLE",
+      "seeded_districts": 3,
+      "seeded_markets": 6,
+      "observed_observations": 2526,
+      "observed_districts": 73,
+      "observed_markets": 404,
+      "source_variants": [
+        {
+          "raw_state_name": "Uttar Pradesh",
+          "observations": 2526,
+          "observed_districts": 73,
+          "observed_markets": 404,
+          "canonical_markets_matched": 2,
+          "distinct_crops": 13,
+          "distinct_dates": 20
+        }
+      ]
+    },
+    {
+      "country_iso2": "IN",
+      "canonical_state_name": "Uttarakhand",
+      "normalized_state_key": "uttarakhand",
+      "lgd_state_code": null,
+      "state_status": "VERIFIED",
+      "district_layer_status": "PARTIALLY_VERIFIED",
+      "subdistrict_tehsil_taluk_mandal_status": "SOURCE_UNAVAILABLE",
+      "block_status": "SOURCE_UNAVAILABLE",
+      "village_panchayat_municipality_status": "SOURCE_UNAVAILABLE",
+      "electoral_constituency_status": "SOURCE_UNAVAILABLE",
+      "seeded_districts": 0,
+      "seeded_markets": 0,
+      "observed_observations": 3,
+      "observed_districts": 2,
+      "observed_markets": 3,
+      "source_variants": [
+        {
+          "raw_state_name": "Uttarakhand",
+          "observations": 3,
+          "observed_districts": 2,
+          "observed_markets": 3,
+          "canonical_markets_matched": 0,
+          "distinct_crops": 2,
+          "distinct_dates": 3
+        }
+      ]
+    },
+    {
+      "country_iso2": "IN",
+      "canonical_state_name": "West Bengal",
+      "normalized_state_key": "west bengal",
+      "lgd_state_code": null,
+      "state_status": "VERIFIED",
+      "district_layer_status": "PARTIALLY_VERIFIED",
+      "subdistrict_tehsil_taluk_mandal_status": "SOURCE_UNAVAILABLE",
+      "block_status": "SOURCE_UNAVAILABLE",
+      "village_panchayat_municipality_status": "SOURCE_UNAVAILABLE",
+      "electoral_constituency_status": "SOURCE_UNAVAILABLE",
+      "seeded_districts": 3,
+      "seeded_markets": 6,
+      "observed_observations": 200,
+      "observed_districts": 23,
+      "observed_markets": 79,
+      "source_variants": [
+        {
+          "raw_state_name": "West Bengal",
+          "observations": 200,
+          "observed_districts": 23,
+          "observed_markets": 79,
+          "canonical_markets_matched": 2,
+          "distinct_crops": 4,
+          "distinct_dates": 6
+        }
+      ]
+    }
+  ]
+}

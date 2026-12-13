@@ -28,6 +28,7 @@ from schemas.prediction import (
 from services.ai_service import router as ai_router
 from services.crop_registry import crop_registry
 from services.gemini_service import gemini_service
+from services.global_geo_registry import GlobalGeographyRegistry
 from services.groq_service import groq_service
 from services.mandi_registry import mandi_registry
 from services.market_ingest_service import (
@@ -37,10 +38,13 @@ from services.market_ingest_service import (
 )
 from services.market_price_service import MarketPriceService
 from services.ml_service import TRAINING_SOURCE_SYNTHETIC, crop_model, get_crop_baseline
+from services.universal_crop_coverage import UniversalCropCoverageService
 from services.weather_service import fetch_weather_data, get_farming_advice
 
 market_price_service = MarketPriceService()
 market_ingest_service = MarketIngestService(repository=market_price_service.repository)
+universal_crop_coverage_service = UniversalCropCoverageService(repository=market_price_service.repository)
+global_geo_registry = GlobalGeographyRegistry(repository=market_price_service.repository)
 
 DEFAULT_MAX_UPLOAD_BYTES = 5 * 1024 * 1024  # 5 MB
 UPLOAD_CHUNK_BYTES = 64 * 1024  # 64 KB
@@ -436,6 +440,16 @@ def create_app() -> FastAPI:
             market=market or None,
             check_date=check_date or None,
         )
+
+    @application.get("/market/universal-coverage")
+    def get_universal_crop_coverage():
+        """Universal registry-driven crop coverage matrix covering all registered canonical crops."""
+        return universal_crop_coverage_service.build_matrix()
+
+    @application.get("/geo/hierarchy")
+    def get_global_geography_hierarchy():
+        """Global sovereign country, flexible administrative level, electoral separation, and market geo snapshot."""
+        return global_geo_registry.get_full_geo_snapshot()
 
     @application.post(
         "/admin/ingest/data-gov",

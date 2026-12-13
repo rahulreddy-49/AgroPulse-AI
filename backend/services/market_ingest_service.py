@@ -921,6 +921,8 @@ class MarketIngestService:
         page_size: int = MAX_PAGE_LIMIT,
         max_records: int = 300,
         max_pages: int = 6,
+        max_new_inserts: Optional[int] = None,
+        per_crop_remaining: Optional[Dict[str, int]] = None,
         deterministic_sort: bool = True,
         resume: bool = True,
         skip_completed: bool = True,
@@ -974,6 +976,36 @@ class MarketIngestService:
                 "next_offset": existing.get("next_offset", 0),
                 "pages_processed": 0,
                 "calendar_date_complete": not is_filtered,
+                "budget_stopped": False,
+                "budget_stop_reason": None,
+                "inserted_by_crop": {},
+                "error_message": None,
+            }
+
+        if max_new_inserts is not None and int(max_new_inserts) <= 0:
+            return {
+                "partition_key": pkey,
+                "resource_id": resource_id,
+                "date": iso_d,
+                "state": state_clean,
+                "commodity": comm_clean,
+                "status": existing.get("status", "partial") if existing else "partial",
+                "fetch_status": "budget_exhausted",
+                "skipped": True,
+                "api_total": existing.get("api_total") if existing else None,
+                "fetched": 0,
+                "inserted": 0,
+                "duplicates": 0,
+                "quarantined": 0,
+                "rejected": 0,
+                "warnings": 0,
+                "resumed_from_offset": 0,
+                "next_offset": existing.get("next_offset", 0) if existing else 0,
+                "pages_processed": 0,
+                "calendar_date_complete": False,
+                "budget_stopped": True,
+                "budget_stop_reason": "insert_budget_exhausted_before_fetch",
+                "inserted_by_crop": {},
                 "error_message": None,
             }
 
@@ -999,6 +1031,9 @@ class MarketIngestService:
                 "next_offset": 0,
                 "pages_processed": 0,
                 "calendar_date_complete": False,
+                "budget_stopped": False,
+                "budget_stop_reason": None,
+                "inserted_by_crop": {},
                 "error_message": msg,
             }
 
@@ -1045,6 +1080,10 @@ class MarketIngestService:
         pagination_inconsistency: Optional[str] = None
         filter_mismatches = 0
         seen_page_sigs: set[Tuple[Tuple[str, ...], Tuple[str, ...], int]] = set()
+        budget_stopped = False
+        budget_stop_reason: Optional[str] = None
+        run_inserted_by_crop: Dict[str, int] = {}
+        local_per_crop = dict(per_crop_remaining) if per_crop_remaining is not None else None
         baselines = self.repository.get_commodity_price_baselines(
             crops=crop_registry,
             min_samples=MIN_REFERENCE_SAMPLES,
@@ -1055,6 +1094,7 @@ class MarketIngestService:
                 run_fetched < bounded_max
                 and pages_processed < bounded_pages
                 and offset < MAX_API_OFFSET
+                and (max_new_inserts is None or run_inserted < int(max_new_inserts))
             ):
                 if pages_processed > 0 and inter_request_delay_seconds > 0:
                     await self._sleep(inter_request_delay_seconds)
@@ -1116,11 +1156,13 @@ class MarketIngestService:
                     break
                 seen_page_sigs.add(page_sig)
 
-                # Verify returned records belong to requested partition filters
+                # Verify returned records belong to requested partition filters while preserving raw page index alignment
                 matched_records: List[dict] = []
-                for rec in page_records:
+                matched_raw_indices: List[int] = []
+                for raw_idx, rec in enumerate(page_records):
                     if not isinstance(rec, dict):
                         matched_records.append(rec)
+                        matched_raw_indices.append(raw_idx)
                         continue
                     r_st = normalize_text(rec.get("State") or rec.get("state") or "")
                     r_cm = normalize_text(rec.get("Commodity") or rec.get("commodity") or "")
@@ -1131,6 +1173,7 @@ class MarketIngestService:
                         filter_mismatches += 1
                         continue
                     matched_records.append(rec)
+                    matched_raw_indices.append(raw_idx)
 
                 val = validate_batch(
                     matched_records,
@@ -1143,26 +1186,46 @@ class MarketIngestService:
                     commodity_medians=baselines,
                     min_reference_samples=MIN_REFERENCE_SAMPLES,
                 )
-                db_counts = self.repository.upsert_observations(
-                    val.accepted,
-                    quarantined=val.quarantined,
-                    unmapped_mandis=val.unmapped_mandis,
-                    rejected=val.rejected,
+                remaining_insert_cap = (
+                    None
+                    if max_new_inserts is None
+                    else max(0, int(max_new_inserts) - run_inserted)
+                )
+                db_counts = self.repository.upsert_observations_bounded(
+                    val.ordered_events,
+                    raw_index_map=matched_raw_indices,
+                    page_len=len(page_records),
+                    max_new_inserts=remaining_insert_cap,
+                    per_crop_remaining=local_per_crop,
                 )
 
-                run_fetched += len(page_records)
-                run_inserted += db_counts["inserted"]
-                run_duplicates += val.duplicate_in_batch_count + db_counts["duplicates"]
-                run_quarantined += val.quarantined_count
-                run_rejected += val.rejected_count
-                run_warnings += val.warning_count
+                processed_raw = int(db_counts["processed_raw_count"])
+                page_dup_count = db_counts["duplicate_in_batch"] + db_counts["duplicates"]
+                page_q_count = db_counts["quarantined"]
+                page_rj_count = db_counts["rejected"]
+                page_warn_count = db_counts["warnings"]
+                for cid_k, c_ins in db_counts["inserted_by_crop"].items():
+                    run_inserted_by_crop[cid_k] = run_inserted_by_crop.get(cid_k, 0) + c_ins
+                    if local_per_crop is not None and cid_k in local_per_crop:
+                        local_per_crop[cid_k] = max(0, local_per_crop[cid_k] - c_ins)
 
-                cum_fetched += len(page_records)
+                run_fetched += processed_raw
+                run_inserted += db_counts["inserted"]
+                run_duplicates += page_dup_count
+                run_quarantined += page_q_count
+                run_rejected += page_rj_count
+                run_warnings += page_warn_count
+
+                cum_fetched += processed_raw
                 cum_inserted += db_counts["inserted"]
-                cum_duplicates += val.duplicate_in_batch_count + db_counts["duplicates"]
-                cum_quarantined += val.quarantined_count
-                cum_rejected += val.rejected_count
-                offset += len(page_records)
+                cum_duplicates += page_dup_count
+                cum_quarantined += page_q_count
+                cum_rejected += page_rj_count
+                offset += processed_raw
+
+                if db_counts["budget_stopped"]:
+                    budget_stopped = True
+                    budget_stop_reason = db_counts["budget_stop_reason"]
 
                 # Update in-memory crop baseline dict when new inserts build >= 5 samples
                 if db_counts["inserted"] > 0:
@@ -1172,8 +1235,11 @@ class MarketIngestService:
                     )
 
                 is_exhausted_now = (
-                    len(page_records) < this_limit
-                    or (api_total_int is not None and cum_fetched >= api_total_int)
+                    not budget_stopped
+                    and (
+                        len(page_records) < this_limit
+                        or (api_total_int is not None and cum_fetched >= api_total_int)
+                    )
                 )
                 if is_exhausted_now:
                     exhausted = True
@@ -1192,8 +1258,10 @@ class MarketIngestService:
                     "page_size": bounded_page_size,
                     "last_page_short": len(page_records) < this_limit,
                     "pagination_inconsistency": pagination_inconsistency,
+                    "budget_stopped": budget_stopped,
+                    "budget_stop_reason": budget_stop_reason,
                     "filter_mismatches_skipped": filter_mismatches,
-                    "out_of_range_skipped": val.out_of_range_count,
+                    "out_of_range_skipped": db_counts["out_of_range"],
                     "warnings_count": run_warnings,
                 }
                 # Checkpoint after EVERY processed page so interruption never loses progress
@@ -1221,7 +1289,7 @@ class MarketIngestService:
                     error_message=pagination_inconsistency,
                 )
 
-                if is_exhausted_now:
+                if is_exhausted_now or budget_stopped:
                     break
         finally:
             if owns_client:
@@ -1310,6 +1378,9 @@ class MarketIngestService:
             "subdivision_suggested": needs_subdiv,
             "calendar_date_complete": bool(final_part_status == "complete" and not is_filtered),
             "empty_source": bool(api_total_int == 0 and cum_fetched == 0),
+            "budget_stopped": budget_stopped,
+            "budget_stop_reason": budget_stop_reason,
+            "inserted_by_crop": run_inserted_by_crop,
             "started_at": started_at,
             "finished_at": finished_at,
             "completeness_evidence": final_evidence,

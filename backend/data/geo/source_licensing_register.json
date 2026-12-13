@@ -1,0 +1,81 @@
+[
+  {
+    "source_id": "iana_tzdata_iso3166",
+    "name": "IANA TZ Database iso3166.tab",
+    "coverage": "Global (249 ISO 3166-1 alpha-2 country & territory entries)",
+    "license": "Public Domain (RFC 6557 / IANA TZ Database)",
+    "commercial_use_allowed": true,
+    "ingestion_status": "VERIFIED",
+    "used_for": "world_countries ISO 3166-1 alpha-2 canonical registry"
+  },
+  {
+    "source_id": "data_gov_in_agmarknet",
+    "name": "data.gov.in AGMARKNET Daily & Historical Resources (9ef84268, 35985678)",
+    "coverage": "India States/UTs, Districts, APMCs/Mandis, Agricultural Prices",
+    "license": "GODL-India (Government Open Data License - India)",
+    "commercial_use_allowed": true,
+    "attribution_required": true,
+    "ingestion_status": "VERIFIED",
+    "used_for": "Verified agricultural market observations and observed state/district/mandi names"
+  },
+  {
+    "source_id": "agropulse_world_locations_seed",
+    "name": "AgroPulse-AI worldLocations.json",
+    "coverage": "Seeded regional hubs across 6 countries (India 12 states/44 districts/90 markets + US/BR/FR/AU/KE)",
+    "license": "Internal Project Seed Data (District centroids only)",
+    "commercial_use_allowed": true,
+    "ingestion_status": "PARTIALLY_VERIFIED",
+    "used_for": "Canonical market seed registry (India matched against AGMARKNET; non-India hubs have synthetic demo prices only)"
+  },
+  {
+    "source_id": "lgd_india",
+    "name": "Local Government Directory (LGD), Ministry of Panchayati Raj, Govt of India",
+    "coverage": "India States/UTs, Districts, Subdistricts/Tehsils/Taluks/Mandals, CD Blocks, Gram Panchayats, Villages, ULBs",
+    "url": "https://lgdirectory.gov.in/",
+    "license": "GODL-India (OGD Platform India extracts)",
+    "commercial_use_allowed": true,
+    "ingestion_status": "SOURCE_UNAVAILABLE",
+    "used_for": "Recommended authoritative source for LGD codes & subdistrict/tehsil/village/block completion"
+  },
+  {
+    "source_id": "eci_delimitation",
+    "name": "Election Commission of India (ECI) / DataMeet Delimitation Archives",
+    "coverage": "India Lok Sabha Parliamentary & Vidhan Sabha Assembly Constituencies (separate electoral layer)",
+    "license": "ECI Public Reference / Open Data attribution (verify shapefile release terms)",
+    "commercial_use_allowed": null,
+    "ingestion_status": "SOURCE_UNAVAILABLE",
+    "used_for": "Electoral geography layer (never merged with administrative districts)"
+  },
+  {
+    "source_id": "geoboundaries",
+    "name": "geoBoundaries Open Political Boundary Database",
+    "coverage": "Global ADM0-ADM2 polygons",
+    "url": "https://www.geoboundaries.org/",
+    "license": "CC BY 4.0 / ODbL (dataset-dependent)",
+    "commercial_use_allowed": true,
+    "attribution_required": true,
+    "ingestion_status": "SOURCE_UNAVAILABLE",
+    "used_for": "Recommended open-license boundary polygon source"
+  },
+  {
+    "source_id": "geonames",
+    "name": "GeoNames Geographical Database",
+    "coverage": "Global populated places, ADM1-ADM4 codes, postal codes",
+    "url": "https://www.geonames.org/",
+    "license": "Creative Commons Attribution 4.0 (CC BY 4.0)",
+    "commercial_use_allowed": true,
+    "attribution_required": true,
+    "ingestion_status": "SOURCE_UNAVAILABLE",
+    "used_for": "Recommended global gazetteer / ISO hierarchy lookup"
+  },
+  {
+    "source_id": "gadm",
+    "name": "GADM Global Administrative Areas",
+    "coverage": "Global ADM0-ADM3 boundaries",
+    "url": "https://gadm.org/",
+    "license": "Academic & Non-Commercial Only (Commercial redistribution restricted)",
+    "commercial_use_allowed": false,
+    "ingestion_status": "NOT_APPLICABLE",
+    "used_for": "Excluded for commercial deployment due to license restriction"
+  }
+]

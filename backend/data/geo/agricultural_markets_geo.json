@@ -1,0 +1,2067 @@
+{
+  "total_canonical_markets_seeded": 127,
+  "india_canonical_markets_seeded": 93,
+  "non_india_canonical_markets_seeded": 34,
+  "observed_distinct_mandi_tuples_in_db": 2276,
+  "observed_canonical_matched_tuples": 37,
+  "observed_unresolved_mandi_tuples": 2239,
+  "india_agro_climatic_zones": [
+    {
+      "zone_id": "IN_ACZ_01",
+      "name": "Western Himalayan Region",
+      "geo_status": "PARTIALLY_VERIFIED"
+    },
+    {
+      "zone_id": "IN_ACZ_02",
+      "name": "Eastern Himalayan Region",
+      "geo_status": "PARTIALLY_VERIFIED"
+    },
+    {
+      "zone_id": "IN_ACZ_03",
+      "name": "Lower Gangetic Plains Region",
+      "geo_status": "PARTIALLY_VERIFIED"
+    },
+    {
+      "zone_id": "IN_ACZ_04",
+      "name": "Middle Gangetic Plains Region",
+      "geo_status": "PARTIALLY_VERIFIED"
+    },
+    {
+      "zone_id": "IN_ACZ_05",
+      "name": "Upper Gangetic Plains Region",
+      "geo_status": "PARTIALLY_VERIFIED"
+    },
+    {
+      "zone_id": "IN_ACZ_06",
+      "name": "Trans-Gangetic Plains Region",
+      "geo_status": "PARTIALLY_VERIFIED"
+    },
+    {
+      "zone_id": "IN_ACZ_07",
+      "name": "Eastern Plateau and Hills Region",
+      "geo_status": "PARTIALLY_VERIFIED"
+    },
+    {
+      "zone_id": "IN_ACZ_08",
+      "name": "Central Plateau and Hills Region",
+      "geo_status": "PARTIALLY_VERIFIED"
+    },
+    {
+      "zone_id": "IN_ACZ_09",
+      "name": "Western Plateau and Hills Region",
+      "geo_status": "PARTIALLY_VERIFIED"
+    },
+    {
+      "zone_id": "IN_ACZ_10",
+      "name": "Southern Plateau and Hills Region",
+      "geo_status": "PARTIALLY_VERIFIED"
+    },
+    {
+      "zone_id": "IN_ACZ_11",
+      "name": "East Coast Plains and Hills Region",
+      "geo_status": "PARTIALLY_VERIFIED"
+    },
+    {
+      "zone_id": "IN_ACZ_12",
+      "name": "West Coast Plains and Ghat Region",
+      "geo_status": "PARTIALLY_VERIFIED"
+    },
+    {
+      "zone_id": "IN_ACZ_13",
+      "name": "Gujarat Plains and Hills Region",
+      "geo_status": "PARTIALLY_VERIFIED"
+    },
+    {
+      "zone_id": "IN_ACZ_14",
+      "name": "Western Dry Region",
+      "geo_status": "PARTIALLY_VERIFIED"
+    },
+    {
+      "zone_id": "IN_ACZ_15",
+      "name": "Islands Region",
+      "geo_status": "PARTIALLY_VERIFIED"
+    }
+  ],
+  "canonical_markets": [
+    {
+      "market_id": "india_telangana_hyderabad_bowenpally-market",
+      "country": "India",
+      "country_iso2": "IN",
+      "admin_level_1_state": "Telangana",
+      "admin_level_2_district": "Hyderabad",
+      "market_name": "Bowenpally Market",
+      "aliases": [
+        "Bowenpally Market",
+        "bowenpally"
+      ],
+      "lat": 17.385,
+      "lng": 78.4867,
+      "coordinate_granularity": "district_centroid",
+      "geo_status": "VERIFIED"
+    },
+    {
+      "market_id": "india_telangana_hyderabad_gaddiannaram-market",
+      "country": "India",
+      "country_iso2": "IN",
+      "admin_level_1_state": "Telangana",
+      "admin_level_2_district": "Hyderabad",
+      "market_name": "Gaddiannaram Market",
+      "aliases": [
+        "Gaddiannaram Market",
+        "gaddiannaram"
+      ],
+      "lat": 17.385,
+      "lng": 78.4867,
+      "coordinate_granularity": "district_centroid",
+      "geo_status": "VERIFIED"
+    },
+    {
+      "market_id": "india_telangana_hyderabad_mehdipatnam-rythu-bazar",
+      "country": "India",
+      "country_iso2": "IN",
+      "admin_level_1_state": "Telangana",
+      "admin_level_2_district": "Hyderabad",
+      "market_name": "Mehdipatnam Rythu Bazar",
+      "aliases": [
+        "Mehdipatnam Rythu Bazar"
+      ],
+      "lat": 17.385,
+      "lng": 78.4867,
+      "coordinate_granularity": "district_centroid",
+      "geo_status": "VERIFIED"
+    },
+    {
+      "market_id": "india_telangana_vikarabad_vikarabad-apmc",
+      "country": "India",
+      "country_iso2": "IN",
+      "admin_level_1_state": "Telangana",
+      "admin_level_2_district": "Vikarabad",
+      "market_name": "Vikarabad APMC",
+      "aliases": [
+        "Vikarabad APMC",
+        "vikarabad"
+      ],
+      "lat": 17.3364,
+      "lng": 77.9048,
+      "coordinate_granularity": "district_centroid",
+      "geo_status": "VERIFIED"
+    },
+    {
+      "market_id": "india_telangana_vikarabad_tandur-grain-market",
+      "country": "India",
+      "country_iso2": "IN",
+      "admin_level_1_state": "Telangana",
+      "admin_level_2_district": "Vikarabad",
+      "market_name": "Tandur Grain Market",
+      "aliases": [
+        "Tandur Grain Market",
+        "tandur"
+      ],
+      "lat": 17.3364,
+      "lng": 77.9048,
+      "coordinate_granularity": "district_centroid",
+      "geo_status": "VERIFIED"
+    },
+    {
+      "market_id": "india_telangana_vikarabad_parigi-mandi",
+      "country": "India",
+      "country_iso2": "IN",
+      "admin_level_1_state": "Telangana",
+      "admin_level_2_district": "Vikarabad",
+      "market_name": "Parigi Mandi",
+      "aliases": [
+        "Parigi Mandi",
+        "parigi"
+      ],
+      "lat": 17.3364,
+      "lng": 77.9048,
+      "coordinate_granularity": "district_centroid",
+      "geo_status": "VERIFIED"
+    },
+    {
+      "market_id": "india_telangana_warangal_enumamula-grain-market",
+      "country": "India",
+      "country_iso2": "IN",
+      "admin_level_1_state": "Telangana",
+      "admin_level_2_district": "Warangal",
+      "market_name": "Enumamula Grain Market",
+      "aliases": [
+        "Enumamula Grain Market",
+        "enumamula"
+      ],
+      "lat": 17.9689,
+      "lng": 79.5941,
+      "coordinate_granularity": "district_centroid",
+      "geo_status": "VERIFIED"
+    },
+    {
+      "market_id": "india_telangana_warangal_warangal-cotton-market",
+      "country": "India",
+      "country_iso2": "IN",
+      "admin_level_1_state": "Telangana",
+      "admin_level_2_district": "Warangal",
+      "market_name": "Warangal Cotton Market",
+      "aliases": [
+        "Warangal Cotton Market",
+        "warangal cotton"
+      ],
+      "lat": 17.9689,
+      "lng": 79.5941,
+      "coordinate_granularity": "district_centroid",
+      "geo_status": "VERIFIED"
+    },
+    {
+      "market_id": "india_telangana_nalgonda_nalgonda-mirchi-yard",
+      "country": "India",
+      "country_iso2": "IN",
+      "admin_level_1_state": "Telangana",
+      "admin_level_2_district": "Nalgonda",
+      "market_name": "Nalgonda Mirchi Yard",
+      "aliases": [
+        "Nalgonda Mirchi Yard"
+      ],
+      "lat": 17.0575,
+      "lng": 79.2684,
+      "coordinate_granularity": "district_centroid",
+      "geo_status": "VERIFIED"
+    },
+    {
+      "market_id": "india_telangana_nalgonda_miryalaguda-rice-market",
+      "country": "India",
+      "country_iso2": "IN",
+      "admin_level_1_state": "Telangana",
+      "admin_level_2_district": "Nalgonda",
+      "market_name": "Miryalaguda Rice Market",
+      "aliases": [
+        "Miryalaguda Rice Market",
+        "miryalaguda rice"
+      ],
+      "lat": 17.0575,
+      "lng": 79.2684,
+      "coordinate_granularity": "district_centroid",
+      "geo_status": "VERIFIED"
+    },
+    {
+      "market_id": "india_telangana_karimnagar_karimnagar-apmc",
+      "country": "India",
+      "country_iso2": "IN",
+      "admin_level_1_state": "Telangana",
+      "admin_level_2_district": "Karimnagar",
+      "market_name": "Karimnagar APMC",
+      "aliases": [
+        "Karimnagar APMC",
+        "karimnagar"
+      ],
+      "lat": 18.4386,
+      "lng": 79.1288,
+      "coordinate_granularity": "district_centroid",
+      "geo_status": "VERIFIED"
+    },
+    {
+      "market_id": "india_telangana_karimnagar_jagtial-grain-market",
+      "country": "India",
+      "country_iso2": "IN",
+      "admin_level_1_state": "Telangana",
+      "admin_level_2_district": "Karimnagar",
+      "market_name": "Jagtial Grain Market",
+      "aliases": [
+        "Jagtial Grain Market",
+        "jagtial"
+      ],
+      "lat": 18.4386,
+      "lng": 79.1288,
+      "coordinate_granularity": "district_centroid",
+      "geo_status": "VERIFIED"
+    },
+    {
+      "market_id": "india_telangana_nizamabad_nizamabad-turmeric-yard",
+      "country": "India",
+      "country_iso2": "IN",
+      "admin_level_1_state": "Telangana",
+      "admin_level_2_district": "Nizamabad",
+      "market_name": "Nizamabad Turmeric Yard",
+      "aliases": [
+        "Nizamabad Turmeric Yard"
+      ],
+      "lat": 18.6725,
+      "lng": 78.0941,
+      "coordinate_granularity": "district_centroid",
+      "geo_status": "VERIFIED"
+    },
+    {
+      "market_id": "india_telangana_nizamabad_bodhan-mandi",
+      "country": "India",
+      "country_iso2": "IN",
+      "admin_level_1_state": "Telangana",
+      "admin_level_2_district": "Nizamabad",
+      "market_name": "Bodhan Mandi",
+      "aliases": [
+        "Bodhan Mandi",
+        "bodhan"
+      ],
+      "lat": 18.6725,
+      "lng": 78.0941,
+      "coordinate_granularity": "district_centroid",
+      "geo_status": "VERIFIED"
+    },
+    {
+      "market_id": "india_andhra-pradesh_guntur_guntur-mirchi-yard",
+      "country": "India",
+      "country_iso2": "IN",
+      "admin_level_1_state": "Andhra Pradesh",
+      "admin_level_2_district": "Guntur",
+      "market_name": "Guntur Mirchi Yard",
+      "aliases": [
+        "Guntur Mirchi Yard"
+      ],
+      "lat": 16.3067,
+      "lng": 80.4365,
+      "coordinate_granularity": "district_centroid",
+      "geo_status": "VERIFIED"
+    },
+    {
+      "market_id": "india_andhra-pradesh_guntur_tenali-grain-market",
+      "country": "India",
+      "country_iso2": "IN",
+      "admin_level_1_state": "Andhra Pradesh",
+      "admin_level_2_district": "Guntur",
+      "market_name": "Tenali Grain Market",
+      "aliases": [
+        "Tenali Grain Market",
+        "tenali"
+      ],
+      "lat": 16.3067,
+      "lng": 80.4365,
+      "coordinate_granularity": "district_centroid",
+      "geo_status": "VERIFIED"
+    },
+    {
+      "market_id": "india_andhra-pradesh_krishna_vijayawada-rythu-bazar",
+      "country": "India",
+      "country_iso2": "IN",
+      "admin_level_1_state": "Andhra Pradesh",
+      "admin_level_2_district": "Krishna",
+      "market_name": "Vijayawada Rythu Bazar",
+      "aliases": [
+        "Vijayawada Rythu Bazar"
+      ],
+      "lat": 16.5062,
+      "lng": 80.648,
+      "coordinate_granularity": "district_centroid",
+      "geo_status": "VERIFIED"
+    },
+    {
+      "market_id": "india_andhra-pradesh_krishna_gudivada-rice-market",
+      "country": "India",
+      "country_iso2": "IN",
+      "admin_level_1_state": "Andhra Pradesh",
+      "admin_level_2_district": "Krishna",
+      "market_name": "Gudivada Rice Market",
+      "aliases": [
+        "Gudivada Rice Market",
+        "gudivada rice"
+      ],
+      "lat": 16.5062,
+      "lng": 80.648,
+      "coordinate_granularity": "district_centroid",
+      "geo_status": "VERIFIED"
+    },
+    {
+      "market_id": "india_andhra-pradesh_kurnool_kurnool-apmc",
+      "country": "India",
+      "country_iso2": "IN",
+      "admin_level_1_state": "Andhra Pradesh",
+      "admin_level_2_district": "Kurnool",
+      "market_name": "Kurnool APMC",
+      "aliases": [
+        "Kurnool APMC",
+        "kurnool"
+      ],
+      "lat": 15.8281,
+      "lng": 78.0373,
+      "coordinate_granularity": "district_centroid",
+      "geo_status": "VERIFIED"
+    },
+    {
+      "market_id": "india_andhra-pradesh_kurnool_adoni-cotton-yard",
+      "country": "India",
+      "country_iso2": "IN",
+      "admin_level_1_state": "Andhra Pradesh",
+      "admin_level_2_district": "Kurnool",
+      "market_name": "Adoni Cotton Yard",
+      "aliases": [
+        "Adoni Cotton Yard"
+      ],
+      "lat": 15.8281,
+      "lng": 78.0373,
+      "coordinate_granularity": "district_centroid",
+      "geo_status": "VERIFIED"
+    },
+    {
+      "market_id": "india_andhra-pradesh_visakhapatnam_anakapalle-jaggery-market",
+      "country": "India",
+      "country_iso2": "IN",
+      "admin_level_1_state": "Andhra Pradesh",
+      "admin_level_2_district": "Visakhapatnam",
+      "market_name": "Anakapalle Jaggery Market",
+      "aliases": [
+        "Anakapalle Jaggery Market",
+        "anakapalle jaggery"
+      ],
+      "lat": 17.6868,
+      "lng": 83.2185,
+      "coordinate_granularity": "district_centroid",
+      "geo_status": "VERIFIED"
+    },
+    {
+      "market_id": "india_andhra-pradesh_visakhapatnam_mvp-rythu-bazar",
+      "country": "India",
+      "country_iso2": "IN",
+      "admin_level_1_state": "Andhra Pradesh",
+      "admin_level_2_district": "Visakhapatnam",
+      "market_name": "MVP Rythu Bazar",
+      "aliases": [
+        "MVP Rythu Bazar"
+      ],
+      "lat": 17.6868,
+      "lng": 83.2185,
+      "coordinate_granularity": "district_centroid",
+      "geo_status": "VERIFIED"
+    },
+    {
+      "market_id": "india_andhra-pradesh_east-godavari_rajahmundry-apmc",
+      "country": "India",
+      "country_iso2": "IN",
+      "admin_level_1_state": "Andhra Pradesh",
+      "admin_level_2_district": "East Godavari",
+      "market_name": "Rajahmundry APMC",
+      "aliases": [
+        "Rajahmundry APMC",
+        "rajahmundry"
+      ],
+      "lat": 17.0005,
+      "lng": 81.804,
+      "coordinate_granularity": "district_centroid",
+      "geo_status": "VERIFIED"
+    },
+    {
+      "market_id": "india_andhra-pradesh_east-godavari_kakinada-produce-hub",
+      "country": "India",
+      "country_iso2": "IN",
+      "admin_level_1_state": "Andhra Pradesh",
+      "admin_level_2_district": "East Godavari",
+      "market_name": "Kakinada Produce Hub",
+      "aliases": [
+        "Kakinada Produce Hub"
+      ],
+      "lat": 17.0005,
+      "lng": 81.804,
+      "coordinate_granularity": "district_centroid",
+      "geo_status": "VERIFIED"
+    },
+    {
+      "market_id": "india_maharashtra_pune_gultekdi-market-yard",
+      "country": "India",
+      "country_iso2": "IN",
+      "admin_level_1_state": "Maharashtra",
+      "admin_level_2_district": "Pune",
+      "market_name": "Gultekdi Market Yard",
+      "aliases": [
+        "Gultekdi Market Yard",
+        "gultekdi"
+      ],
+      "lat": 18.5204,
+      "lng": 73.8567,
+      "coordinate_granularity": "district_centroid",
+      "geo_status": "VERIFIED"
+    },
+    {
+      "market_id": "india_maharashtra_pune_manchar-potato-market",
+      "country": "India",
+      "country_iso2": "IN",
+      "admin_level_1_state": "Maharashtra",
+      "admin_level_2_district": "Pune",
+      "market_name": "Manchar Potato Market",
+      "aliases": [
+        "Manchar Potato Market",
+        "manchar potato"
+      ],
+      "lat": 18.5204,
+      "lng": 73.8567,
+      "coordinate_granularity": "district_centroid",
+      "geo_status": "VERIFIED"
+    },
+    {
+      "market_id": "india_maharashtra_pune_baramati-apmc",
+      "country": "India",
+      "country_iso2": "IN",
+      "admin_level_1_state": "Maharashtra",
+      "admin_level_2_district": "Pune",
+      "market_name": "Baramati APMC",
+      "aliases": [
+        "Baramati APMC",
+        "baramati"
+      ],
+      "lat": 18.5204,
+      "lng": 73.8567,
+      "coordinate_granularity": "district_centroid",
+      "geo_status": "VERIFIED"
+    },
+    {
+      "market_id": "india_maharashtra_nashik_lasalgaon-onion-market",
+      "country": "India",
+      "country_iso2": "IN",
+      "admin_level_1_state": "Maharashtra",
+      "admin_level_2_district": "Nashik",
+      "market_name": "Lasalgaon Onion Market",
+      "aliases": [
+        "Lasalgaon Onion Market",
+        "lasalgaon onion"
+      ],
+      "lat": 19.9975,
+      "lng": 73.7898,
+      "coordinate_granularity": "district_centroid",
+      "geo_status": "VERIFIED"
+    },
+    {
+      "market_id": "india_maharashtra_nashik_pimpalgaon-baswant-market",
+      "country": "India",
+      "country_iso2": "IN",
+      "admin_level_1_state": "Maharashtra",
+      "admin_level_2_district": "Nashik",
+      "market_name": "Pimpalgaon Baswant Market",
+      "aliases": [
+        "Pimpalgaon Baswant Market",
+        "pimpalgaon baswant"
+      ],
+      "lat": 19.9975,
+      "lng": 73.7898,
+      "coordinate_granularity": "district_centroid",
+      "geo_status": "VERIFIED"
+    },
+    {
+      "market_id": "india_maharashtra_nagpur_kalamna-market-yard",
+      "country": "India",
+      "country_iso2": "IN",
+      "admin_level_1_state": "Maharashtra",
+      "admin_level_2_district": "Nagpur",
+      "market_name": "Kalamna Market Yard",
+      "aliases": [
+        "Kalamna Market Yard",
+        "kalamna"
+      ],
+      "lat": 21.1458,
+      "lng": 79.0882,
+      "coordinate_granularity": "district_centroid",
+      "geo_status": "VERIFIED"
+    },
+    {
+      "market_id": "india_maharashtra_nagpur_nagpur-orange-market",
+      "country": "India",
+      "country_iso2": "IN",
+      "admin_level_1_state": "Maharashtra",
+      "admin_level_2_district": "Nagpur",
+      "market_name": "Nagpur Orange Market",
+      "aliases": [
+        "Nagpur Orange Market",
+        "nagpur orange"
+      ],
+      "lat": 21.1458,
+      "lng": 79.0882,
+      "coordinate_granularity": "district_centroid",
+      "geo_status": "VERIFIED"
+    },
+    {
+      "market_id": "india_maharashtra_mumbai_vashi-apmc",
+      "country": "India",
+      "country_iso2": "IN",
+      "admin_level_1_state": "Maharashtra",
+      "admin_level_2_district": "Mumbai",
+      "market_name": "Vashi APMC",
+      "aliases": [
+        "Vashi APMC",
+        "vashi"
+      ],
+      "lat": 19.076,
+      "lng": 72.8777,
+      "coordinate_granularity": "district_centroid",
+      "geo_status": "VERIFIED"
+    },
+    {
+      "market_id": "india_maharashtra_mumbai_dadar-produce-market",
+      "country": "India",
+      "country_iso2": "IN",
+      "admin_level_1_state": "Maharashtra",
+      "admin_level_2_district": "Mumbai",
+      "market_name": "Dadar Produce Market",
+      "aliases": [
+        "Dadar Produce Market",
+        "dadar"
+      ],
+      "lat": 19.076,
+      "lng": 72.8777,
+      "coordinate_granularity": "district_centroid",
+      "geo_status": "VERIFIED"
+    },
+    {
+      "market_id": "india_maharashtra_solapur_solapur-apmc",
+      "country": "India",
+      "country_iso2": "IN",
+      "admin_level_1_state": "Maharashtra",
+      "admin_level_2_district": "Solapur",
+      "market_name": "Solapur APMC",
+      "aliases": [
+        "Solapur APMC",
+        "solapur"
+      ],
+      "lat": 17.6599,
+      "lng": 75.9064,
+      "coordinate_granularity": "district_centroid",
+      "geo_status": "VERIFIED"
+    },
+    {
+      "market_id": "india_maharashtra_solapur_pandharpur-mandi",
+      "country": "India",
+      "country_iso2": "IN",
+      "admin_level_1_state": "Maharashtra",
+      "admin_level_2_district": "Solapur",
+      "market_name": "Pandharpur Mandi",
+      "aliases": [
+        "Pandharpur Mandi",
+        "pandharpur"
+      ],
+      "lat": 17.6599,
+      "lng": 75.9064,
+      "coordinate_granularity": "district_centroid",
+      "geo_status": "VERIFIED"
+    },
+    {
+      "market_id": "india_punjab_ludhiana_khanna-grain-market",
+      "country": "India",
+      "country_iso2": "IN",
+      "admin_level_1_state": "Punjab",
+      "admin_level_2_district": "Ludhiana",
+      "market_name": "Khanna Grain Market",
+      "aliases": [
+        "Khanna Grain Market",
+        "khanna"
+      ],
+      "lat": 30.901,
+      "lng": 75.8573,
+      "coordinate_granularity": "district_centroid",
+      "geo_status": "VERIFIED"
+    },
+    {
+      "market_id": "india_punjab_ludhiana_ludhiana-anaj-mandi",
+      "country": "India",
+      "country_iso2": "IN",
+      "admin_level_1_state": "Punjab",
+      "admin_level_2_district": "Ludhiana",
+      "market_name": "Ludhiana Anaj Mandi",
+      "aliases": [
+        "Ludhiana Anaj Mandi",
+        "ludhiana"
+      ],
+      "lat": 30.901,
+      "lng": 75.8573,
+      "coordinate_granularity": "district_centroid",
+      "geo_status": "VERIFIED"
+    },
+    {
+      "market_id": "india_punjab_amritsar_bhagtanwala-mandi",
+      "country": "India",
+      "country_iso2": "IN",
+      "admin_level_1_state": "Punjab",
+      "admin_level_2_district": "Amritsar",
+      "market_name": "Bhagtanwala Mandi",
+      "aliases": [
+        "Bhagtanwala Mandi",
+        "bhagtanwala"
+      ],
+      "lat": 31.634,
+      "lng": 74.8723,
+      "coordinate_granularity": "district_centroid",
+      "geo_status": "VERIFIED"
+    },
+    {
+      "market_id": "india_punjab_amritsar_tarn-taran-grain-market",
+      "country": "India",
+      "country_iso2": "IN",
+      "admin_level_1_state": "Punjab",
+      "admin_level_2_district": "Amritsar",
+      "market_name": "Tarn Taran Grain Market",
+      "aliases": [
+        "Tarn Taran Grain Market",
+        "tarn taran"
+      ],
+      "lat": 31.634,
+      "lng": 74.8723,
+      "coordinate_granularity": "district_centroid",
+      "geo_status": "VERIFIED"
+    },
+    {
+      "market_id": "india_punjab_patiala_patiala-anaj-mandi",
+      "country": "India",
+      "country_iso2": "IN",
+      "admin_level_1_state": "Punjab",
+      "admin_level_2_district": "Patiala",
+      "market_name": "Patiala Anaj Mandi",
+      "aliases": [
+        "Patiala Anaj Mandi",
+        "patiala"
+      ],
+      "lat": 30.3398,
+      "lng": 76.3869,
+      "coordinate_granularity": "district_centroid",
+      "geo_status": "VERIFIED"
+    },
+    {
+      "market_id": "india_punjab_patiala_rajpura-mandi",
+      "country": "India",
+      "country_iso2": "IN",
+      "admin_level_1_state": "Punjab",
+      "admin_level_2_district": "Patiala",
+      "market_name": "Rajpura Mandi",
+      "aliases": [
+        "Rajpura Mandi",
+        "rajpura"
+      ],
+      "lat": 30.3398,
+      "lng": 76.3869,
+      "coordinate_granularity": "district_centroid",
+      "geo_status": "VERIFIED"
+    },
+    {
+      "market_id": "india_haryana_karnal_karnal-new-grain-market",
+      "country": "India",
+      "country_iso2": "IN",
+      "admin_level_1_state": "Haryana",
+      "admin_level_2_district": "Karnal",
+      "market_name": "Karnal New Grain Market",
+      "aliases": [
+        "Karnal New Grain Market",
+        "karnal new"
+      ],
+      "lat": 29.6857,
+      "lng": 76.9905,
+      "coordinate_granularity": "district_centroid",
+      "geo_status": "VERIFIED"
+    },
+    {
+      "market_id": "india_haryana_karnal_taraori-basmati-mandi",
+      "country": "India",
+      "country_iso2": "IN",
+      "admin_level_1_state": "Haryana",
+      "admin_level_2_district": "Karnal",
+      "market_name": "Taraori Basmati Mandi",
+      "aliases": [
+        "Taraori Basmati Mandi",
+        "taraori basmati"
+      ],
+      "lat": 29.6857,
+      "lng": 76.9905,
+      "coordinate_granularity": "district_centroid",
+      "geo_status": "VERIFIED"
+    },
+    {
+      "market_id": "india_haryana_hisar_hisar-anaj-mandi",
+      "country": "India",
+      "country_iso2": "IN",
+      "admin_level_1_state": "Haryana",
+      "admin_level_2_district": "Hisar",
+      "market_name": "Hisar Anaj Mandi",
+      "aliases": [
+        "Hisar Anaj Mandi",
+        "hisar"
+      ],
+      "lat": 29.1492,
+      "lng": 75.7217,
+      "coordinate_granularity": "district_centroid",
+      "geo_status": "VERIFIED"
+    },
+    {
+      "market_id": "india_haryana_hisar_hansi-cotton-market",
+      "country": "India",
+      "country_iso2": "IN",
+      "admin_level_1_state": "Haryana",
+      "admin_level_2_district": "Hisar",
+      "market_name": "Hansi Cotton Market",
+      "aliases": [
+        "Hansi Cotton Market",
+        "hansi cotton"
+      ],
+      "lat": 29.1492,
+      "lng": 75.7217,
+      "coordinate_granularity": "district_centroid",
+      "geo_status": "VERIFIED"
+    },
+    {
+      "market_id": "india_haryana_sirsa_sirsa-grain-cotton-mandi",
+      "country": "India",
+      "country_iso2": "IN",
+      "admin_level_1_state": "Haryana",
+      "admin_level_2_district": "Sirsa",
+      "market_name": "Sirsa Grain & Cotton Mandi",
+      "aliases": [
+        "Sirsa Grain & Cotton Mandi",
+        "sirsa grain & cotton"
+      ],
+      "lat": 29.5349,
+      "lng": 75.0289,
+      "coordinate_granularity": "district_centroid",
+      "geo_status": "VERIFIED"
+    },
+    {
+      "market_id": "india_haryana_sirsa_ellenabad-mandi",
+      "country": "India",
+      "country_iso2": "IN",
+      "admin_level_1_state": "Haryana",
+      "admin_level_2_district": "Sirsa",
+      "market_name": "Ellenabad Mandi",
+      "aliases": [
+        "Ellenabad Mandi",
+        "ellenabad"
+      ],
+      "lat": 29.5349,
+      "lng": 75.0289,
+      "coordinate_granularity": "district_centroid",
+      "geo_status": "VERIFIED"
+    },
+    {
+      "market_id": "india_karnataka_bengaluru_yeshwanthpur-apmc",
+      "country": "India",
+      "country_iso2": "IN",
+      "admin_level_1_state": "Karnataka",
+      "admin_level_2_district": "Bengaluru",
+      "market_name": "Yeshwanthpur APMC",
+      "aliases": [
+        "Yeshwanthpur APMC",
+        "yeshwanthpur"
+      ],
+      "lat": 12.9716,
+      "lng": 77.5946,
+      "coordinate_granularity": "district_centroid",
+      "geo_status": "VERIFIED"
+    },
+    {
+      "market_id": "india_karnataka_bengaluru_kr-market-produce-hub",
+      "country": "India",
+      "country_iso2": "IN",
+      "admin_level_1_state": "Karnataka",
+      "admin_level_2_district": "Bengaluru",
+      "market_name": "KR Market Produce Hub",
+      "aliases": [
+        "KR Market Produce Hub"
+      ],
+      "lat": 12.9716,
+      "lng": 77.5946,
+      "coordinate_granularity": "district_centroid",
+      "geo_status": "VERIFIED"
+    },
+    {
+      "market_id": "india_karnataka_mysuru_bandipalya-apmc",
+      "country": "India",
+      "country_iso2": "IN",
+      "admin_level_1_state": "Karnataka",
+      "admin_level_2_district": "Mysuru",
+      "market_name": "Bandipalya APMC",
+      "aliases": [
+        "Bandipalya APMC",
+        "bandipalya"
+      ],
+      "lat": 12.2958,
+      "lng": 76.6394,
+      "coordinate_granularity": "district_centroid",
+      "geo_status": "VERIFIED"
+    },
+    {
+      "market_id": "india_karnataka_mysuru_nanjangud-mandi",
+      "country": "India",
+      "country_iso2": "IN",
+      "admin_level_1_state": "Karnataka",
+      "admin_level_2_district": "Mysuru",
+      "market_name": "Nanjangud Mandi",
+      "aliases": [
+        "Nanjangud Mandi",
+        "nanjangud"
+      ],
+      "lat": 12.2958,
+      "lng": 76.6394,
+      "coordinate_granularity": "district_centroid",
+      "geo_status": "VERIFIED"
+    },
+    {
+      "market_id": "india_karnataka_hubballi-dharwad_amargol-apmc",
+      "country": "India",
+      "country_iso2": "IN",
+      "admin_level_1_state": "Karnataka",
+      "admin_level_2_district": "Hubballi-Dharwad",
+      "market_name": "Amargol APMC",
+      "aliases": [
+        "Amargol APMC",
+        "amargol"
+      ],
+      "lat": 15.3647,
+      "lng": 75.124,
+      "coordinate_granularity": "district_centroid",
+      "geo_status": "VERIFIED"
+    },
+    {
+      "market_id": "india_karnataka_hubballi-dharwad_hubballi-cotton-yard",
+      "country": "India",
+      "country_iso2": "IN",
+      "admin_level_1_state": "Karnataka",
+      "admin_level_2_district": "Hubballi-Dharwad",
+      "market_name": "Hubballi Cotton Yard",
+      "aliases": [
+        "Hubballi Cotton Yard"
+      ],
+      "lat": 15.3647,
+      "lng": 75.124,
+      "coordinate_granularity": "district_centroid",
+      "geo_status": "VERIFIED"
+    },
+    {
+      "market_id": "india_karnataka_belagavi_belagavi-apmc",
+      "country": "India",
+      "country_iso2": "IN",
+      "admin_level_1_state": "Karnataka",
+      "admin_level_2_district": "Belagavi",
+      "market_name": "Belagavi APMC",
+      "aliases": [
+        "Belagavi APMC",
+        "belagavi"
+      ],
+      "lat": 15.8497,
+      "lng": 74.4977,
+      "coordinate_granularity": "district_centroid",
+      "geo_status": "VERIFIED"
+    },
+    {
+      "market_id": "india_karnataka_belagavi_gokak-mandi",
+      "country": "India",
+      "country_iso2": "IN",
+      "admin_level_1_state": "Karnataka",
+      "admin_level_2_district": "Belagavi",
+      "market_name": "Gokak Mandi",
+      "aliases": [
+        "Gokak Mandi",
+        "gokak"
+      ],
+      "lat": 15.8497,
+      "lng": 74.4977,
+      "coordinate_granularity": "district_centroid",
+      "geo_status": "VERIFIED"
+    },
+    {
+      "market_id": "india_tamil-nadu_chennai_koyambedu-wholesale-market",
+      "country": "India",
+      "country_iso2": "IN",
+      "admin_level_1_state": "Tamil Nadu",
+      "admin_level_2_district": "Chennai",
+      "market_name": "Koyambedu Wholesale Market",
+      "aliases": [
+        "Koyambedu Wholesale Market",
+        "koyambedu"
+      ],
+      "lat": 13.0827,
+      "lng": 80.2707,
+      "coordinate_granularity": "district_centroid",
+      "geo_status": "VERIFIED"
+    },
+    {
+      "market_id": "india_tamil-nadu_chennai_thirumazhisai-mandi",
+      "country": "India",
+      "country_iso2": "IN",
+      "admin_level_1_state": "Tamil Nadu",
+      "admin_level_2_district": "Chennai",
+      "market_name": "Thirumazhisai Mandi",
+      "aliases": [
+        "Thirumazhisai Mandi",
+        "thirumazhisai"
+      ],
+      "lat": 13.0827,
+      "lng": 80.2707,
+      "coordinate_granularity": "district_centroid",
+      "geo_status": "VERIFIED"
+    },
+    {
+      "market_id": "india_tamil-nadu_coimbatore_pollachi-coconut-yard",
+      "country": "India",
+      "country_iso2": "IN",
+      "admin_level_1_state": "Tamil Nadu",
+      "admin_level_2_district": "Coimbatore",
+      "market_name": "Pollachi Coconut Yard",
+      "aliases": [
+        "Pollachi Coconut Yard"
+      ],
+      "lat": 11.0168,
+      "lng": 76.9558,
+      "coordinate_granularity": "district_centroid",
+      "geo_status": "VERIFIED"
+    },
+    {
+      "market_id": "india_tamil-nadu_coimbatore_mettupalayam-produce-market",
+      "country": "India",
+      "country_iso2": "IN",
+      "admin_level_1_state": "Tamil Nadu",
+      "admin_level_2_district": "Coimbatore",
+      "market_name": "Mettupalayam Produce Market",
+      "aliases": [
+        "Mettupalayam Produce Market",
+        "mettupalayam"
+      ],
+      "lat": 11.0168,
+      "lng": 76.9558,
+      "coordinate_granularity": "district_centroid",
+      "geo_status": "VERIFIED"
+    },
+    {
+      "market_id": "india_tamil-nadu_erode_erode-turmeric-market",
+      "country": "India",
+      "country_iso2": "IN",
+      "admin_level_1_state": "Tamil Nadu",
+      "admin_level_2_district": "Erode",
+      "market_name": "Erode Turmeric Market",
+      "aliases": [
+        "Erode Turmeric Market",
+        "erode turmeric"
+      ],
+      "lat": 11.341,
+      "lng": 77.7172,
+      "coordinate_granularity": "district_centroid",
+      "geo_status": "VERIFIED"
+    },
+    {
+      "market_id": "india_tamil-nadu_erode_perundurai-mandi",
+      "country": "India",
+      "country_iso2": "IN",
+      "admin_level_1_state": "Tamil Nadu",
+      "admin_level_2_district": "Erode",
+      "market_name": "Perundurai Mandi",
+      "aliases": [
+        "Perundurai Mandi",
+        "perundurai"
+      ],
+      "lat": 11.341,
+      "lng": 77.7172,
+      "coordinate_granularity": "district_centroid",
+      "geo_status": "VERIFIED"
+    },
+    {
+      "market_id": "india_tamil-nadu_madurai_mattuthavani-central-market",
+      "country": "India",
+      "country_iso2": "IN",
+      "admin_level_1_state": "Tamil Nadu",
+      "admin_level_2_district": "Madurai",
+      "market_name": "Mattuthavani Central Market",
+      "aliases": [
+        "Mattuthavani Central Market",
+        "mattuthavani central"
+      ],
+      "lat": 9.9252,
+      "lng": 78.1198,
+      "coordinate_granularity": "district_centroid",
+      "geo_status": "VERIFIED"
+    },
+    {
+      "market_id": "india_tamil-nadu_madurai_oddanchatram-vegetable-hub",
+      "country": "India",
+      "country_iso2": "IN",
+      "admin_level_1_state": "Tamil Nadu",
+      "admin_level_2_district": "Madurai",
+      "market_name": "Oddanchatram Vegetable Hub",
+      "aliases": [
+        "Oddanchatram Vegetable Hub"
+      ],
+      "lat": 9.9252,
+      "lng": 78.1198,
+      "coordinate_granularity": "district_centroid",
+      "geo_status": "VERIFIED"
+    },
+    {
+      "market_id": "india_gujarat_ahmedabad_apmc-vasna",
+      "country": "India",
+      "country_iso2": "IN",
+      "admin_level_1_state": "Gujarat",
+      "admin_level_2_district": "Ahmedabad",
+      "market_name": "APMC Vasna",
+      "aliases": [
+        "APMC Vasna",
+        "vasna"
+      ],
+      "lat": 23.0225,
+      "lng": 72.5714,
+      "coordinate_granularity": "district_centroid",
+      "geo_status": "VERIFIED"
+    },
+    {
+      "market_id": "india_gujarat_ahmedabad_bavla-rice-mandi",
+      "country": "India",
+      "country_iso2": "IN",
+      "admin_level_1_state": "Gujarat",
+      "admin_level_2_district": "Ahmedabad",
+      "market_name": "Bavla Rice Mandi",
+      "aliases": [
+        "Bavla Rice Mandi",
+        "bavla rice"
+      ],
+      "lat": 23.0225,
+      "lng": 72.5714,
+      "coordinate_granularity": "district_centroid",
+      "geo_status": "VERIFIED"
+    },
+    {
+      "market_id": "india_gujarat_rajkot_rajkot-bedi-apmc",
+      "country": "India",
+      "country_iso2": "IN",
+      "admin_level_1_state": "Gujarat",
+      "admin_level_2_district": "Rajkot",
+      "market_name": "Rajkot Bedi APMC",
+      "aliases": [
+        "Rajkot Bedi APMC",
+        "rajkot bedi"
+      ],
+      "lat": 22.3039,
+      "lng": 70.8022,
+      "coordinate_granularity": "district_centroid",
+      "geo_status": "VERIFIED"
+    },
+    {
+      "market_id": "india_gujarat_rajkot_gondal-groundnut-yard",
+      "country": "India",
+      "country_iso2": "IN",
+      "admin_level_1_state": "Gujarat",
+      "admin_level_2_district": "Rajkot",
+      "market_name": "Gondal Groundnut Yard",
+      "aliases": [
+        "Gondal Groundnut Yard"
+      ],
+      "lat": 22.3039,
+      "lng": 70.8022,
+      "coordinate_granularity": "district_centroid",
+      "geo_status": "VERIFIED"
+    },
+    {
+      "market_id": "india_gujarat_mehsana_unjha-cumin-spice-market",
+      "country": "India",
+      "country_iso2": "IN",
+      "admin_level_1_state": "Gujarat",
+      "admin_level_2_district": "Mehsana",
+      "market_name": "Unjha Cumin & Spice Market",
+      "aliases": [
+        "Unjha Cumin & Spice Market",
+        "unjha cumin & spice"
+      ],
+      "lat": 23.588,
+      "lng": 72.3693,
+      "coordinate_granularity": "district_centroid",
+      "geo_status": "VERIFIED"
+    },
+    {
+      "market_id": "india_gujarat_mehsana_visnagar-apmc",
+      "country": "India",
+      "country_iso2": "IN",
+      "admin_level_1_state": "Gujarat",
+      "admin_level_2_district": "Mehsana",
+      "market_name": "Visnagar APMC",
+      "aliases": [
+        "Visnagar APMC",
+        "visnagar"
+      ],
+      "lat": 23.588,
+      "lng": 72.3693,
+      "coordinate_granularity": "district_centroid",
+      "geo_status": "VERIFIED"
+    },
+    {
+      "market_id": "india_madhya-pradesh_indore_indore-devi-ahilyabai-mandi",
+      "country": "India",
+      "country_iso2": "IN",
+      "admin_level_1_state": "Madhya Pradesh",
+      "admin_level_2_district": "Indore",
+      "market_name": "Indore Devi Ahilyabai Mandi",
+      "aliases": [
+        "Indore Devi Ahilyabai Mandi",
+        "indore devi ahilyabai"
+      ],
+      "lat": 22.7196,
+      "lng": 75.8577,
+      "coordinate_granularity": "district_centroid",
+      "geo_status": "VERIFIED"
+    },
+    {
+      "market_id": "india_madhya-pradesh_indore_mhow-produce-yard",
+      "country": "India",
+      "country_iso2": "IN",
+      "admin_level_1_state": "Madhya Pradesh",
+      "admin_level_2_district": "Indore",
+      "market_name": "Mhow Produce Yard",
+      "aliases": [
+        "Mhow Produce Yard"
+      ],
+      "lat": 22.7196,
+      "lng": 75.8577,
+      "coordinate_granularity": "district_centroid",
+      "geo_status": "VERIFIED"
+    },
+    {
+      "market_id": "india_madhya-pradesh_bhopal_karond-krishi-upaj-mandi",
+      "country": "India",
+      "country_iso2": "IN",
+      "admin_level_1_state": "Madhya Pradesh",
+      "admin_level_2_district": "Bhopal",
+      "market_name": "Karond Krishi Upaj Mandi",
+      "aliases": [
+        "Karond Krishi Upaj Mandi",
+        "karond"
+      ],
+      "lat": 23.2599,
+      "lng": 77.4126,
+      "coordinate_granularity": "district_centroid",
+      "geo_status": "VERIFIED"
+    },
+    {
+      "market_id": "india_madhya-pradesh_bhopal_sehore-wheat-yard",
+      "country": "India",
+      "country_iso2": "IN",
+      "admin_level_1_state": "Madhya Pradesh",
+      "admin_level_2_district": "Bhopal",
+      "market_name": "Sehore Wheat Yard",
+      "aliases": [
+        "Sehore Wheat Yard"
+      ],
+      "lat": 23.2599,
+      "lng": 77.4126,
+      "coordinate_granularity": "district_centroid",
+      "geo_status": "VERIFIED"
+    },
+    {
+      "market_id": "india_madhya-pradesh_ujjain_ujjain-soybean-mandi",
+      "country": "India",
+      "country_iso2": "IN",
+      "admin_level_1_state": "Madhya Pradesh",
+      "admin_level_2_district": "Ujjain",
+      "market_name": "Ujjain Soybean Mandi",
+      "aliases": [
+        "Ujjain Soybean Mandi",
+        "ujjain soybean"
+      ],
+      "lat": 23.1765,
+      "lng": 75.7885,
+      "coordinate_granularity": "district_centroid",
+      "geo_status": "VERIFIED"
+    },
+    {
+      "market_id": "india_madhya-pradesh_ujjain_nagda-grain-market",
+      "country": "India",
+      "country_iso2": "IN",
+      "admin_level_1_state": "Madhya Pradesh",
+      "admin_level_2_district": "Ujjain",
+      "market_name": "Nagda Grain Market",
+      "aliases": [
+        "Nagda Grain Market",
+        "nagda"
+      ],
+      "lat": 23.1765,
+      "lng": 75.7885,
+      "coordinate_granularity": "district_centroid",
+      "geo_status": "VERIFIED"
+    },
+    {
+      "market_id": "india_uttar-pradesh_lucknow_dubagga-mandi",
+      "country": "India",
+      "country_iso2": "IN",
+      "admin_level_1_state": "Uttar Pradesh",
+      "admin_level_2_district": "Lucknow",
+      "market_name": "Dubagga Mandi",
+      "aliases": [
+        "Dubagga Mandi",
+        "dubagga"
+      ],
+      "lat": 26.8467,
+      "lng": 80.9462,
+      "coordinate_granularity": "district_centroid",
+      "geo_status": "VERIFIED"
+    },
+    {
+      "market_id": "india_uttar-pradesh_lucknow_naveen-galla-mandi",
+      "country": "India",
+      "country_iso2": "IN",
+      "admin_level_1_state": "Uttar Pradesh",
+      "admin_level_2_district": "Lucknow",
+      "market_name": "Naveen Galla Mandi",
+      "aliases": [
+        "Naveen Galla Mandi",
+        "naveen galla"
+      ],
+      "lat": 26.8467,
+      "lng": 80.9462,
+      "coordinate_granularity": "district_centroid",
+      "geo_status": "VERIFIED"
+    },
+    {
+      "market_id": "india_uttar-pradesh_agra_agra-potato-grain-yard",
+      "country": "India",
+      "country_iso2": "IN",
+      "admin_level_1_state": "Uttar Pradesh",
+      "admin_level_2_district": "Agra",
+      "market_name": "Agra Potato & Grain Yard",
+      "aliases": [
+        "Agra Potato & Grain Yard"
+      ],
+      "lat": 27.1767,
+      "lng": 78.0081,
+      "coordinate_granularity": "district_centroid",
+      "geo_status": "VERIFIED"
+    },
+    {
+      "market_id": "india_uttar-pradesh_agra_fatehabad-mandi",
+      "country": "India",
+      "country_iso2": "IN",
+      "admin_level_1_state": "Uttar Pradesh",
+      "admin_level_2_district": "Agra",
+      "market_name": "Fatehabad Mandi",
+      "aliases": [
+        "Fatehabad Mandi",
+        "fatehabad"
+      ],
+      "lat": 27.1767,
+      "lng": 78.0081,
+      "coordinate_granularity": "district_centroid",
+      "geo_status": "VERIFIED"
+    },
+    {
+      "market_id": "india_uttar-pradesh_varanasi_pahadia-mandi",
+      "country": "India",
+      "country_iso2": "IN",
+      "admin_level_1_state": "Uttar Pradesh",
+      "admin_level_2_district": "Varanasi",
+      "market_name": "Pahadia Mandi",
+      "aliases": [
+        "Pahadia Mandi",
+        "pahadia"
+      ],
+      "lat": 25.3176,
+      "lng": 82.9739,
+      "coordinate_granularity": "district_centroid",
+      "geo_status": "VERIFIED"
+    },
+    {
+      "market_id": "india_uttar-pradesh_varanasi_chandauli-rice-hub",
+      "country": "India",
+      "country_iso2": "IN",
+      "admin_level_1_state": "Uttar Pradesh",
+      "admin_level_2_district": "Varanasi",
+      "market_name": "Chandauli Rice Hub",
+      "aliases": [
+        "Chandauli Rice Hub"
+      ],
+      "lat": 25.3176,
+      "lng": 82.9739,
+      "coordinate_granularity": "district_centroid",
+      "geo_status": "VERIFIED"
+    },
+    {
+      "market_id": "india_rajasthan_jaipur_muhana-terminal-market",
+      "country": "India",
+      "country_iso2": "IN",
+      "admin_level_1_state": "Rajasthan",
+      "admin_level_2_district": "Jaipur",
+      "market_name": "Muhana Terminal Market",
+      "aliases": [
+        "Muhana Terminal Market",
+        "muhana terminal"
+      ],
+      "lat": 26.9124,
+      "lng": 75.7873,
+      "coordinate_granularity": "district_centroid",
+      "geo_status": "VERIFIED"
+    },
+    {
+      "market_id": "india_rajasthan_jaipur_kukerkhera-grain-mandi",
+      "country": "India",
+      "country_iso2": "IN",
+      "admin_level_1_state": "Rajasthan",
+      "admin_level_2_district": "Jaipur",
+      "market_name": "Kukerkhera Grain Mandi",
+      "aliases": [
+        "Kukerkhera Grain Mandi",
+        "kukerkhera grain"
+      ],
+      "lat": 26.9124,
+      "lng": 75.7873,
+      "coordinate_granularity": "district_centroid",
+      "geo_status": "VERIFIED"
+    },
+    {
+      "market_id": "india_rajasthan_kota_bhamashah-krishi-upaj-mandi",
+      "country": "India",
+      "country_iso2": "IN",
+      "admin_level_1_state": "Rajasthan",
+      "admin_level_2_district": "Kota",
+      "market_name": "Bhamashah Krishi Upaj Mandi",
+      "aliases": [
+        "Bhamashah Krishi Upaj Mandi",
+        "bhamashah"
+      ],
+      "lat": 25.2138,
+      "lng": 75.8648,
+      "coordinate_granularity": "district_centroid",
+      "geo_status": "VERIFIED"
+    },
+    {
+      "market_id": "india_rajasthan_kota_ramganj-coriander-yard",
+      "country": "India",
+      "country_iso2": "IN",
+      "admin_level_1_state": "Rajasthan",
+      "admin_level_2_district": "Kota",
+      "market_name": "Ramganj Coriander Yard",
+      "aliases": [
+        "Ramganj Coriander Yard"
+      ],
+      "lat": 25.2138,
+      "lng": 75.8648,
+      "coordinate_granularity": "district_centroid",
+      "geo_status": "VERIFIED"
+    },
+    {
+      "market_id": "india_rajasthan_jodhpur_basni-krishi-mandi",
+      "country": "India",
+      "country_iso2": "IN",
+      "admin_level_1_state": "Rajasthan",
+      "admin_level_2_district": "Jodhpur",
+      "market_name": "Basni Krishi Mandi",
+      "aliases": [
+        "Basni Krishi Mandi",
+        "basni"
+      ],
+      "lat": 26.2389,
+      "lng": 73.0243,
+      "coordinate_granularity": "district_centroid",
+      "geo_status": "VERIFIED"
+    },
+    {
+      "market_id": "india_rajasthan_jodhpur_merta-cumin-hub",
+      "country": "India",
+      "country_iso2": "IN",
+      "admin_level_1_state": "Rajasthan",
+      "admin_level_2_district": "Jodhpur",
+      "market_name": "Merta Cumin Hub",
+      "aliases": [
+        "Merta Cumin Hub"
+      ],
+      "lat": 26.2389,
+      "lng": 73.0243,
+      "coordinate_granularity": "district_centroid",
+      "geo_status": "VERIFIED"
+    },
+    {
+      "market_id": "india_west-bengal_kolkata_sealdah-koley-market",
+      "country": "India",
+      "country_iso2": "IN",
+      "admin_level_1_state": "West Bengal",
+      "admin_level_2_district": "Kolkata",
+      "market_name": "Sealdah Koley Market",
+      "aliases": [
+        "Sealdah Koley Market",
+        "sealdah koley"
+      ],
+      "lat": 22.5726,
+      "lng": 88.3639,
+      "coordinate_granularity": "district_centroid",
+      "geo_status": "VERIFIED"
+    },
+    {
+      "market_id": "india_west-bengal_kolkata_posta-wholesale-hub",
+      "country": "India",
+      "country_iso2": "IN",
+      "admin_level_1_state": "West Bengal",
+      "admin_level_2_district": "Kolkata",
+      "market_name": "Posta Wholesale Hub",
+      "aliases": [
+        "Posta Wholesale Hub"
+      ],
+      "lat": 22.5726,
+      "lng": 88.3639,
+      "coordinate_granularity": "district_centroid",
+      "geo_status": "VERIFIED"
+    },
+    {
+      "market_id": "india_west-bengal_bardhaman_bardhaman-rice-bowl-mandi",
+      "country": "India",
+      "country_iso2": "IN",
+      "admin_level_1_state": "West Bengal",
+      "admin_level_2_district": "Bardhaman",
+      "market_name": "Bardhaman Rice Bowl Mandi",
+      "aliases": [
+        "Bardhaman Rice Bowl Mandi",
+        "bardhaman rice bowl"
+      ],
+      "lat": 23.2324,
+      "lng": 87.8615,
+      "coordinate_granularity": "district_centroid",
+      "geo_status": "VERIFIED"
+    },
+    {
+      "market_id": "india_west-bengal_bardhaman_kalna-potato-yard",
+      "country": "India",
+      "country_iso2": "IN",
+      "admin_level_1_state": "West Bengal",
+      "admin_level_2_district": "Bardhaman",
+      "market_name": "Kalna Potato Yard",
+      "aliases": [
+        "Kalna Potato Yard"
+      ],
+      "lat": 23.2324,
+      "lng": 87.8615,
+      "coordinate_granularity": "district_centroid",
+      "geo_status": "VERIFIED"
+    },
+    {
+      "market_id": "india_west-bengal_darjeeling_siliguri-regulated-market",
+      "country": "India",
+      "country_iso2": "IN",
+      "admin_level_1_state": "West Bengal",
+      "admin_level_2_district": "Darjeeling",
+      "market_name": "Siliguri Regulated Market",
+      "aliases": [
+        "Siliguri Regulated Market",
+        "siliguri"
+      ],
+      "lat": 27.041,
+      "lng": 88.2663,
+      "coordinate_granularity": "district_centroid",
+      "geo_status": "VERIFIED"
+    },
+    {
+      "market_id": "india_west-bengal_darjeeling_kurseong-tea-auction",
+      "country": "India",
+      "country_iso2": "IN",
+      "admin_level_1_state": "West Bengal",
+      "admin_level_2_district": "Darjeeling",
+      "market_name": "Kurseong Tea Auction",
+      "aliases": [
+        "Kurseong Tea Auction"
+      ],
+      "lat": 27.041,
+      "lng": 88.2663,
+      "coordinate_granularity": "district_centroid",
+      "geo_status": "VERIFIED"
+    },
+    {
+      "market_id": "united-states_california_fresno_fresno-produce-market",
+      "country": "United States",
+      "country_iso2": null,
+      "admin_level_1_state": "California",
+      "admin_level_2_district": "Fresno",
+      "market_name": "Fresno Produce Market",
+      "aliases": [
+        "Fresno Produce Market",
+        "fresno"
+      ],
+      "lat": 36.7378,
+      "lng": -119.7871,
+      "coordinate_granularity": "district_centroid",
+      "geo_status": "PARTIALLY_VERIFIED"
+    },
+    {
+      "market_id": "united-states_california_fresno_central-valley-wholesale",
+      "country": "United States",
+      "country_iso2": null,
+      "admin_level_1_state": "California",
+      "admin_level_2_district": "Fresno",
+      "market_name": "Central Valley Wholesale",
+      "aliases": [
+        "Central Valley Wholesale"
+      ],
+      "lat": 36.7378,
+      "lng": -119.7871,
+      "coordinate_granularity": "district_centroid",
+      "geo_status": "PARTIALLY_VERIFIED"
+    },
+    {
+      "market_id": "united-states_california_salinas_salinas-valley-produce-hub",
+      "country": "United States",
+      "country_iso2": null,
+      "admin_level_1_state": "California",
+      "admin_level_2_district": "Salinas",
+      "market_name": "Salinas Valley Produce Hub",
+      "aliases": [
+        "Salinas Valley Produce Hub"
+      ],
+      "lat": 36.6777,
+      "lng": -121.6555,
+      "coordinate_granularity": "district_centroid",
+      "geo_status": "PARTIALLY_VERIFIED"
+    },
+    {
+      "market_id": "united-states_california_salinas_monterey-cold-chain",
+      "country": "United States",
+      "country_iso2": null,
+      "admin_level_1_state": "California",
+      "admin_level_2_district": "Salinas",
+      "market_name": "Monterey Cold Chain",
+      "aliases": [
+        "Monterey Cold Chain"
+      ],
+      "lat": 36.6777,
+      "lng": -121.6555,
+      "coordinate_granularity": "district_centroid",
+      "geo_status": "PARTIALLY_VERIFIED"
+    },
+    {
+      "market_id": "united-states_california_sacramento_sacramento-farmers-hub",
+      "country": "United States",
+      "country_iso2": null,
+      "admin_level_1_state": "California",
+      "admin_level_2_district": "Sacramento",
+      "market_name": "Sacramento Farmers Hub",
+      "aliases": [
+        "Sacramento Farmers Hub"
+      ],
+      "lat": 38.5816,
+      "lng": -121.4944,
+      "coordinate_granularity": "district_centroid",
+      "geo_status": "PARTIALLY_VERIFIED"
+    },
+    {
+      "market_id": "united-states_california_sacramento_delta-grain-terminal",
+      "country": "United States",
+      "country_iso2": null,
+      "admin_level_1_state": "California",
+      "admin_level_2_district": "Sacramento",
+      "market_name": "Delta Grain Terminal",
+      "aliases": [
+        "Delta Grain Terminal"
+      ],
+      "lat": 38.5816,
+      "lng": -121.4944,
+      "coordinate_granularity": "district_centroid",
+      "geo_status": "PARTIALLY_VERIFIED"
+    },
+    {
+      "market_id": "united-states_iowa_des-moines_iowa-grain-exchange",
+      "country": "United States",
+      "country_iso2": null,
+      "admin_level_1_state": "Iowa",
+      "admin_level_2_district": "Des Moines",
+      "market_name": "Iowa Grain Exchange",
+      "aliases": [
+        "Iowa Grain Exchange"
+      ],
+      "lat": 41.5868,
+      "lng": -93.625,
+      "coordinate_granularity": "district_centroid",
+      "geo_status": "PARTIALLY_VERIFIED"
+    },
+    {
+      "market_id": "united-states_iowa_des-moines_heartland-coop",
+      "country": "United States",
+      "country_iso2": null,
+      "admin_level_1_state": "Iowa",
+      "admin_level_2_district": "Des Moines",
+      "market_name": "Heartland Coop",
+      "aliases": [
+        "Heartland Coop"
+      ],
+      "lat": 41.5868,
+      "lng": -93.625,
+      "coordinate_granularity": "district_centroid",
+      "geo_status": "PARTIALLY_VERIFIED"
+    },
+    {
+      "market_id": "united-states_iowa_ames_ames-agri-center",
+      "country": "United States",
+      "country_iso2": null,
+      "admin_level_1_state": "Iowa",
+      "admin_level_2_district": "Ames",
+      "market_name": "Ames Agri-Center",
+      "aliases": [
+        "Ames Agri-Center"
+      ],
+      "lat": 42.0308,
+      "lng": -93.6319,
+      "coordinate_granularity": "district_centroid",
+      "geo_status": "PARTIALLY_VERIFIED"
+    },
+    {
+      "market_id": "united-states_iowa_ames_story-county-elevator",
+      "country": "United States",
+      "country_iso2": null,
+      "admin_level_1_state": "Iowa",
+      "admin_level_2_district": "Ames",
+      "market_name": "Story County Elevator",
+      "aliases": [
+        "Story County Elevator"
+      ],
+      "lat": 42.0308,
+      "lng": -93.6319,
+      "coordinate_granularity": "district_centroid",
+      "geo_status": "PARTIALLY_VERIFIED"
+    },
+    {
+      "market_id": "united-states_texas_lubbock_high-plains-cotton-exchange",
+      "country": "United States",
+      "country_iso2": null,
+      "admin_level_1_state": "Texas",
+      "admin_level_2_district": "Lubbock",
+      "market_name": "High Plains Cotton Exchange",
+      "aliases": [
+        "High Plains Cotton Exchange"
+      ],
+      "lat": 33.5779,
+      "lng": -101.8552,
+      "coordinate_granularity": "district_centroid",
+      "geo_status": "PARTIALLY_VERIFIED"
+    },
+    {
+      "market_id": "united-states_texas_lubbock_lubbock-grain-terminal",
+      "country": "United States",
+      "country_iso2": null,
+      "admin_level_1_state": "Texas",
+      "admin_level_2_district": "Lubbock",
+      "market_name": "Lubbock Grain Terminal",
+      "aliases": [
+        "Lubbock Grain Terminal"
+      ],
+      "lat": 33.5779,
+      "lng": -101.8552,
+      "coordinate_granularity": "district_centroid",
+      "geo_status": "PARTIALLY_VERIFIED"
+    },
+    {
+      "market_id": "united-states_texas_mcallen_rio-grande-produce-hub",
+      "country": "United States",
+      "country_iso2": null,
+      "admin_level_1_state": "Texas",
+      "admin_level_2_district": "McAllen",
+      "market_name": "Rio Grande Produce Hub",
+      "aliases": [
+        "Rio Grande Produce Hub"
+      ],
+      "lat": 26.2034,
+      "lng": -98.23,
+      "coordinate_granularity": "district_centroid",
+      "geo_status": "PARTIALLY_VERIFIED"
+    },
+    {
+      "market_id": "united-states_texas_mcallen_valley-citrus-exchange",
+      "country": "United States",
+      "country_iso2": null,
+      "admin_level_1_state": "Texas",
+      "admin_level_2_district": "McAllen",
+      "market_name": "Valley Citrus Exchange",
+      "aliases": [
+        "Valley Citrus Exchange"
+      ],
+      "lat": 26.2034,
+      "lng": -98.23,
+      "coordinate_granularity": "district_centroid",
+      "geo_status": "PARTIALLY_VERIFIED"
+    },
+    {
+      "market_id": "brazil_sao-paulo_sao-paulo_ceagesp-market",
+      "country": "Brazil",
+      "country_iso2": null,
+      "admin_level_1_state": "Sao Paulo",
+      "admin_level_2_district": "Sao Paulo",
+      "market_name": "CEAGESP Market",
+      "aliases": [
+        "CEAGESP Market",
+        "ceagesp"
+      ],
+      "lat": -23.5505,
+      "lng": -46.6333,
+      "coordinate_granularity": "district_centroid",
+      "geo_status": "PARTIALLY_VERIFIED"
+    },
+    {
+      "market_id": "brazil_sao-paulo_sao-paulo_sao-paulo-wholesale",
+      "country": "Brazil",
+      "country_iso2": null,
+      "admin_level_1_state": "Sao Paulo",
+      "admin_level_2_district": "Sao Paulo",
+      "market_name": "Sao Paulo Wholesale",
+      "aliases": [
+        "Sao Paulo Wholesale"
+      ],
+      "lat": -23.5505,
+      "lng": -46.6333,
+      "coordinate_granularity": "district_centroid",
+      "geo_status": "PARTIALLY_VERIFIED"
+    },
+    {
+      "market_id": "brazil_sao-paulo_campinas_ceasa-campinas",
+      "country": "Brazil",
+      "country_iso2": null,
+      "admin_level_1_state": "Sao Paulo",
+      "admin_level_2_district": "Campinas",
+      "market_name": "CEASA Campinas",
+      "aliases": [
+        "CEASA Campinas"
+      ],
+      "lat": -22.9099,
+      "lng": -47.0626,
+      "coordinate_granularity": "district_centroid",
+      "geo_status": "PARTIALLY_VERIFIED"
+    },
+    {
+      "market_id": "brazil_sao-paulo_campinas_interior-cane-citrus-hub",
+      "country": "Brazil",
+      "country_iso2": null,
+      "admin_level_1_state": "Sao Paulo",
+      "admin_level_2_district": "Campinas",
+      "market_name": "Interior Cane & Citrus Hub",
+      "aliases": [
+        "Interior Cane & Citrus Hub"
+      ],
+      "lat": -22.9099,
+      "lng": -47.0626,
+      "coordinate_granularity": "district_centroid",
+      "geo_status": "PARTIALLY_VERIFIED"
+    },
+    {
+      "market_id": "brazil_mato-grosso_sorriso_sorriso-soy-terminal",
+      "country": "Brazil",
+      "country_iso2": null,
+      "admin_level_1_state": "Mato Grosso",
+      "admin_level_2_district": "Sorriso",
+      "market_name": "Sorriso Soy Terminal",
+      "aliases": [
+        "Sorriso Soy Terminal"
+      ],
+      "lat": -12.5425,
+      "lng": -55.7211,
+      "coordinate_granularity": "district_centroid",
+      "geo_status": "PARTIALLY_VERIFIED"
+    },
+    {
+      "market_id": "brazil_mato-grosso_sorriso_north-mt-grain-elevator",
+      "country": "Brazil",
+      "country_iso2": null,
+      "admin_level_1_state": "Mato Grosso",
+      "admin_level_2_district": "Sorriso",
+      "market_name": "North MT Grain Elevator",
+      "aliases": [
+        "North MT Grain Elevator"
+      ],
+      "lat": -12.5425,
+      "lng": -55.7211,
+      "coordinate_granularity": "district_centroid",
+      "geo_status": "PARTIALLY_VERIFIED"
+    },
+    {
+      "market_id": "brazil_mato-grosso_cuiaba_cuiaba-commodity-exchange",
+      "country": "Brazil",
+      "country_iso2": null,
+      "admin_level_1_state": "Mato Grosso",
+      "admin_level_2_district": "Cuiaba",
+      "market_name": "Cuiaba Commodity Exchange",
+      "aliases": [
+        "Cuiaba Commodity Exchange"
+      ],
+      "lat": -15.6014,
+      "lng": -56.0979,
+      "coordinate_granularity": "district_centroid",
+      "geo_status": "PARTIALLY_VERIFIED"
+    },
+    {
+      "market_id": "brazil_mato-grosso_cuiaba_cerrado-agri-hub",
+      "country": "Brazil",
+      "country_iso2": null,
+      "admin_level_1_state": "Mato Grosso",
+      "admin_level_2_district": "Cuiaba",
+      "market_name": "Cerrado Agri-Hub",
+      "aliases": [
+        "Cerrado Agri-Hub"
+      ],
+      "lat": -15.6014,
+      "lng": -56.0979,
+      "coordinate_granularity": "district_centroid",
+      "geo_status": "PARTIALLY_VERIFIED"
+    },
+    {
+      "market_id": "france_ile-de-france_paris_rungis-international-market",
+      "country": "France",
+      "country_iso2": null,
+      "admin_level_1_state": "Ile-de-France",
+      "admin_level_2_district": "Paris",
+      "market_name": "Rungis International Market",
+      "aliases": [
+        "Rungis International Market",
+        "rungis international"
+      ],
+      "lat": 48.8566,
+      "lng": 2.3522,
+      "coordinate_granularity": "district_centroid",
+      "geo_status": "PARTIALLY_VERIFIED"
+    },
+    {
+      "market_id": "france_ile-de-france_paris_rouen-grain-export",
+      "country": "France",
+      "country_iso2": null,
+      "admin_level_1_state": "Ile-de-France",
+      "admin_level_2_district": "Paris",
+      "market_name": "Rouen Grain Export",
+      "aliases": [
+        "Rouen Grain Export"
+      ],
+      "lat": 48.8566,
+      "lng": 2.3522,
+      "coordinate_granularity": "district_centroid",
+      "geo_status": "PARTIALLY_VERIFIED"
+    },
+    {
+      "market_id": "france_nouvelle-aquitaine_bordeaux_bordeaux-agri-exchange",
+      "country": "France",
+      "country_iso2": null,
+      "admin_level_1_state": "Nouvelle-Aquitaine",
+      "admin_level_2_district": "Bordeaux",
+      "market_name": "Bordeaux Agri-Exchange",
+      "aliases": [
+        "Bordeaux Agri-Exchange"
+      ],
+      "lat": 44.8378,
+      "lng": -0.5792,
+      "coordinate_granularity": "district_centroid",
+      "geo_status": "PARTIALLY_VERIFIED"
+    },
+    {
+      "market_id": "france_nouvelle-aquitaine_bordeaux_aquitaine-maize-terminal",
+      "country": "France",
+      "country_iso2": null,
+      "admin_level_1_state": "Nouvelle-Aquitaine",
+      "admin_level_2_district": "Bordeaux",
+      "market_name": "Aquitaine Maize Terminal",
+      "aliases": [
+        "Aquitaine Maize Terminal"
+      ],
+      "lat": 44.8378,
+      "lng": -0.5792,
+      "coordinate_granularity": "district_centroid",
+      "geo_status": "PARTIALLY_VERIFIED"
+    },
+    {
+      "market_id": "australia_new-south-wales_sydney_sydney-flemington-markets",
+      "country": "Australia",
+      "country_iso2": null,
+      "admin_level_1_state": "New South Wales",
+      "admin_level_2_district": "Sydney",
+      "market_name": "Sydney Flemington Markets",
+      "aliases": [
+        "Sydney Flemington Markets"
+      ],
+      "lat": -33.8688,
+      "lng": 151.2093,
+      "coordinate_granularity": "district_centroid",
+      "geo_status": "PARTIALLY_VERIFIED"
+    },
+    {
+      "market_id": "australia_new-south-wales_sydney_port-kembla-grain",
+      "country": "Australia",
+      "country_iso2": null,
+      "admin_level_1_state": "New South Wales",
+      "admin_level_2_district": "Sydney",
+      "market_name": "Port Kembla Grain",
+      "aliases": [
+        "Port Kembla Grain"
+      ],
+      "lat": -33.8688,
+      "lng": 151.2093,
+      "coordinate_granularity": "district_centroid",
+      "geo_status": "PARTIALLY_VERIFIED"
+    },
+    {
+      "market_id": "australia_new-south-wales_wagga-wagga_riverina-wheat-terminal",
+      "country": "Australia",
+      "country_iso2": null,
+      "admin_level_1_state": "New South Wales",
+      "admin_level_2_district": "Wagga Wagga",
+      "market_name": "Riverina Wheat Terminal",
+      "aliases": [
+        "Riverina Wheat Terminal"
+      ],
+      "lat": -35.1082,
+      "lng": 147.3598,
+      "coordinate_granularity": "district_centroid",
+      "geo_status": "PARTIALLY_VERIFIED"
+    },
+    {
+      "market_id": "australia_new-south-wales_wagga-wagga_murrumbidgee-rice-hub",
+      "country": "Australia",
+      "country_iso2": null,
+      "admin_level_1_state": "New South Wales",
+      "admin_level_2_district": "Wagga Wagga",
+      "market_name": "Murrumbidgee Rice Hub",
+      "aliases": [
+        "Murrumbidgee Rice Hub"
+      ],
+      "lat": -35.1082,
+      "lng": 147.3598,
+      "coordinate_granularity": "district_centroid",
+      "geo_status": "PARTIALLY_VERIFIED"
+    },
+    {
+      "market_id": "kenya_nairobi_nairobi_wakulima-market",
+      "country": "Kenya",
+      "country_iso2": null,
+      "admin_level_1_state": "Nairobi",
+      "admin_level_2_district": "Nairobi",
+      "market_name": "Wakulima Market",
+      "aliases": [
+        "Wakulima Market",
+        "wakulima"
+      ],
+      "lat": -1.2921,
+      "lng": 36.8219,
+      "coordinate_granularity": "district_centroid",
+      "geo_status": "PARTIALLY_VERIFIED"
+    },
+    {
+      "market_id": "kenya_nairobi_nairobi_nairobi-coffee-exchange",
+      "country": "Kenya",
+      "country_iso2": null,
+      "admin_level_1_state": "Nairobi",
+      "admin_level_2_district": "Nairobi",
+      "market_name": "Nairobi Coffee Exchange",
+      "aliases": [
+        "Nairobi Coffee Exchange"
+      ],
+      "lat": -1.2921,
+      "lng": 36.8219,
+      "coordinate_granularity": "district_centroid",
+      "geo_status": "PARTIALLY_VERIFIED"
+    },
+    {
+      "market_id": "kenya_rift-valley_eldoret_eldoret-grain-depot",
+      "country": "Kenya",
+      "country_iso2": null,
+      "admin_level_1_state": "Rift Valley",
+      "admin_level_2_district": "Eldoret",
+      "market_name": "Eldoret Grain Depot",
+      "aliases": [
+        "Eldoret Grain Depot"
+      ],
+      "lat": 0.5143,
+      "lng": 35.2698,
+      "coordinate_granularity": "district_centroid",
+      "geo_status": "PARTIALLY_VERIFIED"
+    },
+    {
+      "market_id": "kenya_rift-valley_eldoret_uasin-gishu-maize-yard",
+      "country": "Kenya",
+      "country_iso2": null,
+      "admin_level_1_state": "Rift Valley",
+      "admin_level_2_district": "Eldoret",
+      "market_name": "Uasin Gishu Maize Yard",
+      "aliases": [
+        "Uasin Gishu Maize Yard"
+      ],
+      "lat": 0.5143,
+      "lng": 35.2698,
+      "coordinate_granularity": "district_centroid",
+      "geo_status": "PARTIALLY_VERIFIED"
+    }
+  ]
+}

@@ -1,0 +1,6 @@
+{
+  "status": "SOURCE_UNAVAILABLE",
+  "parliamentary_constituencies_loaded": 0,
+  "assembly_constituencies_loaded": 0,
+  "notes": "No official ECI or Delimitation constituency boundary/code dataset is currently bundled. Schema boundaries and many-to-many admin overlap bridge are specified; zero fabricated constituencies."
+}

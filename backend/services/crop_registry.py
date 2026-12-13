@@ -42,6 +42,11 @@ NON_CROP_AGMARKNET_COMMODITIES: Dict[str, dict] = {
         "category": "aquaculture",
         "reason": "Aquaculture/fishery commodity; excluded from agricultural crop catalogue.",
     },
+    "wood": {
+        "commodity_class": "non_crop_forestry",
+        "category": "forestry_and_fuel",
+        "reason": "Forestry/timber commodity; excluded from agricultural crop catalogue.",
+    },
 }
 
 
@@ -89,6 +94,22 @@ AMBIGUOUS_AGMARKNET_COMMODITIES: Dict[str, dict] = {
         "suggested_crop_id": None,
         "reason": "Ambiguous raw AGMARKNET commodity string ('buttery'); cannot determine botanical identity safely.",
     },
+    "banana - green": {
+        "suggested_crop_id": "banana",
+        "reason": "Unripe culinary/plantain grade ('Banana - Green') differs in pricing regime from ripe dessert Banana; held for variety review.",
+    },
+    "mango(raw-ripe)": {
+        "suggested_crop_id": "mango",
+        "reason": "Mixed raw/unripe pickling grade ('Mango(Raw-Ripe)') held for grade-separation review.",
+    },
+    "mango (raw-ripe)": {
+        "suggested_crop_id": "mango",
+        "reason": "Mixed raw/unripe pickling grade ('Mango (Raw-Ripe)') held for grade-separation review.",
+    },
+    "sweet pumpkin": {
+        "suggested_crop_id": "pumpkin",
+        "reason": "Regional 'Sweet Pumpkin' label may overlap with Cucurbita maxima vs. standard Pumpkin; held for review.",
+    },
 }
 
 # Verified AGMARKNET & regional Indian aliases. Unlisted or uncertain mappings default to `needs_review` / `unmapped`.
@@ -96,7 +117,7 @@ CURATED_CROP_SPECS: Dict[str, dict] = {
     # --- Cereals & Millets ---
     "rice": {
         "aliases": ("Rice", "Paddy", "Dhan", "Chawal"),
-        "official_agmarknet_names": ("Rice", "Paddy(Common)", "Paddy(Dhan)(Common)", "Paddy(Dhan)(Basmati)"),
+        "official_agmarknet_names": ("Paddy(Common)", "Rice", "Paddy(Dhan)(Common)", "Paddy(Dhan)(Basmati)", "Paddy(Basmati)"),
         "mapping_status": "verified",
         "season": "Kharif",
         "price_unit": "INR/quintal",
@@ -211,7 +232,7 @@ CURATED_CROP_SPECS: Dict[str, dict] = {
     "lentil (masoor)": {
         "crop_id": "lentil_masoor",
         "aliases": ("Lentil (Masoor)", "Lentil", "Masoor", "Masur"),
-        "official_agmarknet_names": ("Lentil (Masur)(Whole)",),
+        "official_agmarknet_names": ("Lentil(Masur)(Whole)", "Lentil (Masur)(Whole)"),
         "mapping_status": "verified",
         "season": "Rabi",
         "price_unit": "INR/quintal",
@@ -452,31 +473,67 @@ CURATED_CROP_SPECS: Dict[str, dict] = {
         "season": "Rabi",
         "price_unit": "INR/quintal",
     },
+    "spinach": {
+        "aliases": ("Spinach", "Palak"),
+        "official_agmarknet_names": ("Spinach",),
+        "mapping_status": "verified",
+        "season": "Rabi",
+        "price_unit": "INR/quintal",
+    },
+    "beetroot": {
+        "aliases": ("Beetroot", "Chukandar"),
+        "official_agmarknet_names": ("Beetroot",),
+        "mapping_status": "verified",
+        "season": "Rabi",
+        "price_unit": "INR/quintal",
+    },
+    "bell pepper": {
+        "aliases": ("Bell Pepper", "Capsicum", "Shimla Mirch"),
+        "official_agmarknet_names": ("Capsicum",),
+        "mapping_status": "verified",
+        "season": "Kharif/Rabi",
+        "price_unit": "INR/quintal",
+    },
+    "snake gourd": {
+        "aliases": ("Snake Gourd", "Snakeguard", "Chichinda", "Pudal"),
+        "official_agmarknet_names": ("Snakeguard", "Snake Gourd"),
+        "mapping_status": "verified",
+        "season": "Kharif/Zaid",
+        "price_unit": "INR/quintal",
+    },
+    "drumstick (moringa)": {
+        "crop_id": "drumstick_moringa",
+        "aliases": ("Drumstick (Moringa)", "Drumstick", "Moringa", "Sahjan", "Murungai"),
+        "official_agmarknet_names": ("Drumstick",),
+        "mapping_status": "verified",
+        "season": "All-Season",
+        "price_unit": "INR/quintal",
+    },
     "okra": {
         "aliases": ("Okra", "Bhindi", "Ladies Finger"),
         "official_agmarknet_names": ("Bhindi(Ladies Finger)",),
-        "mapping_status": "needs_review",
+        "mapping_status": "verified",
         "season": "Zaid/Kharif",
         "price_unit": "INR/quintal",
     },
     "eggplant": {
         "aliases": ("Eggplant", "Brinjal", "Baingan"),
         "official_agmarknet_names": ("Brinjal",),
-        "mapping_status": "needs_review",
+        "mapping_status": "verified",
         "season": "All-Season",
         "price_unit": "INR/quintal",
     },
     "bottle gourd": {
         "aliases": ("Bottle Gourd", "Lauki", "Dudhi"),
         "official_agmarknet_names": ("Bottle gourd",),
-        "mapping_status": "needs_review",
+        "mapping_status": "verified",
         "season": "Zaid/Kharif",
         "price_unit": "INR/quintal",
     },
     "cauliflower": {
         "aliases": ("Cauliflower", "Phool Gobhi"),
         "official_agmarknet_names": ("Cauliflower",),
-        "mapping_status": "needs_review",
+        "mapping_status": "verified",
         "season": "Rabi",
         "price_unit": "INR/quintal",
     },
@@ -521,6 +578,20 @@ CURATED_CROP_SPECS: Dict[str, dict] = {
         "official_agmarknet_names": ("Orange",),
         "mapping_status": "verified",
         "season": "Winter",
+        "price_unit": "INR/quintal",
+    },
+    "lemon": {
+        "aliases": ("Lemon", "Nimbu", "Pahadi Nimbu"),
+        "official_agmarknet_names": ("Lemon",),
+        "mapping_status": "verified",
+        "season": "All-Season",
+        "price_unit": "INR/quintal",
+    },
+    "lime": {
+        "aliases": ("Lime", "Kagzi Lime", "Kagzi Nimbu"),
+        "official_agmarknet_names": ("Lime",),
+        "mapping_status": "verified",
+        "season": "All-Season",
         "price_unit": "INR/quintal",
     },
     "lychee": {
@@ -569,7 +640,7 @@ CURATED_CROP_SPECS: Dict[str, dict] = {
     "cumin": {
         "aliases": ("Cumin", "Jeera"),
         "official_agmarknet_names": ("Cummin Seed(Jeera)",),
-        "mapping_status": "needs_review",
+        "mapping_status": "verified",
         "season": "Rabi",
         "price_unit": "INR/quintal",
     },
@@ -610,6 +681,13 @@ CURATED_CROP_SPECS: Dict[str, dict] = {
         "price_unit": "INR/quintal",
     },
     # --- Sugar & Commercial ---
+    "guar seed": {
+        "aliases": ("Guar Seed", "Cluster Beans Seed", "Gawar Seed"),
+        "official_agmarknet_names": ("Guar Seed(Cluster Beans Seed)",),
+        "mapping_status": "verified",
+        "season": "Kharif",
+        "price_unit": "INR/quintal",
+    },
     "sugarcane": {
         "aliases": ("Sugarcane", "Ganna"),
         "official_agmarknet_names": ("Sugarcane",),
@@ -645,6 +723,13 @@ CURATED_CROP_SPECS: Dict[str, dict] = {
         "mapping_status": "unmapped",
         "season": "Kharif/Perennial",
         "price_unit": "unknown",
+    },
+    "ashwagandha": {
+        "aliases": ("Ashwagandha", "Withania", "Indian Ginseng"),
+        "official_agmarknet_names": ("Ashwagandha",),
+        "mapping_status": "verified",
+        "season": "Rabi",
+        "price_unit": "INR/quintal",
     },
     "isabgol": {
         "aliases": ("Isabgol", "Isabgul", "Psyllium", "Psyllium Husk"),

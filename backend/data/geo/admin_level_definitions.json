@@ -1,0 +1,241 @@
+{
+  "country_specific": {
+    "IN": {
+      "country_iso2": "IN",
+      "country_name": "India",
+      "iso_standard": "ISO 3166-1 IN / ISO 3166-2:IN + LGD",
+      "levels": [
+        {
+          "level": 1,
+          "code": "state_ut",
+          "label": "State / Union Territory",
+          "lgd_entity": "State",
+          "mandatory": true
+        },
+        {
+          "level": 2,
+          "code": "district",
+          "label": "District",
+          "lgd_entity": "District",
+          "mandatory": true
+        },
+        {
+          "level": 3,
+          "code": "subdistrict",
+          "label": "Subdistrict / Tehsil / Taluk / Mandal",
+          "lgd_entity": "Sub-District",
+          "mandatory": false
+        },
+        {
+          "level": 4,
+          "code": "block",
+          "label": "CD Block / Mandal Parishad",
+          "lgd_entity": "Block",
+          "mandatory": false
+        },
+        {
+          "level": 5,
+          "code": "locality",
+          "label": "Village / Gram Panchayat / Municipality / ULB",
+          "lgd_entity": "Village/LocalBody",
+          "mandatory": false
+        }
+      ],
+      "postal_metadata": "PIN Code (India Post 6-digit; non-hierarchical advisory overlay)",
+      "electoral_layers": [
+        "Lok Sabha Parliamentary Constituency",
+        "Vidhan Sabha Assembly Constituency"
+      ],
+      "agricultural_layers": [
+        "APMC / Regulated Mandi / Rythu Bazar",
+        "ICAR 15 Agro-Climatic Regions"
+      ],
+      "authority": "Ministry of Panchayati Raj LGD (lgdirectory.gov.in) & Election Commission of India"
+    },
+    "US": {
+      "country_iso2": "US",
+      "country_name": "United States",
+      "iso_standard": "ISO 3166-1 US / FIPS / ANSI",
+      "levels": [
+        {
+          "level": 1,
+          "code": "state",
+          "label": "State / Federal District / Territory",
+          "mandatory": true
+        },
+        {
+          "level": 2,
+          "code": "county",
+          "label": "County / Parish / Borough",
+          "mandatory": true
+        },
+        {
+          "level": 3,
+          "code": "place",
+          "label": "City / Town / Census Designated Place",
+          "mandatory": false
+        }
+      ],
+      "postal_metadata": "ZIP Code (USPS; non-administrative route overlay)",
+      "electoral_layers": [
+        "US Congressional District",
+        "State Legislative District"
+      ],
+      "agricultural_layers": [
+        "USDA NASS Agricultural District / Terminal Market",
+        "Wholesale Exchange"
+      ],
+      "authority": "US Census Bureau TIGER/Line & USDA NASS"
+    },
+    "BR": {
+      "country_iso2": "BR",
+      "country_name": "Brazil",
+      "iso_standard": "ISO 3166-1 BR / IBGE Codes",
+      "levels": [
+        {
+          "level": 1,
+          "code": "state",
+          "label": "Federative Unit (Estado / DF)",
+          "mandatory": true
+        },
+        {
+          "level": 2,
+          "code": "municipality",
+          "label": "Municipality (Município)",
+          "mandatory": true
+        },
+        {
+          "level": 3,
+          "code": "district",
+          "label": "Sub-Municipal District",
+          "mandatory": false
+        }
+      ],
+      "postal_metadata": "CEP (Correios)",
+      "electoral_layers": [
+        "TSE Electoral Zone / Section"
+      ],
+      "agricultural_layers": [
+        "CEASA Wholesale Market",
+        "CONAB Regional Hub"
+      ],
+      "authority": "IBGE & CONAB"
+    },
+    "FR": {
+      "country_iso2": "FR",
+      "country_name": "France",
+      "iso_standard": "ISO 3166-1 FR / INSEE COG",
+      "levels": [
+        {
+          "level": 1,
+          "code": "region",
+          "label": "Région",
+          "mandatory": true
+        },
+        {
+          "level": 2,
+          "code": "department",
+          "label": "Département",
+          "mandatory": true
+        },
+        {
+          "level": 3,
+          "code": "commune",
+          "label": "Commune",
+          "mandatory": false
+        }
+      ],
+      "postal_metadata": "Code Postal (La Poste)",
+      "electoral_layers": [
+        "Circonscription Législative"
+      ],
+      "agricultural_layers": [
+        "MIN (Marché d'Intérêt National)",
+        "FranceAgriMer Grain Terminal"
+      ],
+      "authority": "INSEE & IGN"
+    },
+    "AU": {
+      "country_iso2": "AU",
+      "country_name": "Australia",
+      "iso_standard": "ISO 3166-1 AU / ABS ASGS",
+      "levels": [
+        {
+          "level": 1,
+          "code": "state_territory",
+          "label": "State / Territory",
+          "mandatory": true
+        },
+        {
+          "level": 2,
+          "code": "lga",
+          "label": "Local Government Area / SA2-SA4",
+          "mandatory": true
+        }
+      ],
+      "postal_metadata": "Postcode (Australia Post)",
+      "electoral_layers": [
+        "Federal Electoral Division (AEC)",
+        "State Electorate"
+      ],
+      "agricultural_layers": [
+        "Central Wholesale Market / Bulk Grain Port Terminal"
+      ],
+      "authority": "Australian Bureau of Statistics (ASGS)"
+    },
+    "KE": {
+      "country_iso2": "KE",
+      "country_name": "Kenya",
+      "iso_standard": "ISO 3166-1 KE / KNBS",
+      "levels": [
+        {
+          "level": 1,
+          "code": "county",
+          "label": "County",
+          "mandatory": true
+        },
+        {
+          "level": 2,
+          "code": "subcounty",
+          "label": "Sub-County",
+          "mandatory": false
+        },
+        {
+          "level": 3,
+          "code": "ward",
+          "label": "Ward",
+          "mandatory": false
+        }
+      ],
+      "postal_metadata": "Kenya Postal Code",
+      "electoral_layers": [
+        "IEBC Parliamentary Constituency",
+        "County Assembly Ward"
+      ],
+      "agricultural_layers": [
+        "Regional Produce Market / NCPB Grain Depot"
+      ],
+      "authority": "KNBS & IEBC"
+    }
+  },
+  "default_fallback": [
+    {
+      "level": 1,
+      "code": "admin_level_1",
+      "label": "First-Order Administrative Division (State/Province/Region)",
+      "mandatory": true
+    },
+    {
+      "level": 2,
+      "code": "admin_level_2",
+      "label": "Second-Order Administrative Division (District/County/Municipality)",
+      "mandatory": false
+    },
+    {
+      "level": 3,
+      "code": "admin_level_3",
+      "label": "Third-Order Administrative Division (Subdistrict/Commune/Locality)",
+      "mandatory": false
+    }
+  ]
+}

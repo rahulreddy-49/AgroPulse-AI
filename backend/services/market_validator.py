@@ -139,6 +139,7 @@ class BatchValidationResult:
     unmapped_mandis: List[dict] = field(default_factory=list)
     duplicate_in_batch_count: int = 0
     out_of_range_count: int = 0
+    ordered_events: List[dict] = field(default_factory=list)
 
     @property
     def accepted_count(self) -> int:
@@ -431,7 +432,7 @@ def validate_batch(
         if (ext is None or ext[1] < min_reference_samples) and len(prices) >= min_reference_samples:
             effective_medians[ref_key] = (round(statistics.median(prices), 2), len(prices))
 
-    for raw in raw_records:
+    for raw_idx, raw in enumerate(raw_records):
         ref_med: Optional[float] = None
         ref_cnt: Optional[int] = None
         if isinstance(raw, dict):
@@ -472,21 +473,52 @@ def validate_batch(
             result.unmapped_mandis.append(unmapped_info)
         if outcome == "out_of_range":
             result.out_of_range_count += 1
+            result.ordered_events.append(
+                {
+                    "raw_index": raw_idx,
+                    "kind": "out_of_range",
+                    "record": None,
+                    "unmapped": unmapped_info,
+                }
+            )
         elif outcome == "rejected" and reject_reason:
             result.rejected_reasons.append(reject_reason)
-            result.rejected.append(
-                _build_rejected_record(
-                    raw,
-                    reason=reject_reason,
-                    source_dataset_id=source_dataset_id,
-                )
+            rj_obj = _build_rejected_record(
+                raw,
+                reason=reject_reason,
+                source_dataset_id=source_dataset_id,
+            )
+            result.rejected.append(rj_obj)
+            result.ordered_events.append(
+                {
+                    "raw_index": raw_idx,
+                    "kind": "rejected",
+                    "record": rj_obj,
+                    "unmapped": unmapped_info,
+                }
             )
         elif outcome == "quarantined" and q_rec:
             result.quarantined.append(q_rec)
+            result.ordered_events.append(
+                {
+                    "raw_index": raw_idx,
+                    "kind": "quarantined",
+                    "record": q_rec,
+                    "unmapped": unmapped_info,
+                }
+            )
         elif outcome == "accepted" and valid_rec:
             key = valid_rec.composite_key
             if key in seen_keys:
                 result.duplicate_in_batch_count += 1
+                result.ordered_events.append(
+                    {
+                        "raw_index": raw_idx,
+                        "kind": "duplicate_in_batch",
+                        "record": None,
+                        "unmapped": unmapped_info,
+                    }
+                )
             else:
                 seen_keys.add(key)
                 result.accepted.append(valid_rec)
@@ -499,6 +531,14 @@ def validate_batch(
                             "warnings": list(valid_rec.warnings),
                         }
                     )
+                result.ordered_events.append(
+                    {
+                        "raw_index": raw_idx,
+                        "kind": "accepted",
+                        "record": valid_rec,
+                        "unmapped": unmapped_info,
+                    }
+                )
 
     return result
 
