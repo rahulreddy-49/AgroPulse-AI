@@ -1,8 +1,8 @@
 # AGROPULSE-AI — PHASE 3C.5: HISTORICAL DATASET QUALITY & ML READINESS AUDIT
 
-**Audit Date:** 2026-12-13  
-**Scope:** Strictly read-only inspection and quantitative readiness audit of SQLite market observations (`backend/data/agropulse_market.db`), crop/mandi registries, validation pipeline, and existing ML artifacts (`backend/models/*.joblib`).  
-**Constraints Confirmed:** No ML models trained, no `.joblib` files modified, no database rows altered or deleted, no code edited, and no Git commit or push performed.
+**Audit Date:** 2026-12-13
+**Scope:** Strictly read-only inspection and quantitative readiness audit of SQLite market observations (`backend/data/agropulse_market.db`), repository/validator/ingestion/price services (`market_repository.py`, `market_validator.py`, `market_ingest_service.py`, `market_price_service.py`, `/market/coverage`), crop/mandi registries, and existing ML artifacts (`backend/models/*.joblib`).
+**Constraints Confirmed:** No ML models trained, no `.joblib` files modified, no database rows altered or deleted, no code/environment changes made, and no Git commit or push performed during this audit pass.
 
 ---
 
@@ -43,6 +43,7 @@ All counts below were queried directly against `backend/data/agropulse_market.db
 | `unmapped_markets` registry entries | **626** | Unresolved mandis tracked cleanly without guessing coordinates |
 | `ingestion_runs` | **14** | 2 daily runs + 12 historical runs |
 | `collection_partitions` | **8** | **1** `complete` partition (91 rows); **7** `partial` (`subdivision_suggested=1`) |
+| Read Path (`/market/coverage` & `market_price_service.py`) | **Verified** | Read-only `/market/coverage` exposes live DB counts, completeness, unmapped counts, and missing-data diagnostics without turning absent observations into zero prices; daily feed only qualifies as `LIVE_MARKET_PRICE` on exact `latest_date == today`, while all archive rows resolve as `HISTORICAL_OBSERVATION` or `ESTIMATED_VALUE` |
 
 ---
 
@@ -78,7 +79,7 @@ Readiness classification is grouped strictly by canonical agricultural entity (d
 | `rice` (Rice / Paddy(Common)) | `verified` | 24 | 4 | `2026-12-07`..`2026-12-11` | 4 | 3 | 18 (0) | 5 | 3,765.54 | 4,125.00 | 1,940 / 4,860 | 1,044.95 (27.8%) | 0 |
 | `maize` (Maize) | `verified` | 22 | 3 | `2026-12-07`..`2026-12-11` | 4 | 2 | 19 (0) | 2 | 2,672.59 | 2,667.50 | 2,400 / 2,900 | 136.51 (5.1%) | 0 |
 
-*Note on `pigeonpea_tur`:* Although its earliest/latest span reads **403 days** (`2025-11-03` to `2026-12-11`), all **66** observations fall into just **6** dates split between two isolated bursts (**2025-11** and **2026-12**) with zero intermediate months and zero mandis observed on `>= 5` dates.  
+*Note on `pigeonpea_tur`:* Although its earliest/latest span reads **403 days** (`2025-11-03` to `2026-12-11`), all **66** observations fall into just **6** dates split between two isolated bursts (**2025-11** and **2026-12**) with zero intermediate months and zero mandis observed on `>= 5` dates.
 *Note on `turmeric`:* Turmeric has genuine variety dispersion (`Finger` vs `Bulb` at Nizamabad; `Grade Range-2/3` vs `FAQ` at Warangal) concentrated exclusively in **1** state (**Telangana**, **4** mandis), resulting in `CV = 36.4%`.
 
 ### D. `NOT_READY` Crops (**35**)
@@ -293,9 +294,23 @@ Only **4** of **801** crop-mandi pairs (`0.5%`) contain 5 or more distinct arriv
 
 ---
 
-## 8. Readiness Criteria & Thresholds Established
+## 8. Crop-by-Crop Readiness Classification
 
-No crop may be promoted merely because it has high row volume on a small cluster of dates (for example, `chickpea_chana` has 79 rows across only 4 days in 1 state — strictly **`EXPLORATORY`**).
+No crop may be promoted merely because it has high row volume on a small cluster of dates (for example, `chickpea_chana` has 79 rows across only 4 days in 1 state — strictly **`EXPLORATORY`**). Applying the readiness thresholds defined in Section 9 crop by crop across all **55** canonical/raw audit groups yields:
+
+| Readiness Level | Crop Count | Rows | Exact Members |
+| :--- | :---: | :---: | :--- |
+| **`TRAINING_READY`** | **0** | 0 | *(None — no crop spans `>= 365 days` across `>= 15` longitudinal mandi panels)* |
+| **`PILOT_READY`** | **1** | 180 | `wheat` (60 dates, 170-day span, 4 states, 2 mandis with `>= 28` dates) |
+| **`EXPLORATORY`** | **13** | 645 | `chickpea_chana` (79), `groundnut` (67), `pigeonpea_tur` (66), `cassava` (64), `ivy_gourd_tindora` (59), `potato` (56), `green_gram_moong` (54), `ridge_gourd` (52), `turmeric` (45), `radish` (32), `soybean` (25), `rice` (24), `maize` (22) |
+| **`NOT_READY`** | **35** | 131 | `papaya` (30 — `unmapped` + ₹15/qtl outliers), `sapota_chikoo` (12), `pumpkin` (11 — `unmapped` + 1 date), `black_gram_urad` (8), `banana` (5), `mustard` (5), `onion` (5), `peas` (5), `coriander` (4), `coriander_leaves` (4), `kabuli_chana` (4), `linseed` (4), `garlic` (3), `lentil_masoor` (3), `pearl_millet` (3), `cabbage` (2), `carrot` (2), `chili_pepper` (2), `lathyrus_khesari` (2), `sesame_til` (2), plus **15** single-row crops/terms (`RAW:basil`, `RAW:buttery`, `amaranthus_greens`, `apple`, `bitter_gourd`, `copra`, `cucumber`, `elephant_foot_yam`, `fenugreek`, `ginger`, `green_beans`, `isabgol`, `kodo_millet`, `orange`, `sorghum`) |
+| **`NON_CROP_EXCLUDED`** | **6** | 59 | `Firewood` (53), `Cow` (2), `Fish` (1), `Goat` (1), `Ox` (1), `She Buffalo` (1) — excluded from agricultural crop ML |
+
+---
+
+## 9. Recommended ML Training Thresholds
+
+Explicit criteria governing crop promotion into pilot or full training workflows:
 
 | Readiness Tier | Min Obs | Min Distinct Dates | Min Temporal Span | Min Crop-Mandi Panels (`>= 5` dates) | Missing / Ordering / Unit Integrity | Mapping Confidence |
 | :--- | :---: | :---: | :---: | :---: | :--- | :--- |
@@ -304,24 +319,22 @@ No crop may be promoted merely because it has high row volume on a small cluster
 | **`PILOT_READY`** | `>= 100` | `>= 30` | `>= 90 days` (~1 season) | `>= 2` pairs (`>= 10` dates each) | Zero null prices; `>= 2` states; unit anomalies audited | `verified` crop (`>90%` rows) |
 | **`TRAINING_READY`** | `>= 1,000` per crop *(or `>= 500` in global cohort)* | `>= 180` | `>= 365 days` (full annual seasonal cycle) | `>= 15` pairs (`>= 30` dates each across `>= 3` states) | `< 1%` unverified unit outliers; explicit `variety`/`grade` retention; `canonical_market_id` coverage documented | `100%` `verified` crop ID |
 
-**Classification Outcome Across All 55 Groups:**
-- `TRAINING_READY`: **0**
-- `PILOT_READY`: **1** (`wheat`)
-- `EXPLORATORY`: **13** (`chickpea_chana`, `groundnut`, `pigeonpea_tur`, `cassava`, `ivy_gourd_tindora`, `potato`, `green_gram_moong`, `ridge_gourd`, `turmeric`, `radish`, `soybean`, `rice`, `maize`)
-- `NOT_READY`: **35** (including `papaya` [30 rows, `unmapped` + unit outlier] and `pumpkin` [11 rows, `unmapped` + 1 date])
-- `NON_CROP_EXCLUDED`: **6** (`Firewood`, `Cow`, `Fish`, `Goat`, `Ox`, `She Buffalo`)
+**Threshold Rationale:**
+- **Distinct dates (`>= 180`) & span (`>= 365 days`):** Prevents purely cross-sectional multi-mandi snapshots (e.g., `chickpea_chana` with 79 rows across 4 dates) from qualifying as time-series predictors and forces exposure across Kharif, Rabi, and lean off-seasons.
+- **Crop-mandi panel depth (`>= 15` pairs with `>= 30` dates):** Autoregressive lag/rolling features require repeated same-mandi history; single-date mandis (`77.0%` of current markets) cannot sustain lag computation.
+- **Mapping & unit integrity:** Prevents silent poisoning from non-quintal unit slips (`Raddish` ₹13/qtl, `Papaya` ₹15/qtl) or ambiguous `unmapped` / `needs_review` slugs (`Papaya`, `Pumpkin`, mixed Green vs Red Chili).
 
 ---
 
-## 9. Recommended Real-Data ML Architecture (Design Only — Not Implemented)
+## 10. Recommended Real-Data ML Architecture (Design Only — Not Implemented)
 
-### 9.1 Why the Existing `CropPriceModel` (`R² = 0.9582`) Does NOT Prove Real-World Accuracy
+### 10.1 Why the Existing `CropPriceModel` (`R² = 0.9582`) Does NOT Prove Real-World Accuracy
 Verified directly from `backend/services/ml_service.py` (`CropPriceModel.train_initial_model`, lines 148–202) and `backend/models/metadata_v2.joblib` (`{'MAE': 139.3, 'RMSE': 178.67, 'R2': 0.9582, 'samples': 1200, 'version': '2.0.0', 'last_updated': '2026-12-09T22:47:50.162068'}`):
 1. **Deterministic Synthetic Data Generator:** Training data consists of **1,200** synthetic rows sampled uniformly over `rainfall [50, 2000]`, `temperature [10, 42]`, `demand [0.5, 1.5]`, `region_id [0..4]` where target price equals an analytical quadratic equation (`0.42 * (rainfall - 1000)**2 / 1000 ...`) plus small Gaussian noise `N(0, 65)`. Achieving `R² = 0.9582` on a smooth analytical formula with low variance simply shows a 100-tree Random Forest interpolated its own synthetic function.
 2. **Non-Temporal Split:** It evaluates using shuffled `train_test_split(..., test_size=0.2, random_state=42)`, which checks interpolation within uniform bounds rather than forecasting unseen future dates.
 3. **Hardcoded Multiplier Scaling:** At inference, crop differentiation relies exclusively on `CROP_BENCHMARKS_INR[crop_name] / 3300.0` (only **29** explicit crop benchmarks, with an ASCII character-sum hash fallback `1800 + (crop_hash % 45) * 110` for all other crops). It does not model actual market dynamics, varieties, arrival lags, regional mandi basis, or price seasonality.
 
-### 9.2 Target Architecture for Phase 4 (Future Training After Expansion)
+### 10.2 Target Architecture for Phase 4 (Future Training After Expansion)
 
 1. **Global Pooled Panel + Per-Crop Evaluation (Graduated by Readiness):**
    - Start with **crop-specific pilot models** for `wheat` (and `turmeric` at state/variety level once expanded), then migrate to a **global gradient-boosted tree model (`LightGBM` / `HistGradientBoostingRegressor`)** grouped within commodity families (Cereals, Pulses, Vegetables, Spices) with target normalization (`log(modal_price)` or crop-centered price residuals) so regional seasonal behavior shares signal across mandis without conflating distinct crops' rupee scales.
@@ -342,7 +355,7 @@ Verified directly from `backend/services/ml_service.py` (`CropPriceModel.train_i
 
 ---
 
-## 10. Limitations and Recommended Next Steps
+## 11. Limitations and Next Steps
 
 1. **Extreme Short-Window Skew (Highest Blocker):** With **86.7%** of rows compressed into `2026-12-01..11` and **231** unbroken missing days between `2025-11-04` and `2026-06-24`, zero crops satisfy full-year seasonality (`>= 365 days`).
    - *Next Step:* Use partitioned `(date_from, date_to, state, commodity)` sweeps (starting with smaller daily/weekly complete partitions) on `wheat`, `chickpea_chana`, `pigeonpea_tur`, `soybean`, `rice`, `potato`, and `onion` across all **12 calendar months** until at least 15+ mandis per target crop have `>= 30` longitudinal dates across `>= 12` months.
