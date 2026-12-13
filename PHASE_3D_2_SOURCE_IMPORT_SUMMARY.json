@@ -1,0 +1,189 @@
+{
+  "phase": "PHASE_3D_2",
+  "generated_at_utc": "2026-12-13T17:40:00+00:00",
+  "repository_isolation": {
+    "agmarknet_market_observations_count_before": 9642,
+    "agmarknet_market_observations_count_after": 9642,
+    "agmarknet_pre_post_exact_sha256": "34e22aae4b94b57e890144eca3f72750206c75be1b2ac4adf4df6ff6310cabfd",
+    "agmarknet_contaminated": false,
+    "ml_artifacts_untouched": true,
+    "artifact_sha256": {
+      "crop_price_v2.joblib": "704A301DFE0BAFE13B9B9B63A7578440E6892B500CBC7CF99AB05139AD3E67B5",
+      "metadata_v2.joblib": "9230C51D162E138ACE40CA576FC15834C64F2FEB2200C33B10392615D5D70EEC",
+      "scaler_v2.joblib": "9787A81B58CE48C555DC97D9FD723A6EB6949B57A939497AF5ADC2EEE296F3E9",
+      "backend/.env": "DFCB601BFE4B8C85E81F328796283E04613FBB255F8380D98182C824F0BDBFFC",
+      "agropulse_market.db_post_3d2": "F73B35A97BA3E88DF7D1826DA795228006E0B57A76265F49450BEC274F9E5B04",
+      "agropulse_market.db.pre_3d2_backup.db": "2A6825B427F92D6B678D32C5CEB1BFAE84B893AB42F1FD061918CDEC0986C1CF"
+    }
+  },
+  "sources": [
+    {
+      "source_id": "global_ec_agrifood_cereal_prices",
+      "adapter_class": "EcAgriFoodCerealAdapter",
+      "endpoint": "https://api.tech.ec.europa.eu/agrifood/api/cereal/prices",
+      "run_id": 17,
+      "status": "completed",
+      "benchmark_type": "EU_WEEKLY_CEREAL_WHOLESALE",
+      "currency": "EUR",
+      "measurement_unit": "EUR/tonne",
+      "available_vs_bounded_note": {
+        "FR": {
+          "available_in_response": 351,
+          "fetched": 351,
+          "inserted": 341,
+          "duplicates": 10
+        },
+        "DE": {
+          "available_in_response": 980,
+          "fetched": 500,
+          "inserted": 474,
+          "duplicates": 25,
+          "rejected": 1
+        },
+        "ES": {
+          "available_in_response": 1873,
+          "fetched": 500,
+          "inserted": 500,
+          "duplicates": 0
+        },
+        "IT": {
+          "available_in_response": 1408,
+          "fetched": 500,
+          "inserted": 500,
+          "duplicates": 0
+        },
+        "PL": {
+          "available_in_response": 462,
+          "fetched": 462,
+          "inserted": 454,
+          "duplicates": 8
+        }
+      },
+      "totals": {
+        "available_across_queried_countries": 5074,
+        "fetched": 2313,
+        "validated": 2312,
+        "imported": 2269,
+        "rejected": 1,
+        "duplicate_conflicts_skipped": 43,
+        "mapped_rows_stored": 1690,
+        "unmapped_rows_stored": 579,
+        "date_range_imported": "2026-01-05..2026-12-06",
+        "distinct_price_stages_preserved": 7
+      },
+      "remaining_eu_countries_status": "not yet queried"
+    },
+    {
+      "source_id": "global_worldbank_pink_sheet",
+      "adapter_class": "WorldBankPinkSheetAdapter",
+      "source_url": "https://thedocs.worldbank.org/en/doc/74e8be41ceb20fa0da750cda2f6b9e4e-0050012026/related/CMO-Historical-Data-Monthly.xlsx",
+      "run_id": 18,
+      "status": "completed",
+      "benchmark_type": "GLOBAL_MONTHLY_BENCHMARK",
+      "currency": "USD",
+      "measurement_units_preserved": [
+        "USD/mt",
+        "USD/kg"
+      ],
+      "workbook_available_span": "1960-01..2026-11",
+      "ingested_bounded_span": "2020-01..2026-11",
+      "totals": {
+        "total_workbook_months": 803,
+        "months_matched_in_window": 83,
+        "months_outside_window_skipped": 720,
+        "primary_crop_series_selected": 25,
+        "processed_derivative_series_selected": 11,
+        "non_crop_series_skipped": 35,
+        "fetched_cells_in_window": 2988,
+        "missing_cells_skipped_not_zeroed": 152,
+        "validated": 2836,
+        "imported": 2836,
+        "rejected": 0,
+        "mapped_rows_stored": 1923,
+        "unmapped_rows_stored": 913
+      }
+    },
+    {
+      "source_id": "climate_nasa_power_agroclimatology",
+      "adapter_class": "NasaPowerClimateAdapter",
+      "endpoint": "https://power.larc.nasa.gov/api/temporal/daily/point",
+      "initial_run_id": 19,
+      "idempotency_rerun_id": 20,
+      "coordinate_policy": "ONLY verified SQLite lat/lng markets (coordinate_granularity != 'none'); NULL coords blocked without HTTP call",
+      "totals": {
+        "verified_markets_queried": 5,
+        "date_range_imported": "2026-11-15..2026-11-28",
+        "parameters_per_day": 8,
+        "initial_fetched": 560,
+        "initial_validated": 560,
+        "initial_imported": 560,
+        "initial_rejected": 0,
+        "idempotency_rerun_fetched": 112,
+        "idempotency_rerun_inserted": 0,
+        "idempotency_rerun_duplicates": 112
+      },
+      "markets": [
+        {
+          "market_id": "india_madhya-pradesh_bhopal_karond-krishi-upaj-mandi",
+          "market_name": "Karond Krishi Upaj Mandi",
+          "admin_level_1": "Madhya Pradesh",
+          "admin_level_2": "Bhopal",
+          "latitude": 23.2599,
+          "longitude": 77.4126,
+          "coordinate_provenance": "district_centroid|country=IN|lat=23.2599,lng=77.4126",
+          "rows": 112,
+          "earliest_date": "2026-11-15",
+          "latest_date": "2026-11-28"
+        },
+        {
+          "market_id": "india_maharashtra_nagpur_kalamna-market-yard",
+          "market_name": "Kalamna Market Yard",
+          "admin_level_1": "Maharashtra",
+          "admin_level_2": "Nagpur",
+          "latitude": 21.1458,
+          "longitude": 79.0882,
+          "coordinate_provenance": "district_centroid|country=IN|lat=21.1458,lng=79.0882",
+          "rows": 112,
+          "earliest_date": "2026-11-15",
+          "latest_date": "2026-11-28"
+        },
+        {
+          "market_id": "india_maharashtra_pune_baramati-apmc",
+          "market_name": "Baramati APMC",
+          "admin_level_1": "Maharashtra",
+          "admin_level_2": "Pune",
+          "latitude": 18.5204,
+          "longitude": 73.8567,
+          "coordinate_provenance": "district_centroid|country=IN|lat=18.5204,lng=73.8567",
+          "rows": 112,
+          "earliest_date": "2026-11-15",
+          "latest_date": "2026-11-28"
+        },
+        {
+          "market_id": "india_maharashtra_solapur_solapur-apmc",
+          "market_name": "Solapur APMC",
+          "admin_level_1": "Maharashtra",
+          "admin_level_2": "Solapur",
+          "latitude": 17.6599,
+          "longitude": 75.9064,
+          "coordinate_provenance": "district_centroid|country=IN|lat=17.6599,lng=75.9064",
+          "rows": 112,
+          "earliest_date": "2026-11-15",
+          "latest_date": "2026-11-28"
+        },
+        {
+          "market_id": "india_telangana_nizamabad_nizamabad-turmeric-yard",
+          "market_name": "Nizamabad Turmeric Yard",
+          "admin_level_1": "Telangana",
+          "admin_level_2": "Nizamabad",
+          "latitude": 18.6725,
+          "longitude": 78.0941,
+          "coordinate_provenance": "district_centroid|country=IN|lat=18.6725,lng=78.0941",
+          "rows": 112,
+          "earliest_date": "2026-11-15",
+          "latest_date": "2026-11-28"
+        }
+      ]
+    }
+  ]
+}

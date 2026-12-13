@@ -28,6 +28,7 @@ from schemas.prediction import (
 from services.ai_service import router as ai_router
 from services.crop_discovery_service import CropDiscoveryService
 from services.crop_registry import crop_registry
+from services.external_data_repository import ExternalDataRepository
 from services.gemini_service import gemini_service
 from services.geo_and_crop_store import GeoAndCropStore
 from services.global_geo_registry import GlobalGeographyRegistry
@@ -49,6 +50,7 @@ geo_and_crop_store = GeoAndCropStore(db_path=market_price_service.repository.db_
 universal_crop_coverage_service = UniversalCropCoverageService(repository=market_price_service.repository)
 global_geo_registry = GlobalGeographyRegistry(repository=market_price_service.repository, store=geo_and_crop_store)
 crop_discovery_service = CropDiscoveryService(store=geo_and_crop_store, repository=market_price_service.repository)
+external_data_repository = ExternalDataRepository(db_path=market_price_service.repository.db_path)
 
 DEFAULT_MAX_UPLOAD_BYTES = 5 * 1024 * 1024  # 5 MB
 UPLOAD_CHUNK_BYTES = 64 * 1024  # 64 KB
@@ -817,6 +819,68 @@ def create_app() -> FastAPI:
         if result["status"] == "rate_limited" and result["fetched"] == 0:
             raise HTTPException(status_code=429, detail=result["message"])
         return result
+
+    @application.get("/external/sources/status")
+    async def get_external_sources_status():
+        """Read-only status summary for Phase 3D.2 external benchmark and climate sources."""
+        return external_data_repository.get_source_ingestion_status()
+
+    @application.get("/external/benchmarks")
+    async def list_external_benchmarks(
+        source_id: str = Query("", description="Filter by external source ID"),
+        crop_id: str = Query("", description="Filter by verified canonical_crop_id"),
+        country_code: str = Query("", description="Filter by EU country code or GLOBAL"),
+        benchmark_type: str = Query("", description="Filter by benchmark_type"),
+        mapping_status: str = Query("", description="Filter by mapping_status"),
+        date_from: str = Query("", description="Minimum observation_start_date (YYYY-MM-DD)"),
+        date_to: str = Query("", description="Maximum observation_end_date (YYYY-MM-DD)"),
+        limit: int = Query(50, ge=1, le=200),
+        offset: int = Query(0, ge=0),
+    ):
+        """Paginated read-only query across isolated international benchmark observations."""
+        return external_data_repository.query_international_benchmarks(
+            source_id=source_id or None,
+            crop_id=crop_id or None,
+            country_code=country_code or None,
+            benchmark_type=benchmark_type or None,
+            mapping_status=mapping_status or None,
+            date_from=date_from or None,
+            date_to=date_to or None,
+            limit=limit,
+            offset=offset,
+        )
+
+    @application.get("/external/weather/daily")
+    async def list_external_daily_weather(
+        market_id: str = Query("", description="Filter by canonical agricultural market ID"),
+        parameter_name: str = Query("", description="Filter by NASA POWER parameter (e.g. T2M, PRECTOTCORR)"),
+        date_from: str = Query("", description="Minimum observation_date (YYYY-MM-DD)"),
+        date_to: str = Query("", description="Maximum observation_date (YYYY-MM-DD)"),
+        limit: int = Query(50, ge=1, le=200),
+        offset: int = Query(0, ge=0),
+    ):
+        """Paginated read-only query across daily NASA POWER agroclimatology observations."""
+        return external_data_repository.query_weather_daily_observations(
+            market_id=market_id or None,
+            parameter_name=parameter_name or None,
+            date_from=date_from or None,
+            date_to=date_to or None,
+            limit=limit,
+            offset=offset,
+        )
+
+    @application.get("/external/import-runs")
+    async def list_external_import_runs(
+        source_id: str = Query("", description="Filter by external source_dataset_id"),
+        limit: int = Query(30, ge=1, le=100),
+        offset: int = Query(0, ge=0),
+    ):
+        """Paginated read-only audit log of Phase 3D.2 external ingestion runs."""
+        return external_data_repository.list_import_runs(
+            source_id=source_id or None,
+            limit=limit,
+            offset=offset,
+        )
 
     return application
 

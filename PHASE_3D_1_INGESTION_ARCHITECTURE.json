@@ -1,0 +1,102 @@
+{
+  "generated_at": "2026-12-13T17:15:44.654283+00:00",
+  "design_principles": [
+    "Keep price definitions strictly segregated by economic stage & unit (domestic wholesale auction vs farm-gate producer vs international FOB benchmark vs customs unit value) \u2014 never blend raw units.",
+    "Preserve raw upstream API/file payloads cleanly alongside normalized canonical observations.",
+    "Extend AgroPulse-AI's existing FastAPI + SQLite pipeline (market_ingest_service.py, market_validator.py, market_repository.py, geo_and_crop_store.py) rather than replacing it with heavyweight brokers.",
+    "Enforce rate-limit circuit breakers, bounded batch sizes, idempotent composite keys, and credential-env-only secret loading."
+  ],
+  "modular_adapter_contracts": [
+    {
+      "adapter_id": "DataGovAgmarknetAdapter",
+      "status": "IMPLEMENTED_EXTEND_BOUNDED_SCHEDULER",
+      "source_ids": [
+        "in_datagov_agmarknet_daily",
+        "in_datagov_agmarknet_historical"
+      ],
+      "price_type": "wholesale_mandi_price",
+      "currency_unit": "INR/quintal",
+      "partition_strategy": "Exact (Arrival_Date, State, Commodity) partitions to bypass offset>10,000 instability and upstream latency timeouts.",
+      "auth": "DATA_GOV_API_KEY env variable"
+    },
+    {
+      "adapter_id": "EcAgriFoodCerealAdapter",
+      "status": "PROPOSED_PHASE_3D2",
+      "source_ids": [
+        "global_ec_agrifood_cereal_prices"
+      ],
+      "price_type": "wholesale_market_price",
+      "currency_unit": "EUR/tonne (preserve stageName e.g. Rendu Port / Departure Silo)",
+      "normalization_notes": "Parse European comma decimal string ('\u20ac211,15' -> 211.15 EUR/tonne); link Bordeaux/FR hubs to FR ADM1 polygons.",
+      "auth": "None required"
+    },
+    {
+      "adapter_id": "WorldBankPinkSheetAdapter",
+      "status": "PROPOSED_PHASE_3D2",
+      "source_ids": [
+        "global_worldbank_pink_sheet"
+      ],
+      "price_type": "international_benchmark_fob_cif_price",
+      "currency_unit": "USD/metric_ton or USD/kg (preserved explicitly)",
+      "normalization_notes": "Monthly Excel workbook ingest into separate international_commodity_benchmarks table; usable as exogenous global shock features.",
+      "auth": "None required"
+    },
+    {
+      "adapter_id": "NasaPowerClimateAdapter",
+      "status": "PROPOSED_PHASE_3D2",
+      "source_ids": [
+        "climate_nasa_power_agroclimatology"
+      ],
+      "price_type": "weather_agroclimatology_daily",
+      "currency_unit": "C, mm/day, MJ/m2/day, %",
+      "normalization_notes": "Query ONLY for markets/hubs with verified non-null lat/lng (127 current hubs) keyed by (station_id, obs_date) in SQLite weather_daily_observations.",
+      "auth": "None required; public domain"
+    },
+    {
+      "adapter_id": "FaostatProductionAndPriceAdapter",
+      "status": "PROPOSED_PHASE_3D3",
+      "source_ids": [
+        "global_faostat_producer_prices_and_production"
+      ],
+      "price_type": "annual_production_and_farm_gate_price",
+      "normalization_notes": "Bulk ZIP CSV download into separate crop_production_statistics & annual_producer_prices tables strictly isolated from daily spot observations.",
+      "auth": "None required; CC BY 4.0"
+    },
+    {
+      "adapter_id": "UpagIndiaProductionAdapter",
+      "status": "PROPOSED_PENDING_CREDENTIALS",
+      "source_ids": [
+        "in_upag_da_fw"
+      ],
+      "price_type": "district_apy_production_statistics",
+      "normalization_notes": "Integrate once UPAg Open API credentials are configured in backend/.env.",
+      "auth": "UPAG_USER_ID & UPAG_PASSWORD env variables"
+    }
+  ],
+  "recommended_sqlite_extensions": {
+    "preserve_existing_tables": [
+      "market_observations",
+      "quarantined_records",
+      "rejected_records",
+      "unmapped_markets",
+      "ingestion_runs",
+      "collection_partitions",
+      "crop_registry_catalog",
+      "admin_areas",
+      "boundary_geometries",
+      "agricultural_markets"
+    ],
+    "new_isolated_tables_proposed": [
+      "raw_ingestion_payloads (id, source_id, request_signature, http_status, payload_sha256, raw_json_or_path, fetched_at)",
+      "international_commodity_benchmarks (id, source_id, commodity_id, benchmark_name, price_type, obs_month, value, unit, license)",
+      "weather_daily_aligned (station_id, obs_date, t2m_mean, t2m_min, t2m_max, precip_mm, solar_mj, rh2m, et0_mm, source_id, UNIQUE(station_id, obs_date))",
+      "crop_production_statistics (id, country_iso2, area_id, canonical_crop_id, year, area_harvested_ha, production_tonnes, yield_kg_ha, source_id, license)"
+    ]
+  },
+  "reliability_and_scheduling_guardrails": {
+    "incremental_watermark_tracking": "Per-(source_id, partition_key) watermarks in collection_partitions",
+    "error_handling": "Exponential backoff only for HTTP 5xx/timeouts; fail-closed immediate stop on 401/403/429 without credential exposure.",
+    "duplicate_prevention": "Composite UNIQUE constraints + SHA256 raw payload deduplication",
+    "entity_resolution": "Reuse existing CropRegistry (198 crops) + MandiRegistry; route unknown labels to crop_discovery_queue / unmapped_markets without silent guesswork."
+  }
+}
