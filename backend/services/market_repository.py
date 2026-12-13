@@ -147,12 +147,20 @@ class MarketRepository:
                     state_filter TEXT NOT NULL DEFAULT '',
                     commodity_filter TEXT NOT NULL DEFAULT '',
                     sort_order TEXT NOT NULL DEFAULT 'asc',
+                    page_size INTEGER NOT NULL DEFAULT 100,
                     api_total INTEGER,
                     fetched_count INTEGER NOT NULL DEFAULT 0,
+                    inserted_count INTEGER NOT NULL DEFAULT 0,
+                    duplicate_count INTEGER NOT NULL DEFAULT 0,
+                    quarantined_count INTEGER NOT NULL DEFAULT 0,
+                    rejected_count INTEGER NOT NULL DEFAULT 0,
                     next_offset INTEGER NOT NULL DEFAULT 0,
                     status TEXT NOT NULL,
                     subdivision_suggested INTEGER NOT NULL DEFAULT 0,
                     last_run_id INTEGER,
+                    started_at TEXT,
+                    finished_at TEXT,
+                    completeness_evidence_json TEXT,
                     error_message TEXT,
                     updated_at TEXT NOT NULL
                 );
@@ -199,6 +207,23 @@ class MarketRepository:
             for col_name, col_def in migrations.items():
                 if col_name not in existing_cols:
                     conn.execute(f"ALTER TABLE ingestion_runs ADD COLUMN {col_name} {col_def};")
+
+            existing_part_cols = {
+                row["name"] for row in conn.execute("PRAGMA table_info(collection_partitions)").fetchall()
+            }
+            part_migrations = {
+                "page_size": "INTEGER NOT NULL DEFAULT 100",
+                "inserted_count": "INTEGER NOT NULL DEFAULT 0",
+                "duplicate_count": "INTEGER NOT NULL DEFAULT 0",
+                "quarantined_count": "INTEGER NOT NULL DEFAULT 0",
+                "rejected_count": "INTEGER NOT NULL DEFAULT 0",
+                "started_at": "TEXT",
+                "finished_at": "TEXT",
+                "completeness_evidence_json": "TEXT",
+            }
+            for col_name, col_def in part_migrations.items():
+                if col_name not in existing_part_cols:
+                    conn.execute(f"ALTER TABLE collection_partitions ADD COLUMN {col_name} {col_def};")
 
     def upsert_observations(
         self,
@@ -449,6 +474,40 @@ class MarketRepository:
             ).fetchone()
             return dict(row) if row else None
 
+    def list_partitions(
+        self,
+        *,
+        source_dataset_id: Optional[str] = None,
+        status: Optional[str] = None,
+    ) -> List[dict]:
+        clauses: List[str] = []
+        params: List[Any] = []
+        if source_dataset_id:
+            clauses.append("source_dataset_id = ?")
+            params.append(source_dataset_id)
+        if status:
+            clauses.append("status = ?")
+            params.append(status)
+        where_sql = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+        with self._connect() as conn:
+            rows = conn.execute(
+                f"SELECT * FROM collection_partitions {where_sql} ORDER BY id ASC",
+                params,
+            ).fetchall()
+            return [dict(r) for r in rows]
+
+    def get_existing_partition_keys_observed(self) -> Dict[tuple[str, str, str], int]:
+        """Return observed row counts grouped by (arrival_date, lower(state), lower(commodity))."""
+        with self._connect() as conn:
+            rows = conn.execute(
+                """
+                SELECT arrival_date, LOWER(state) AS st, LOWER(commodity) AS comm, COUNT(*) AS cnt
+                FROM market_observations
+                GROUP BY arrival_date, LOWER(state), LOWER(commodity)
+                """
+            ).fetchall()
+            return {(str(r["arrival_date"]), str(r["st"]), str(r["comm"])): int(r["cnt"]) for r in rows}
+
     def upsert_partition(
         self,
         *,
@@ -459,12 +518,20 @@ class MarketRepository:
         state_filter: str = "",
         commodity_filter: str = "",
         sort_order: str = "asc",
+        page_size: int = 100,
         api_total: Optional[int] = None,
         fetched_count: int = 0,
+        inserted_count: int = 0,
+        duplicate_count: int = 0,
+        quarantined_count: int = 0,
+        rejected_count: int = 0,
         next_offset: int = 0,
         status: str = "partial",
         subdivision_suggested: bool = False,
         last_run_id: Optional[int] = None,
+        started_at: Optional[str] = None,
+        finished_at: Optional[str] = None,
+        completeness_evidence_json: Optional[str] = None,
         error_message: Optional[str] = None,
     ) -> dict:
         now_iso = datetime.now(timezone.utc).isoformat()
@@ -473,19 +540,26 @@ class MarketRepository:
                 """
                 INSERT INTO collection_partitions (
                     partition_key, source_dataset_id, date_from, date_to,
-                    state_filter, commodity_filter, sort_order,
-                    api_total, fetched_count, next_offset, status,
-                    subdivision_suggested, last_run_id, error_message, updated_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    state_filter, commodity_filter, sort_order, page_size,
+                    api_total, fetched_count, inserted_count, duplicate_count,
+                    quarantined_count, rejected_count, next_offset, status,
+                    subdivision_suggested, last_run_id, started_at, finished_at,
+                    completeness_evidence_json, error_message, updated_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(partition_key) DO UPDATE SET
                     date_from = COALESCE(excluded.date_from, collection_partitions.date_from),
                     date_to = COALESCE(excluded.date_to, collection_partitions.date_to),
+                    page_size = excluded.page_size,
                     api_total = COALESCE(excluded.api_total, collection_partitions.api_total),
                     fetched_count = CASE
                         WHEN excluded.status = 'complete' THEN excluded.fetched_count
                         WHEN excluded.fetched_count > collection_partitions.fetched_count THEN excluded.fetched_count
                         ELSE collection_partitions.fetched_count
                     END,
+                    inserted_count = excluded.inserted_count,
+                    duplicate_count = excluded.duplicate_count,
+                    quarantined_count = excluded.quarantined_count,
+                    rejected_count = excluded.rejected_count,
                     next_offset = CASE
                         WHEN excluded.next_offset > collection_partitions.next_offset THEN excluded.next_offset
                         ELSE collection_partitions.next_offset
@@ -495,7 +569,10 @@ class MarketRepository:
                         ELSE excluded.status
                     END,
                     subdivision_suggested = excluded.subdivision_suggested,
-                    last_run_id = excluded.last_run_id,
+                    last_run_id = COALESCE(excluded.last_run_id, collection_partitions.last_run_id),
+                    started_at = COALESCE(collection_partitions.started_at, excluded.started_at),
+                    finished_at = COALESCE(excluded.finished_at, collection_partitions.finished_at),
+                    completeness_evidence_json = COALESCE(excluded.completeness_evidence_json, collection_partitions.completeness_evidence_json),
                     error_message = excluded.error_message,
                     updated_at = excluded.updated_at
                 """,
@@ -507,12 +584,20 @@ class MarketRepository:
                     state_filter,
                     commodity_filter,
                     sort_order,
+                    page_size,
                     api_total,
                     fetched_count,
+                    inserted_count,
+                    duplicate_count,
+                    quarantined_count,
+                    rejected_count,
                     next_offset,
                     status,
                     1 if subdivision_suggested else 0,
                     last_run_id,
+                    started_at or now_iso,
+                    finished_at,
+                    completeness_evidence_json,
                     error_message,
                     now_iso,
                 ),

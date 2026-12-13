@@ -15,11 +15,17 @@ import main as app_main
 from schemas.prediction import DataClassification
 from services.crop_registry import CropRegistry
 from services.mandi_registry import CanonicalMandi, MandiRegistry
+from services.market_expansion_planner import (
+    HARD_MAX_NEW_INSERTS,
+    HARD_MAX_PARTITIONS_PER_PLAN,
+    MarketExpansionPlanner,
+)
 from services.market_ingest_service import (
     DATA_GOV_RESOURCE_DAILY,
     DATA_GOV_RESOURCE_HISTORICAL,
     HARD_MAX_HISTORICAL_RECORDS_PER_RUN,
     MarketIngestService,
+    build_partition_key,
 )
 from services.market_price_service import MarketPriceService
 from services.market_repository import MarketRepository
@@ -1402,6 +1408,256 @@ class Phase3C6DataQualityRemediationTests(unittest.TestCase):
                 conn.execute("SELECT canonical_market_id FROM market_observations WHERE market='Nizamabad APMC'").fetchone()[0],
                 "india_telangana_nizamabad_nizamabad-turmeric-yard",
             )
+
+
+class Phase3C7IntelligentExpansionTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.repo = MarketRepository(db_path=Path(self.tmp.name) / "phase3c7.db")
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def _rec(self, dt="15/04/2026", state="Punjab", district="Fazilka", market="Abohar APMC", comm="Wheat", variety="PBW", grade="FAQ", mn=2400, md=2500, mx=2600):
+        return {
+            "Arrival_Date": dt,
+            "State": state,
+            "District": district,
+            "Market": market,
+            "Commodity": comm,
+            "Variety": variety,
+            "Grade": grade,
+            "Min_Price": mn,
+            "Modal_Price": md,
+            "Max_Price": mx,
+        }
+
+    def test_partition_keys_skip_complete_resume_checkpoint_pacing_and_completeness_distinction(self):
+        # 1. Deterministic partition key normalization
+        k1 = build_partition_key(DATA_GOV_RESOURCE_HISTORICAL, date_str="2026-04-15", state="  Punjab ", commodity="Wheat ")
+        k2 = build_partition_key(DATA_GOV_RESOURCE_HISTORICAL, date_str="2026-04-15", state="Punjab", commodity="Wheat")
+        self.assertEqual(k1, k2)
+
+        sleep_calls: list[float] = []
+        async def record_sleep(sec: float) -> None:
+            sleep_calls.append(sec)
+
+        state = {"fail_page2": True}
+        seen_offsets: list[int] = []
+
+        def mock_handler(request: httpx.Request) -> httpx.Response:
+            p = dict(request.url.params)
+            off = int(p.get("offset", "0"))
+            seen_offsets.append(off)
+            if off == 0:
+                return httpx.Response(
+                    200,
+                    json={
+                        "total": 3,
+                        "records": [
+                            self._rec(market="Abohar APMC"),
+                            # Mismatched state record inside filtered partition must be isolated/ignored
+                            self._rec(state="Haryana", market="Sirsa APMC"),
+                        ],
+                    },
+                )
+            if state["fail_page2"]:
+                return httpx.Response(503, json={"error": "Temporary blip"})
+            return httpx.Response(
+                200,
+                json={
+                    "total": 3,
+                    "records": [self._rec(market="Nawanshahar APMC")],
+                },
+            )
+
+        # Page 1 succeeds (inserts 1 matched Punjab row, skips mismatched Haryana row), page 2 fails 503 after retry
+        svc = MarketIngestService(repository=self.repo, max_retries=1, base_backoff_seconds=0.1, sleep_fn=record_sleep)
+        with patch.dict(os.environ, {"DATA_GOV_API_KEY": "KEY"}, clear=False):
+            r_mid = asyncio.run(
+                svc.execute_partition_checkpointed(
+                    date_str="2026-04-15",
+                    state="Punjab",
+                    commodity="Wheat",
+                    page_size=2,
+                    max_records=10,
+                    max_pages=5,
+                    inter_request_delay_seconds=1.25,
+                    client=httpx.AsyncClient(transport=httpx.MockTransport(mock_handler)),
+                    reference_date=REF_TODAY,
+                )
+            )
+
+        # Mid-partition checkpoint persisted page 1 progress & partial status
+        self.assertEqual(r_mid["status"], "partial")
+        self.assertEqual(r_mid["inserted"], 1)
+        self.assertFalse(r_mid["calendar_date_complete"])
+        self.assertEqual(r_mid["completeness_evidence"]["filter_mismatches_skipped"], 1)
+        saved = self.repo.get_partition(k1)
+        self.assertEqual(saved["status"], "partial")
+        self.assertEqual(saved["next_offset"], 2)  # raw page size = 2
+        self.assertEqual(saved["inserted_count"], 1)
+        # Pacing + retry backoff both invoked
+        self.assertTrue(any(s == 1.25 for s in sleep_calls))
+        self.assertTrue(any(0.1 <= s <= 0.4 for s in sleep_calls))
+
+        # Resume cleanly -> page 2 succeeds, completes partition, protects calendar-date vs partition scope
+        state["fail_page2"] = False
+        with patch.dict(os.environ, {"DATA_GOV_API_KEY": "KEY"}, clear=False):
+            r_done = asyncio.run(
+                svc.execute_partition_checkpointed(
+                    date_str="2026-04-15",
+                    state="Punjab",
+                    commodity="Wheat",
+                    page_size=2,
+                    max_records=10,
+                    max_pages=5,
+                    inter_request_delay_seconds=1.25,
+                    client=httpx.AsyncClient(transport=httpx.MockTransport(mock_handler)),
+                    reference_date=REF_TODAY,
+                )
+            )
+        self.assertEqual(r_done["status"], "complete")
+        self.assertEqual(r_done["resumed_from_offset"], 2)
+        self.assertEqual(r_done["inserted"], 1)
+        self.assertFalse(r_done["calendar_date_complete"])  # filtered state+commodity NEVER marks full calendar day complete
+        self.assertEqual(r_done["completeness_evidence"]["scope"], "state_commodity_date")
+
+        # Completed partition skipped with 0 HTTP calls on repeat run
+        calls_before = len(seen_offsets)
+        with patch.dict(os.environ, {"DATA_GOV_API_KEY": "KEY"}, clear=False):
+            r_skip = asyncio.run(
+                svc.execute_partition_checkpointed(
+                    date_str="2026-04-15",
+                    state="Punjab",
+                    commodity="Wheat",
+                    client=httpx.AsyncClient(transport=httpx.MockTransport(mock_handler)),
+                    reference_date=REF_TODAY,
+                )
+            )
+        self.assertTrue(r_skip["skipped"])
+        self.assertEqual(len(seen_offsets), calls_before)
+
+    def test_schema_validation_invalid_quarantine_timeout_and_planner_limits_resume(self):
+        # 1. Invalid schema ('total': 'bad-int') -> malformed_response
+        svc = MarketIngestService(repository=self.repo, max_retries=0, base_backoff_seconds=0.0)
+        with patch.dict(os.environ, {"DATA_GOV_API_KEY": "KEY"}, clear=False):
+            bad_schema = asyncio.run(
+                svc.execute_partition_checkpointed(
+                    date_str="2026-05-01",
+                    state="Punjab",
+                    commodity="Wheat",
+                    client=httpx.AsyncClient(
+                        transport=httpx.MockTransport(
+                            lambda _req: httpx.Response(200, json={"total": "oops", "records": []})
+                        )
+                    ),
+                    reference_date=REF_TODAY,
+                )
+            )
+        self.assertEqual(bad_schema["fetch_status"], "malformed_response")
+        self.assertEqual(bad_schema["status"], "failed")
+
+        # 2. Timeout retries cleanly up to max_retries then exits transient_error
+        to_attempts = {"n": 0}
+        def timeout_handler(_req: httpx.Request) -> httpx.Response:
+            to_attempts["n"] += 1
+            raise httpx.ReadTimeout("slow api")
+
+        async def _no_sleep(_s: float) -> None:
+            return None
+
+        svc_to = MarketIngestService(repository=self.repo, max_retries=1, base_backoff_seconds=0.0, sleep_fn=_no_sleep)
+        with patch.dict(os.environ, {"DATA_GOV_API_KEY": "KEY"}, clear=False):
+            r_to = asyncio.run(
+                svc_to.execute_partition_checkpointed(
+                    date_str="2026-05-02",
+                    state="Punjab",
+                    commodity="Wheat",
+                    client=httpx.AsyncClient(transport=httpx.MockTransport(timeout_handler)),
+                    reference_date=REF_TODAY,
+                )
+            )
+        self.assertEqual(to_attempts["n"], 2)
+        self.assertEqual(r_to["fetch_status"], "transient_error")
+
+        # 3. Planner builds gap-driven plan, quarantines spread outliers, rejects min=0, enforces insert/partition caps, & resumes after interruption
+        planner = MarketExpansionPlanner(repository=self.repo)
+        plan = planner.build_plan(max_partitions=15, reference_date=REF_TODAY, priorities=[1, 2])
+        self.assertGreater(plan["planned_count"], 0)
+        self.assertLessEqual(plan["planned_count"], 15)
+        self.assertEqual(plan["planned_partitions"][0]["priority"], 1)  # Wheat prioritized first
+
+        phase_ctrl = {"hit_429_on_second": True, "calls": 0}
+        def planner_mock(request: httpx.Request) -> httpx.Response:
+            p = dict(request.url.params)
+            phase_ctrl["calls"] += 1
+            st = p.get("filters[State]", "Punjab")
+            cm = p.get("filters[Commodity]", "Wheat")
+            dt = p.get("filters[Arrival_Date]", "04/04/2025")
+            lim = int(p.get("limit", "100"))
+            off = int(p.get("offset", "0"))
+            if phase_ctrl["hit_429_on_second"] and phase_ctrl["calls"] == 2:
+                return httpx.Response(429, json={"error": "Rate limit"})
+            all_recs = [
+                self._rec(dt=dt, state=st, market="Mkt A", comm=cm, mn=2400, md=2500, mx=2600),
+                self._rec(dt=dt, state=st, market="Mkt B", comm=cm, mn=2450, md=2550, mx=2650),
+                # Quarantined spread > 20x
+                self._rec(dt=dt, state=st, market="Mkt Q", comm=cm, mn=50, md=2500, mx=2600),
+                # Rejected min_price=0
+                self._rec(dt=dt, state=st, market="Mkt R", comm=cm, mn=0, md=2500, mx=2600),
+            ]
+            return httpx.Response(
+                200,
+                json={
+                    "total": len(all_recs),
+                    "records": all_recs[off : off + lim],
+                },
+            )
+
+        svc_fast = MarketIngestService(repository=self.repo, max_retries=0, base_backoff_seconds=0.0, sleep_fn=_no_sleep)
+        with patch.dict(os.environ, {"DATA_GOV_API_KEY": "KEY"}, clear=False):
+            m1 = asyncio.run(
+                planner.execute_plan(
+                    ingest_service=svc_fast,
+                    max_new_inserts=10,
+                    max_partitions=5,
+                    inter_request_delay_seconds=0.0,
+                    priorities=[1],
+                    client=httpx.AsyncClient(transport=httpx.MockTransport(planner_mock)),
+                    reference_date=REF_TODAY,
+                )
+            )
+        self.assertEqual(m1["stopped_reason"], "halted_on_rate_limited")
+        self.assertEqual(m1["totals"]["inserted"], 2)
+        self.assertEqual(m1["totals"]["quarantined"], 1)
+        self.assertEqual(m1["totals"]["rejected"], 1)
+
+        # Resume after interruption: skips completed partition #1 and honors strict insert limit cap (max_new_inserts=3)
+        phase_ctrl["hit_429_on_second"] = False
+        with patch.dict(os.environ, {"DATA_GOV_API_KEY": "KEY"}, clear=False):
+            m2 = asyncio.run(
+                planner.execute_plan(
+                    ingest_service=svc_fast,
+                    max_new_inserts=3,
+                    max_partitions=5,
+                    inter_request_delay_seconds=0.0,
+                    priorities=[1],
+                    client=httpx.AsyncClient(transport=httpx.MockTransport(planner_mock)),
+                    reference_date=REF_TODAY,
+                )
+            )
+        self.assertLessEqual(m2["totals"]["inserted"], 3)
+        # Completed Partition #1 must NOT be re-fetched; full-plan check explicitly counts it skipped
+        executed_keys_m2 = [r["partition_key"] for r in m2["partition_results"]]
+        self.assertNotIn(m1["partition_results"][0]["partition_key"], executed_keys_m2)
+        full_plan = planner.build_plan(max_partitions=100, reference_date=REF_TODAY, priorities=[1])
+        self.assertGreaterEqual(full_plan["skipped_completed_count"], 1)
+        stats = self.repo.get_stats()
+        self.assertEqual(stats["quarantined_records"], 2)
+        self.assertEqual(stats["rejected_records"], 1)  # m1 rejected Mkt R; m2's limit=3 capped before 4th record
+        self.assertLessEqual(HARD_MAX_NEW_INSERTS, 5000)
+        self.assertLessEqual(HARD_MAX_PARTITIONS_PER_PLAN, 200)
 
 
 if __name__ == "__main__":

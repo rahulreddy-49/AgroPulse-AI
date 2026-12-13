@@ -2,7 +2,8 @@ import asyncio
 from datetime import date, datetime, timedelta, timezone
 import json
 import os
-from typing import Any, Awaitable, Callable, Dict, List, Optional, Sequence, Union
+import random
+from typing import Any, Awaitable, Callable, Dict, List, Optional, Sequence, Tuple, Union
 
 import httpx
 from loguru import logger
@@ -98,7 +99,8 @@ class MarketIngestService:
                 resp = await client.get(url, params=params)
             except (httpx.TimeoutException, httpx.TransportError) as exc:
                 if attempt < self.max_retries:
-                    delay = self.base_backoff_seconds * (2**attempt)
+                    jitter = random.uniform(0.0, 0.25) if self.base_backoff_seconds > 0 else 0.0
+                    delay = self.base_backoff_seconds * (2**attempt) + jitter
                     attempt += 1
                     await self._sleep(delay)
                     continue
@@ -114,7 +116,8 @@ class MarketIngestService:
                 return ("rate_limited", None, "data.gov.in rate limit exceeded (HTTP 429); aborting fetch.")
             if code in (408, 500, 502, 503, 504):
                 if attempt < self.max_retries:
-                    delay = self.base_backoff_seconds * (2**attempt)
+                    jitter = random.uniform(0.0, 0.25) if self.base_backoff_seconds > 0 else 0.0
+                    delay = self.base_backoff_seconds * (2**attempt) + jitter
                     attempt += 1
                     await self._sleep(delay)
                     continue
@@ -134,7 +137,24 @@ class MarketIngestService:
                     "Malformed API schema: JSON object with list 'records' field expected.",
                 )
 
+            raw_total = payload.get("total")
+            if raw_total is not None and (isinstance(raw_total, bool) or not isinstance(raw_total, int) or raw_total < 0):
+                return (
+                    "malformed_response",
+                    None,
+                    f"Malformed API schema: non-negative integer 'total' expected (got {raw_total!r}).",
+                )
+
             return ("ok", payload, None)
+
+    def _build_default_client(self, *, timeout_seconds: Optional[float] = None, user_agent: str = "AgroPulseAI-Ingest/1.0") -> httpx.AsyncClient:
+        # Force IPv4 transport to prevent Windows IPv6 stall against data.gov.in / NIC endpoints
+        transport = httpx.AsyncHTTPTransport(local_address="0.0.0.0")
+        return httpx.AsyncClient(
+            timeout=timeout_seconds or self.timeout_seconds,
+            transport=transport,
+            headers={"User-Agent": user_agent, "Accept": "application/json"},
+        )
 
     async def sync_data_gov_resource(
         self,
@@ -185,9 +205,9 @@ class MarketIngestService:
         error_msg: Optional[str] = None
 
         owns_client = client is None
-        async_client = client or httpx.AsyncClient(
-            timeout=self.timeout_seconds,
-            headers={"User-Agent": "AgroPulseAI-Ingest/1.0"},
+        async_client = client or self._build_default_client(
+            timeout_seconds=self.timeout_seconds,
+            user_agent="AgroPulseAI-Ingest/1.0",
         )
         try:
             while len(raw_records) < bounded_max:
@@ -425,9 +445,9 @@ class MarketIngestService:
         )
 
         owns_client = client is None
-        async_client = client or httpx.AsyncClient(
-            timeout=max(self.timeout_seconds, 25.0),
-            headers={"User-Agent": "AgroPulseAI-HistoricalIngest/1.0"},
+        async_client = client or self._build_default_client(
+            timeout_seconds=max(self.timeout_seconds, 25.0),
+            user_agent="AgroPulseAI-HistoricalIngest/1.0",
         )
         try:
             if exact_date_queue:
@@ -863,7 +883,7 @@ class MarketIngestService:
             "status": final_status,
             "resource_id": resource_id,
             "source_name": source_name,
-            "message": error_msg or "Historical synchronization completed.",
+            "message": error_msg or "Synchronization completed.",
             "started_at": started_at,
             "date_from": from_iso,
             "date_to": to_iso,
@@ -889,5 +909,410 @@ class MarketIngestService:
             "rejected_sample_reasons": validation.rejected_reasons[:10],
             "warnings_count": validation.warning_count,
             "warnings_sample": validation.warnings[:10],
+        }
+
+    async def execute_partition_checkpointed(
+        self,
+        *,
+        resource_id: str = DATA_GOV_RESOURCE_HISTORICAL,
+        date_str: str,
+        state: str = "",
+        commodity: str = "",
+        page_size: int = MAX_PAGE_LIMIT,
+        max_records: int = 300,
+        max_pages: int = 6,
+        deterministic_sort: bool = True,
+        resume: bool = True,
+        skip_completed: bool = True,
+        inter_request_delay_seconds: float = 1.25,
+        client: Optional[httpx.AsyncClient] = None,
+        reference_date: Optional[date] = None,
+    ) -> dict:
+        """
+        Execute a single exact-date historical partition with per-page atomic persistence
+        and checkpoint saving after EVERY processed page.
+        Strictly enforces partition-vs-calendar-date completeness distinction and detects
+        pagination inconsistencies or filter mismatches.
+        """
+        started_at = datetime.now(timezone.utc).isoformat()
+        source_name = f"data.gov.in AGMARKNET Historical ({resource_id})"
+        target_d = _parse_optional_date(date_str, "date_str")
+        if target_d is None:
+            raise ValueError("date_str is required")
+        iso_d = target_d.isoformat()
+        state_clean = normalize_text(state)
+        comm_clean = normalize_text(commodity)
+        pkey = build_partition_key(
+            resource_id,
+            date_str=iso_d,
+            state=state_clean,
+            commodity=comm_clean,
+        )
+        bounded_page_size = max(1, min(int(page_size), MAX_PAGE_LIMIT))
+        bounded_max = max(1, min(int(max_records), HARD_MAX_HISTORICAL_RECORDS_PER_RUN))
+        bounded_pages = max(1, min(int(max_pages), HARD_MAX_HISTORICAL_PAGES))
+        is_filtered = bool(state_clean or comm_clean)
+
+        existing = self.repository.get_partition(pkey)
+        if skip_completed and existing and existing.get("status") == "complete":
+            return {
+                "partition_key": pkey,
+                "resource_id": resource_id,
+                "date": iso_d,
+                "state": state_clean,
+                "commodity": comm_clean,
+                "status": "complete",
+                "skipped": True,
+                "api_total": existing.get("api_total"),
+                "fetched": existing.get("fetched_count", 0),
+                "inserted": 0,
+                "duplicates": 0,
+                "quarantined": 0,
+                "rejected": 0,
+                "warnings": 0,
+                "resumed_from_offset": 0,
+                "next_offset": existing.get("next_offset", 0),
+                "pages_processed": 0,
+                "calendar_date_complete": not is_filtered,
+                "error_message": None,
+            }
+
+        api_key = get_data_gov_api_key()
+        if not api_key:
+            msg = "DATA_GOV_API_KEY is not configured; authenticated historical sync cannot run."
+            return {
+                "partition_key": pkey,
+                "resource_id": resource_id,
+                "date": iso_d,
+                "state": state_clean,
+                "commodity": comm_clean,
+                "status": "unavailable",
+                "skipped": False,
+                "api_total": None,
+                "fetched": 0,
+                "inserted": 0,
+                "duplicates": 0,
+                "quarantined": 0,
+                "rejected": 0,
+                "warnings": 0,
+                "resumed_from_offset": 0,
+                "next_offset": 0,
+                "pages_processed": 0,
+                "calendar_date_complete": False,
+                "error_message": msg,
+            }
+
+        offset = 0
+        cum_fetched = 0
+        cum_inserted = 0
+        cum_duplicates = 0
+        cum_quarantined = 0
+        cum_rejected = 0
+        api_total_int: Optional[int] = None
+        if (
+            resume
+            and existing
+            and existing.get("status") in {"partial", "failed"}
+            and 0 < int(existing.get("next_offset") or 0) < MAX_API_OFFSET
+        ):
+            offset = int(existing["next_offset"])
+            cum_fetched = int(existing.get("fetched_count") or 0)
+            cum_inserted = int(existing.get("inserted_count") or 0)
+            cum_duplicates = int(existing.get("duplicate_count") or 0)
+            cum_quarantined = int(existing.get("quarantined_count") or 0)
+            cum_rejected = int(existing.get("rejected_count") or 0)
+            if existing.get("api_total") is not None:
+                api_total_int = int(existing["api_total"])
+        resumed_from_offset = offset
+
+        url = f"{DATA_GOV_API_BASE}/{resource_id}"
+        owns_client = client is None
+        async_client = client or self._build_default_client(
+            timeout_seconds=max(self.timeout_seconds, 25.0),
+            user_agent="AgroPulseAI-ExpansionPlanner/1.0",
+        )
+
+        run_fetched = 0
+        run_inserted = 0
+        run_duplicates = 0
+        run_quarantined = 0
+        run_rejected = 0
+        run_warnings = 0
+        pages_processed = 0
+        fetch_status = "ok"
+        error_msg: Optional[str] = None
+        exhausted = False
+        pagination_inconsistency: Optional[str] = None
+        filter_mismatches = 0
+        seen_page_sigs: set[Tuple[Tuple[str, ...], Tuple[str, ...], int]] = set()
+        baselines = self.repository.get_commodity_price_baselines(
+            crops=crop_registry,
+            min_samples=MIN_REFERENCE_SAMPLES,
+        )
+
+        try:
+            while (
+                run_fetched < bounded_max
+                and pages_processed < bounded_pages
+                and offset < MAX_API_OFFSET
+            ):
+                if pages_processed > 0 and inter_request_delay_seconds > 0:
+                    await self._sleep(inter_request_delay_seconds)
+
+                this_limit = min(bounded_page_size, bounded_max - run_fetched)
+                params: Dict[str, Any] = {
+                    "api-key": api_key,
+                    "format": "json",
+                    "offset": offset,
+                    "limit": this_limit,
+                    "filters[Arrival_Date]": target_d.strftime("%d/%m/%Y"),
+                }
+                if state_clean:
+                    params["filters[State]"] = state_clean
+                if comm_clean:
+                    params["filters[Commodity]"] = comm_clean
+                if deterministic_sort:
+                    params["sort[Market]"] = "asc"
+                    params["sort[Commodity]"] = "asc"
+
+                pages_processed += 1
+                p_status, payload, p_err = await self._fetch_page_with_retry(async_client, url, params)
+                if p_status != "ok" or payload is None:
+                    fetch_status = p_status
+                    error_msg = p_err
+                    break
+
+                if isinstance(payload.get("total"), int):
+                    new_total = int(payload["total"])
+                    if api_total_int is not None and new_total != api_total_int:
+                        pagination_inconsistency = f"API total shifted mid-partition ({api_total_int} -> {new_total})"
+                    api_total_int = new_total
+
+                page_records = payload.get("records", [])
+                if not page_records:
+                    if api_total_int is not None and cum_fetched < api_total_int:
+                        pagination_inconsistency = f"Empty page at offset={offset} before reaching api_total={api_total_int}"
+                    exhausted = True
+                    break
+                if len(page_records) > this_limit:
+                    page_records = page_records[:this_limit]
+
+                # Detect duplicate page pagination loop when API repeats exact boundary slice
+                def _sig(rec: Any) -> Tuple[str, ...]:
+                    if not isinstance(rec, dict):
+                        return ()
+                    return (
+                        str(rec.get("Arrival_Date") or rec.get("arrival_date") or ""),
+                        str(rec.get("Market") or rec.get("market") or ""),
+                        str(rec.get("Commodity") or rec.get("commodity") or ""),
+                        str(rec.get("Variety") or rec.get("variety") or ""),
+                        str(rec.get("Grade") or rec.get("grade") or ""),
+                    )
+
+                page_sig = (_sig(page_records[0]), _sig(page_records[-1]), len(page_records))
+                if page_sig in seen_page_sigs and len(page_records) == this_limit:
+                    pagination_inconsistency = f"Repeated identical page boundary at offset={offset}; stopping to prevent loop."
+                    error_msg = pagination_inconsistency
+                    break
+                seen_page_sigs.add(page_sig)
+
+                # Verify returned records belong to requested partition filters
+                matched_records: List[dict] = []
+                for rec in page_records:
+                    if not isinstance(rec, dict):
+                        matched_records.append(rec)
+                        continue
+                    r_st = normalize_text(rec.get("State") or rec.get("state") or "")
+                    r_cm = normalize_text(rec.get("Commodity") or rec.get("commodity") or "")
+                    if state_clean and r_st and r_st.lower() != state_clean.lower():
+                        filter_mismatches += 1
+                        continue
+                    if comm_clean and r_cm and r_cm.lower() != comm_clean.lower():
+                        filter_mismatches += 1
+                        continue
+                    matched_records.append(rec)
+
+                val = validate_batch(
+                    matched_records,
+                    source_dataset_id=resource_id,
+                    source_name=source_name,
+                    verification_status="verified_official",
+                    reference_date=reference_date,
+                    date_from=target_d,
+                    date_to=target_d,
+                    commodity_medians=baselines,
+                    min_reference_samples=MIN_REFERENCE_SAMPLES,
+                )
+                db_counts = self.repository.upsert_observations(
+                    val.accepted,
+                    quarantined=val.quarantined,
+                    unmapped_mandis=val.unmapped_mandis,
+                    rejected=val.rejected,
+                )
+
+                run_fetched += len(page_records)
+                run_inserted += db_counts["inserted"]
+                run_duplicates += val.duplicate_in_batch_count + db_counts["duplicates"]
+                run_quarantined += val.quarantined_count
+                run_rejected += val.rejected_count
+                run_warnings += val.warning_count
+
+                cum_fetched += len(page_records)
+                cum_inserted += db_counts["inserted"]
+                cum_duplicates += val.duplicate_in_batch_count + db_counts["duplicates"]
+                cum_quarantined += val.quarantined_count
+                cum_rejected += val.rejected_count
+                offset += len(page_records)
+
+                # Update in-memory crop baseline dict when new inserts build >= 5 samples
+                if db_counts["inserted"] > 0:
+                    baselines = self.repository.get_commodity_price_baselines(
+                        crops=crop_registry,
+                        min_samples=MIN_REFERENCE_SAMPLES,
+                    )
+
+                is_exhausted_now = (
+                    len(page_records) < this_limit
+                    or (api_total_int is not None and cum_fetched >= api_total_int)
+                )
+                if is_exhausted_now:
+                    exhausted = True
+
+                mid_status = (
+                    "complete"
+                    if (is_exhausted_now and pagination_inconsistency is None and (api_total_int is None or cum_fetched >= api_total_int))
+                    else "partial"
+                )
+                mid_evidence = {
+                    "scope": "state_commodity_date" if is_filtered else "full_calendar_date",
+                    "calendar_date_complete": bool(mid_status == "complete" and not is_filtered),
+                    "api_total": api_total_int,
+                    "cumulative_fetched": cum_fetched,
+                    "pages_processed": pages_processed,
+                    "page_size": bounded_page_size,
+                    "last_page_short": len(page_records) < this_limit,
+                    "pagination_inconsistency": pagination_inconsistency,
+                    "filter_mismatches_skipped": filter_mismatches,
+                    "out_of_range_skipped": val.out_of_range_count,
+                    "warnings_count": run_warnings,
+                }
+                # Checkpoint after EVERY processed page so interruption never loses progress
+                self.repository.upsert_partition(
+                    partition_key=pkey,
+                    source_dataset_id=resource_id,
+                    date_from=iso_d,
+                    date_to=iso_d,
+                    state_filter=state_clean,
+                    commodity_filter=comm_clean,
+                    sort_order="asc" if deterministic_sort else "none",
+                    page_size=bounded_page_size,
+                    api_total=api_total_int if api_total_int is not None else (cum_fetched if is_exhausted_now else None),
+                    fetched_count=cum_fetched,
+                    inserted_count=cum_inserted,
+                    duplicate_count=cum_duplicates,
+                    quarantined_count=cum_quarantined,
+                    rejected_count=cum_rejected,
+                    next_offset=offset,
+                    status=mid_status,
+                    subdivision_suggested=bool(api_total_int is not None and (api_total_int > HARD_MAX_HISTORICAL_RECORDS_PER_RUN or api_total_int > MAX_API_OFFSET)),
+                    started_at=started_at,
+                    finished_at=datetime.now(timezone.utc).isoformat() if mid_status == "complete" else None,
+                    completeness_evidence_json=json.dumps(mid_evidence),
+                    error_message=pagination_inconsistency,
+                )
+
+                if is_exhausted_now:
+                    break
+        finally:
+            if owns_client:
+                await async_client.aclose()
+
+        finished_at = datetime.now(timezone.utc).isoformat()
+        if fetch_status != "ok" and cum_fetched == 0:
+            final_part_status = "failed"
+        elif fetch_status == "ok" and exhausted and api_total_int == 0 and cum_fetched == 0:
+            final_part_status = "complete"
+        elif (
+            fetch_status == "ok"
+            and exhausted
+            and pagination_inconsistency is None
+            and (api_total_int is None or cum_fetched >= api_total_int)
+        ):
+            final_part_status = "complete"
+        else:
+            final_part_status = "partial"
+
+        needs_subdiv = bool(
+            api_total_int is not None
+            and (api_total_int > HARD_MAX_HISTORICAL_RECORDS_PER_RUN or api_total_int > MAX_API_OFFSET)
+        )
+        final_evidence = {
+            "scope": "state_commodity_date" if is_filtered else "full_calendar_date",
+            "calendar_date_complete": bool(final_part_status == "complete" and not is_filtered),
+            "api_total": api_total_int,
+            "cumulative_fetched": cum_fetched,
+            "run_fetched": run_fetched,
+            "pages_processed": pages_processed,
+            "page_size": bounded_page_size,
+            "pagination_inconsistency": pagination_inconsistency,
+            "filter_mismatches_skipped": filter_mismatches,
+            "warnings_count": run_warnings,
+            "empty_source_partition": bool(api_total_int == 0 and cum_fetched == 0),
+        }
+        final_err = error_msg or pagination_inconsistency
+        if final_part_status == "partial" and not final_err:
+            final_err = f"Fetched {cum_fetched} of {api_total_int if api_total_int is not None else '?'} available records."
+
+        self.repository.upsert_partition(
+            partition_key=pkey,
+            source_dataset_id=resource_id,
+            date_from=iso_d,
+            date_to=iso_d,
+            state_filter=state_clean,
+            commodity_filter=comm_clean,
+            sort_order="asc" if deterministic_sort else "none",
+            page_size=bounded_page_size,
+            api_total=api_total_int if api_total_int is not None else (cum_fetched if final_part_status == "complete" else None),
+            fetched_count=cum_fetched,
+            inserted_count=cum_inserted,
+            duplicate_count=cum_duplicates,
+            quarantined_count=cum_quarantined,
+            rejected_count=cum_rejected,
+            next_offset=offset,
+            status=final_part_status,
+            subdivision_suggested=needs_subdiv,
+            started_at=started_at,
+            finished_at=finished_at,
+            completeness_evidence_json=json.dumps(final_evidence),
+            error_message=None if final_part_status == "complete" else final_err,
+        )
+
+        return {
+            "partition_key": pkey,
+            "resource_id": resource_id,
+            "date": iso_d,
+            "state": state_clean,
+            "commodity": comm_clean,
+            "status": final_part_status,
+            "fetch_status": fetch_status,
+            "skipped": False,
+            "api_total": api_total_int,
+            "fetched": run_fetched,
+            "cumulative_fetched": cum_fetched,
+            "inserted": run_inserted,
+            "duplicates": run_duplicates,
+            "quarantined": run_quarantined,
+            "rejected": run_rejected,
+            "warnings": run_warnings,
+            "resumed_from_offset": resumed_from_offset,
+            "next_offset": offset,
+            "pages_processed": pages_processed,
+            "subdivision_suggested": needs_subdiv,
+            "calendar_date_complete": bool(final_part_status == "complete" and not is_filtered),
+            "empty_source": bool(api_total_int == 0 and cum_fetched == 0),
+            "started_at": started_at,
+            "finished_at": finished_at,
+            "completeness_evidence": final_evidence,
+            "error_message": None if final_part_status == "complete" else final_err,
         }
 
