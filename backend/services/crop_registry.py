@@ -75,11 +75,19 @@ class CanonicalCrop:
     mapping_status: str
     season: str
     price_unit: str
+    local_names: tuple[str, ...] = ()
+    accepted_units: tuple[str, ...] = ("INR/quintal",)
+    mapping_confidence: str = "unverified"
+    classification: str = "UNKNOWN"
+    provenance: str = "frontend/src/data/crops.json"
+    evidence_note: str = ""
 
     def to_dict(self) -> dict:
         data = asdict(self)
         data["aliases"] = list(self.aliases)
         data["official_agmarknet_names"] = list(self.official_agmarknet_names)
+        data["local_names"] = list(self.local_names)
+        data["accepted_units"] = list(self.accepted_units)
         return data
 
 
@@ -109,6 +117,30 @@ AMBIGUOUS_AGMARKNET_COMMODITIES: Dict[str, dict] = {
     "sweet pumpkin": {
         "suggested_crop_id": "pumpkin",
         "reason": "Regional 'Sweet Pumpkin' label may overlap with Cucurbita maxima vs. standard Pumpkin; held for review.",
+    },
+    "papaya (raw)": {
+        "suggested_crop_id": "papaya",
+        "reason": "Unripe vegetable-grade Papaya ('Papaya (Raw)', n=84,830) differs in market grade from ripe dessert Papaya.",
+    },
+    "tamarind seed": {
+        "suggested_crop_id": "tamarind",
+        "reason": "Industrial seed byproduct ('Tamarind Seed', n=23,575) differs in market value from edible Tamarind Fruit pulp.",
+    },
+    "squash(chappal kadoo)": {
+        "suggested_crop_id": "zucchini",
+        "reason": "Chappan Kaddu / summer squash (n=53,006) vs. Courgette/Zucchini requires horticultural variety separation.",
+    },
+    "kinnow": {
+        "suggested_crop_id": "orange",
+        "reason": "Hybrid mandarin cultivar ('Kinnow', n=164,945) intentionally kept separate from Nagpur Santra Orange pending cultivar policy.",
+    },
+    "raya": {
+        "suggested_crop_id": "mustard",
+        "reason": "Northern Indian oilseed ('Raya', Brassica juncea, n=2,038) overlaps regionally with Mustard vs. Rapeseed naming.",
+    },
+    "pegeon pea (arhar fali)": {
+        "suggested_crop_id": "pigeonpea_tur",
+        "reason": "Fresh green pigeonpea pods ('Pegeon Pea (Arhar Fali)', n=25,761) have distinct moisture/unit pricing vs. dry whole Arhar.",
     },
 }
 
@@ -764,6 +796,607 @@ CURATED_CROP_SPECS: Dict[str, dict] = {
 }
 
 
+# Phase 3C.9 Evidence-Verified Resolutions & Newly Discovered AGMARKNET Crops.
+# Every promotion or kept-review classification records its explicit resource_id check & sample count.
+PHASE_3C9_EVIDENCE_RESOLUTIONS: Dict[str, dict] = {
+    "barley": {
+        "local_names": ("Jau",),
+        "official_agmarknet_names": ("Barley (Jau)",),
+        "mapping_status": "verified",
+        "mapping_confidence": "high",
+        "provenance": "data.gov.in AGMARKNET 35985678-0d79-46b4-9ed6-6f13308a1d24",
+        "evidence_note": "Confirmed official string 'Barley (Jau)' with total=438,792 rows (sample=1,070 INR/qtl).",
+    },
+    "finger millet": {
+        "local_names": ("Ragi", "Nachni", "Kelvaragu"),
+        "official_agmarknet_names": ("Ragi (Finger Millet)",),
+        "mapping_status": "verified",
+        "mapping_confidence": "high",
+        "provenance": "data.gov.in AGMARKNET 35985678-0d79-46b4-9ed6-6f13308a1d24",
+        "evidence_note": "Confirmed 'Ragi (Finger Millet)' with total=119,186 rows (sample=820 INR/qtl).",
+    },
+    "little millet": {
+        "aliases": ("Little Millet", "Kutki", "Sama", "Samai", "Same", "Savi"),
+        "local_names": ("Kutki", "Sama", "Same", "Savi"),
+        "official_agmarknet_names": ("Same/Savi",),
+        "mapping_status": "verified",
+        "mapping_confidence": "high",
+        "season": "Kharif",
+        "provenance": "data.gov.in AGMARKNET 35985678-0d79-46b4-9ed6-6f13308a1d24",
+        "evidence_note": "Confirmed Kannada/AGMARKNET name 'Same/Savi' (Panicum sumatrense) with total=18,794 rows.",
+    },
+    "horse gram (kulthi)": {
+        "crop_id": "horse_gram_kulthi",
+        "local_names": ("Kulthi", "Gahat", "Ulavalu", "Kollu"),
+        "official_agmarknet_names": ("Kulthi(Horse Gram)",),
+        "mapping_status": "verified",
+        "mapping_confidence": "high",
+        "provenance": "data.gov.in AGMARKNET 35985678-0d79-46b4-9ed6-6f13308a1d24",
+        "evidence_note": "Confirmed 'Kulthi(Horse Gram)' with total=159,387 rows (sample=2,800 INR/qtl).",
+    },
+    "cowpea (lobia)": {
+        "crop_id": "cowpea_lobia",
+        "aliases": ("Cowpea (Lobia)", "Cowpea Grain", "Lobia", "Chawli", "Karamani", "Alasande"),
+        "local_names": ("Lobia", "Karamani", "Chawli", "Alasande"),
+        "official_agmarknet_names": ("Cowpea (Lobia/Karamani)", "Karamani"),
+        "mapping_status": "verified",
+        "mapping_confidence": "high",
+        "provenance": "data.gov.in AGMARKNET 35985678-0d79-46b4-9ed6-6f13308a1d24",
+        "evidence_note": "Confirmed 'Cowpea (Lobia/Karamani)' (72,399) and 'Karamani' (5,372).",
+    },
+    "field pea (matar dry)": {
+        "crop_id": "field_pea_matar_dry",
+        "local_names": ("Matar", "Sukha Matar"),
+        "official_agmarknet_names": ("Peas(Dry)",),
+        "mapping_status": "verified",
+        "mapping_confidence": "high",
+        "provenance": "data.gov.in AGMARKNET 35985678-0d79-46b4-9ed6-6f13308a1d24",
+        "evidence_note": "Confirmed dry pulse 'Peas(Dry)' (total=295,663), separated cleanly from vegetable 'Green Peas'.",
+    },
+    "castor seed": {
+        "local_names": ("Arandi", "Erand", "Amudalu"),
+        "official_agmarknet_names": ("Castor Seed",),
+        "mapping_status": "verified",
+        "mapping_confidence": "high",
+        "provenance": "data.gov.in AGMARKNET 35985678-0d79-46b4-9ed6-6f13308a1d24",
+        "evidence_note": "Confirmed 'Castor Seed' with total=358,855 rows (sample=2,350 INR/qtl).",
+    },
+    "sunflower": {
+        "aliases": ("Sunflower", "Surajmukhi"),
+        "local_names": ("Surajmukhi", "Suryakanthi"),
+        "official_agmarknet_names": ("Sunflower",),
+        "mapping_status": "verified",
+        "mapping_confidence": "high",
+        "season": "Kharif/Rabi",
+        "provenance": "data.gov.in AGMARKNET 35985678-0d79-46b4-9ed6-6f13308a1d24",
+        "evidence_note": "Confirmed 'Sunflower' with total=156,123 rows (sample=3,201 INR/qtl).",
+    },
+    "rapeseed": {
+        "aliases": ("Rapeseed", "Toria", "Lahi"),
+        "local_names": ("Toria", "Lahi"),
+        "official_agmarknet_names": ("Toria",),
+        "mapping_status": "verified",
+        "mapping_confidence": "high",
+        "season": "Rabi",
+        "provenance": "data.gov.in AGMARKNET 35985678-0d79-46b4-9ed6-6f13308a1d24",
+        "evidence_note": "Confirmed Brassica rapa oilseed 'Toria' (total=35,838 rows); mixed 'Raya' held for review.",
+    },
+    "safflower (kardi)": {
+        "crop_id": "safflower_kardi",
+        "local_names": ("Kardi", "Kusum", "Kusuma"),
+        "official_agmarknet_names": ("Safflower",),
+        "mapping_status": "verified",
+        "mapping_confidence": "high",
+        "provenance": "data.gov.in AGMARKNET 35985678-0d79-46b4-9ed6-6f13308a1d24",
+        "evidence_note": "Confirmed 'Safflower' with total=49,956 rows.",
+    },
+    "niger seed (ramtil)": {
+        "crop_id": "niger_seed_ramtil",
+        "local_names": ("Ramtil", "Kalatil", "Valasulu"),
+        "official_agmarknet_names": ("Niger Seed(Ramtil)",),
+        "mapping_status": "verified",
+        "mapping_confidence": "high",
+        "provenance": "data.gov.in AGMARKNET 35985678-0d79-46b4-9ed6-6f13308a1d24",
+        "evidence_note": "Confirmed 'Niger Seed(Ramtil)' with total=375 rows (sample=9,800 INR/qtl).",
+    },
+    "sweet potato": {
+        "aliases": ("Sweet Potato", "Shakarkand", "Chilakada Dumpa"),
+        "local_names": ("Shakarkand", "Ratalu", "Chilakada Dumpa"),
+        "official_agmarknet_names": ("Sweet Potato",),
+        "mapping_status": "verified",
+        "mapping_confidence": "high",
+        "season": "Rabi",
+        "provenance": "data.gov.in AGMARKNET 35985678-0d79-46b4-9ed6-6f13308a1d24",
+        "evidence_note": "Confirmed 'Sweet Potato' with total=201,370 rows (sample=1,300 INR/qtl).",
+    },
+    "broccoli": {
+        "aliases": ("Broccoli", "Brocoli"),
+        "official_agmarknet_names": ("Brocoli",),
+        "mapping_status": "verified",
+        "mapping_confidence": "high",
+        "season": "Rabi",
+        "provenance": "data.gov.in AGMARKNET 35985678-0d79-46b4-9ed6-6f13308a1d24",
+        "evidence_note": "Confirmed AGMARKNET spelling variant 'Brocoli' (total=4 rows).",
+    },
+    "fenugreek leaves (methi)": {
+        "crop_id": "fenugreek_leaves_methi",
+        "local_names": ("Methi Bhaji", "Hari Methi"),
+        "official_agmarknet_names": ("Methi(Leaves)",),
+        "mapping_status": "verified",
+        "mapping_confidence": "high",
+        "provenance": "data.gov.in AGMARKNET 35985678-0d79-46b4-9ed6-6f13308a1d24",
+        "evidence_note": "Confirmed 'Methi(Leaves)' (total=221,251 rows), kept separate from spice seed 'Methi Seeds'.",
+    },
+    "ash gourd": {
+        "aliases": ("Ash Gourd", "Ashgourd", "Petha", "Boodidha Gummadi"),
+        "local_names": ("Petha", "Safed Kaddu", "Boodidha Gummadi"),
+        "official_agmarknet_names": ("Ashgourd",),
+        "mapping_status": "verified",
+        "mapping_confidence": "high",
+        "season": "All-Season",
+        "provenance": "data.gov.in AGMARKNET 35985678-0d79-46b4-9ed6-6f13308a1d24",
+        "evidence_note": "Confirmed 'Ashgourd' with total=377,964 rows.",
+    },
+    "sponge gourd": {
+        "aliases": ("Sponge Gourd", "Gilki", "Nenua", "Neti Beerakaya"),
+        "local_names": ("Gilki", "Nenua", "Ghosale"),
+        "official_agmarknet_names": ("Sponge gourd",),
+        "mapping_status": "verified",
+        "mapping_confidence": "high",
+        "season": "Zaid/Kharif",
+        "provenance": "data.gov.in AGMARKNET 35985678-0d79-46b4-9ed6-6f13308a1d24",
+        "evidence_note": "Confirmed 'Sponge gourd' with total=148,801 rows, kept separate from Ridge Gourd (Tori).",
+    },
+    "pointed gourd (parwal)": {
+        "crop_id": "pointed_gourd_parwal",
+        "aliases": ("Pointed Gourd (Parwal)", "Parwal", "Parval", "Potol"),
+        "local_names": ("Parwal", "Parval", "Potol"),
+        "official_agmarknet_names": ("Pointed gourd (Parval)",),
+        "mapping_status": "verified",
+        "mapping_confidence": "high",
+        "season": "Zaid/Kharif",
+        "provenance": "data.gov.in AGMARKNET 35985678-0d79-46b4-9ed6-6f13308a1d24",
+        "evidence_note": "Confirmed 'Pointed gourd (Parval)' with total=251,237 rows.",
+    },
+    "cluster beans (guar phali)": {
+        "crop_id": "cluster_beans_guar_phali",
+        "aliases": ("Cluster Beans (Guar Phali)", "Cluster beans", "Gawar Phali", "Goruchikkudu"),
+        "local_names": ("Gawar Phali", "Goruchikkudu"),
+        "official_agmarknet_names": ("Cluster beans",),
+        "mapping_status": "verified",
+        "mapping_confidence": "high",
+        "season": "Kharif/Zaid",
+        "provenance": "data.gov.in AGMARKNET 35985678-0d79-46b4-9ed6-6f13308a1d24",
+        "evidence_note": "Confirmed fresh vegetable pod 'Cluster beans' (312,770), separated from commercial seed 'Guar Seed(Cluster Beans Seed)'.",
+    },
+    "turnip": {
+        "aliases": ("Turnip", "Shalgam"),
+        "local_names": ("Shalgam",),
+        "official_agmarknet_names": ("Turnip",),
+        "mapping_status": "verified",
+        "mapping_confidence": "high",
+        "season": "Rabi",
+        "provenance": "data.gov.in AGMARKNET 35985678-0d79-46b4-9ed6-6f13308a1d24",
+        "evidence_note": "Confirmed 'Turnip' with total=71,738 rows (sample=1,100 INR/qtl).",
+    },
+    "kohlrabi (knool khol)": {
+        "crop_id": "kohlrabi_knool_khol",
+        "aliases": ("Kohlrabi (Knool Khol)", "Kohlrabi", "Knool Khol", "Knol Khol", "Ganth Gobhi", "Navil Kosu"),
+        "local_names": ("Ganth Gobhi", "Navil Kosu", "Nolkol"),
+        "official_agmarknet_names": ("Knool Khol",),
+        "mapping_status": "verified",
+        "mapping_confidence": "high",
+        "season": "Rabi",
+        "provenance": "Discovered via data.gov.in AGMARKNET 35985678-0d79-46b4-9ed6-6f13308a1d24",
+        "evidence_note": "Confirmed 'Knool Khol' (Brassica oleracea Gongylodes) with total=136,478 rows.",
+    },
+    "round gourd (tinda)": {
+        "crop_id": "round_gourd_tinda",
+        "aliases": ("Round Gourd (Tinda)", "Tinda", "Apple Gourd", "Dilpasand"),
+        "local_names": ("Tinda", "Dilpasand"),
+        "official_agmarknet_names": ("Tinda",),
+        "mapping_status": "verified",
+        "mapping_confidence": "high",
+        "season": "Zaid/Kharif",
+        "provenance": "Discovered via data.gov.in AGMARKNET 35985678-0d79-46b4-9ed6-6f13308a1d24",
+        "evidence_note": "Confirmed Praecitrullus fistulosus 'Tinda' with total=169,454 rows.",
+    },
+    "watermelon": {
+        "aliases": ("Watermelon", "Water Melon", "Tarbooz", "Kalingad"),
+        "local_names": ("Tarbooz", "Puchakaya"),
+        "official_agmarknet_names": ("Water Melon",),
+        "mapping_status": "verified",
+        "mapping_confidence": "high",
+        "season": "Zaid",
+        "provenance": "data.gov.in AGMARKNET 35985678-0d79-46b4-9ed6-6f13308a1d24",
+        "evidence_note": "Confirmed 'Water Melon' with total=303,095 rows.",
+    },
+    "muskmelon": {
+        "aliases": ("Muskmelon", "Karbuja", "Kharbuja", "Musk Melon"),
+        "local_names": ("Kharbuja", "Karbuja"),
+        "official_agmarknet_names": ("Karbuja(Musk Melon)",),
+        "mapping_status": "verified",
+        "mapping_confidence": "high",
+        "season": "Zaid",
+        "provenance": "data.gov.in AGMARKNET 35985678-0d79-46b4-9ed6-6f13308a1d24",
+        "evidence_note": "Confirmed 'Karbuja(Musk Melon)' with total=152,668 rows.",
+    },
+    "pomegranate": {
+        "aliases": ("Pomegranate", "Anar", "Dalimb", "Danimma"),
+        "local_names": ("Anar", "Dalimb", "Danimma"),
+        "official_agmarknet_names": ("Pomegranate",),
+        "mapping_status": "verified",
+        "mapping_confidence": "high",
+        "season": "All-Season",
+        "provenance": "data.gov.in AGMARKNET 35985678-0d79-46b4-9ed6-6f13308a1d24",
+        "evidence_note": "Confirmed 'Pomegranate' with total=619,744 rows (unit quarantine handles per-kg outliers).",
+    },
+    "guava": {
+        "aliases": ("Guava", "Amrud", "Peru", "Jama"),
+        "local_names": ("Amrud", "Peru", "Jama"),
+        "official_agmarknet_names": ("Guava",),
+        "mapping_status": "verified",
+        "mapping_confidence": "high",
+        "season": "Winter/All-Season",
+        "provenance": "data.gov.in AGMARKNET 35985678-0d79-46b4-9ed6-6f13308a1d24",
+        "evidence_note": "Confirmed 'Guava' with total=374,266 rows.",
+    },
+    "grapes": {
+        "aliases": ("Grapes", "Angoor", "Draksha"),
+        "local_names": ("Angoor", "Draksha"),
+        "official_agmarknet_names": ("Grapes",),
+        "mapping_status": "verified",
+        "mapping_confidence": "high",
+        "season": "Rabi/Spring",
+        "provenance": "data.gov.in AGMARKNET 35985678-0d79-46b4-9ed6-6f13308a1d24",
+        "evidence_note": "Confirmed 'Grapes' with total=395,678 rows.",
+    },
+    "pineapple": {
+        "aliases": ("Pineapple", "Ananas"),
+        "local_names": ("Ananas",),
+        "official_agmarknet_names": ("Pineapple",),
+        "mapping_status": "verified",
+        "mapping_confidence": "high",
+        "season": "All-Season",
+        "provenance": "data.gov.in AGMARKNET 35985678-0d79-46b4-9ed6-6f13308a1d24",
+        "evidence_note": "Confirmed 'Pineapple' with total=284,093 rows.",
+    },
+    "sweet lime (mosambi)": {
+        "crop_id": "sweet_lime_mosambi",
+        "aliases": ("Sweet Lime (Mosambi)", "Mosambi", "Mousambi", "Sweet Lime", "Bathayi"),
+        "local_names": ("Mosambi", "Mousambi", "Bathayi", "Sathukudi"),
+        "official_agmarknet_names": ("Mousambi(Sweet Lime)",),
+        "mapping_status": "verified",
+        "mapping_confidence": "high",
+        "season": "All-Season",
+        "provenance": "Discovered via data.gov.in AGMARKNET 35985678-0d79-46b4-9ed6-6f13308a1d24",
+        "evidence_note": "Confirmed Citrus limetta 'Mousambi(Sweet Lime)' with total=580,423 rows.",
+    },
+    "amla (indian gooseberry)": {
+        "crop_id": "amla_indian_gooseberry",
+        "aliases": ("Amla (Indian Gooseberry)", "Amla", "Awla", "Nelli Kai", "Usirikaya"),
+        "local_names": ("Amla", "Nelli Kai", "Usirikaya"),
+        "official_agmarknet_names": ("Amla(Nelli Kai)",),
+        "mapping_status": "verified",
+        "mapping_confidence": "high",
+        "season": "Winter",
+        "provenance": "data.gov.in AGMARKNET 35985678-0d79-46b4-9ed6-6f13308a1d24",
+        "evidence_note": "Confirmed 'Amla(Nelli Kai)' with total=121,018 rows.",
+    },
+    "ber (indian jujube)": {
+        "crop_id": "ber_indian_jujube",
+        "aliases": ("Ber (Indian Jujube)", "Ber", "Borehannu", "Regu"),
+        "local_names": ("Ber", "Borehannu", "Regu Pandu"),
+        "official_agmarknet_names": ("Borehannu",),
+        "mapping_status": "verified",
+        "mapping_confidence": "high",
+        "season": "Winter",
+        "provenance": "data.gov.in AGMARKNET 35985678-0d79-46b4-9ed6-6f13308a1d24",
+        "evidence_note": "Confirmed Kannada/AGMARKNET name 'Borehannu' (Ziziphus mauritiana) with total=1,120 rows.",
+    },
+    "jamun": {
+        "aliases": ("Jamun", "Jambul", "Java Plum", "Neredu"),
+        "local_names": ("Jamun", "Narale Hannu", "Neredu"),
+        "official_agmarknet_names": ("Jamun(Narale Hannu)",),
+        "mapping_status": "verified",
+        "mapping_confidence": "high",
+        "season": "Kharif/Summer",
+        "provenance": "data.gov.in AGMARKNET 35985678-0d79-46b4-9ed6-6f13308a1d24",
+        "evidence_note": "Confirmed 'Jamun(Narale Hannu)' with total=13,112 rows.",
+    },
+    "jackfruit": {
+        "aliases": ("Jackfruit", "Jack Fruit", "Kathal", "Phanas", "Panasa"),
+        "local_names": ("Kathal", "Phanas", "Panasa"),
+        "official_agmarknet_names": ("Jack Fruit",),
+        "mapping_status": "verified",
+        "mapping_confidence": "high",
+        "season": "Zaid/Kharif",
+        "provenance": "data.gov.in AGMARKNET 35985678-0d79-46b4-9ed6-6f13308a1d24",
+        "evidence_note": "Confirmed 'Jack Fruit' with total=65,416 rows.",
+    },
+    "fig": {
+        "aliases": ("Fig", "Anjeer", "Anjura", "Athi"),
+        "local_names": ("Anjeer", "Anjura"),
+        "official_agmarknet_names": ("Fig(Anjura/Anjeer)",),
+        "mapping_status": "verified",
+        "mapping_confidence": "high",
+        "season": "Perennial",
+        "provenance": "data.gov.in AGMARKNET 35985678-0d79-46b4-9ed6-6f13308a1d24",
+        "evidence_note": "Confirmed 'Fig(Anjura/Anjeer)' with total=3,198 rows.",
+    },
+    "pear": {
+        "aliases": ("Pear", "Nashpati", "Marasebu"),
+        "local_names": ("Nashpati", "Marasebu"),
+        "official_agmarknet_names": ("Pear(Marasebu)",),
+        "mapping_status": "verified",
+        "mapping_confidence": "high",
+        "season": "Summer/Autumn",
+        "provenance": "data.gov.in AGMARKNET 35985678-0d79-46b4-9ed6-6f13308a1d24",
+        "evidence_note": "Confirmed 'Pear(Marasebu)' with total=55,189 rows.",
+    },
+    "peach": {
+        "aliases": ("Peach", "Aadoo"),
+        "local_names": ("Aadoo",),
+        "official_agmarknet_names": ("Peach",),
+        "mapping_status": "verified",
+        "mapping_confidence": "high",
+        "season": "Summer",
+        "provenance": "data.gov.in AGMARKNET 35985678-0d79-46b4-9ed6-6f13308a1d24",
+        "evidence_note": "Confirmed 'Peach' with total=18,411 rows.",
+    },
+    "plum": {
+        "aliases": ("Plum", "Aloobukhara"),
+        "local_names": ("Aloobukhara",),
+        "official_agmarknet_names": ("Plum",),
+        "mapping_status": "verified",
+        "mapping_confidence": "high",
+        "season": "Summer",
+        "provenance": "data.gov.in AGMARKNET 35985678-0d79-46b4-9ed6-6f13308a1d24",
+        "evidence_note": "Confirmed 'Plum' with total=32,218 rows.",
+    },
+    "custard apple": {
+        "aliases": ("Custard Apple", "Sharifa", "Sitaphal"),
+        "local_names": ("Sharifa", "Sitaphal", "Seethapalam"),
+        "official_agmarknet_names": ("Custard Apple (Sharifa)",),
+        "mapping_status": "verified",
+        "mapping_confidence": "high",
+        "season": "Kharif/Winter",
+        "provenance": "data.gov.in AGMARKNET 35985678-0d79-46b4-9ed6-6f13308a1d24",
+        "evidence_note": "Confirmed 'Custard Apple (Sharifa)' with total=11,015 rows (sample=5,000 INR/qtl).",
+    },
+    "lychee": {
+        "aliases": ("Lychee", "Litchi"),
+        "local_names": ("Litchi",),
+        "official_agmarknet_names": ("Litchi",),
+        "mapping_status": "verified",
+        "mapping_confidence": "high",
+        "provenance": "data.gov.in AGMARKNET 35985678-0d79-46b4-9ed6-6f13308a1d24",
+        "evidence_note": "Confirmed 'Litchi' with total=23,250 rows (sample=5,000 INR/qtl).",
+    },
+    "cherry": {
+        "aliases": ("Cherry", "Gillass"),
+        "official_agmarknet_names": ("Cherry",),
+        "mapping_status": "verified",
+        "mapping_confidence": "high",
+        "season": "Summer",
+        "provenance": "data.gov.in AGMARKNET 35985678-0d79-46b4-9ed6-6f13308a1d24",
+        "evidence_note": "Confirmed 'Cherry' with total=6,730 rows (sample=7,500 INR/qtl).",
+    },
+    "black pepper": {
+        "local_names": ("Kali Mirch", "Miriyalu", "Kurumulaku"),
+        "official_agmarknet_names": ("Black pepper",),
+        "mapping_status": "verified",
+        "mapping_confidence": "high",
+        "provenance": "data.gov.in AGMARKNET 35985678-0d79-46b4-9ed6-6f13308a1d24",
+        "evidence_note": "Confirmed 'Black pepper' with total=98,700 rows (sample=80,000 INR/qtl).",
+    },
+    "cardamom": {
+        "local_names": ("Elaichi", "Elakki", "Yalakulu"),
+        "official_agmarknet_names": ("Cardamoms",),
+        "mapping_status": "verified",
+        "mapping_confidence": "high",
+        "provenance": "data.gov.in AGMARKNET 35985678-0d79-46b4-9ed6-6f13308a1d24",
+        "evidence_note": "Confirmed 'Cardamoms' with total=13,487 rows (high-value spice INR/qtl).",
+    },
+    "clove": {
+        "aliases": ("Clove", "Cloves", "Laung", "Lavangam"),
+        "local_names": ("Laung", "Lavangam"),
+        "official_agmarknet_names": ("Cloves",),
+        "mapping_status": "verified",
+        "mapping_confidence": "high",
+        "season": "Perennial",
+        "provenance": "data.gov.in AGMARKNET 35985678-0d79-46b4-9ed6-6f13308a1d24",
+        "evidence_note": "Confirmed 'Cloves' with total=5,717 rows.",
+    },
+    "nutmeg": {
+        "aliases": ("Nutmeg", "Jaiphal", "Jathikai"),
+        "local_names": ("Jaiphal", "Jajikaya"),
+        "official_agmarknet_names": ("Nutmeg",),
+        "mapping_status": "verified",
+        "mapping_confidence": "high",
+        "season": "Perennial",
+        "provenance": "data.gov.in AGMARKNET 35985678-0d79-46b4-9ed6-6f13308a1d24",
+        "evidence_note": "Confirmed 'Nutmeg' with total=9,551 rows.",
+    },
+    "fennel": {
+        "aliases": ("Fennel", "Saunf", "Soanf", "Sompu"),
+        "local_names": ("Saunf", "Soanf", "Sompu"),
+        "official_agmarknet_names": ("Soanf",),
+        "mapping_status": "verified",
+        "mapping_confidence": "high",
+        "season": "Rabi",
+        "provenance": "data.gov.in AGMARKNET 35985678-0d79-46b4-9ed6-6f13308a1d24",
+        "evidence_note": "Confirmed Foeniculum vulgare 'Soanf' with total=59,010 rows (sample=7,630 INR/qtl).",
+    },
+    "ajwain (carom seeds)": {
+        "crop_id": "ajwain_carom_seeds",
+        "aliases": ("Ajwain (Carom Seeds)", "Ajwain", "Ajwan", "Omam", "Vamu"),
+        "local_names": ("Ajwain", "Vamu", "Omam"),
+        "official_agmarknet_names": ("Ajwan",),
+        "mapping_status": "verified",
+        "mapping_confidence": "high",
+        "season": "Rabi",
+        "provenance": "data.gov.in AGMARKNET 35985678-0d79-46b4-9ed6-6f13308a1d24",
+        "evidence_note": "Confirmed Trachyspermum ammi 'Ajwan' with total=55,770 rows (sample=7,605 INR/qtl).",
+    },
+    "tamarind": {
+        "aliases": ("Tamarind", "Imli", "Chintapandu", "Puli"),
+        "local_names": ("Imli", "Chintapandu", "Puli"),
+        "official_agmarknet_names": ("Tamarind Fruit",),
+        "mapping_status": "verified",
+        "mapping_confidence": "high",
+        "season": "Winter/Spring",
+        "provenance": "data.gov.in AGMARKNET 35985678-0d79-46b4-9ed6-6f13308a1d24",
+        "evidence_note": "Confirmed 'Tamarind Fruit' (130,754 rows); byproduct 'Tamarind Seed' kept separate in review.",
+    },
+    "bay leaf": {
+        "aliases": ("Bay Leaf", "Tejpatta", "Biryani Leaf"),
+        "local_names": ("Tejpatta", "Bagharak"),
+        "official_agmarknet_names": ("Bay leaf (Tejpatta)",),
+        "mapping_status": "verified",
+        "mapping_confidence": "high",
+        "season": "Perennial",
+        "provenance": "data.gov.in AGMARKNET 35985678-0d79-46b4-9ed6-6f13308a1d24",
+        "evidence_note": "Confirmed 'Bay leaf (Tejpatta)' with total=4,388 rows (sample=2,800 INR/qtl).",
+    },
+    "saffron": {
+        "aliases": ("Saffron", "Kesar", "Kumkuma Puvvu"),
+        "local_names": ("Kesar",),
+        "official_agmarknet_names": ("Saffron",),
+        "mapping_status": "verified",
+        "mapping_confidence": "high",
+        "season": "Autumn",
+        "provenance": "data.gov.in AGMARKNET 35985678-0d79-46b4-9ed6-6f13308a1d24",
+        "evidence_note": "Confirmed 'Saffron' with total=213 rows (specialty Kashmir pricing unit review noted).",
+    },
+    "jute": {
+        "local_names": ("Pat", "Paat", "San"),
+        "official_agmarknet_names": ("Jute",),
+        "mapping_status": "verified",
+        "mapping_confidence": "high",
+        "provenance": "data.gov.in AGMARKNET 35985678-0d79-46b4-9ed6-6f13308a1d24",
+        "evidence_note": "Confirmed 'Jute' with total=128,124 rows (sample=6,200 INR/qtl on 20/07/2025).",
+    },
+    "sugarcane": {
+        "local_names": ("Ganna", "Cheruku", "Karumbu"),
+        "official_agmarknet_names": ("Sugarcane",),
+        "mapping_status": "verified",
+        "mapping_confidence": "high",
+        "provenance": "data.gov.in AGMARKNET 35985678-0d79-46b4-9ed6-6f13308a1d24",
+        "evidence_note": "Confirmed 'Sugarcane' with total=2,958 rows (INR/quintal FRP alignment).",
+    },
+    "tea": {
+        "aliases": ("Tea", "Chai Patti"),
+        "local_names": ("Chai", "Theyaku"),
+        "official_agmarknet_names": ("Tea",),
+        "mapping_status": "verified",
+        "mapping_confidence": "high",
+        "season": "Perennial",
+        "provenance": "data.gov.in AGMARKNET 35985678-0d79-46b4-9ed6-6f13308a1d24",
+        "evidence_note": "Confirmed 'Tea' with total=9,056 rows (sample=7,100 INR/qtl).",
+    },
+    "coffee": {
+        "aliases": ("Coffee", "Kapi"),
+        "official_agmarknet_names": ("Coffee",),
+        "mapping_status": "verified",
+        "mapping_confidence": "high",
+        "season": "Perennial",
+        "provenance": "data.gov.in AGMARKNET 35985678-0d79-46b4-9ed6-6f13308a1d24",
+        "evidence_note": "Confirmed 'Coffee' with total=19,593 rows (sample=5,600 INR/qtl).",
+    },
+    "rubber": {
+        "aliases": ("Rubber", "Natural Rubber"),
+        "official_agmarknet_names": ("Rubber",),
+        "mapping_status": "verified",
+        "mapping_confidence": "high",
+        "season": "Perennial",
+        "provenance": "data.gov.in AGMARKNET 35985678-0d79-46b4-9ed6-6f13308a1d24",
+        "evidence_note": "Confirmed 'Rubber' with total=47,970 rows (sample=15,200 INR/qtl).",
+    },
+    "tobacco": {
+        "aliases": ("Tobacco", "Tambaku", "Pogaku"),
+        "local_names": ("Tambaku", "Pogaku"),
+        "official_agmarknet_names": ("Tobacco",),
+        "mapping_status": "verified",
+        "mapping_confidence": "high",
+        "season": "Rabi",
+        "provenance": "data.gov.in AGMARKNET 35985678-0d79-46b4-9ed6-6f13308a1d24",
+        "evidence_note": "Confirmed 'Tobacco' with total=27,138 rows.",
+    },
+    "arecanut": {
+        "aliases": ("Arecanut", "Betelnut", "Supari", "Adike"),
+        "local_names": ("Supari", "Adike", "Vakka"),
+        "official_agmarknet_names": ("Arecanut(Betelnut/Supari)",),
+        "mapping_status": "verified",
+        "mapping_confidence": "high",
+        "season": "Perennial",
+        "provenance": "data.gov.in AGMARKNET 35985678-0d79-46b4-9ed6-6f13308a1d24",
+        "evidence_note": "Confirmed 'Arecanut(Betelnut/Supari)' with total=407,328 rows (sample=16,500 INR/qtl).",
+    },
+    "cashew": {
+        "aliases": ("Cashew", "Cashewnut", "Cashewnuts", "Kaju", "Jeedipappu"),
+        "local_names": ("Kaju", "Jeedipappu"),
+        "official_agmarknet_names": ("Cashewnuts",),
+        "mapping_status": "verified",
+        "mapping_confidence": "high",
+        "season": "Perennial",
+        "provenance": "data.gov.in AGMARKNET 35985678-0d79-46b4-9ed6-6f13308a1d24",
+        "evidence_note": "Confirmed 'Cashewnuts' with total=68,602 rows (sample=10,500 INR/qtl).",
+    },
+    "mint": {
+        "aliases": ("Mint", "Pudina"),
+        "local_names": ("Pudina",),
+        "official_agmarknet_names": ("Mint(Pudina)",),
+        "mapping_status": "verified",
+        "mapping_confidence": "high",
+        "season": "All-Season",
+        "provenance": "data.gov.in AGMARKNET 35985678-0d79-46b4-9ed6-6f13308a1d24",
+        "evidence_note": "Confirmed 'Mint(Pudina)' with total=192,070 rows (sample=2,300 INR/qtl).",
+    },
+    "colocasia (arbi)": {
+        "crop_id": "colocasia_arbi",
+        "aliases": ("Colocasia (Arbi)", "Colacasia", "Arbi", "Arvi", "Chama Dumpa"),
+        "local_names": ("Arbi", "Arvi", "Chama Dumpa"),
+        "official_agmarknet_names": ("Colacasia",),
+        "mapping_status": "verified",
+        "mapping_confidence": "high",
+        "season": "Kharif",
+        "provenance": "data.gov.in AGMARKNET 35985678-0d79-46b4-9ed6-6f13308a1d24",
+        "evidence_note": "Confirmed 'Colacasia' with total=361,579 rows (sample=2,200 INR/qtl).",
+    },
+    "yam": {
+        "aliases": ("Yam", "Ratalu", "Dioscorea"),
+        "local_names": ("Ratalu",),
+        "official_agmarknet_names": ("Yam (Ratalu)",),
+        "mapping_status": "verified",
+        "mapping_confidence": "high",
+        "season": "Kharif",
+        "provenance": "data.gov.in AGMARKNET 35985678-0d79-46b4-9ed6-6f13308a1d24",
+        "evidence_note": "Confirmed 'Yam (Ratalu)' with total=74,498 rows (distinct from Elephant Foot Yam / Suran).",
+    },
+    # Explicitly retained in NEEDS_REVIEW due to unit / dry-vs-fresh ambiguity:
+    "coconut": {
+        "accepted_units": ("INR/1000 nuts", "INR/quintal"),
+        "mapping_status": "needs_review",
+        "mapping_confidence": "medium_review",
+        "provenance": "data.gov.in AGMARKNET 35985678-0d79-46b4-9ed6-6f13308a1d24",
+        "evidence_note": "Held in NEEDS_REVIEW: total=520,977 rows use mixed units (INR/1000 nuts vs INR/qtl across states); dry Copra is verified separately.",
+    },
+    "ginger": {
+        "mapping_status": "needs_review",
+        "mapping_confidence": "medium_review",
+        "provenance": "data.gov.in AGMARKNET 35985678-0d79-46b4-9ed6-6f13308a1d24",
+        "evidence_note": "Held in NEEDS_REVIEW: AGMARKNET separates 'Ginger(Green)' (1.03M) from 'Ginger(Dry)' with 4x-10x moisture price spread.",
+    },
+    "chili pepper": {
+        "mapping_status": "needs_review",
+        "mapping_confidence": "medium_review",
+        "provenance": "data.gov.in AGMARKNET 35985678-0d79-46b4-9ed6-6f13308a1d24",
+        "evidence_note": "Held in NEEDS_REVIEW: fresh 'Green Chilli' (2.32M) and dried spice 'Dry Chillies'/'Chili Red' (150k+) span incompatible price bands.",
+    },
+}
+
+
 class CropRegistry:
     """Canonical crop taxonomy and AGMARKNET commodity alias resolver."""
 
@@ -797,7 +1430,9 @@ class CropRegistry:
                     continue
                 seen_names.add(raw_lower)
 
-                spec = CURATED_CROP_SPECS.get(raw_lower) or CURATED_CROP_SPECS.get(normalize_crop_token(display_name)) or {}
+                base_spec = CURATED_CROP_SPECS.get(raw_lower) or CURATED_CROP_SPECS.get(normalize_crop_token(display_name)) or {}
+                override_spec = PHASE_3C9_EVIDENCE_RESOLUTIONS.get(raw_lower) or PHASE_3C9_EVIDENCE_RESOLUTIONS.get(normalize_crop_token(display_name)) or {}
+                spec = {**base_spec, **override_spec}
                 crop_id = spec.get("crop_id") or _slugify(display_name)
                 if crop_id in self._crops_by_id:
                     self._duplicates_in_source.append(display_name)
@@ -809,6 +1444,21 @@ class CropRegistry:
                 if status not in VALID_MAPPING_STATUSES:
                     status = "needs_review"
 
+                classification = (
+                    "VERIFIED_CROP"
+                    if status == "verified"
+                    else ("NEEDS_REVIEW" if status == "needs_review" else "UNKNOWN")
+                )
+                confidence = spec.get(
+                    "mapping_confidence",
+                    "high" if status == "verified" else ("medium_review" if status == "needs_review" else "unverified"),
+                )
+                default_unit = spec.get(
+                    "price_unit",
+                    "unknown" if status == "unmapped" else "INR/quintal",
+                )
+                accepted_units = tuple(spec.get("accepted_units", (default_unit,) if default_unit != "unknown" else ()))
+
                 record = CanonicalCrop(
                     crop_id=crop_id,
                     display_name=display_name,
@@ -817,9 +1467,21 @@ class CropRegistry:
                     official_agmarknet_names=agm_names,
                     mapping_status=status,
                     season=spec.get("season", "Unknown"),
-                    price_unit=spec.get(
-                        "price_unit",
-                        "unknown" if status == "unmapped" else "INR/quintal",
+                    price_unit=default_unit,
+                    local_names=tuple(spec.get("local_names", ())),
+                    accepted_units=accepted_units,
+                    mapping_confidence=confidence,
+                    classification=classification,
+                    provenance=spec.get("provenance", "AgroPulse-AI Curated Crop Taxonomy"),
+                    evidence_note=spec.get(
+                        "evidence_note",
+                        "Confirmed AGMARKNET official string match"
+                        if status == "verified"
+                        else (
+                            "Held in review pending unit or variety disambiguation"
+                            if status == "needs_review"
+                            else "Registered crop; no verified external AGMARKNET source string mapped yet"
+                        ),
                     ),
                 )
                 self._crops_by_id[crop_id] = record
@@ -853,11 +1515,17 @@ class CropRegistry:
     def resolve_agmarknet_commodity(self, raw_commodity: str) -> dict:
         norm = normalize_crop_token(raw_commodity)
         if not norm:
-            return {"status": "unmapped", "crop": None, "needs_review": True}
+            return {
+                "status": "unmapped",
+                "classification": "UNKNOWN",
+                "crop": None,
+                "needs_review": True,
+            }
         if norm in self._non_crop_index:
             nc = self._non_crop_index[norm]
             return {
                 "status": "non_crop",
+                "classification": "NON_CROP",
                 "crop": None,
                 "needs_review": False,
                 "commodity_class": nc["commodity_class"],
@@ -867,16 +1535,25 @@ class CropRegistry:
         if norm in self._ambiguous_index:
             return {
                 "status": "needs_review",
+                "classification": "NEEDS_REVIEW",
                 "crop": None,
                 "needs_review": True,
+                "suggested_crop_id": self._ambiguous_index[norm].get("suggested_crop_id"),
                 "reason": self._ambiguous_index[norm]["reason"],
             }
         crop_id = self._agmarknet_index.get(norm) or self._alias_index.get(norm)
         if not crop_id:
-            return {"status": "unmapped", "crop": None, "needs_review": True}
+            return {
+                "status": "unmapped",
+                "classification": "UNKNOWN",
+                "crop": None,
+                "needs_review": True,
+            }
         crop = self._crops_by_id[crop_id]
+        classification = "VERIFIED_ALIAS" if crop.mapping_status == "verified" and norm in self._agmarknet_index else crop.classification
         return {
             "status": crop.mapping_status,
+            "classification": classification,
             "crop": crop,
             "needs_review": crop.mapping_status != "verified",
         }

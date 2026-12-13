@@ -151,6 +151,21 @@ class UniversalCropCoverageService:
                 """
             ).fetchall()
 
+            quar_rows = conn.execute(
+                """
+                SELECT commodity, COUNT(*) AS cnt
+                FROM quarantined_records
+                GROUP BY commodity
+                """
+            ).fetchall()
+
+        quar_by_crop: Dict[str, int] = {}
+        for qr in quar_rows:
+            q_res = self.crops.resolve_agmarknet_commodity(str(qr["commodity"] or ""))
+            q_crop = q_res.get("crop")
+            if q_crop is not None:
+                quar_by_crop[q_crop.crop_id] = quar_by_crop.get(q_crop.crop_id, 0) + int(qr["cnt"])
+
         for r in obs_rows:
             cid = r["canonical_crop_id"]
             dt = str(r["arrival_date"])
@@ -260,9 +275,9 @@ class UniversalCropCoverageService:
                 empty_source_parts=p_agg["empty"],
                 planned_pending=(crop.crop_id in planned_ids),
             )
-            if (
-                coll_status == UniversalCropStatus.NOT_SCANNED.value
-                and crop.crop_id in source_avail_ids
+            if coll_status == UniversalCropStatus.NOT_SCANNED.value and (
+                crop.crop_id in source_avail_ids
+                or ("35985678" in crop.provenance and bool(crop.official_agmarknet_names))
             ):
                 coll_status = UniversalCropStatus.SOURCE_AVAILABLE.value
 
@@ -285,14 +300,23 @@ class UniversalCropCoverageService:
                     "category": crop.category,
                     "priority_tier": tier,
                     "mapping_status": crop.mapping_status,
+                    "classification": crop.classification,
+                    "mapping_confidence": crop.mapping_confidence,
                     "collection_status": coll_status,
                     "ml_readiness": readiness,
+                    "aliases": list(crop.aliases),
+                    "local_names": list(crop.local_names),
                     "official_agmarknet_names": list(crop.official_agmarknet_names),
+                    "accepted_units": list(crop.accepted_units),
+                    "provenance": crop.provenance,
+                    "evidence_note": crop.evidence_note,
                     "total_observations": obs_n,
+                    "quarantined_observations": quar_by_crop.get(crop.crop_id, 0),
                     "distinct_dates": dates_n,
                     "distinct_months": months_n,
                     "distinct_years": len(agg["years"]) if agg else 0,
                     "distinct_states": len(agg["states"]) if agg else 0,
+                    "states_observed": sorted(agg["states"]) if agg else [],
                     "distinct_districts": len(agg["districts"]) if agg else 0,
                     "distinct_markets": len(agg["markets"]) if agg else 0,
                     "longitudinal_pairs_ge5_dates": pairs_ge5,

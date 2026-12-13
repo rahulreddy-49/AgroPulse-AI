@@ -1,0 +1,3463 @@
+{
+  "registered_in_memory": 198,
+  "persisted_in_sqlite_catalog": 198,
+  "missing_from_sqlite_catalog": [],
+  "extra_in_sqlite_catalog": [],
+  "agmarknet_alias_collisions": {
+    "lentil(masur)(whole)": [
+      "lentil_masoor",
+      "lentil_masoor"
+    ],
+    "green gram(moong)(whole)": [
+      "green_gram_moong",
+      "green_gram_moong"
+    ],
+    "black gram(urd beans)(whole)": [
+      "black_gram_urad",
+      "black_gram_urad"
+    ],
+    "french beans(frasbean)": [
+      "green_beans",
+      "green_beans"
+    ]
+  },
+  "audit_json_vs_sqlite_obs_mismatches": [],
+  "non_crop_in_verified_crop_rows": 0,
+  "unresolved_77_summary": {
+    "total": 77,
+    "needs_review_count": 3,
+    "unknown_unmapped_count": 74,
+    "items": [
+      {
+        "crop_id": "oats",
+        "display_name": "Oats",
+        "category": "cereals_and_millets",
+        "classification": "UNKNOWN",
+        "collection_status": "NEEDS_MAPPING_REVIEW",
+        "price_unit": "unknown",
+        "official_agmarknet_names": [],
+        "evidence_note": "Registered crop; no verified external AGMARKNET source string mapped yet"
+      },
+      {
+        "crop_id": "rye",
+        "display_name": "Rye",
+        "category": "cereals_and_millets",
+        "classification": "UNKNOWN",
+        "collection_status": "NEEDS_MAPPING_REVIEW",
+        "price_unit": "unknown",
+        "official_agmarknet_names": [],
+        "evidence_note": "Registered crop; no verified external AGMARKNET source string mapped yet"
+      },
+      {
+        "crop_id": "foxtail_millet",
+        "display_name": "Foxtail Millet",
+        "category": "cereals_and_millets",
+        "classification": "UNKNOWN",
+        "collection_status": "NEEDS_MAPPING_REVIEW",
+        "price_unit": "INR/quintal",
+        "official_agmarknet_names": [],
+        "evidence_note": "Registered crop; no verified external AGMARKNET source string mapped yet"
+      },
+      {
+        "crop_id": "barnyard_millet",
+        "display_name": "Barnyard Millet",
+        "category": "cereals_and_millets",
+        "classification": "UNKNOWN",
+        "collection_status": "NEEDS_MAPPING_REVIEW",
+        "price_unit": "INR/quintal",
+        "official_agmarknet_names": [],
+        "evidence_note": "Registered crop; no verified external AGMARKNET source string mapped yet"
+      },
+      {
+        "crop_id": "proso_millet",
+        "display_name": "Proso Millet",
+        "category": "cereals_and_millets",
+        "classification": "UNKNOWN",
+        "collection_status": "NEEDS_MAPPING_REVIEW",
+        "price_unit": "INR/quintal",
+        "official_agmarknet_names": [],
+        "evidence_note": "Registered crop; no verified external AGMARKNET source string mapped yet"
+      },
+      {
+        "crop_id": "browntop_millet",
+        "display_name": "Browntop Millet",
+        "category": "cereals_and_millets",
+        "classification": "UNKNOWN",
+        "collection_status": "NEEDS_MAPPING_REVIEW",
+        "price_unit": "INR/quintal",
+        "official_agmarknet_names": [],
+        "evidence_note": "Registered crop; no verified external AGMARKNET source string mapped yet"
+      },
+      {
+        "crop_id": "moth_bean_matki",
+        "display_name": "Moth Bean (Matki)",
+        "category": "pulses_and_dals",
+        "classification": "UNKNOWN",
+        "collection_status": "NEEDS_MAPPING_REVIEW",
+        "price_unit": "INR/quintal",
+        "official_agmarknet_names": [],
+        "evidence_note": "Registered crop; no verified external AGMARKNET source string mapped yet"
+      },
+      {
+        "crop_id": "rajma_kidney_bean",
+        "display_name": "Rajma (Kidney Bean)",
+        "category": "pulses_and_dals",
+        "classification": "UNKNOWN",
+        "collection_status": "NEEDS_MAPPING_REVIEW",
+        "price_unit": "INR/quintal",
+        "official_agmarknet_names": [],
+        "evidence_note": "Registered crop; no verified external AGMARKNET source string mapped yet"
+      },
+      {
+        "crop_id": "lettuce",
+        "display_name": "Lettuce",
+        "category": "vegetables",
+        "classification": "UNKNOWN",
+        "collection_status": "NEEDS_MAPPING_REVIEW",
+        "price_unit": "unknown",
+        "official_agmarknet_names": [],
+        "evidence_note": "Registered crop; no verified external AGMARKNET source string mapped yet"
+      },
+      {
+        "crop_id": "zucchini",
+        "display_name": "Zucchini",
+        "category": "vegetables",
+        "classification": "UNKNOWN",
+        "collection_status": "NEEDS_MAPPING_REVIEW",
+        "price_unit": "unknown",
+        "official_agmarknet_names": [],
+        "evidence_note": "Registered crop; no verified external AGMARKNET source string mapped yet"
+      },
+      {
+        "crop_id": "wood_apple_bael",
+        "display_name": "Wood Apple (Bael)",
+        "category": "fruits",
+        "classification": "UNKNOWN",
+        "collection_status": "NEEDS_MAPPING_REVIEW",
+        "price_unit": "unknown",
+        "official_agmarknet_names": [],
+        "evidence_note": "Registered crop; no verified external AGMARKNET source string mapped yet"
+      },
+      {
+        "crop_id": "strawberry",
+        "display_name": "Strawberry",
+        "category": "fruits",
+        "classification": "UNKNOWN",
+        "collection_status": "NEEDS_MAPPING_REVIEW",
+        "price_unit": "unknown",
+        "official_agmarknet_names": [],
+        "evidence_note": "Registered crop; no verified external AGMARKNET source string mapped yet"
+      },
+      {
+        "crop_id": "blueberry",
+        "display_name": "Blueberry",
+        "category": "fruits",
+        "classification": "UNKNOWN",
+        "collection_status": "NEEDS_MAPPING_REVIEW",
+        "price_unit": "unknown",
+        "official_agmarknet_names": [],
+        "evidence_note": "Registered crop; no verified external AGMARKNET source string mapped yet"
+      },
+      {
+        "crop_id": "apricot",
+        "display_name": "Apricot",
+        "category": "fruits",
+        "classification": "UNKNOWN",
+        "collection_status": "NEEDS_MAPPING_REVIEW",
+        "price_unit": "unknown",
+        "official_agmarknet_names": [],
+        "evidence_note": "Registered crop; no verified external AGMARKNET source string mapped yet"
+      },
+      {
+        "crop_id": "kiwi",
+        "display_name": "Kiwi",
+        "category": "fruits",
+        "classification": "UNKNOWN",
+        "collection_status": "NEEDS_MAPPING_REVIEW",
+        "price_unit": "unknown",
+        "official_agmarknet_names": [],
+        "evidence_note": "Registered crop; no verified external AGMARKNET source string mapped yet"
+      },
+      {
+        "crop_id": "dragon_fruit",
+        "display_name": "Dragon Fruit",
+        "category": "fruits",
+        "classification": "UNKNOWN",
+        "collection_status": "NEEDS_MAPPING_REVIEW",
+        "price_unit": "unknown",
+        "official_agmarknet_names": [],
+        "evidence_note": "Registered crop; no verified external AGMARKNET source string mapped yet"
+      },
+      {
+        "crop_id": "avocado",
+        "display_name": "Avocado",
+        "category": "fruits",
+        "classification": "UNKNOWN",
+        "collection_status": "NEEDS_MAPPING_REVIEW",
+        "price_unit": "unknown",
+        "official_agmarknet_names": [],
+        "evidence_note": "Registered crop; no verified external AGMARKNET source string mapped yet"
+      },
+      {
+        "crop_id": "date",
+        "display_name": "Date",
+        "category": "fruits",
+        "classification": "UNKNOWN",
+        "collection_status": "NEEDS_MAPPING_REVIEW",
+        "price_unit": "unknown",
+        "official_agmarknet_names": [],
+        "evidence_note": "Registered crop; no verified external AGMARKNET source string mapped yet"
+      },
+      {
+        "crop_id": "passion_fruit",
+        "display_name": "Passion Fruit",
+        "category": "fruits",
+        "classification": "UNKNOWN",
+        "collection_status": "NEEDS_MAPPING_REVIEW",
+        "price_unit": "unknown",
+        "official_agmarknet_names": [],
+        "evidence_note": "Registered crop; no verified external AGMARKNET source string mapped yet"
+      },
+      {
+        "crop_id": "durian",
+        "display_name": "Durian",
+        "category": "fruits",
+        "classification": "UNKNOWN",
+        "collection_status": "NEEDS_MAPPING_REVIEW",
+        "price_unit": "unknown",
+        "official_agmarknet_names": [],
+        "evidence_note": "Registered crop; no verified external AGMARKNET source string mapped yet"
+      },
+      {
+        "crop_id": "mangosteen",
+        "display_name": "Mangosteen",
+        "category": "fruits",
+        "classification": "UNKNOWN",
+        "collection_status": "NEEDS_MAPPING_REVIEW",
+        "price_unit": "unknown",
+        "official_agmarknet_names": [],
+        "evidence_note": "Registered crop; no verified external AGMARKNET source string mapped yet"
+      },
+      {
+        "crop_id": "black_cardamom_badi_elaichi",
+        "display_name": "Black Cardamom (Badi Elaichi)",
+        "category": "spices_and_condiments",
+        "classification": "UNKNOWN",
+        "collection_status": "NEEDS_MAPPING_REVIEW",
+        "price_unit": "unknown",
+        "official_agmarknet_names": [],
+        "evidence_note": "Registered crop; no verified external AGMARKNET source string mapped yet"
+      },
+      {
+        "crop_id": "cinnamon",
+        "display_name": "Cinnamon",
+        "category": "spices_and_condiments",
+        "classification": "UNKNOWN",
+        "collection_status": "NEEDS_MAPPING_REVIEW",
+        "price_unit": "unknown",
+        "official_agmarknet_names": [],
+        "evidence_note": "Registered crop; no verified external AGMARKNET source string mapped yet"
+      },
+      {
+        "crop_id": "ginger",
+        "display_name": "Ginger",
+        "category": "spices_and_condiments",
+        "classification": "NEEDS_REVIEW",
+        "collection_status": "NEEDS_MAPPING_REVIEW",
+        "price_unit": "INR/quintal",
+        "official_agmarknet_names": [
+          "Ginger(Green)",
+          "Ginger(Dry)"
+        ],
+        "evidence_note": "Held in NEEDS_REVIEW: AGMARKNET separates 'Ginger(Green)' (1.03M) from 'Ginger(Dry)' with 4x-10x moisture price spread."
+      },
+      {
+        "crop_id": "asafoetida_hing",
+        "display_name": "Asafoetida (Hing)",
+        "category": "spices_and_condiments",
+        "classification": "UNKNOWN",
+        "collection_status": "NEEDS_MAPPING_REVIEW",
+        "price_unit": "unknown",
+        "official_agmarknet_names": [],
+        "evidence_note": "Registered crop; no verified external AGMARKNET source string mapped yet"
+      },
+      {
+        "crop_id": "star_anise",
+        "display_name": "Star Anise",
+        "category": "spices_and_condiments",
+        "classification": "UNKNOWN",
+        "collection_status": "NEEDS_MAPPING_REVIEW",
+        "price_unit": "unknown",
+        "official_agmarknet_names": [],
+        "evidence_note": "Registered crop; no verified external AGMARKNET source string mapped yet"
+      },
+      {
+        "crop_id": "vanilla",
+        "display_name": "Vanilla",
+        "category": "spices_and_condiments",
+        "classification": "UNKNOWN",
+        "collection_status": "NEEDS_MAPPING_REVIEW",
+        "price_unit": "unknown",
+        "official_agmarknet_names": [],
+        "evidence_note": "Registered crop; no verified external AGMARKNET source string mapped yet"
+      },
+      {
+        "crop_id": "dill",
+        "display_name": "Dill",
+        "category": "spices_and_condiments",
+        "classification": "UNKNOWN",
+        "collection_status": "NEEDS_MAPPING_REVIEW",
+        "price_unit": "unknown",
+        "official_agmarknet_names": [],
+        "evidence_note": "Registered crop; no verified external AGMARKNET source string mapped yet"
+      },
+      {
+        "crop_id": "paprika",
+        "display_name": "Paprika",
+        "category": "spices_and_condiments",
+        "classification": "UNKNOWN",
+        "collection_status": "NEEDS_MAPPING_REVIEW",
+        "price_unit": "unknown",
+        "official_agmarknet_names": [],
+        "evidence_note": "Registered crop; no verified external AGMARKNET source string mapped yet"
+      },
+      {
+        "crop_id": "chili_pepper",
+        "display_name": "Chili Pepper",
+        "category": "spices_and_condiments",
+        "classification": "NEEDS_REVIEW",
+        "collection_status": "NEEDS_MAPPING_REVIEW",
+        "price_unit": "INR/quintal",
+        "official_agmarknet_names": [
+          "Chillies (Red)",
+          "Chili Red",
+          "Green Chilli",
+          "Dry Chillies"
+        ],
+        "evidence_note": "Held in NEEDS_REVIEW: fresh 'Green Chilli' (2.32M) and dried spice 'Dry Chillies'/'Chili Red' (150k+) span incompatible price bands."
+      },
+      {
+        "crop_id": "mesta",
+        "display_name": "Mesta",
+        "category": "fibre_crops",
+        "classification": "UNKNOWN",
+        "collection_status": "NEEDS_MAPPING_REVIEW",
+        "price_unit": "unknown",
+        "official_agmarknet_names": [],
+        "evidence_note": "Registered crop; no verified external AGMARKNET source string mapped yet"
+      },
+      {
+        "crop_id": "sunn_hemp",
+        "display_name": "Sunn Hemp",
+        "category": "fibre_crops",
+        "classification": "UNKNOWN",
+        "collection_status": "NEEDS_MAPPING_REVIEW",
+        "price_unit": "unknown",
+        "official_agmarknet_names": [],
+        "evidence_note": "Registered crop; no verified external AGMARKNET source string mapped yet"
+      },
+      {
+        "crop_id": "sugar_beet",
+        "display_name": "Sugar Beet",
+        "category": "sugar_and_commercial_crops",
+        "classification": "UNKNOWN",
+        "collection_status": "NEEDS_MAPPING_REVIEW",
+        "price_unit": "unknown",
+        "official_agmarknet_names": [],
+        "evidence_note": "Registered crop; no verified external AGMARKNET source string mapped yet"
+      },
+      {
+        "crop_id": "cocoa",
+        "display_name": "Cocoa",
+        "category": "plantation_and_beverage_crops",
+        "classification": "UNKNOWN",
+        "collection_status": "NEEDS_MAPPING_REVIEW",
+        "price_unit": "unknown",
+        "official_agmarknet_names": [],
+        "evidence_note": "Registered crop; no verified external AGMARKNET source string mapped yet"
+      },
+      {
+        "crop_id": "coconut",
+        "display_name": "Coconut",
+        "category": "plantation_and_beverage_crops",
+        "classification": "NEEDS_REVIEW",
+        "collection_status": "NEEDS_MAPPING_REVIEW",
+        "price_unit": "unknown",
+        "official_agmarknet_names": [
+          "Coconut"
+        ],
+        "evidence_note": "Held in NEEDS_REVIEW: total=520,977 rows use mixed units (INR/1000 nuts vs INR/qtl across states); dry Copra is verified separately."
+      },
+      {
+        "crop_id": "oil_palm",
+        "display_name": "Oil Palm",
+        "category": "plantation_and_beverage_crops",
+        "classification": "UNKNOWN",
+        "collection_status": "NEEDS_MAPPING_REVIEW",
+        "price_unit": "unknown",
+        "official_agmarknet_names": [],
+        "evidence_note": "Registered crop; no verified external AGMARKNET source string mapped yet"
+      },
+      {
+        "crop_id": "alfalfa",
+        "display_name": "Alfalfa",
+        "category": "fodder_crops",
+        "classification": "UNKNOWN",
+        "collection_status": "NEEDS_MAPPING_REVIEW",
+        "price_unit": "unknown",
+        "official_agmarknet_names": [],
+        "evidence_note": "Registered crop; no verified external AGMARKNET source string mapped yet"
+      },
+      {
+        "crop_id": "berseem",
+        "display_name": "Berseem",
+        "category": "fodder_crops",
+        "classification": "UNKNOWN",
+        "collection_status": "NEEDS_MAPPING_REVIEW",
+        "price_unit": "unknown",
+        "official_agmarknet_names": [],
+        "evidence_note": "Registered crop; no verified external AGMARKNET source string mapped yet"
+      },
+      {
+        "crop_id": "napier_grass",
+        "display_name": "Napier Grass",
+        "category": "fodder_crops",
+        "classification": "UNKNOWN",
+        "collection_status": "NEEDS_MAPPING_REVIEW",
+        "price_unit": "unknown",
+        "official_agmarknet_names": [],
+        "evidence_note": "Registered crop; no verified external AGMARKNET source string mapped yet"
+      },
+      {
+        "crop_id": "guinea_grass",
+        "display_name": "Guinea Grass",
+        "category": "fodder_crops",
+        "classification": "UNKNOWN",
+        "collection_status": "NEEDS_MAPPING_REVIEW",
+        "price_unit": "unknown",
+        "official_agmarknet_names": [],
+        "evidence_note": "Registered crop; no verified external AGMARKNET source string mapped yet"
+      },
+      {
+        "crop_id": "sudan_grass",
+        "display_name": "Sudan Grass",
+        "category": "fodder_crops",
+        "classification": "UNKNOWN",
+        "collection_status": "NEEDS_MAPPING_REVIEW",
+        "price_unit": "unknown",
+        "official_agmarknet_names": [],
+        "evidence_note": "Registered crop; no verified external AGMARKNET source string mapped yet"
+      },
+      {
+        "crop_id": "fodder_maize",
+        "display_name": "Fodder Maize",
+        "category": "fodder_crops",
+        "classification": "UNKNOWN",
+        "collection_status": "NEEDS_MAPPING_REVIEW",
+        "price_unit": "unknown",
+        "official_agmarknet_names": [],
+        "evidence_note": "Registered crop; no verified external AGMARKNET source string mapped yet"
+      },
+      {
+        "crop_id": "fodder_sorghum",
+        "display_name": "Fodder Sorghum",
+        "category": "fodder_crops",
+        "classification": "UNKNOWN",
+        "collection_status": "NEEDS_MAPPING_REVIEW",
+        "price_unit": "unknown",
+        "official_agmarknet_names": [],
+        "evidence_note": "Registered crop; no verified external AGMARKNET source string mapped yet"
+      },
+      {
+        "crop_id": "cowpea_fodder",
+        "display_name": "Cowpea Fodder",
+        "category": "fodder_crops",
+        "classification": "UNKNOWN",
+        "collection_status": "NEEDS_MAPPING_REVIEW",
+        "price_unit": "unknown",
+        "official_agmarknet_names": [],
+        "evidence_note": "Registered crop; no verified external AGMARKNET source string mapped yet"
+      },
+      {
+        "crop_id": "oat_fodder",
+        "display_name": "Oat Fodder",
+        "category": "fodder_crops",
+        "classification": "UNKNOWN",
+        "collection_status": "NEEDS_MAPPING_REVIEW",
+        "price_unit": "unknown",
+        "official_agmarknet_names": [],
+        "evidence_note": "Registered crop; no verified external AGMARKNET source string mapped yet"
+      },
+      {
+        "crop_id": "stylo",
+        "display_name": "Stylo",
+        "category": "fodder_crops",
+        "classification": "UNKNOWN",
+        "collection_status": "NEEDS_MAPPING_REVIEW",
+        "price_unit": "unknown",
+        "official_agmarknet_names": [],
+        "evidence_note": "Registered crop; no verified external AGMARKNET source string mapped yet"
+      },
+      {
+        "crop_id": "para_grass",
+        "display_name": "Para Grass",
+        "category": "fodder_crops",
+        "classification": "UNKNOWN",
+        "collection_status": "NEEDS_MAPPING_REVIEW",
+        "price_unit": "unknown",
+        "official_agmarknet_names": [],
+        "evidence_note": "Registered crop; no verified external AGMARKNET source string mapped yet"
+      },
+      {
+        "crop_id": "rhodes_grass",
+        "display_name": "Rhodes Grass",
+        "category": "fodder_crops",
+        "classification": "UNKNOWN",
+        "collection_status": "NEEDS_MAPPING_REVIEW",
+        "price_unit": "unknown",
+        "official_agmarknet_names": [],
+        "evidence_note": "Registered crop; no verified external AGMARKNET source string mapped yet"
+      },
+      {
+        "crop_id": "setaria",
+        "display_name": "Setaria",
+        "category": "fodder_crops",
+        "classification": "UNKNOWN",
+        "collection_status": "NEEDS_MAPPING_REVIEW",
+        "price_unit": "unknown",
+        "official_agmarknet_names": [],
+        "evidence_note": "Registered crop; no verified external AGMARKNET source string mapped yet"
+      },
+      {
+        "crop_id": "fodder_millet",
+        "display_name": "Fodder Millet",
+        "category": "fodder_crops",
+        "classification": "UNKNOWN",
+        "collection_status": "NEEDS_MAPPING_REVIEW",
+        "price_unit": "unknown",
+        "official_agmarknet_names": [],
+        "evidence_note": "Registered crop; no verified external AGMARKNET source string mapped yet"
+      },
+      {
+        "crop_id": "aloe_vera",
+        "display_name": "Aloe Vera",
+        "category": "medicinal_and_aromatic_crops",
+        "classification": "UNKNOWN",
+        "collection_status": "NEEDS_MAPPING_REVIEW",
+        "price_unit": "unknown",
+        "official_agmarknet_names": [],
+        "evidence_note": "Registered crop; no verified external AGMARKNET source string mapped yet"
+      },
+      {
+        "crop_id": "tulsi",
+        "display_name": "Tulsi",
+        "category": "medicinal_and_aromatic_crops",
+        "classification": "UNKNOWN",
+        "collection_status": "NEEDS_MAPPING_REVIEW",
+        "price_unit": "unknown",
+        "official_agmarknet_names": [],
+        "evidence_note": "Registered crop; no verified external AGMARKNET source string mapped yet"
+      },
+      {
+        "crop_id": "neem",
+        "display_name": "Neem",
+        "category": "medicinal_and_aromatic_crops",
+        "classification": "UNKNOWN",
+        "collection_status": "NEEDS_MAPPING_REVIEW",
+        "price_unit": "unknown",
+        "official_agmarknet_names": [],
+        "evidence_note": "Registered crop; no verified external AGMARKNET source string mapped yet"
+      },
+      {
+        "crop_id": "lemongrass",
+        "display_name": "Lemongrass",
+        "category": "medicinal_and_aromatic_crops",
+        "classification": "UNKNOWN",
+        "collection_status": "NEEDS_MAPPING_REVIEW",
+        "price_unit": "unknown",
+        "official_agmarknet_names": [],
+        "evidence_note": "Registered crop; no verified external AGMARKNET source string mapped yet"
+      },
+      {
+        "crop_id": "citronella",
+        "display_name": "Citronella",
+        "category": "medicinal_and_aromatic_crops",
+        "classification": "UNKNOWN",
+        "collection_status": "NEEDS_MAPPING_REVIEW",
+        "price_unit": "unknown",
+        "official_agmarknet_names": [],
+        "evidence_note": "Registered crop; no verified external AGMARKNET source string mapped yet"
+      },
+      {
+        "crop_id": "palmarosa",
+        "display_name": "Palmarosa",
+        "category": "medicinal_and_aromatic_crops",
+        "classification": "UNKNOWN",
+        "collection_status": "NEEDS_MAPPING_REVIEW",
+        "price_unit": "unknown",
+        "official_agmarknet_names": [],
+        "evidence_note": "Registered crop; no verified external AGMARKNET source string mapped yet"
+      },
+      {
+        "crop_id": "brahmi",
+        "display_name": "Brahmi",
+        "category": "medicinal_and_aromatic_crops",
+        "classification": "UNKNOWN",
+        "collection_status": "NEEDS_MAPPING_REVIEW",
+        "price_unit": "unknown",
+        "official_agmarknet_names": [],
+        "evidence_note": "Registered crop; no verified external AGMARKNET source string mapped yet"
+      },
+      {
+        "crop_id": "shatavari",
+        "display_name": "Shatavari",
+        "category": "medicinal_and_aromatic_crops",
+        "classification": "UNKNOWN",
+        "collection_status": "NEEDS_MAPPING_REVIEW",
+        "price_unit": "unknown",
+        "official_agmarknet_names": [],
+        "evidence_note": "Registered crop; no verified external AGMARKNET source string mapped yet"
+      },
+      {
+        "crop_id": "giloy",
+        "display_name": "Giloy",
+        "category": "medicinal_and_aromatic_crops",
+        "classification": "UNKNOWN",
+        "collection_status": "NEEDS_MAPPING_REVIEW",
+        "price_unit": "unknown",
+        "official_agmarknet_names": [],
+        "evidence_note": "Registered crop; no verified external AGMARKNET source string mapped yet"
+      },
+      {
+        "crop_id": "sarpagandha",
+        "display_name": "Sarpagandha",
+        "category": "medicinal_and_aromatic_crops",
+        "classification": "UNKNOWN",
+        "collection_status": "NEEDS_MAPPING_REVIEW",
+        "price_unit": "unknown",
+        "official_agmarknet_names": [],
+        "evidence_note": "Registered crop; no verified external AGMARKNET source string mapped yet"
+      },
+      {
+        "crop_id": "senna",
+        "display_name": "Senna",
+        "category": "medicinal_and_aromatic_crops",
+        "classification": "UNKNOWN",
+        "collection_status": "NEEDS_MAPPING_REVIEW",
+        "price_unit": "unknown",
+        "official_agmarknet_names": [],
+        "evidence_note": "Registered crop; no verified external AGMARKNET source string mapped yet"
+      },
+      {
+        "crop_id": "kalmegh",
+        "display_name": "Kalmegh",
+        "category": "medicinal_and_aromatic_crops",
+        "classification": "UNKNOWN",
+        "collection_status": "NEEDS_MAPPING_REVIEW",
+        "price_unit": "unknown",
+        "official_agmarknet_names": [],
+        "evidence_note": "Registered crop; no verified external AGMARKNET source string mapped yet"
+      },
+      {
+        "crop_id": "safed_musli",
+        "display_name": "Safed Musli",
+        "category": "medicinal_and_aromatic_crops",
+        "classification": "UNKNOWN",
+        "collection_status": "NEEDS_MAPPING_REVIEW",
+        "price_unit": "unknown",
+        "official_agmarknet_names": [],
+        "evidence_note": "Registered crop; no verified external AGMARKNET source string mapped yet"
+      },
+      {
+        "crop_id": "stevia",
+        "display_name": "Stevia",
+        "category": "medicinal_and_aromatic_crops",
+        "classification": "UNKNOWN",
+        "collection_status": "NEEDS_MAPPING_REVIEW",
+        "price_unit": "unknown",
+        "official_agmarknet_names": [],
+        "evidence_note": "Registered crop; no verified external AGMARKNET source string mapped yet"
+      },
+      {
+        "crop_id": "artemisia",
+        "display_name": "Artemisia",
+        "category": "medicinal_and_aromatic_crops",
+        "classification": "UNKNOWN",
+        "collection_status": "NEEDS_MAPPING_REVIEW",
+        "price_unit": "unknown",
+        "official_agmarknet_names": [],
+        "evidence_note": "Registered crop; no verified external AGMARKNET source string mapped yet"
+      },
+      {
+        "crop_id": "chamomile",
+        "display_name": "Chamomile",
+        "category": "medicinal_and_aromatic_crops",
+        "classification": "UNKNOWN",
+        "collection_status": "NEEDS_MAPPING_REVIEW",
+        "price_unit": "unknown",
+        "official_agmarknet_names": [],
+        "evidence_note": "Registered crop; no verified external AGMARKNET source string mapped yet"
+      },
+      {
+        "crop_id": "lavender",
+        "display_name": "Lavender",
+        "category": "medicinal_and_aromatic_crops",
+        "classification": "UNKNOWN",
+        "collection_status": "NEEDS_MAPPING_REVIEW",
+        "price_unit": "unknown",
+        "official_agmarknet_names": [],
+        "evidence_note": "Registered crop; no verified external AGMARKNET source string mapped yet"
+      },
+      {
+        "crop_id": "echinacea",
+        "display_name": "Echinacea",
+        "category": "medicinal_and_aromatic_crops",
+        "classification": "UNKNOWN",
+        "collection_status": "NEEDS_MAPPING_REVIEW",
+        "price_unit": "unknown",
+        "official_agmarknet_names": [],
+        "evidence_note": "Registered crop; no verified external AGMARKNET source string mapped yet"
+      },
+      {
+        "crop_id": "ginseng",
+        "display_name": "Ginseng",
+        "category": "medicinal_and_aromatic_crops",
+        "classification": "UNKNOWN",
+        "collection_status": "NEEDS_MAPPING_REVIEW",
+        "price_unit": "unknown",
+        "official_agmarknet_names": [],
+        "evidence_note": "Registered crop; no verified external AGMARKNET source string mapped yet"
+      },
+      {
+        "crop_id": "taro",
+        "display_name": "Taro",
+        "category": "regional_and_less_common_crops",
+        "classification": "UNKNOWN",
+        "collection_status": "NEEDS_MAPPING_REVIEW",
+        "price_unit": "unknown",
+        "official_agmarknet_names": [],
+        "evidence_note": "Registered crop; no verified external AGMARKNET source string mapped yet"
+      },
+      {
+        "crop_id": "teff",
+        "display_name": "Teff",
+        "category": "regional_and_less_common_crops",
+        "classification": "UNKNOWN",
+        "collection_status": "NEEDS_MAPPING_REVIEW",
+        "price_unit": "unknown",
+        "official_agmarknet_names": [],
+        "evidence_note": "Registered crop; no verified external AGMARKNET source string mapped yet"
+      },
+      {
+        "crop_id": "quinoa",
+        "display_name": "Quinoa",
+        "category": "regional_and_less_common_crops",
+        "classification": "UNKNOWN",
+        "collection_status": "NEEDS_MAPPING_REVIEW",
+        "price_unit": "unknown",
+        "official_agmarknet_names": [],
+        "evidence_note": "Registered crop; no verified external AGMARKNET source string mapped yet"
+      },
+      {
+        "crop_id": "amaranth_grain_rajgira",
+        "display_name": "Amaranth Grain (Rajgira)",
+        "category": "regional_and_less_common_crops",
+        "classification": "UNKNOWN",
+        "collection_status": "NEEDS_MAPPING_REVIEW",
+        "price_unit": "INR/quintal",
+        "official_agmarknet_names": [],
+        "evidence_note": "Registered crop; no verified external AGMARKNET source string mapped yet"
+      },
+      {
+        "crop_id": "buckwheat",
+        "display_name": "Buckwheat",
+        "category": "regional_and_less_common_crops",
+        "classification": "UNKNOWN",
+        "collection_status": "NEEDS_MAPPING_REVIEW",
+        "price_unit": "unknown",
+        "official_agmarknet_names": [],
+        "evidence_note": "Registered crop; no verified external AGMARKNET source string mapped yet"
+      },
+      {
+        "crop_id": "makhana_fox_nut",
+        "display_name": "Makhana (Fox Nut)",
+        "category": "regional_and_less_common_crops",
+        "classification": "UNKNOWN",
+        "collection_status": "NEEDS_MAPPING_REVIEW",
+        "price_unit": "unknown",
+        "official_agmarknet_names": [],
+        "evidence_note": "Registered crop; no verified external AGMARKNET source string mapped yet"
+      },
+      {
+        "crop_id": "water_chestnut_singhara",
+        "display_name": "Water Chestnut (Singhara)",
+        "category": "regional_and_less_common_crops",
+        "classification": "UNKNOWN",
+        "collection_status": "NEEDS_MAPPING_REVIEW",
+        "price_unit": "unknown",
+        "official_agmarknet_names": [],
+        "evidence_note": "Registered crop; no verified external AGMARKNET source string mapped yet"
+      },
+      {
+        "crop_id": "bamboo_shoot",
+        "display_name": "Bamboo Shoot",
+        "category": "regional_and_less_common_crops",
+        "classification": "UNKNOWN",
+        "collection_status": "NEEDS_MAPPING_REVIEW",
+        "price_unit": "unknown",
+        "official_agmarknet_names": [],
+        "evidence_note": "Registered crop; no verified external AGMARKNET source string mapped yet"
+      }
+    ]
+  },
+  "all_198_crops": [
+    {
+      "crop_id": "rice",
+      "name": "Rice",
+      "category": "cereals_and_millets",
+      "classification": "VERIFIED_CROP",
+      "verified_aliases": [
+        "Paddy(Common)",
+        "Rice",
+        "Paddy(Dhan)(Common)",
+        "Paddy(Dhan)(Basmati)",
+        "Paddy(Basmati)"
+      ],
+      "evidence": "Confirmed AGMARKNET official string match",
+      "source_availability": "AgroPulse-AI Curated Crop Taxonomy",
+      "observation_count": 295,
+      "quarantined_count": 0,
+      "coverage_status": "PARTIALLY_COLLECTED"
+    },
+    {
+      "crop_id": "wheat",
+      "name": "Wheat",
+      "category": "cereals_and_millets",
+      "classification": "VERIFIED_CROP",
+      "verified_aliases": [
+        "Wheat"
+      ],
+      "evidence": "Confirmed AGMARKNET official string match",
+      "source_availability": "AgroPulse-AI Curated Crop Taxonomy",
+      "observation_count": 4503,
+      "quarantined_count": 1,
+      "coverage_status": "PARTIALLY_COLLECTED"
+    },
+    {
+      "crop_id": "maize",
+      "name": "Maize",
+      "category": "cereals_and_millets",
+      "classification": "VERIFIED_CROP",
+      "verified_aliases": [
+        "Maize"
+      ],
+      "evidence": "Confirmed AGMARKNET official string match",
+      "source_availability": "AgroPulse-AI Curated Crop Taxonomy",
+      "observation_count": 227,
+      "quarantined_count": 2,
+      "coverage_status": "PARTIALLY_COLLECTED"
+    },
+    {
+      "crop_id": "barley",
+      "name": "Barley",
+      "category": "cereals_and_millets",
+      "classification": "VERIFIED_CROP",
+      "verified_aliases": [
+        "Barley (Jau)"
+      ],
+      "evidence": "Confirmed official string 'Barley (Jau)' with total=438,792 rows (sample=1,070 INR/qtl).",
+      "source_availability": "data.gov.in AGMARKNET 35985678-0d79-46b4-9ed6-6f13308a1d24",
+      "observation_count": 0,
+      "quarantined_count": 0,
+      "coverage_status": "SOURCE_AVAILABLE"
+    },
+    {
+      "crop_id": "oats",
+      "name": "Oats",
+      "category": "cereals_and_millets",
+      "classification": "UNKNOWN",
+      "verified_aliases": [],
+      "evidence": "Registered crop; no verified external AGMARKNET source string mapped yet",
+      "source_availability": "AgroPulse-AI Curated Crop Taxonomy",
+      "observation_count": 0,
+      "quarantined_count": 0,
+      "coverage_status": "NEEDS_MAPPING_REVIEW"
+    },
+    {
+      "crop_id": "rye",
+      "name": "Rye",
+      "category": "cereals_and_millets",
+      "classification": "UNKNOWN",
+      "verified_aliases": [],
+      "evidence": "Registered crop; no verified external AGMARKNET source string mapped yet",
+      "source_availability": "AgroPulse-AI Curated Crop Taxonomy",
+      "observation_count": 0,
+      "quarantined_count": 0,
+      "coverage_status": "NEEDS_MAPPING_REVIEW"
+    },
+    {
+      "crop_id": "sorghum",
+      "name": "Sorghum",
+      "category": "cereals_and_millets",
+      "classification": "VERIFIED_CROP",
+      "verified_aliases": [
+        "Jowar(Sorghum)"
+      ],
+      "evidence": "Confirmed AGMARKNET official string match",
+      "source_availability": "AgroPulse-AI Curated Crop Taxonomy",
+      "observation_count": 54,
+      "quarantined_count": 0,
+      "coverage_status": "PARTIALLY_COLLECTED"
+    },
+    {
+      "crop_id": "pearl_millet",
+      "name": "Pearl Millet",
+      "category": "cereals_and_millets",
+      "classification": "VERIFIED_CROP",
+      "verified_aliases": [
+        "Bajra(Pearl Millet/Cumbu)"
+      ],
+      "evidence": "Confirmed AGMARKNET official string match",
+      "source_availability": "AgroPulse-AI Curated Crop Taxonomy",
+      "observation_count": 35,
+      "quarantined_count": 0,
+      "coverage_status": "PARTIALLY_COLLECTED"
+    },
+    {
+      "crop_id": "finger_millet",
+      "name": "Finger Millet",
+      "category": "cereals_and_millets",
+      "classification": "VERIFIED_CROP",
+      "verified_aliases": [
+        "Ragi (Finger Millet)"
+      ],
+      "evidence": "Confirmed 'Ragi (Finger Millet)' with total=119,186 rows (sample=820 INR/qtl).",
+      "source_availability": "data.gov.in AGMARKNET 35985678-0d79-46b4-9ed6-6f13308a1d24",
+      "observation_count": 0,
+      "quarantined_count": 0,
+      "coverage_status": "SOURCE_AVAILABLE"
+    },
+    {
+      "crop_id": "foxtail_millet",
+      "name": "Foxtail Millet",
+      "category": "cereals_and_millets",
+      "classification": "UNKNOWN",
+      "verified_aliases": [],
+      "evidence": "Registered crop; no verified external AGMARKNET source string mapped yet",
+      "source_availability": "AgroPulse-AI Curated Crop Taxonomy",
+      "observation_count": 0,
+      "quarantined_count": 0,
+      "coverage_status": "NEEDS_MAPPING_REVIEW"
+    },
+    {
+      "crop_id": "kodo_millet",
+      "name": "Kodo Millet",
+      "category": "cereals_and_millets",
+      "classification": "VERIFIED_CROP",
+      "verified_aliases": [
+        "Kodo Millet(Varagu)"
+      ],
+      "evidence": "Confirmed AGMARKNET official string match",
+      "source_availability": "AgroPulse-AI Curated Crop Taxonomy",
+      "observation_count": 1,
+      "quarantined_count": 0,
+      "coverage_status": "PARTIALLY_COLLECTED"
+    },
+    {
+      "crop_id": "little_millet",
+      "name": "Little Millet",
+      "category": "cereals_and_millets",
+      "classification": "VERIFIED_CROP",
+      "verified_aliases": [
+        "Same/Savi"
+      ],
+      "evidence": "Confirmed Kannada/AGMARKNET name 'Same/Savi' (Panicum sumatrense) with total=18,794 rows.",
+      "source_availability": "data.gov.in AGMARKNET 35985678-0d79-46b4-9ed6-6f13308a1d24",
+      "observation_count": 0,
+      "quarantined_count": 0,
+      "coverage_status": "SOURCE_AVAILABLE"
+    },
+    {
+      "crop_id": "barnyard_millet",
+      "name": "Barnyard Millet",
+      "category": "cereals_and_millets",
+      "classification": "UNKNOWN",
+      "verified_aliases": [],
+      "evidence": "Registered crop; no verified external AGMARKNET source string mapped yet",
+      "source_availability": "AgroPulse-AI Curated Crop Taxonomy",
+      "observation_count": 0,
+      "quarantined_count": 0,
+      "coverage_status": "NEEDS_MAPPING_REVIEW"
+    },
+    {
+      "crop_id": "proso_millet",
+      "name": "Proso Millet",
+      "category": "cereals_and_millets",
+      "classification": "UNKNOWN",
+      "verified_aliases": [],
+      "evidence": "Registered crop; no verified external AGMARKNET source string mapped yet",
+      "source_availability": "AgroPulse-AI Curated Crop Taxonomy",
+      "observation_count": 0,
+      "quarantined_count": 0,
+      "coverage_status": "NEEDS_MAPPING_REVIEW"
+    },
+    {
+      "crop_id": "browntop_millet",
+      "name": "Browntop Millet",
+      "category": "cereals_and_millets",
+      "classification": "UNKNOWN",
+      "verified_aliases": [],
+      "evidence": "Registered crop; no verified external AGMARKNET source string mapped yet",
+      "source_availability": "AgroPulse-AI Curated Crop Taxonomy",
+      "observation_count": 0,
+      "quarantined_count": 0,
+      "coverage_status": "NEEDS_MAPPING_REVIEW"
+    },
+    {
+      "crop_id": "chickpea_chana",
+      "name": "Chickpea (Chana)",
+      "category": "pulses_and_dals",
+      "classification": "VERIFIED_CROP",
+      "verified_aliases": [
+        "Bengal Gram(Gram)(Whole)"
+      ],
+      "evidence": "Confirmed AGMARKNET official string match",
+      "source_availability": "AgroPulse-AI Curated Crop Taxonomy",
+      "observation_count": 674,
+      "quarantined_count": 0,
+      "coverage_status": "PARTIALLY_COLLECTED"
+    },
+    {
+      "crop_id": "kabuli_chana",
+      "name": "Kabuli Chana",
+      "category": "pulses_and_dals",
+      "classification": "VERIFIED_CROP",
+      "verified_aliases": [
+        "Kabuli Chana(Chickpeas-White)"
+      ],
+      "evidence": "Confirmed AGMARKNET official string match",
+      "source_availability": "AgroPulse-AI Curated Crop Taxonomy",
+      "observation_count": 4,
+      "quarantined_count": 0,
+      "coverage_status": "PARTIALLY_COLLECTED"
+    },
+    {
+      "crop_id": "pigeonpea_tur",
+      "name": "Pigeonpea (Tur)",
+      "category": "pulses_and_dals",
+      "classification": "VERIFIED_CROP",
+      "verified_aliases": [
+        "Arhar (Tur/Red Gram)(Whole)",
+        "Red gram/Arhar/Tur(whole)"
+      ],
+      "evidence": "Confirmed AGMARKNET official string match",
+      "source_availability": "AgroPulse-AI Curated Crop Taxonomy",
+      "observation_count": 195,
+      "quarantined_count": 0,
+      "coverage_status": "PARTIALLY_COLLECTED"
+    },
+    {
+      "crop_id": "lentil_masoor",
+      "name": "Lentil (Masoor)",
+      "category": "pulses_and_dals",
+      "classification": "VERIFIED_CROP",
+      "verified_aliases": [
+        "Lentil(Masur)(Whole)",
+        "Lentil (Masur)(Whole)"
+      ],
+      "evidence": "Confirmed AGMARKNET official string match",
+      "source_availability": "AgroPulse-AI Curated Crop Taxonomy",
+      "observation_count": 3,
+      "quarantined_count": 0,
+      "coverage_status": "PARTIALLY_COLLECTED"
+    },
+    {
+      "crop_id": "green_gram_moong",
+      "name": "Green Gram (Moong)",
+      "category": "pulses_and_dals",
+      "classification": "VERIFIED_CROP",
+      "verified_aliases": [
+        "Green Gram(Moong)(Whole)",
+        "Green Gram (Moong)(Whole)"
+      ],
+      "evidence": "Confirmed AGMARKNET official string match",
+      "source_availability": "AgroPulse-AI Curated Crop Taxonomy",
+      "observation_count": 118,
+      "quarantined_count": 0,
+      "coverage_status": "PARTIALLY_COLLECTED"
+    },
+    {
+      "crop_id": "black_gram_urad",
+      "name": "Black Gram (Urad)",
+      "category": "pulses_and_dals",
+      "classification": "VERIFIED_CROP",
+      "verified_aliases": [
+        "Black Gram (Urd Beans)(Whole)",
+        "Black Gram(Urd Beans)(Whole)"
+      ],
+      "evidence": "Confirmed AGMARKNET official string match",
+      "source_availability": "AgroPulse-AI Curated Crop Taxonomy",
+      "observation_count": 8,
+      "quarantined_count": 0,
+      "coverage_status": "PARTIALLY_COLLECTED"
+    },
+    {
+      "crop_id": "moth_bean_matki",
+      "name": "Moth Bean (Matki)",
+      "category": "pulses_and_dals",
+      "classification": "UNKNOWN",
+      "verified_aliases": [],
+      "evidence": "Registered crop; no verified external AGMARKNET source string mapped yet",
+      "source_availability": "AgroPulse-AI Curated Crop Taxonomy",
+      "observation_count": 0,
+      "quarantined_count": 0,
+      "coverage_status": "NEEDS_MAPPING_REVIEW"
+    },
+    {
+      "crop_id": "horse_gram_kulthi",
+      "name": "Horse Gram (Kulthi)",
+      "category": "pulses_and_dals",
+      "classification": "VERIFIED_CROP",
+      "verified_aliases": [
+        "Kulthi(Horse Gram)"
+      ],
+      "evidence": "Confirmed 'Kulthi(Horse Gram)' with total=159,387 rows (sample=2,800 INR/qtl).",
+      "source_availability": "data.gov.in AGMARKNET 35985678-0d79-46b4-9ed6-6f13308a1d24",
+      "observation_count": 0,
+      "quarantined_count": 0,
+      "coverage_status": "SOURCE_AVAILABLE"
+    },
+    {
+      "crop_id": "cowpea_lobia",
+      "name": "Cowpea (Lobia)",
+      "category": "pulses_and_dals",
+      "classification": "VERIFIED_CROP",
+      "verified_aliases": [
+        "Cowpea (Lobia/Karamani)",
+        "Karamani"
+      ],
+      "evidence": "Confirmed 'Cowpea (Lobia/Karamani)' (72,399) and 'Karamani' (5,372).",
+      "source_availability": "data.gov.in AGMARKNET 35985678-0d79-46b4-9ed6-6f13308a1d24",
+      "observation_count": 0,
+      "quarantined_count": 0,
+      "coverage_status": "SOURCE_AVAILABLE"
+    },
+    {
+      "crop_id": "field_pea_matar_dry",
+      "name": "Field Pea (Matar Dry)",
+      "category": "pulses_and_dals",
+      "classification": "VERIFIED_CROP",
+      "verified_aliases": [
+        "Peas(Dry)"
+      ],
+      "evidence": "Confirmed dry pulse 'Peas(Dry)' (total=295,663), separated cleanly from vegetable 'Green Peas'.",
+      "source_availability": "data.gov.in AGMARKNET 35985678-0d79-46b4-9ed6-6f13308a1d24",
+      "observation_count": 0,
+      "quarantined_count": 0,
+      "coverage_status": "SOURCE_AVAILABLE"
+    },
+    {
+      "crop_id": "rajma_kidney_bean",
+      "name": "Rajma (Kidney Bean)",
+      "category": "pulses_and_dals",
+      "classification": "UNKNOWN",
+      "verified_aliases": [],
+      "evidence": "Registered crop; no verified external AGMARKNET source string mapped yet",
+      "source_availability": "AgroPulse-AI Curated Crop Taxonomy",
+      "observation_count": 0,
+      "quarantined_count": 0,
+      "coverage_status": "NEEDS_MAPPING_REVIEW"
+    },
+    {
+      "crop_id": "lathyrus_khesari",
+      "name": "Lathyrus (Khesari)",
+      "category": "pulses_and_dals",
+      "classification": "VERIFIED_CROP",
+      "verified_aliases": [
+        "Lak(Teora)"
+      ],
+      "evidence": "Confirmed AGMARKNET official string match",
+      "source_availability": "AgroPulse-AI Curated Crop Taxonomy",
+      "observation_count": 2,
+      "quarantined_count": 0,
+      "coverage_status": "PARTIALLY_COLLECTED"
+    },
+    {
+      "crop_id": "soybean",
+      "name": "Soybean",
+      "category": "oilseeds",
+      "classification": "VERIFIED_CROP",
+      "verified_aliases": [
+        "Soyabean",
+        "Soybean"
+      ],
+      "evidence": "Confirmed AGMARKNET official string match",
+      "source_availability": "AgroPulse-AI Curated Crop Taxonomy",
+      "observation_count": 308,
+      "quarantined_count": 0,
+      "coverage_status": "PARTIALLY_COLLECTED"
+    },
+    {
+      "crop_id": "groundnut",
+      "name": "Groundnut",
+      "category": "oilseeds",
+      "classification": "VERIFIED_CROP",
+      "verified_aliases": [
+        "Groundnut"
+      ],
+      "evidence": "Confirmed AGMARKNET official string match",
+      "source_availability": "AgroPulse-AI Curated Crop Taxonomy",
+      "observation_count": 253,
+      "quarantined_count": 0,
+      "coverage_status": "PARTIALLY_COLLECTED"
+    },
+    {
+      "crop_id": "mustard",
+      "name": "Mustard",
+      "category": "oilseeds",
+      "classification": "VERIFIED_CROP",
+      "verified_aliases": [
+        "Mustard"
+      ],
+      "evidence": "Confirmed AGMARKNET official string match",
+      "source_availability": "AgroPulse-AI Curated Crop Taxonomy",
+      "observation_count": 95,
+      "quarantined_count": 0,
+      "coverage_status": "PARTIALLY_COLLECTED"
+    },
+    {
+      "crop_id": "rapeseed",
+      "name": "Rapeseed",
+      "category": "oilseeds",
+      "classification": "VERIFIED_CROP",
+      "verified_aliases": [
+        "Toria"
+      ],
+      "evidence": "Confirmed Brassica rapa oilseed 'Toria' (total=35,838 rows); mixed 'Raya' held for review.",
+      "source_availability": "data.gov.in AGMARKNET 35985678-0d79-46b4-9ed6-6f13308a1d24",
+      "observation_count": 0,
+      "quarantined_count": 0,
+      "coverage_status": "SOURCE_AVAILABLE"
+    },
+    {
+      "crop_id": "sunflower",
+      "name": "Sunflower",
+      "category": "oilseeds",
+      "classification": "VERIFIED_CROP",
+      "verified_aliases": [
+        "Sunflower"
+      ],
+      "evidence": "Confirmed 'Sunflower' with total=156,123 rows (sample=3,201 INR/qtl).",
+      "source_availability": "data.gov.in AGMARKNET 35985678-0d79-46b4-9ed6-6f13308a1d24",
+      "observation_count": 0,
+      "quarantined_count": 0,
+      "coverage_status": "SOURCE_AVAILABLE"
+    },
+    {
+      "crop_id": "sesame_til",
+      "name": "Sesame (Til)",
+      "category": "oilseeds",
+      "classification": "VERIFIED_CROP",
+      "verified_aliases": [
+        "Sesamum(Sesame,Gingelly,Til)"
+      ],
+      "evidence": "Confirmed AGMARKNET official string match",
+      "source_availability": "AgroPulse-AI Curated Crop Taxonomy",
+      "observation_count": 11,
+      "quarantined_count": 0,
+      "coverage_status": "PARTIALLY_COLLECTED"
+    },
+    {
+      "crop_id": "linseed",
+      "name": "Linseed",
+      "category": "oilseeds",
+      "classification": "VERIFIED_CROP",
+      "verified_aliases": [
+        "Linseed"
+      ],
+      "evidence": "Confirmed AGMARKNET official string match",
+      "source_availability": "AgroPulse-AI Curated Crop Taxonomy",
+      "observation_count": 4,
+      "quarantined_count": 0,
+      "coverage_status": "PARTIALLY_COLLECTED"
+    },
+    {
+      "crop_id": "castor_seed",
+      "name": "Castor Seed",
+      "category": "oilseeds",
+      "classification": "VERIFIED_CROP",
+      "verified_aliases": [
+        "Castor Seed"
+      ],
+      "evidence": "Confirmed 'Castor Seed' with total=358,855 rows (sample=2,350 INR/qtl).",
+      "source_availability": "data.gov.in AGMARKNET 35985678-0d79-46b4-9ed6-6f13308a1d24",
+      "observation_count": 0,
+      "quarantined_count": 0,
+      "coverage_status": "SOURCE_AVAILABLE"
+    },
+    {
+      "crop_id": "safflower_kardi",
+      "name": "Safflower (Kardi)",
+      "category": "oilseeds",
+      "classification": "VERIFIED_CROP",
+      "verified_aliases": [
+        "Safflower"
+      ],
+      "evidence": "Confirmed 'Safflower' with total=49,956 rows.",
+      "source_availability": "data.gov.in AGMARKNET 35985678-0d79-46b4-9ed6-6f13308a1d24",
+      "observation_count": 0,
+      "quarantined_count": 0,
+      "coverage_status": "SOURCE_AVAILABLE"
+    },
+    {
+      "crop_id": "niger_seed_ramtil",
+      "name": "Niger Seed (Ramtil)",
+      "category": "oilseeds",
+      "classification": "VERIFIED_CROP",
+      "verified_aliases": [
+        "Niger Seed(Ramtil)"
+      ],
+      "evidence": "Confirmed 'Niger Seed(Ramtil)' with total=375 rows (sample=9,800 INR/qtl).",
+      "source_availability": "data.gov.in AGMARKNET 35985678-0d79-46b4-9ed6-6f13308a1d24",
+      "observation_count": 0,
+      "quarantined_count": 0,
+      "coverage_status": "SOURCE_AVAILABLE"
+    },
+    {
+      "crop_id": "tomato",
+      "name": "Tomato",
+      "category": "vegetables",
+      "classification": "VERIFIED_CROP",
+      "verified_aliases": [
+        "Tomato"
+      ],
+      "evidence": "Confirmed AGMARKNET official string match",
+      "source_availability": "AgroPulse-AI Curated Crop Taxonomy",
+      "observation_count": 56,
+      "quarantined_count": 0,
+      "coverage_status": "PARTIALLY_COLLECTED"
+    },
+    {
+      "crop_id": "onion",
+      "name": "Onion",
+      "category": "vegetables",
+      "classification": "VERIFIED_CROP",
+      "verified_aliases": [
+        "Onion"
+      ],
+      "evidence": "Confirmed AGMARKNET official string match",
+      "source_availability": "AgroPulse-AI Curated Crop Taxonomy",
+      "observation_count": 60,
+      "quarantined_count": 2,
+      "coverage_status": "PARTIALLY_COLLECTED"
+    },
+    {
+      "crop_id": "garlic",
+      "name": "Garlic",
+      "category": "vegetables",
+      "classification": "VERIFIED_CROP",
+      "verified_aliases": [
+        "Garlic"
+      ],
+      "evidence": "Confirmed AGMARKNET official string match",
+      "source_availability": "AgroPulse-AI Curated Crop Taxonomy",
+      "observation_count": 30,
+      "quarantined_count": 5,
+      "coverage_status": "PARTIALLY_COLLECTED"
+    },
+    {
+      "crop_id": "potato",
+      "name": "Potato",
+      "category": "vegetables",
+      "classification": "VERIFIED_CROP",
+      "verified_aliases": [
+        "Potato"
+      ],
+      "evidence": "Confirmed AGMARKNET official string match",
+      "source_availability": "AgroPulse-AI Curated Crop Taxonomy",
+      "observation_count": 456,
+      "quarantined_count": 0,
+      "coverage_status": "PARTIALLY_COLLECTED"
+    },
+    {
+      "crop_id": "sweet_potato",
+      "name": "Sweet Potato",
+      "category": "vegetables",
+      "classification": "VERIFIED_CROP",
+      "verified_aliases": [
+        "Sweet Potato"
+      ],
+      "evidence": "Confirmed 'Sweet Potato' with total=201,370 rows (sample=1,300 INR/qtl).",
+      "source_availability": "data.gov.in AGMARKNET 35985678-0d79-46b4-9ed6-6f13308a1d24",
+      "observation_count": 0,
+      "quarantined_count": 0,
+      "coverage_status": "SOURCE_AVAILABLE"
+    },
+    {
+      "crop_id": "carrot",
+      "name": "Carrot",
+      "category": "vegetables",
+      "classification": "VERIFIED_CROP",
+      "verified_aliases": [
+        "Carrot"
+      ],
+      "evidence": "Confirmed AGMARKNET official string match",
+      "source_availability": "AgroPulse-AI Curated Crop Taxonomy",
+      "observation_count": 3,
+      "quarantined_count": 0,
+      "coverage_status": "PARTIALLY_COLLECTED"
+    },
+    {
+      "crop_id": "cabbage",
+      "name": "Cabbage",
+      "category": "vegetables",
+      "classification": "VERIFIED_CROP",
+      "verified_aliases": [
+        "Cabbage"
+      ],
+      "evidence": "Confirmed AGMARKNET official string match",
+      "source_availability": "AgroPulse-AI Curated Crop Taxonomy",
+      "observation_count": 36,
+      "quarantined_count": 0,
+      "coverage_status": "PARTIALLY_COLLECTED"
+    },
+    {
+      "crop_id": "cauliflower",
+      "name": "Cauliflower",
+      "category": "vegetables",
+      "classification": "VERIFIED_CROP",
+      "verified_aliases": [
+        "Cauliflower"
+      ],
+      "evidence": "Confirmed AGMARKNET official string match",
+      "source_availability": "AgroPulse-AI Curated Crop Taxonomy",
+      "observation_count": 78,
+      "quarantined_count": 0,
+      "coverage_status": "PARTIALLY_COLLECTED"
+    },
+    {
+      "crop_id": "broccoli",
+      "name": "Broccoli",
+      "category": "vegetables",
+      "classification": "VERIFIED_CROP",
+      "verified_aliases": [
+        "Brocoli"
+      ],
+      "evidence": "Confirmed AGMARKNET spelling variant 'Brocoli' (total=4 rows).",
+      "source_availability": "data.gov.in AGMARKNET 35985678-0d79-46b4-9ed6-6f13308a1d24",
+      "observation_count": 0,
+      "quarantined_count": 0,
+      "coverage_status": "SOURCE_AVAILABLE"
+    },
+    {
+      "crop_id": "spinach",
+      "name": "Spinach",
+      "category": "vegetables",
+      "classification": "VERIFIED_CROP",
+      "verified_aliases": [
+        "Spinach"
+      ],
+      "evidence": "Confirmed AGMARKNET official string match",
+      "source_availability": "AgroPulse-AI Curated Crop Taxonomy",
+      "observation_count": 12,
+      "quarantined_count": 9,
+      "coverage_status": "PARTIALLY_COLLECTED"
+    },
+    {
+      "crop_id": "amaranthus_greens",
+      "name": "Amaranthus Greens",
+      "category": "vegetables",
+      "classification": "VERIFIED_CROP",
+      "verified_aliases": [
+        "Amaranthus"
+      ],
+      "evidence": "Confirmed AGMARKNET official string match",
+      "source_availability": "AgroPulse-AI Curated Crop Taxonomy",
+      "observation_count": 1,
+      "quarantined_count": 0,
+      "coverage_status": "PARTIALLY_COLLECTED"
+    },
+    {
+      "crop_id": "fenugreek_leaves_methi",
+      "name": "Fenugreek Leaves (Methi)",
+      "category": "vegetables",
+      "classification": "VERIFIED_CROP",
+      "verified_aliases": [
+        "Methi(Leaves)"
+      ],
+      "evidence": "Confirmed 'Methi(Leaves)' (total=221,251 rows), kept separate from spice seed 'Methi Seeds'.",
+      "source_availability": "data.gov.in AGMARKNET 35985678-0d79-46b4-9ed6-6f13308a1d24",
+      "observation_count": 0,
+      "quarantined_count": 0,
+      "coverage_status": "SOURCE_AVAILABLE"
+    },
+    {
+      "crop_id": "coriander_leaves",
+      "name": "Coriander Leaves",
+      "category": "vegetables",
+      "classification": "VERIFIED_CROP",
+      "verified_aliases": [
+        "Coriander(Leaves)"
+      ],
+      "evidence": "Confirmed AGMARKNET official string match",
+      "source_availability": "AgroPulse-AI Curated Crop Taxonomy",
+      "observation_count": 19,
+      "quarantined_count": 13,
+      "coverage_status": "PARTIALLY_COLLECTED"
+    },
+    {
+      "crop_id": "lettuce",
+      "name": "Lettuce",
+      "category": "vegetables",
+      "classification": "UNKNOWN",
+      "verified_aliases": [],
+      "evidence": "Registered crop; no verified external AGMARKNET source string mapped yet",
+      "source_availability": "AgroPulse-AI Curated Crop Taxonomy",
+      "observation_count": 0,
+      "quarantined_count": 0,
+      "coverage_status": "NEEDS_MAPPING_REVIEW"
+    },
+    {
+      "crop_id": "eggplant",
+      "name": "Eggplant",
+      "category": "vegetables",
+      "classification": "VERIFIED_CROP",
+      "verified_aliases": [
+        "Brinjal"
+      ],
+      "evidence": "Confirmed AGMARKNET official string match",
+      "source_availability": "AgroPulse-AI Curated Crop Taxonomy",
+      "observation_count": 133,
+      "quarantined_count": 0,
+      "coverage_status": "PARTIALLY_COLLECTED"
+    },
+    {
+      "crop_id": "okra",
+      "name": "Okra",
+      "category": "vegetables",
+      "classification": "VERIFIED_CROP",
+      "verified_aliases": [
+        "Bhindi(Ladies Finger)"
+      ],
+      "evidence": "Confirmed AGMARKNET official string match",
+      "source_availability": "AgroPulse-AI Curated Crop Taxonomy",
+      "observation_count": 131,
+      "quarantined_count": 0,
+      "coverage_status": "PARTIALLY_COLLECTED"
+    },
+    {
+      "crop_id": "cucumber",
+      "name": "Cucumber",
+      "category": "vegetables",
+      "classification": "VERIFIED_CROP",
+      "verified_aliases": [
+        "Cucumbar(Kheera)",
+        "Cucumber(Kheera)"
+      ],
+      "evidence": "Confirmed AGMARKNET official string match",
+      "source_availability": "AgroPulse-AI Curated Crop Taxonomy",
+      "observation_count": 31,
+      "quarantined_count": 0,
+      "coverage_status": "PARTIALLY_COLLECTED"
+    },
+    {
+      "crop_id": "pumpkin",
+      "name": "Pumpkin",
+      "category": "vegetables",
+      "classification": "VERIFIED_CROP",
+      "verified_aliases": [
+        "Pumpkin"
+      ],
+      "evidence": "Confirmed AGMARKNET official string match",
+      "source_availability": "AgroPulse-AI Curated Crop Taxonomy",
+      "observation_count": 111,
+      "quarantined_count": 0,
+      "coverage_status": "PARTIALLY_COLLECTED"
+    },
+    {
+      "crop_id": "bottle_gourd",
+      "name": "Bottle Gourd",
+      "category": "vegetables",
+      "classification": "VERIFIED_CROP",
+      "verified_aliases": [
+        "Bottle gourd"
+      ],
+      "evidence": "Confirmed AGMARKNET official string match",
+      "source_availability": "AgroPulse-AI Curated Crop Taxonomy",
+      "observation_count": 121,
+      "quarantined_count": 0,
+      "coverage_status": "PARTIALLY_COLLECTED"
+    },
+    {
+      "crop_id": "bitter_gourd",
+      "name": "Bitter Gourd",
+      "category": "vegetables",
+      "classification": "VERIFIED_CROP",
+      "verified_aliases": [
+        "Bitter gourd"
+      ],
+      "evidence": "Confirmed AGMARKNET official string match",
+      "source_availability": "AgroPulse-AI Curated Crop Taxonomy",
+      "observation_count": 26,
+      "quarantined_count": 0,
+      "coverage_status": "PARTIALLY_COLLECTED"
+    },
+    {
+      "crop_id": "ridge_gourd",
+      "name": "Ridge Gourd",
+      "category": "vegetables",
+      "classification": "VERIFIED_CROP",
+      "verified_aliases": [
+        "Ridgeguard(Tori)",
+        "Ridge Gourd"
+      ],
+      "evidence": "Confirmed AGMARKNET official string match",
+      "source_availability": "AgroPulse-AI Curated Crop Taxonomy",
+      "observation_count": 69,
+      "quarantined_count": 0,
+      "coverage_status": "PARTIALLY_COLLECTED"
+    },
+    {
+      "crop_id": "snake_gourd",
+      "name": "Snake Gourd",
+      "category": "vegetables",
+      "classification": "VERIFIED_CROP",
+      "verified_aliases": [
+        "Snakeguard",
+        "Snake Gourd"
+      ],
+      "evidence": "Confirmed AGMARKNET official string match",
+      "source_availability": "AgroPulse-AI Curated Crop Taxonomy",
+      "observation_count": 3,
+      "quarantined_count": 0,
+      "coverage_status": "PARTIALLY_COLLECTED"
+    },
+    {
+      "crop_id": "ash_gourd",
+      "name": "Ash Gourd",
+      "category": "vegetables",
+      "classification": "VERIFIED_CROP",
+      "verified_aliases": [
+        "Ashgourd"
+      ],
+      "evidence": "Confirmed 'Ashgourd' with total=377,964 rows.",
+      "source_availability": "data.gov.in AGMARKNET 35985678-0d79-46b4-9ed6-6f13308a1d24",
+      "observation_count": 0,
+      "quarantined_count": 0,
+      "coverage_status": "SOURCE_AVAILABLE"
+    },
+    {
+      "crop_id": "sponge_gourd",
+      "name": "Sponge Gourd",
+      "category": "vegetables",
+      "classification": "VERIFIED_CROP",
+      "verified_aliases": [
+        "Sponge gourd"
+      ],
+      "evidence": "Confirmed 'Sponge gourd' with total=148,801 rows, kept separate from Ridge Gourd (Tori).",
+      "source_availability": "data.gov.in AGMARKNET 35985678-0d79-46b4-9ed6-6f13308a1d24",
+      "observation_count": 0,
+      "quarantined_count": 0,
+      "coverage_status": "SOURCE_AVAILABLE"
+    },
+    {
+      "crop_id": "pointed_gourd_parwal",
+      "name": "Pointed Gourd (Parwal)",
+      "category": "vegetables",
+      "classification": "VERIFIED_CROP",
+      "verified_aliases": [
+        "Pointed gourd (Parval)"
+      ],
+      "evidence": "Confirmed 'Pointed gourd (Parval)' with total=251,237 rows.",
+      "source_availability": "data.gov.in AGMARKNET 35985678-0d79-46b4-9ed6-6f13308a1d24",
+      "observation_count": 0,
+      "quarantined_count": 0,
+      "coverage_status": "SOURCE_AVAILABLE"
+    },
+    {
+      "crop_id": "ivy_gourd_tindora",
+      "name": "Ivy Gourd (Tindora)",
+      "category": "vegetables",
+      "classification": "VERIFIED_CROP",
+      "verified_aliases": [
+        "Thondekai",
+        "Tindora",
+        "Tendli",
+        "Kovakkai"
+      ],
+      "evidence": "Confirmed AGMARKNET official string match",
+      "source_availability": "AgroPulse-AI Curated Crop Taxonomy",
+      "observation_count": 59,
+      "quarantined_count": 0,
+      "coverage_status": "PARTIALLY_COLLECTED"
+    },
+    {
+      "crop_id": "drumstick_moringa",
+      "name": "Drumstick (Moringa)",
+      "category": "vegetables",
+      "classification": "VERIFIED_CROP",
+      "verified_aliases": [
+        "Drumstick"
+      ],
+      "evidence": "Confirmed AGMARKNET official string match",
+      "source_availability": "AgroPulse-AI Curated Crop Taxonomy",
+      "observation_count": 13,
+      "quarantined_count": 0,
+      "coverage_status": "PARTIALLY_COLLECTED"
+    },
+    {
+      "crop_id": "cluster_beans_guar_phali",
+      "name": "Cluster Beans (Guar Phali)",
+      "category": "vegetables",
+      "classification": "VERIFIED_CROP",
+      "verified_aliases": [
+        "Cluster beans"
+      ],
+      "evidence": "Confirmed fresh vegetable pod 'Cluster beans' (312,770), separated from commercial seed 'Guar Seed(Cluster Beans Seed)'.",
+      "source_availability": "data.gov.in AGMARKNET 35985678-0d79-46b4-9ed6-6f13308a1d24",
+      "observation_count": 0,
+      "quarantined_count": 0,
+      "coverage_status": "SOURCE_AVAILABLE"
+    },
+    {
+      "crop_id": "radish",
+      "name": "Radish",
+      "category": "vegetables",
+      "classification": "VERIFIED_CROP",
+      "verified_aliases": [
+        "Raddish",
+        "Radish"
+      ],
+      "evidence": "Confirmed AGMARKNET official string match",
+      "source_availability": "AgroPulse-AI Curated Crop Taxonomy",
+      "observation_count": 83,
+      "quarantined_count": 5,
+      "coverage_status": "PARTIALLY_COLLECTED"
+    },
+    {
+      "crop_id": "turnip",
+      "name": "Turnip",
+      "category": "vegetables",
+      "classification": "VERIFIED_CROP",
+      "verified_aliases": [
+        "Turnip"
+      ],
+      "evidence": "Confirmed 'Turnip' with total=71,738 rows (sample=1,100 INR/qtl).",
+      "source_availability": "data.gov.in AGMARKNET 35985678-0d79-46b4-9ed6-6f13308a1d24",
+      "observation_count": 0,
+      "quarantined_count": 0,
+      "coverage_status": "SOURCE_AVAILABLE"
+    },
+    {
+      "crop_id": "beetroot",
+      "name": "Beetroot",
+      "category": "vegetables",
+      "classification": "VERIFIED_CROP",
+      "verified_aliases": [
+        "Beetroot"
+      ],
+      "evidence": "Confirmed AGMARKNET official string match",
+      "source_availability": "AgroPulse-AI Curated Crop Taxonomy",
+      "observation_count": 6,
+      "quarantined_count": 0,
+      "coverage_status": "PARTIALLY_COLLECTED"
+    },
+    {
+      "crop_id": "kohlrabi_knool_khol",
+      "name": "Kohlrabi (Knool Khol)",
+      "category": "vegetables",
+      "classification": "VERIFIED_CROP",
+      "verified_aliases": [
+        "Knool Khol"
+      ],
+      "evidence": "Confirmed 'Knool Khol' (Brassica oleracea Gongylodes) with total=136,478 rows.",
+      "source_availability": "Discovered via data.gov.in AGMARKNET 35985678-0d79-46b4-9ed6-6f13308a1d24",
+      "observation_count": 0,
+      "quarantined_count": 0,
+      "coverage_status": "SOURCE_AVAILABLE"
+    },
+    {
+      "crop_id": "round_gourd_tinda",
+      "name": "Round Gourd (Tinda)",
+      "category": "vegetables",
+      "classification": "VERIFIED_CROP",
+      "verified_aliases": [
+        "Tinda"
+      ],
+      "evidence": "Confirmed Praecitrullus fistulosus 'Tinda' with total=169,454 rows.",
+      "source_availability": "Discovered via data.gov.in AGMARKNET 35985678-0d79-46b4-9ed6-6f13308a1d24",
+      "observation_count": 0,
+      "quarantined_count": 0,
+      "coverage_status": "SOURCE_AVAILABLE"
+    },
+    {
+      "crop_id": "zucchini",
+      "name": "Zucchini",
+      "category": "vegetables",
+      "classification": "UNKNOWN",
+      "verified_aliases": [],
+      "evidence": "Registered crop; no verified external AGMARKNET source string mapped yet",
+      "source_availability": "AgroPulse-AI Curated Crop Taxonomy",
+      "observation_count": 0,
+      "quarantined_count": 0,
+      "coverage_status": "NEEDS_MAPPING_REVIEW"
+    },
+    {
+      "crop_id": "green_beans",
+      "name": "Green Beans",
+      "category": "vegetables",
+      "classification": "VERIFIED_CROP",
+      "verified_aliases": [
+        "French Beans(Frasbean)",
+        "French Beans (Frasbean)"
+      ],
+      "evidence": "Confirmed AGMARKNET official string match",
+      "source_availability": "AgroPulse-AI Curated Crop Taxonomy",
+      "observation_count": 1,
+      "quarantined_count": 0,
+      "coverage_status": "PARTIALLY_COLLECTED"
+    },
+    {
+      "crop_id": "peas",
+      "name": "Peas",
+      "category": "vegetables",
+      "classification": "VERIFIED_CROP",
+      "verified_aliases": [
+        "Green Peas",
+        "Peas Wet"
+      ],
+      "evidence": "Confirmed AGMARKNET official string match",
+      "source_availability": "AgroPulse-AI Curated Crop Taxonomy",
+      "observation_count": 7,
+      "quarantined_count": 0,
+      "coverage_status": "PARTIALLY_COLLECTED"
+    },
+    {
+      "crop_id": "bell_pepper",
+      "name": "Bell Pepper",
+      "category": "vegetables",
+      "classification": "VERIFIED_CROP",
+      "verified_aliases": [
+        "Capsicum"
+      ],
+      "evidence": "Confirmed AGMARKNET official string match",
+      "source_availability": "AgroPulse-AI Curated Crop Taxonomy",
+      "observation_count": 0,
+      "quarantined_count": 0,
+      "coverage_status": "NO_SOURCE_DATA_FOUND"
+    },
+    {
+      "crop_id": "apple",
+      "name": "Apple",
+      "category": "fruits",
+      "classification": "VERIFIED_CROP",
+      "verified_aliases": [
+        "Apple"
+      ],
+      "evidence": "Confirmed AGMARKNET official string match",
+      "source_availability": "AgroPulse-AI Curated Crop Taxonomy",
+      "observation_count": 1,
+      "quarantined_count": 0,
+      "coverage_status": "PARTIALLY_COLLECTED"
+    },
+    {
+      "crop_id": "banana",
+      "name": "Banana",
+      "category": "fruits",
+      "classification": "VERIFIED_CROP",
+      "verified_aliases": [
+        "Banana"
+      ],
+      "evidence": "Confirmed AGMARKNET official string match",
+      "source_availability": "AgroPulse-AI Curated Crop Taxonomy",
+      "observation_count": 5,
+      "quarantined_count": 0,
+      "coverage_status": "PARTIALLY_COLLECTED"
+    },
+    {
+      "crop_id": "mango",
+      "name": "Mango",
+      "category": "fruits",
+      "classification": "VERIFIED_CROP",
+      "verified_aliases": [
+        "Mango"
+      ],
+      "evidence": "Confirmed AGMARKNET official string match",
+      "source_availability": "AgroPulse-AI Curated Crop Taxonomy",
+      "observation_count": 1,
+      "quarantined_count": 0,
+      "coverage_status": "PARTIALLY_COLLECTED"
+    },
+    {
+      "crop_id": "orange",
+      "name": "Orange",
+      "category": "fruits",
+      "classification": "VERIFIED_CROP",
+      "verified_aliases": [
+        "Orange"
+      ],
+      "evidence": "Confirmed AGMARKNET official string match",
+      "source_availability": "AgroPulse-AI Curated Crop Taxonomy",
+      "observation_count": 1,
+      "quarantined_count": 0,
+      "coverage_status": "PARTIALLY_COLLECTED"
+    },
+    {
+      "crop_id": "sweet_lime_mosambi",
+      "name": "Sweet Lime (Mosambi)",
+      "category": "fruits",
+      "classification": "VERIFIED_CROP",
+      "verified_aliases": [
+        "Mousambi(Sweet Lime)"
+      ],
+      "evidence": "Confirmed Citrus limetta 'Mousambi(Sweet Lime)' with total=580,423 rows.",
+      "source_availability": "Discovered via data.gov.in AGMARKNET 35985678-0d79-46b4-9ed6-6f13308a1d24",
+      "observation_count": 0,
+      "quarantined_count": 0,
+      "coverage_status": "SOURCE_AVAILABLE"
+    },
+    {
+      "crop_id": "lemon",
+      "name": "Lemon",
+      "category": "fruits",
+      "classification": "VERIFIED_CROP",
+      "verified_aliases": [
+        "Lemon"
+      ],
+      "evidence": "Confirmed AGMARKNET official string match",
+      "source_availability": "AgroPulse-AI Curated Crop Taxonomy",
+      "observation_count": 16,
+      "quarantined_count": 0,
+      "coverage_status": "PARTIALLY_COLLECTED"
+    },
+    {
+      "crop_id": "lime",
+      "name": "Lime",
+      "category": "fruits",
+      "classification": "VERIFIED_CROP",
+      "verified_aliases": [
+        "Lime"
+      ],
+      "evidence": "Confirmed AGMARKNET official string match",
+      "source_availability": "AgroPulse-AI Curated Crop Taxonomy",
+      "observation_count": 0,
+      "quarantined_count": 0,
+      "coverage_status": "NO_SOURCE_DATA_FOUND"
+    },
+    {
+      "crop_id": "papaya",
+      "name": "Papaya",
+      "category": "fruits",
+      "classification": "VERIFIED_CROP",
+      "verified_aliases": [
+        "Papaya"
+      ],
+      "evidence": "Confirmed AGMARKNET official string match",
+      "source_availability": "AgroPulse-AI Curated Crop Taxonomy",
+      "observation_count": 28,
+      "quarantined_count": 2,
+      "coverage_status": "PARTIALLY_COLLECTED"
+    },
+    {
+      "crop_id": "pineapple",
+      "name": "Pineapple",
+      "category": "fruits",
+      "classification": "VERIFIED_CROP",
+      "verified_aliases": [
+        "Pineapple"
+      ],
+      "evidence": "Confirmed 'Pineapple' with total=284,093 rows.",
+      "source_availability": "data.gov.in AGMARKNET 35985678-0d79-46b4-9ed6-6f13308a1d24",
+      "observation_count": 0,
+      "quarantined_count": 0,
+      "coverage_status": "SOURCE_AVAILABLE"
+    },
+    {
+      "crop_id": "grapes",
+      "name": "Grapes",
+      "category": "fruits",
+      "classification": "VERIFIED_CROP",
+      "verified_aliases": [
+        "Grapes"
+      ],
+      "evidence": "Confirmed 'Grapes' with total=395,678 rows.",
+      "source_availability": "data.gov.in AGMARKNET 35985678-0d79-46b4-9ed6-6f13308a1d24",
+      "observation_count": 0,
+      "quarantined_count": 0,
+      "coverage_status": "SOURCE_AVAILABLE"
+    },
+    {
+      "crop_id": "watermelon",
+      "name": "Watermelon",
+      "category": "fruits",
+      "classification": "VERIFIED_CROP",
+      "verified_aliases": [
+        "Water Melon"
+      ],
+      "evidence": "Confirmed 'Water Melon' with total=303,095 rows.",
+      "source_availability": "data.gov.in AGMARKNET 35985678-0d79-46b4-9ed6-6f13308a1d24",
+      "observation_count": 0,
+      "quarantined_count": 0,
+      "coverage_status": "SOURCE_AVAILABLE"
+    },
+    {
+      "crop_id": "muskmelon",
+      "name": "Muskmelon",
+      "category": "fruits",
+      "classification": "VERIFIED_CROP",
+      "verified_aliases": [
+        "Karbuja(Musk Melon)"
+      ],
+      "evidence": "Confirmed 'Karbuja(Musk Melon)' with total=152,668 rows.",
+      "source_availability": "data.gov.in AGMARKNET 35985678-0d79-46b4-9ed6-6f13308a1d24",
+      "observation_count": 0,
+      "quarantined_count": 0,
+      "coverage_status": "SOURCE_AVAILABLE"
+    },
+    {
+      "crop_id": "pomegranate",
+      "name": "Pomegranate",
+      "category": "fruits",
+      "classification": "VERIFIED_CROP",
+      "verified_aliases": [
+        "Pomegranate"
+      ],
+      "evidence": "Confirmed 'Pomegranate' with total=619,744 rows (unit quarantine handles per-kg outliers).",
+      "source_availability": "data.gov.in AGMARKNET 35985678-0d79-46b4-9ed6-6f13308a1d24",
+      "observation_count": 0,
+      "quarantined_count": 0,
+      "coverage_status": "SOURCE_AVAILABLE"
+    },
+    {
+      "crop_id": "guava",
+      "name": "Guava",
+      "category": "fruits",
+      "classification": "VERIFIED_CROP",
+      "verified_aliases": [
+        "Guava"
+      ],
+      "evidence": "Confirmed 'Guava' with total=374,266 rows.",
+      "source_availability": "data.gov.in AGMARKNET 35985678-0d79-46b4-9ed6-6f13308a1d24",
+      "observation_count": 0,
+      "quarantined_count": 0,
+      "coverage_status": "SOURCE_AVAILABLE"
+    },
+    {
+      "crop_id": "sapota_chikoo",
+      "name": "Sapota (Chikoo)",
+      "category": "fruits",
+      "classification": "VERIFIED_CROP",
+      "verified_aliases": [
+        "Chikoos(Sapota)",
+        "Sapota"
+      ],
+      "evidence": "Confirmed AGMARKNET official string match",
+      "source_availability": "AgroPulse-AI Curated Crop Taxonomy",
+      "observation_count": 12,
+      "quarantined_count": 0,
+      "coverage_status": "PARTIALLY_COLLECTED"
+    },
+    {
+      "crop_id": "amla_indian_gooseberry",
+      "name": "Amla (Indian Gooseberry)",
+      "category": "fruits",
+      "classification": "VERIFIED_CROP",
+      "verified_aliases": [
+        "Amla(Nelli Kai)"
+      ],
+      "evidence": "Confirmed 'Amla(Nelli Kai)' with total=121,018 rows.",
+      "source_availability": "data.gov.in AGMARKNET 35985678-0d79-46b4-9ed6-6f13308a1d24",
+      "observation_count": 0,
+      "quarantined_count": 0,
+      "coverage_status": "SOURCE_AVAILABLE"
+    },
+    {
+      "crop_id": "ber_indian_jujube",
+      "name": "Ber (Indian Jujube)",
+      "category": "fruits",
+      "classification": "VERIFIED_CROP",
+      "verified_aliases": [
+        "Borehannu"
+      ],
+      "evidence": "Confirmed Kannada/AGMARKNET name 'Borehannu' (Ziziphus mauritiana) with total=1,120 rows.",
+      "source_availability": "data.gov.in AGMARKNET 35985678-0d79-46b4-9ed6-6f13308a1d24",
+      "observation_count": 0,
+      "quarantined_count": 0,
+      "coverage_status": "SOURCE_AVAILABLE"
+    },
+    {
+      "crop_id": "jamun",
+      "name": "Jamun",
+      "category": "fruits",
+      "classification": "VERIFIED_CROP",
+      "verified_aliases": [
+        "Jamun(Narale Hannu)"
+      ],
+      "evidence": "Confirmed 'Jamun(Narale Hannu)' with total=13,112 rows.",
+      "source_availability": "data.gov.in AGMARKNET 35985678-0d79-46b4-9ed6-6f13308a1d24",
+      "observation_count": 0,
+      "quarantined_count": 0,
+      "coverage_status": "SOURCE_AVAILABLE"
+    },
+    {
+      "crop_id": "wood_apple_bael",
+      "name": "Wood Apple (Bael)",
+      "category": "fruits",
+      "classification": "UNKNOWN",
+      "verified_aliases": [],
+      "evidence": "Registered crop; no verified external AGMARKNET source string mapped yet",
+      "source_availability": "AgroPulse-AI Curated Crop Taxonomy",
+      "observation_count": 0,
+      "quarantined_count": 0,
+      "coverage_status": "NEEDS_MAPPING_REVIEW"
+    },
+    {
+      "crop_id": "strawberry",
+      "name": "Strawberry",
+      "category": "fruits",
+      "classification": "UNKNOWN",
+      "verified_aliases": [],
+      "evidence": "Registered crop; no verified external AGMARKNET source string mapped yet",
+      "source_availability": "AgroPulse-AI Curated Crop Taxonomy",
+      "observation_count": 0,
+      "quarantined_count": 0,
+      "coverage_status": "NEEDS_MAPPING_REVIEW"
+    },
+    {
+      "crop_id": "blueberry",
+      "name": "Blueberry",
+      "category": "fruits",
+      "classification": "UNKNOWN",
+      "verified_aliases": [],
+      "evidence": "Registered crop; no verified external AGMARKNET source string mapped yet",
+      "source_availability": "AgroPulse-AI Curated Crop Taxonomy",
+      "observation_count": 0,
+      "quarantined_count": 0,
+      "coverage_status": "NEEDS_MAPPING_REVIEW"
+    },
+    {
+      "crop_id": "cherry",
+      "name": "Cherry",
+      "category": "fruits",
+      "classification": "VERIFIED_CROP",
+      "verified_aliases": [
+        "Cherry"
+      ],
+      "evidence": "Confirmed 'Cherry' with total=6,730 rows (sample=7,500 INR/qtl).",
+      "source_availability": "data.gov.in AGMARKNET 35985678-0d79-46b4-9ed6-6f13308a1d24",
+      "observation_count": 0,
+      "quarantined_count": 0,
+      "coverage_status": "SOURCE_AVAILABLE"
+    },
+    {
+      "crop_id": "peach",
+      "name": "Peach",
+      "category": "fruits",
+      "classification": "VERIFIED_CROP",
+      "verified_aliases": [
+        "Peach"
+      ],
+      "evidence": "Confirmed 'Peach' with total=18,411 rows.",
+      "source_availability": "data.gov.in AGMARKNET 35985678-0d79-46b4-9ed6-6f13308a1d24",
+      "observation_count": 0,
+      "quarantined_count": 0,
+      "coverage_status": "SOURCE_AVAILABLE"
+    },
+    {
+      "crop_id": "pear",
+      "name": "Pear",
+      "category": "fruits",
+      "classification": "VERIFIED_CROP",
+      "verified_aliases": [
+        "Pear(Marasebu)"
+      ],
+      "evidence": "Confirmed 'Pear(Marasebu)' with total=55,189 rows.",
+      "source_availability": "data.gov.in AGMARKNET 35985678-0d79-46b4-9ed6-6f13308a1d24",
+      "observation_count": 0,
+      "quarantined_count": 0,
+      "coverage_status": "SOURCE_AVAILABLE"
+    },
+    {
+      "crop_id": "plum",
+      "name": "Plum",
+      "category": "fruits",
+      "classification": "VERIFIED_CROP",
+      "verified_aliases": [
+        "Plum"
+      ],
+      "evidence": "Confirmed 'Plum' with total=32,218 rows.",
+      "source_availability": "data.gov.in AGMARKNET 35985678-0d79-46b4-9ed6-6f13308a1d24",
+      "observation_count": 0,
+      "quarantined_count": 0,
+      "coverage_status": "SOURCE_AVAILABLE"
+    },
+    {
+      "crop_id": "apricot",
+      "name": "Apricot",
+      "category": "fruits",
+      "classification": "UNKNOWN",
+      "verified_aliases": [],
+      "evidence": "Registered crop; no verified external AGMARKNET source string mapped yet",
+      "source_availability": "AgroPulse-AI Curated Crop Taxonomy",
+      "observation_count": 0,
+      "quarantined_count": 0,
+      "coverage_status": "NEEDS_MAPPING_REVIEW"
+    },
+    {
+      "crop_id": "kiwi",
+      "name": "Kiwi",
+      "category": "fruits",
+      "classification": "UNKNOWN",
+      "verified_aliases": [],
+      "evidence": "Registered crop; no verified external AGMARKNET source string mapped yet",
+      "source_availability": "AgroPulse-AI Curated Crop Taxonomy",
+      "observation_count": 0,
+      "quarantined_count": 0,
+      "coverage_status": "NEEDS_MAPPING_REVIEW"
+    },
+    {
+      "crop_id": "dragon_fruit",
+      "name": "Dragon Fruit",
+      "category": "fruits",
+      "classification": "UNKNOWN",
+      "verified_aliases": [],
+      "evidence": "Registered crop; no verified external AGMARKNET source string mapped yet",
+      "source_availability": "AgroPulse-AI Curated Crop Taxonomy",
+      "observation_count": 0,
+      "quarantined_count": 0,
+      "coverage_status": "NEEDS_MAPPING_REVIEW"
+    },
+    {
+      "crop_id": "lychee",
+      "name": "Lychee",
+      "category": "fruits",
+      "classification": "VERIFIED_CROP",
+      "verified_aliases": [
+        "Litchi"
+      ],
+      "evidence": "Confirmed 'Litchi' with total=23,250 rows (sample=5,000 INR/qtl).",
+      "source_availability": "data.gov.in AGMARKNET 35985678-0d79-46b4-9ed6-6f13308a1d24",
+      "observation_count": 0,
+      "quarantined_count": 0,
+      "coverage_status": "SOURCE_AVAILABLE"
+    },
+    {
+      "crop_id": "jackfruit",
+      "name": "Jackfruit",
+      "category": "fruits",
+      "classification": "VERIFIED_CROP",
+      "verified_aliases": [
+        "Jack Fruit"
+      ],
+      "evidence": "Confirmed 'Jack Fruit' with total=65,416 rows.",
+      "source_availability": "data.gov.in AGMARKNET 35985678-0d79-46b4-9ed6-6f13308a1d24",
+      "observation_count": 0,
+      "quarantined_count": 0,
+      "coverage_status": "SOURCE_AVAILABLE"
+    },
+    {
+      "crop_id": "avocado",
+      "name": "Avocado",
+      "category": "fruits",
+      "classification": "UNKNOWN",
+      "verified_aliases": [],
+      "evidence": "Registered crop; no verified external AGMARKNET source string mapped yet",
+      "source_availability": "AgroPulse-AI Curated Crop Taxonomy",
+      "observation_count": 0,
+      "quarantined_count": 0,
+      "coverage_status": "NEEDS_MAPPING_REVIEW"
+    },
+    {
+      "crop_id": "fig",
+      "name": "Fig",
+      "category": "fruits",
+      "classification": "VERIFIED_CROP",
+      "verified_aliases": [
+        "Fig(Anjura/Anjeer)"
+      ],
+      "evidence": "Confirmed 'Fig(Anjura/Anjeer)' with total=3,198 rows.",
+      "source_availability": "data.gov.in AGMARKNET 35985678-0d79-46b4-9ed6-6f13308a1d24",
+      "observation_count": 0,
+      "quarantined_count": 0,
+      "coverage_status": "SOURCE_AVAILABLE"
+    },
+    {
+      "crop_id": "date",
+      "name": "Date",
+      "category": "fruits",
+      "classification": "UNKNOWN",
+      "verified_aliases": [],
+      "evidence": "Registered crop; no verified external AGMARKNET source string mapped yet",
+      "source_availability": "AgroPulse-AI Curated Crop Taxonomy",
+      "observation_count": 0,
+      "quarantined_count": 0,
+      "coverage_status": "NEEDS_MAPPING_REVIEW"
+    },
+    {
+      "crop_id": "custard_apple",
+      "name": "Custard Apple",
+      "category": "fruits",
+      "classification": "VERIFIED_CROP",
+      "verified_aliases": [
+        "Custard Apple (Sharifa)"
+      ],
+      "evidence": "Confirmed 'Custard Apple (Sharifa)' with total=11,015 rows (sample=5,000 INR/qtl).",
+      "source_availability": "data.gov.in AGMARKNET 35985678-0d79-46b4-9ed6-6f13308a1d24",
+      "observation_count": 0,
+      "quarantined_count": 0,
+      "coverage_status": "SOURCE_AVAILABLE"
+    },
+    {
+      "crop_id": "passion_fruit",
+      "name": "Passion Fruit",
+      "category": "fruits",
+      "classification": "UNKNOWN",
+      "verified_aliases": [],
+      "evidence": "Registered crop; no verified external AGMARKNET source string mapped yet",
+      "source_availability": "AgroPulse-AI Curated Crop Taxonomy",
+      "observation_count": 0,
+      "quarantined_count": 0,
+      "coverage_status": "NEEDS_MAPPING_REVIEW"
+    },
+    {
+      "crop_id": "durian",
+      "name": "Durian",
+      "category": "fruits",
+      "classification": "UNKNOWN",
+      "verified_aliases": [],
+      "evidence": "Registered crop; no verified external AGMARKNET source string mapped yet",
+      "source_availability": "AgroPulse-AI Curated Crop Taxonomy",
+      "observation_count": 0,
+      "quarantined_count": 0,
+      "coverage_status": "NEEDS_MAPPING_REVIEW"
+    },
+    {
+      "crop_id": "mangosteen",
+      "name": "Mangosteen",
+      "category": "fruits",
+      "classification": "UNKNOWN",
+      "verified_aliases": [],
+      "evidence": "Registered crop; no verified external AGMARKNET source string mapped yet",
+      "source_availability": "AgroPulse-AI Curated Crop Taxonomy",
+      "observation_count": 0,
+      "quarantined_count": 0,
+      "coverage_status": "NEEDS_MAPPING_REVIEW"
+    },
+    {
+      "crop_id": "black_pepper",
+      "name": "Black Pepper",
+      "category": "spices_and_condiments",
+      "classification": "VERIFIED_CROP",
+      "verified_aliases": [
+        "Black pepper"
+      ],
+      "evidence": "Confirmed 'Black pepper' with total=98,700 rows (sample=80,000 INR/qtl).",
+      "source_availability": "data.gov.in AGMARKNET 35985678-0d79-46b4-9ed6-6f13308a1d24",
+      "observation_count": 0,
+      "quarantined_count": 0,
+      "coverage_status": "SOURCE_AVAILABLE"
+    },
+    {
+      "crop_id": "cardamom",
+      "name": "Cardamom",
+      "category": "spices_and_condiments",
+      "classification": "VERIFIED_CROP",
+      "verified_aliases": [
+        "Cardamoms"
+      ],
+      "evidence": "Confirmed 'Cardamoms' with total=13,487 rows (high-value spice INR/qtl).",
+      "source_availability": "data.gov.in AGMARKNET 35985678-0d79-46b4-9ed6-6f13308a1d24",
+      "observation_count": 0,
+      "quarantined_count": 0,
+      "coverage_status": "SOURCE_AVAILABLE"
+    },
+    {
+      "crop_id": "black_cardamom_badi_elaichi",
+      "name": "Black Cardamom (Badi Elaichi)",
+      "category": "spices_and_condiments",
+      "classification": "UNKNOWN",
+      "verified_aliases": [],
+      "evidence": "Registered crop; no verified external AGMARKNET source string mapped yet",
+      "source_availability": "AgroPulse-AI Curated Crop Taxonomy",
+      "observation_count": 0,
+      "quarantined_count": 0,
+      "coverage_status": "NEEDS_MAPPING_REVIEW"
+    },
+    {
+      "crop_id": "clove",
+      "name": "Clove",
+      "category": "spices_and_condiments",
+      "classification": "VERIFIED_CROP",
+      "verified_aliases": [
+        "Cloves"
+      ],
+      "evidence": "Confirmed 'Cloves' with total=5,717 rows.",
+      "source_availability": "data.gov.in AGMARKNET 35985678-0d79-46b4-9ed6-6f13308a1d24",
+      "observation_count": 0,
+      "quarantined_count": 0,
+      "coverage_status": "SOURCE_AVAILABLE"
+    },
+    {
+      "crop_id": "cinnamon",
+      "name": "Cinnamon",
+      "category": "spices_and_condiments",
+      "classification": "UNKNOWN",
+      "verified_aliases": [],
+      "evidence": "Registered crop; no verified external AGMARKNET source string mapped yet",
+      "source_availability": "AgroPulse-AI Curated Crop Taxonomy",
+      "observation_count": 0,
+      "quarantined_count": 0,
+      "coverage_status": "NEEDS_MAPPING_REVIEW"
+    },
+    {
+      "crop_id": "nutmeg",
+      "name": "Nutmeg",
+      "category": "spices_and_condiments",
+      "classification": "VERIFIED_CROP",
+      "verified_aliases": [
+        "Nutmeg"
+      ],
+      "evidence": "Confirmed 'Nutmeg' with total=9,551 rows.",
+      "source_availability": "data.gov.in AGMARKNET 35985678-0d79-46b4-9ed6-6f13308a1d24",
+      "observation_count": 0,
+      "quarantined_count": 0,
+      "coverage_status": "SOURCE_AVAILABLE"
+    },
+    {
+      "crop_id": "turmeric",
+      "name": "Turmeric",
+      "category": "spices_and_condiments",
+      "classification": "VERIFIED_CROP",
+      "verified_aliases": [
+        "Turmeric"
+      ],
+      "evidence": "Confirmed AGMARKNET official string match",
+      "source_availability": "AgroPulse-AI Curated Crop Taxonomy",
+      "observation_count": 79,
+      "quarantined_count": 0,
+      "coverage_status": "PARTIALLY_COLLECTED"
+    },
+    {
+      "crop_id": "ginger",
+      "name": "Ginger",
+      "category": "spices_and_condiments",
+      "classification": "NEEDS_REVIEW",
+      "verified_aliases": [
+        "Ginger(Green)",
+        "Ginger(Dry)"
+      ],
+      "evidence": "Held in NEEDS_REVIEW: AGMARKNET separates 'Ginger(Green)' (1.03M) from 'Ginger(Dry)' with 4x-10x moisture price spread.",
+      "source_availability": "data.gov.in AGMARKNET 35985678-0d79-46b4-9ed6-6f13308a1d24",
+      "observation_count": 1,
+      "quarantined_count": 0,
+      "coverage_status": "NEEDS_MAPPING_REVIEW"
+    },
+    {
+      "crop_id": "coriander",
+      "name": "Coriander",
+      "category": "spices_and_condiments",
+      "classification": "VERIFIED_CROP",
+      "verified_aliases": [
+        "Corriander seed"
+      ],
+      "evidence": "Confirmed AGMARKNET official string match",
+      "source_availability": "AgroPulse-AI Curated Crop Taxonomy",
+      "observation_count": 9,
+      "quarantined_count": 0,
+      "coverage_status": "PARTIALLY_COLLECTED"
+    },
+    {
+      "crop_id": "cumin",
+      "name": "Cumin",
+      "category": "spices_and_condiments",
+      "classification": "VERIFIED_CROP",
+      "verified_aliases": [
+        "Cummin Seed(Jeera)"
+      ],
+      "evidence": "Confirmed AGMARKNET official string match",
+      "source_availability": "AgroPulse-AI Curated Crop Taxonomy",
+      "observation_count": 48,
+      "quarantined_count": 0,
+      "coverage_status": "PARTIALLY_COLLECTED"
+    },
+    {
+      "crop_id": "fenugreek",
+      "name": "Fenugreek",
+      "category": "spices_and_condiments",
+      "classification": "VERIFIED_CROP",
+      "verified_aliases": [
+        "Methi Seeds"
+      ],
+      "evidence": "Confirmed AGMARKNET official string match",
+      "source_availability": "AgroPulse-AI Curated Crop Taxonomy",
+      "observation_count": 3,
+      "quarantined_count": 0,
+      "coverage_status": "PARTIALLY_COLLECTED"
+    },
+    {
+      "crop_id": "fennel",
+      "name": "Fennel",
+      "category": "spices_and_condiments",
+      "classification": "VERIFIED_CROP",
+      "verified_aliases": [
+        "Soanf"
+      ],
+      "evidence": "Confirmed Foeniculum vulgare 'Soanf' with total=59,010 rows (sample=7,630 INR/qtl).",
+      "source_availability": "data.gov.in AGMARKNET 35985678-0d79-46b4-9ed6-6f13308a1d24",
+      "observation_count": 0,
+      "quarantined_count": 0,
+      "coverage_status": "SOURCE_AVAILABLE"
+    },
+    {
+      "crop_id": "ajwain_carom_seeds",
+      "name": "Ajwain (Carom Seeds)",
+      "category": "spices_and_condiments",
+      "classification": "VERIFIED_CROP",
+      "verified_aliases": [
+        "Ajwan"
+      ],
+      "evidence": "Confirmed Trachyspermum ammi 'Ajwan' with total=55,770 rows (sample=7,605 INR/qtl).",
+      "source_availability": "data.gov.in AGMARKNET 35985678-0d79-46b4-9ed6-6f13308a1d24",
+      "observation_count": 0,
+      "quarantined_count": 0,
+      "coverage_status": "SOURCE_AVAILABLE"
+    },
+    {
+      "crop_id": "asafoetida_hing",
+      "name": "Asafoetida (Hing)",
+      "category": "spices_and_condiments",
+      "classification": "UNKNOWN",
+      "verified_aliases": [],
+      "evidence": "Registered crop; no verified external AGMARKNET source string mapped yet",
+      "source_availability": "AgroPulse-AI Curated Crop Taxonomy",
+      "observation_count": 0,
+      "quarantined_count": 0,
+      "coverage_status": "NEEDS_MAPPING_REVIEW"
+    },
+    {
+      "crop_id": "star_anise",
+      "name": "Star Anise",
+      "category": "spices_and_condiments",
+      "classification": "UNKNOWN",
+      "verified_aliases": [],
+      "evidence": "Registered crop; no verified external AGMARKNET source string mapped yet",
+      "source_availability": "AgroPulse-AI Curated Crop Taxonomy",
+      "observation_count": 0,
+      "quarantined_count": 0,
+      "coverage_status": "NEEDS_MAPPING_REVIEW"
+    },
+    {
+      "crop_id": "saffron",
+      "name": "Saffron",
+      "category": "spices_and_condiments",
+      "classification": "VERIFIED_CROP",
+      "verified_aliases": [
+        "Saffron"
+      ],
+      "evidence": "Confirmed 'Saffron' with total=213 rows (specialty Kashmir pricing unit review noted).",
+      "source_availability": "data.gov.in AGMARKNET 35985678-0d79-46b4-9ed6-6f13308a1d24",
+      "observation_count": 0,
+      "quarantined_count": 0,
+      "coverage_status": "SOURCE_AVAILABLE"
+    },
+    {
+      "crop_id": "vanilla",
+      "name": "Vanilla",
+      "category": "spices_and_condiments",
+      "classification": "UNKNOWN",
+      "verified_aliases": [],
+      "evidence": "Registered crop; no verified external AGMARKNET source string mapped yet",
+      "source_availability": "AgroPulse-AI Curated Crop Taxonomy",
+      "observation_count": 0,
+      "quarantined_count": 0,
+      "coverage_status": "NEEDS_MAPPING_REVIEW"
+    },
+    {
+      "crop_id": "bay_leaf",
+      "name": "Bay Leaf",
+      "category": "spices_and_condiments",
+      "classification": "VERIFIED_CROP",
+      "verified_aliases": [
+        "Bay leaf (Tejpatta)"
+      ],
+      "evidence": "Confirmed 'Bay leaf (Tejpatta)' with total=4,388 rows (sample=2,800 INR/qtl).",
+      "source_availability": "data.gov.in AGMARKNET 35985678-0d79-46b4-9ed6-6f13308a1d24",
+      "observation_count": 0,
+      "quarantined_count": 0,
+      "coverage_status": "SOURCE_AVAILABLE"
+    },
+    {
+      "crop_id": "dill",
+      "name": "Dill",
+      "category": "spices_and_condiments",
+      "classification": "UNKNOWN",
+      "verified_aliases": [],
+      "evidence": "Registered crop; no verified external AGMARKNET source string mapped yet",
+      "source_availability": "AgroPulse-AI Curated Crop Taxonomy",
+      "observation_count": 0,
+      "quarantined_count": 0,
+      "coverage_status": "NEEDS_MAPPING_REVIEW"
+    },
+    {
+      "crop_id": "paprika",
+      "name": "Paprika",
+      "category": "spices_and_condiments",
+      "classification": "UNKNOWN",
+      "verified_aliases": [],
+      "evidence": "Registered crop; no verified external AGMARKNET source string mapped yet",
+      "source_availability": "AgroPulse-AI Curated Crop Taxonomy",
+      "observation_count": 0,
+      "quarantined_count": 0,
+      "coverage_status": "NEEDS_MAPPING_REVIEW"
+    },
+    {
+      "crop_id": "chili_pepper",
+      "name": "Chili Pepper",
+      "category": "spices_and_condiments",
+      "classification": "NEEDS_REVIEW",
+      "verified_aliases": [
+        "Chillies (Red)",
+        "Chili Red",
+        "Green Chilli",
+        "Dry Chillies"
+      ],
+      "evidence": "Held in NEEDS_REVIEW: fresh 'Green Chilli' (2.32M) and dried spice 'Dry Chillies'/'Chili Red' (150k+) span incompatible price bands.",
+      "source_availability": "data.gov.in AGMARKNET 35985678-0d79-46b4-9ed6-6f13308a1d24",
+      "observation_count": 2,
+      "quarantined_count": 0,
+      "coverage_status": "NEEDS_MAPPING_REVIEW"
+    },
+    {
+      "crop_id": "tamarind",
+      "name": "Tamarind",
+      "category": "spices_and_condiments",
+      "classification": "VERIFIED_CROP",
+      "verified_aliases": [
+        "Tamarind Fruit"
+      ],
+      "evidence": "Confirmed 'Tamarind Fruit' (130,754 rows); byproduct 'Tamarind Seed' kept separate in review.",
+      "source_availability": "data.gov.in AGMARKNET 35985678-0d79-46b4-9ed6-6f13308a1d24",
+      "observation_count": 0,
+      "quarantined_count": 0,
+      "coverage_status": "SOURCE_AVAILABLE"
+    },
+    {
+      "crop_id": "cotton",
+      "name": "Cotton",
+      "category": "fibre_crops",
+      "classification": "VERIFIED_CROP",
+      "verified_aliases": [
+        "Cotton"
+      ],
+      "evidence": "Confirmed AGMARKNET official string match",
+      "source_availability": "AgroPulse-AI Curated Crop Taxonomy",
+      "observation_count": 49,
+      "quarantined_count": 0,
+      "coverage_status": "PARTIALLY_COLLECTED"
+    },
+    {
+      "crop_id": "jute",
+      "name": "Jute",
+      "category": "fibre_crops",
+      "classification": "VERIFIED_CROP",
+      "verified_aliases": [
+        "Jute"
+      ],
+      "evidence": "Confirmed 'Jute' with total=128,124 rows (sample=6,200 INR/qtl on 20/07/2025).",
+      "source_availability": "data.gov.in AGMARKNET 35985678-0d79-46b4-9ed6-6f13308a1d24",
+      "observation_count": 0,
+      "quarantined_count": 0,
+      "coverage_status": "SOURCE_AVAILABLE"
+    },
+    {
+      "crop_id": "mesta",
+      "name": "Mesta",
+      "category": "fibre_crops",
+      "classification": "UNKNOWN",
+      "verified_aliases": [],
+      "evidence": "Registered crop; no verified external AGMARKNET source string mapped yet",
+      "source_availability": "AgroPulse-AI Curated Crop Taxonomy",
+      "observation_count": 0,
+      "quarantined_count": 0,
+      "coverage_status": "NEEDS_MAPPING_REVIEW"
+    },
+    {
+      "crop_id": "sunn_hemp",
+      "name": "Sunn Hemp",
+      "category": "fibre_crops",
+      "classification": "UNKNOWN",
+      "verified_aliases": [],
+      "evidence": "Registered crop; no verified external AGMARKNET source string mapped yet",
+      "source_availability": "AgroPulse-AI Curated Crop Taxonomy",
+      "observation_count": 0,
+      "quarantined_count": 0,
+      "coverage_status": "NEEDS_MAPPING_REVIEW"
+    },
+    {
+      "crop_id": "sugarcane",
+      "name": "Sugarcane",
+      "category": "sugar_and_commercial_crops",
+      "classification": "VERIFIED_CROP",
+      "verified_aliases": [
+        "Sugarcane"
+      ],
+      "evidence": "Confirmed 'Sugarcane' with total=2,958 rows (INR/quintal FRP alignment).",
+      "source_availability": "data.gov.in AGMARKNET 35985678-0d79-46b4-9ed6-6f13308a1d24",
+      "observation_count": 0,
+      "quarantined_count": 0,
+      "coverage_status": "SOURCE_AVAILABLE"
+    },
+    {
+      "crop_id": "sugar_beet",
+      "name": "Sugar Beet",
+      "category": "sugar_and_commercial_crops",
+      "classification": "UNKNOWN",
+      "verified_aliases": [],
+      "evidence": "Registered crop; no verified external AGMARKNET source string mapped yet",
+      "source_availability": "AgroPulse-AI Curated Crop Taxonomy",
+      "observation_count": 0,
+      "quarantined_count": 0,
+      "coverage_status": "NEEDS_MAPPING_REVIEW"
+    },
+    {
+      "crop_id": "tobacco",
+      "name": "Tobacco",
+      "category": "sugar_and_commercial_crops",
+      "classification": "VERIFIED_CROP",
+      "verified_aliases": [
+        "Tobacco"
+      ],
+      "evidence": "Confirmed 'Tobacco' with total=27,138 rows.",
+      "source_availability": "data.gov.in AGMARKNET 35985678-0d79-46b4-9ed6-6f13308a1d24",
+      "observation_count": 0,
+      "quarantined_count": 0,
+      "coverage_status": "SOURCE_AVAILABLE"
+    },
+    {
+      "crop_id": "guar_seed",
+      "name": "Guar Seed",
+      "category": "sugar_and_commercial_crops",
+      "classification": "VERIFIED_CROP",
+      "verified_aliases": [
+        "Guar Seed(Cluster Beans Seed)"
+      ],
+      "evidence": "Confirmed AGMARKNET official string match",
+      "source_availability": "AgroPulse-AI Curated Crop Taxonomy",
+      "observation_count": 25,
+      "quarantined_count": 0,
+      "coverage_status": "PARTIALLY_COLLECTED"
+    },
+    {
+      "crop_id": "tea",
+      "name": "Tea",
+      "category": "plantation_and_beverage_crops",
+      "classification": "VERIFIED_CROP",
+      "verified_aliases": [
+        "Tea"
+      ],
+      "evidence": "Confirmed 'Tea' with total=9,056 rows (sample=7,100 INR/qtl).",
+      "source_availability": "data.gov.in AGMARKNET 35985678-0d79-46b4-9ed6-6f13308a1d24",
+      "observation_count": 0,
+      "quarantined_count": 0,
+      "coverage_status": "SOURCE_AVAILABLE"
+    },
+    {
+      "crop_id": "coffee",
+      "name": "Coffee",
+      "category": "plantation_and_beverage_crops",
+      "classification": "VERIFIED_CROP",
+      "verified_aliases": [
+        "Coffee"
+      ],
+      "evidence": "Confirmed 'Coffee' with total=19,593 rows (sample=5,600 INR/qtl).",
+      "source_availability": "data.gov.in AGMARKNET 35985678-0d79-46b4-9ed6-6f13308a1d24",
+      "observation_count": 0,
+      "quarantined_count": 0,
+      "coverage_status": "SOURCE_AVAILABLE"
+    },
+    {
+      "crop_id": "cocoa",
+      "name": "Cocoa",
+      "category": "plantation_and_beverage_crops",
+      "classification": "UNKNOWN",
+      "verified_aliases": [],
+      "evidence": "Registered crop; no verified external AGMARKNET source string mapped yet",
+      "source_availability": "AgroPulse-AI Curated Crop Taxonomy",
+      "observation_count": 0,
+      "quarantined_count": 0,
+      "coverage_status": "NEEDS_MAPPING_REVIEW"
+    },
+    {
+      "crop_id": "rubber",
+      "name": "Rubber",
+      "category": "plantation_and_beverage_crops",
+      "classification": "VERIFIED_CROP",
+      "verified_aliases": [
+        "Rubber"
+      ],
+      "evidence": "Confirmed 'Rubber' with total=47,970 rows (sample=15,200 INR/qtl).",
+      "source_availability": "data.gov.in AGMARKNET 35985678-0d79-46b4-9ed6-6f13308a1d24",
+      "observation_count": 0,
+      "quarantined_count": 0,
+      "coverage_status": "SOURCE_AVAILABLE"
+    },
+    {
+      "crop_id": "coconut",
+      "name": "Coconut",
+      "category": "plantation_and_beverage_crops",
+      "classification": "NEEDS_REVIEW",
+      "verified_aliases": [
+        "Coconut"
+      ],
+      "evidence": "Held in NEEDS_REVIEW: total=520,977 rows use mixed units (INR/1000 nuts vs INR/qtl across states); dry Copra is verified separately.",
+      "source_availability": "data.gov.in AGMARKNET 35985678-0d79-46b4-9ed6-6f13308a1d24",
+      "observation_count": 0,
+      "quarantined_count": 0,
+      "coverage_status": "NEEDS_MAPPING_REVIEW"
+    },
+    {
+      "crop_id": "copra",
+      "name": "Copra",
+      "category": "plantation_and_beverage_crops",
+      "classification": "VERIFIED_CROP",
+      "verified_aliases": [
+        "Copra"
+      ],
+      "evidence": "Confirmed AGMARKNET official string match",
+      "source_availability": "AgroPulse-AI Curated Crop Taxonomy",
+      "observation_count": 1,
+      "quarantined_count": 0,
+      "coverage_status": "PARTIALLY_COLLECTED"
+    },
+    {
+      "crop_id": "oil_palm",
+      "name": "Oil Palm",
+      "category": "plantation_and_beverage_crops",
+      "classification": "UNKNOWN",
+      "verified_aliases": [],
+      "evidence": "Registered crop; no verified external AGMARKNET source string mapped yet",
+      "source_availability": "AgroPulse-AI Curated Crop Taxonomy",
+      "observation_count": 0,
+      "quarantined_count": 0,
+      "coverage_status": "NEEDS_MAPPING_REVIEW"
+    },
+    {
+      "crop_id": "arecanut",
+      "name": "Arecanut",
+      "category": "plantation_and_beverage_crops",
+      "classification": "VERIFIED_CROP",
+      "verified_aliases": [
+        "Arecanut(Betelnut/Supari)"
+      ],
+      "evidence": "Confirmed 'Arecanut(Betelnut/Supari)' with total=407,328 rows (sample=16,500 INR/qtl).",
+      "source_availability": "data.gov.in AGMARKNET 35985678-0d79-46b4-9ed6-6f13308a1d24",
+      "observation_count": 0,
+      "quarantined_count": 0,
+      "coverage_status": "SOURCE_AVAILABLE"
+    },
+    {
+      "crop_id": "cashew",
+      "name": "Cashew",
+      "category": "plantation_and_beverage_crops",
+      "classification": "VERIFIED_CROP",
+      "verified_aliases": [
+        "Cashewnuts"
+      ],
+      "evidence": "Confirmed 'Cashewnuts' with total=68,602 rows (sample=10,500 INR/qtl).",
+      "source_availability": "data.gov.in AGMARKNET 35985678-0d79-46b4-9ed6-6f13308a1d24",
+      "observation_count": 0,
+      "quarantined_count": 0,
+      "coverage_status": "SOURCE_AVAILABLE"
+    },
+    {
+      "crop_id": "alfalfa",
+      "name": "Alfalfa",
+      "category": "fodder_crops",
+      "classification": "UNKNOWN",
+      "verified_aliases": [],
+      "evidence": "Registered crop; no verified external AGMARKNET source string mapped yet",
+      "source_availability": "AgroPulse-AI Curated Crop Taxonomy",
+      "observation_count": 0,
+      "quarantined_count": 0,
+      "coverage_status": "NEEDS_MAPPING_REVIEW"
+    },
+    {
+      "crop_id": "berseem",
+      "name": "Berseem",
+      "category": "fodder_crops",
+      "classification": "UNKNOWN",
+      "verified_aliases": [],
+      "evidence": "Registered crop; no verified external AGMARKNET source string mapped yet",
+      "source_availability": "AgroPulse-AI Curated Crop Taxonomy",
+      "observation_count": 0,
+      "quarantined_count": 0,
+      "coverage_status": "NEEDS_MAPPING_REVIEW"
+    },
+    {
+      "crop_id": "napier_grass",
+      "name": "Napier Grass",
+      "category": "fodder_crops",
+      "classification": "UNKNOWN",
+      "verified_aliases": [],
+      "evidence": "Registered crop; no verified external AGMARKNET source string mapped yet",
+      "source_availability": "AgroPulse-AI Curated Crop Taxonomy",
+      "observation_count": 0,
+      "quarantined_count": 0,
+      "coverage_status": "NEEDS_MAPPING_REVIEW"
+    },
+    {
+      "crop_id": "guinea_grass",
+      "name": "Guinea Grass",
+      "category": "fodder_crops",
+      "classification": "UNKNOWN",
+      "verified_aliases": [],
+      "evidence": "Registered crop; no verified external AGMARKNET source string mapped yet",
+      "source_availability": "AgroPulse-AI Curated Crop Taxonomy",
+      "observation_count": 0,
+      "quarantined_count": 0,
+      "coverage_status": "NEEDS_MAPPING_REVIEW"
+    },
+    {
+      "crop_id": "sudan_grass",
+      "name": "Sudan Grass",
+      "category": "fodder_crops",
+      "classification": "UNKNOWN",
+      "verified_aliases": [],
+      "evidence": "Registered crop; no verified external AGMARKNET source string mapped yet",
+      "source_availability": "AgroPulse-AI Curated Crop Taxonomy",
+      "observation_count": 0,
+      "quarantined_count": 0,
+      "coverage_status": "NEEDS_MAPPING_REVIEW"
+    },
+    {
+      "crop_id": "fodder_maize",
+      "name": "Fodder Maize",
+      "category": "fodder_crops",
+      "classification": "UNKNOWN",
+      "verified_aliases": [],
+      "evidence": "Registered crop; no verified external AGMARKNET source string mapped yet",
+      "source_availability": "AgroPulse-AI Curated Crop Taxonomy",
+      "observation_count": 0,
+      "quarantined_count": 0,
+      "coverage_status": "NEEDS_MAPPING_REVIEW"
+    },
+    {
+      "crop_id": "fodder_sorghum",
+      "name": "Fodder Sorghum",
+      "category": "fodder_crops",
+      "classification": "UNKNOWN",
+      "verified_aliases": [],
+      "evidence": "Registered crop; no verified external AGMARKNET source string mapped yet",
+      "source_availability": "AgroPulse-AI Curated Crop Taxonomy",
+      "observation_count": 0,
+      "quarantined_count": 0,
+      "coverage_status": "NEEDS_MAPPING_REVIEW"
+    },
+    {
+      "crop_id": "cowpea_fodder",
+      "name": "Cowpea Fodder",
+      "category": "fodder_crops",
+      "classification": "UNKNOWN",
+      "verified_aliases": [],
+      "evidence": "Registered crop; no verified external AGMARKNET source string mapped yet",
+      "source_availability": "AgroPulse-AI Curated Crop Taxonomy",
+      "observation_count": 0,
+      "quarantined_count": 0,
+      "coverage_status": "NEEDS_MAPPING_REVIEW"
+    },
+    {
+      "crop_id": "oat_fodder",
+      "name": "Oat Fodder",
+      "category": "fodder_crops",
+      "classification": "UNKNOWN",
+      "verified_aliases": [],
+      "evidence": "Registered crop; no verified external AGMARKNET source string mapped yet",
+      "source_availability": "AgroPulse-AI Curated Crop Taxonomy",
+      "observation_count": 0,
+      "quarantined_count": 0,
+      "coverage_status": "NEEDS_MAPPING_REVIEW"
+    },
+    {
+      "crop_id": "stylo",
+      "name": "Stylo",
+      "category": "fodder_crops",
+      "classification": "UNKNOWN",
+      "verified_aliases": [],
+      "evidence": "Registered crop; no verified external AGMARKNET source string mapped yet",
+      "source_availability": "AgroPulse-AI Curated Crop Taxonomy",
+      "observation_count": 0,
+      "quarantined_count": 0,
+      "coverage_status": "NEEDS_MAPPING_REVIEW"
+    },
+    {
+      "crop_id": "para_grass",
+      "name": "Para Grass",
+      "category": "fodder_crops",
+      "classification": "UNKNOWN",
+      "verified_aliases": [],
+      "evidence": "Registered crop; no verified external AGMARKNET source string mapped yet",
+      "source_availability": "AgroPulse-AI Curated Crop Taxonomy",
+      "observation_count": 0,
+      "quarantined_count": 0,
+      "coverage_status": "NEEDS_MAPPING_REVIEW"
+    },
+    {
+      "crop_id": "rhodes_grass",
+      "name": "Rhodes Grass",
+      "category": "fodder_crops",
+      "classification": "UNKNOWN",
+      "verified_aliases": [],
+      "evidence": "Registered crop; no verified external AGMARKNET source string mapped yet",
+      "source_availability": "AgroPulse-AI Curated Crop Taxonomy",
+      "observation_count": 0,
+      "quarantined_count": 0,
+      "coverage_status": "NEEDS_MAPPING_REVIEW"
+    },
+    {
+      "crop_id": "setaria",
+      "name": "Setaria",
+      "category": "fodder_crops",
+      "classification": "UNKNOWN",
+      "verified_aliases": [],
+      "evidence": "Registered crop; no verified external AGMARKNET source string mapped yet",
+      "source_availability": "AgroPulse-AI Curated Crop Taxonomy",
+      "observation_count": 0,
+      "quarantined_count": 0,
+      "coverage_status": "NEEDS_MAPPING_REVIEW"
+    },
+    {
+      "crop_id": "fodder_millet",
+      "name": "Fodder Millet",
+      "category": "fodder_crops",
+      "classification": "UNKNOWN",
+      "verified_aliases": [],
+      "evidence": "Registered crop; no verified external AGMARKNET source string mapped yet",
+      "source_availability": "AgroPulse-AI Curated Crop Taxonomy",
+      "observation_count": 0,
+      "quarantined_count": 0,
+      "coverage_status": "NEEDS_MAPPING_REVIEW"
+    },
+    {
+      "crop_id": "aloe_vera",
+      "name": "Aloe Vera",
+      "category": "medicinal_and_aromatic_crops",
+      "classification": "UNKNOWN",
+      "verified_aliases": [],
+      "evidence": "Registered crop; no verified external AGMARKNET source string mapped yet",
+      "source_availability": "AgroPulse-AI Curated Crop Taxonomy",
+      "observation_count": 0,
+      "quarantined_count": 0,
+      "coverage_status": "NEEDS_MAPPING_REVIEW"
+    },
+    {
+      "crop_id": "ashwagandha",
+      "name": "Ashwagandha",
+      "category": "medicinal_and_aromatic_crops",
+      "classification": "VERIFIED_CROP",
+      "verified_aliases": [
+        "Ashwagandha"
+      ],
+      "evidence": "Confirmed AGMARKNET official string match",
+      "source_availability": "AgroPulse-AI Curated Crop Taxonomy",
+      "observation_count": 0,
+      "quarantined_count": 0,
+      "coverage_status": "NO_SOURCE_DATA_FOUND"
+    },
+    {
+      "crop_id": "tulsi",
+      "name": "Tulsi",
+      "category": "medicinal_and_aromatic_crops",
+      "classification": "UNKNOWN",
+      "verified_aliases": [],
+      "evidence": "Registered crop; no verified external AGMARKNET source string mapped yet",
+      "source_availability": "AgroPulse-AI Curated Crop Taxonomy",
+      "observation_count": 0,
+      "quarantined_count": 0,
+      "coverage_status": "NEEDS_MAPPING_REVIEW"
+    },
+    {
+      "crop_id": "neem",
+      "name": "Neem",
+      "category": "medicinal_and_aromatic_crops",
+      "classification": "UNKNOWN",
+      "verified_aliases": [],
+      "evidence": "Registered crop; no verified external AGMARKNET source string mapped yet",
+      "source_availability": "AgroPulse-AI Curated Crop Taxonomy",
+      "observation_count": 0,
+      "quarantined_count": 0,
+      "coverage_status": "NEEDS_MAPPING_REVIEW"
+    },
+    {
+      "crop_id": "mint",
+      "name": "Mint",
+      "category": "medicinal_and_aromatic_crops",
+      "classification": "VERIFIED_CROP",
+      "verified_aliases": [
+        "Mint(Pudina)"
+      ],
+      "evidence": "Confirmed 'Mint(Pudina)' with total=192,070 rows (sample=2,300 INR/qtl).",
+      "source_availability": "data.gov.in AGMARKNET 35985678-0d79-46b4-9ed6-6f13308a1d24",
+      "observation_count": 0,
+      "quarantined_count": 0,
+      "coverage_status": "SOURCE_AVAILABLE"
+    },
+    {
+      "crop_id": "lemongrass",
+      "name": "Lemongrass",
+      "category": "medicinal_and_aromatic_crops",
+      "classification": "UNKNOWN",
+      "verified_aliases": [],
+      "evidence": "Registered crop; no verified external AGMARKNET source string mapped yet",
+      "source_availability": "AgroPulse-AI Curated Crop Taxonomy",
+      "observation_count": 0,
+      "quarantined_count": 0,
+      "coverage_status": "NEEDS_MAPPING_REVIEW"
+    },
+    {
+      "crop_id": "citronella",
+      "name": "Citronella",
+      "category": "medicinal_and_aromatic_crops",
+      "classification": "UNKNOWN",
+      "verified_aliases": [],
+      "evidence": "Registered crop; no verified external AGMARKNET source string mapped yet",
+      "source_availability": "AgroPulse-AI Curated Crop Taxonomy",
+      "observation_count": 0,
+      "quarantined_count": 0,
+      "coverage_status": "NEEDS_MAPPING_REVIEW"
+    },
+    {
+      "crop_id": "palmarosa",
+      "name": "Palmarosa",
+      "category": "medicinal_and_aromatic_crops",
+      "classification": "UNKNOWN",
+      "verified_aliases": [],
+      "evidence": "Registered crop; no verified external AGMARKNET source string mapped yet",
+      "source_availability": "AgroPulse-AI Curated Crop Taxonomy",
+      "observation_count": 0,
+      "quarantined_count": 0,
+      "coverage_status": "NEEDS_MAPPING_REVIEW"
+    },
+    {
+      "crop_id": "brahmi",
+      "name": "Brahmi",
+      "category": "medicinal_and_aromatic_crops",
+      "classification": "UNKNOWN",
+      "verified_aliases": [],
+      "evidence": "Registered crop; no verified external AGMARKNET source string mapped yet",
+      "source_availability": "AgroPulse-AI Curated Crop Taxonomy",
+      "observation_count": 0,
+      "quarantined_count": 0,
+      "coverage_status": "NEEDS_MAPPING_REVIEW"
+    },
+    {
+      "crop_id": "shatavari",
+      "name": "Shatavari",
+      "category": "medicinal_and_aromatic_crops",
+      "classification": "UNKNOWN",
+      "verified_aliases": [],
+      "evidence": "Registered crop; no verified external AGMARKNET source string mapped yet",
+      "source_availability": "AgroPulse-AI Curated Crop Taxonomy",
+      "observation_count": 0,
+      "quarantined_count": 0,
+      "coverage_status": "NEEDS_MAPPING_REVIEW"
+    },
+    {
+      "crop_id": "giloy",
+      "name": "Giloy",
+      "category": "medicinal_and_aromatic_crops",
+      "classification": "UNKNOWN",
+      "verified_aliases": [],
+      "evidence": "Registered crop; no verified external AGMARKNET source string mapped yet",
+      "source_availability": "AgroPulse-AI Curated Crop Taxonomy",
+      "observation_count": 0,
+      "quarantined_count": 0,
+      "coverage_status": "NEEDS_MAPPING_REVIEW"
+    },
+    {
+      "crop_id": "sarpagandha",
+      "name": "Sarpagandha",
+      "category": "medicinal_and_aromatic_crops",
+      "classification": "UNKNOWN",
+      "verified_aliases": [],
+      "evidence": "Registered crop; no verified external AGMARKNET source string mapped yet",
+      "source_availability": "AgroPulse-AI Curated Crop Taxonomy",
+      "observation_count": 0,
+      "quarantined_count": 0,
+      "coverage_status": "NEEDS_MAPPING_REVIEW"
+    },
+    {
+      "crop_id": "senna",
+      "name": "Senna",
+      "category": "medicinal_and_aromatic_crops",
+      "classification": "UNKNOWN",
+      "verified_aliases": [],
+      "evidence": "Registered crop; no verified external AGMARKNET source string mapped yet",
+      "source_availability": "AgroPulse-AI Curated Crop Taxonomy",
+      "observation_count": 0,
+      "quarantined_count": 0,
+      "coverage_status": "NEEDS_MAPPING_REVIEW"
+    },
+    {
+      "crop_id": "isabgol",
+      "name": "Isabgol",
+      "category": "medicinal_and_aromatic_crops",
+      "classification": "VERIFIED_CROP",
+      "verified_aliases": [
+        "Isabgul(Psyllium)"
+      ],
+      "evidence": "Confirmed AGMARKNET official string match",
+      "source_availability": "AgroPulse-AI Curated Crop Taxonomy",
+      "observation_count": 1,
+      "quarantined_count": 0,
+      "coverage_status": "PARTIALLY_COLLECTED"
+    },
+    {
+      "crop_id": "kalmegh",
+      "name": "Kalmegh",
+      "category": "medicinal_and_aromatic_crops",
+      "classification": "UNKNOWN",
+      "verified_aliases": [],
+      "evidence": "Registered crop; no verified external AGMARKNET source string mapped yet",
+      "source_availability": "AgroPulse-AI Curated Crop Taxonomy",
+      "observation_count": 0,
+      "quarantined_count": 0,
+      "coverage_status": "NEEDS_MAPPING_REVIEW"
+    },
+    {
+      "crop_id": "safed_musli",
+      "name": "Safed Musli",
+      "category": "medicinal_and_aromatic_crops",
+      "classification": "UNKNOWN",
+      "verified_aliases": [],
+      "evidence": "Registered crop; no verified external AGMARKNET source string mapped yet",
+      "source_availability": "AgroPulse-AI Curated Crop Taxonomy",
+      "observation_count": 0,
+      "quarantined_count": 0,
+      "coverage_status": "NEEDS_MAPPING_REVIEW"
+    },
+    {
+      "crop_id": "stevia",
+      "name": "Stevia",
+      "category": "medicinal_and_aromatic_crops",
+      "classification": "UNKNOWN",
+      "verified_aliases": [],
+      "evidence": "Registered crop; no verified external AGMARKNET source string mapped yet",
+      "source_availability": "AgroPulse-AI Curated Crop Taxonomy",
+      "observation_count": 0,
+      "quarantined_count": 0,
+      "coverage_status": "NEEDS_MAPPING_REVIEW"
+    },
+    {
+      "crop_id": "artemisia",
+      "name": "Artemisia",
+      "category": "medicinal_and_aromatic_crops",
+      "classification": "UNKNOWN",
+      "verified_aliases": [],
+      "evidence": "Registered crop; no verified external AGMARKNET source string mapped yet",
+      "source_availability": "AgroPulse-AI Curated Crop Taxonomy",
+      "observation_count": 0,
+      "quarantined_count": 0,
+      "coverage_status": "NEEDS_MAPPING_REVIEW"
+    },
+    {
+      "crop_id": "chamomile",
+      "name": "Chamomile",
+      "category": "medicinal_and_aromatic_crops",
+      "classification": "UNKNOWN",
+      "verified_aliases": [],
+      "evidence": "Registered crop; no verified external AGMARKNET source string mapped yet",
+      "source_availability": "AgroPulse-AI Curated Crop Taxonomy",
+      "observation_count": 0,
+      "quarantined_count": 0,
+      "coverage_status": "NEEDS_MAPPING_REVIEW"
+    },
+    {
+      "crop_id": "lavender",
+      "name": "Lavender",
+      "category": "medicinal_and_aromatic_crops",
+      "classification": "UNKNOWN",
+      "verified_aliases": [],
+      "evidence": "Registered crop; no verified external AGMARKNET source string mapped yet",
+      "source_availability": "AgroPulse-AI Curated Crop Taxonomy",
+      "observation_count": 0,
+      "quarantined_count": 0,
+      "coverage_status": "NEEDS_MAPPING_REVIEW"
+    },
+    {
+      "crop_id": "echinacea",
+      "name": "Echinacea",
+      "category": "medicinal_and_aromatic_crops",
+      "classification": "UNKNOWN",
+      "verified_aliases": [],
+      "evidence": "Registered crop; no verified external AGMARKNET source string mapped yet",
+      "source_availability": "AgroPulse-AI Curated Crop Taxonomy",
+      "observation_count": 0,
+      "quarantined_count": 0,
+      "coverage_status": "NEEDS_MAPPING_REVIEW"
+    },
+    {
+      "crop_id": "ginseng",
+      "name": "Ginseng",
+      "category": "medicinal_and_aromatic_crops",
+      "classification": "UNKNOWN",
+      "verified_aliases": [],
+      "evidence": "Registered crop; no verified external AGMARKNET source string mapped yet",
+      "source_availability": "AgroPulse-AI Curated Crop Taxonomy",
+      "observation_count": 0,
+      "quarantined_count": 0,
+      "coverage_status": "NEEDS_MAPPING_REVIEW"
+    },
+    {
+      "crop_id": "cassava",
+      "name": "Cassava",
+      "category": "regional_and_less_common_crops",
+      "classification": "VERIFIED_CROP",
+      "verified_aliases": [
+        "Tapioca"
+      ],
+      "evidence": "Confirmed AGMARKNET official string match",
+      "source_availability": "AgroPulse-AI Curated Crop Taxonomy",
+      "observation_count": 963,
+      "quarantined_count": 70,
+      "coverage_status": "PARTIALLY_COLLECTED"
+    },
+    {
+      "crop_id": "yam",
+      "name": "Yam",
+      "category": "regional_and_less_common_crops",
+      "classification": "VERIFIED_CROP",
+      "verified_aliases": [
+        "Yam (Ratalu)"
+      ],
+      "evidence": "Confirmed 'Yam (Ratalu)' with total=74,498 rows (distinct from Elephant Foot Yam / Suran).",
+      "source_availability": "data.gov.in AGMARKNET 35985678-0d79-46b4-9ed6-6f13308a1d24",
+      "observation_count": 0,
+      "quarantined_count": 0,
+      "coverage_status": "SOURCE_AVAILABLE"
+    },
+    {
+      "crop_id": "elephant_foot_yam",
+      "name": "Elephant Foot Yam (Suran)",
+      "category": "regional_and_less_common_crops",
+      "classification": "VERIFIED_CROP",
+      "verified_aliases": [
+        "Elephant Yam(Suran)/Amorphophallus"
+      ],
+      "evidence": "Confirmed AGMARKNET official string match",
+      "source_availability": "AgroPulse-AI Curated Crop Taxonomy",
+      "observation_count": 1,
+      "quarantined_count": 0,
+      "coverage_status": "PARTIALLY_COLLECTED"
+    },
+    {
+      "crop_id": "taro",
+      "name": "Taro",
+      "category": "regional_and_less_common_crops",
+      "classification": "UNKNOWN",
+      "verified_aliases": [],
+      "evidence": "Registered crop; no verified external AGMARKNET source string mapped yet",
+      "source_availability": "AgroPulse-AI Curated Crop Taxonomy",
+      "observation_count": 0,
+      "quarantined_count": 0,
+      "coverage_status": "NEEDS_MAPPING_REVIEW"
+    },
+    {
+      "crop_id": "colocasia_arbi",
+      "name": "Colocasia (Arbi)",
+      "category": "regional_and_less_common_crops",
+      "classification": "VERIFIED_CROP",
+      "verified_aliases": [
+        "Colacasia"
+      ],
+      "evidence": "Confirmed 'Colacasia' with total=361,579 rows (sample=2,200 INR/qtl).",
+      "source_availability": "data.gov.in AGMARKNET 35985678-0d79-46b4-9ed6-6f13308a1d24",
+      "observation_count": 0,
+      "quarantined_count": 0,
+      "coverage_status": "SOURCE_AVAILABLE"
+    },
+    {
+      "crop_id": "teff",
+      "name": "Teff",
+      "category": "regional_and_less_common_crops",
+      "classification": "UNKNOWN",
+      "verified_aliases": [],
+      "evidence": "Registered crop; no verified external AGMARKNET source string mapped yet",
+      "source_availability": "AgroPulse-AI Curated Crop Taxonomy",
+      "observation_count": 0,
+      "quarantined_count": 0,
+      "coverage_status": "NEEDS_MAPPING_REVIEW"
+    },
+    {
+      "crop_id": "quinoa",
+      "name": "Quinoa",
+      "category": "regional_and_less_common_crops",
+      "classification": "UNKNOWN",
+      "verified_aliases": [],
+      "evidence": "Registered crop; no verified external AGMARKNET source string mapped yet",
+      "source_availability": "AgroPulse-AI Curated Crop Taxonomy",
+      "observation_count": 0,
+      "quarantined_count": 0,
+      "coverage_status": "NEEDS_MAPPING_REVIEW"
+    },
+    {
+      "crop_id": "amaranth_grain_rajgira",
+      "name": "Amaranth Grain (Rajgira)",
+      "category": "regional_and_less_common_crops",
+      "classification": "UNKNOWN",
+      "verified_aliases": [],
+      "evidence": "Registered crop; no verified external AGMARKNET source string mapped yet",
+      "source_availability": "AgroPulse-AI Curated Crop Taxonomy",
+      "observation_count": 0,
+      "quarantined_count": 0,
+      "coverage_status": "NEEDS_MAPPING_REVIEW"
+    },
+    {
+      "crop_id": "buckwheat",
+      "name": "Buckwheat",
+      "category": "regional_and_less_common_crops",
+      "classification": "UNKNOWN",
+      "verified_aliases": [],
+      "evidence": "Registered crop; no verified external AGMARKNET source string mapped yet",
+      "source_availability": "AgroPulse-AI Curated Crop Taxonomy",
+      "observation_count": 0,
+      "quarantined_count": 0,
+      "coverage_status": "NEEDS_MAPPING_REVIEW"
+    },
+    {
+      "crop_id": "makhana_fox_nut",
+      "name": "Makhana (Fox Nut)",
+      "category": "regional_and_less_common_crops",
+      "classification": "UNKNOWN",
+      "verified_aliases": [],
+      "evidence": "Registered crop; no verified external AGMARKNET source string mapped yet",
+      "source_availability": "AgroPulse-AI Curated Crop Taxonomy",
+      "observation_count": 0,
+      "quarantined_count": 0,
+      "coverage_status": "NEEDS_MAPPING_REVIEW"
+    },
+    {
+      "crop_id": "water_chestnut_singhara",
+      "name": "Water Chestnut (Singhara)",
+      "category": "regional_and_less_common_crops",
+      "classification": "UNKNOWN",
+      "verified_aliases": [],
+      "evidence": "Registered crop; no verified external AGMARKNET source string mapped yet",
+      "source_availability": "AgroPulse-AI Curated Crop Taxonomy",
+      "observation_count": 0,
+      "quarantined_count": 0,
+      "coverage_status": "NEEDS_MAPPING_REVIEW"
+    },
+    {
+      "crop_id": "bamboo_shoot",
+      "name": "Bamboo Shoot",
+      "category": "regional_and_less_common_crops",
+      "classification": "UNKNOWN",
+      "verified_aliases": [],
+      "evidence": "Registered crop; no verified external AGMARKNET source string mapped yet",
+      "source_availability": "AgroPulse-AI Curated Crop Taxonomy",
+      "observation_count": 0,
+      "quarantined_count": 0,
+      "coverage_status": "NEEDS_MAPPING_REVIEW"
+    }
+  ]
+}

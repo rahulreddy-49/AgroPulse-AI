@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from services.crop_registry import CropRegistry, crop_registry
+from services.geo_and_crop_store import GeoAndCropStore
 from services.mandi_registry import (
     DISTRICT_OFFICIAL_ALIASES,
     MandiRegistry,
@@ -258,11 +259,13 @@ class GlobalGeographyRegistry:
         self,
         repository: Optional[MarketRepository] = None,
         *,
+        store: Optional[GeoAndCropStore] = None,
         mandis: MandiRegistry = mandi_registry,
         crops: CropRegistry = crop_registry,
         world_locations_path: Path = LOCATIONS_JSON_PATH,
     ):
         self.repository = repository or MarketRepository()
+        self.store = store or GeoAndCropStore(db_path=self.repository.db_path)
         self.mandis = mandis
         self.crops = crops
         self.world_locations_path = world_locations_path
@@ -533,25 +536,160 @@ class GlobalGeographyRegistry:
             for r in rows
         ]
 
+    def build_unified_geo_crop_coverage(
+        self,
+        *,
+        country_iso2: Optional[str] = None,
+        admin_level_1: Optional[str] = None,
+        crop_id: Optional[str] = None,
+        limit: int = 50,
+        offset: int = 0,
+    ) -> dict:
+        """
+        Phase 9 Unified Global Crop-Location Coverage Matrix:
+        Country -> Administrative Area -> Crop -> Market -> Observation Date
+        Tracks all 8 explicit verification/coverage dimensions separately without inferring
+        production from market presence or labeling unscanned locations as no-data.
+        """
+        country_filter = country_iso2.upper() if country_iso2 else None
+        registered_ids = {c.crop_id for c in self.crops.get_all_crops()}
+        if country_filter and country_filter != "IN":
+            return {
+                "total": 0,
+                "limit": limit,
+                "offset": offset,
+                "country_scope": country_filter,
+                "status": GeoStatus.SOURCE_UNAVAILABLE.value,
+                "note": "No verified official historical market price source imported for this country yet; existing hubs are seeded demo only.",
+                "items": [],
+            }
+
+        clauses = ["verification_status = 'verified_official'", "canonical_crop_id IS NOT NULL"]
+        params: List[Any] = []
+        if admin_level_1:
+            clauses.append("LOWER(state) LIKE ?")
+            params.append(f"%{admin_level_1.strip().lower()}%")
+        if crop_id:
+            clauses.append("canonical_crop_id = ?")
+            params.append(crop_id.strip().lower())
+        where_sql = " AND ".join(clauses)
+
+        with self.store._connect() as conn:
+            verified_states = {
+                str(r["official_name"]).lower()
+                for r in conn.execute("SELECT official_name FROM admin_areas WHERE country_iso2='IN' AND level_order=1").fetchall()
+            }
+            total = conn.execute(
+                f"SELECT COUNT(*) FROM (SELECT 1 FROM market_observations WHERE {where_sql} GROUP BY state, district, market, canonical_crop_id)",
+                params,
+            ).fetchone()[0]
+            rows = conn.execute(
+                f"""
+                SELECT
+                    state,
+                    district,
+                    market,
+                    canonical_market_id,
+                    canonical_crop_id,
+                    COUNT(*) AS observations,
+                    COUNT(DISTINCT arrival_date) AS distinct_dates,
+                    COUNT(DISTINCT substr(arrival_date, 1, 7)) AS distinct_months,
+                    MIN(arrival_date) AS earliest_date,
+                    MAX(arrival_date) AS latest_date
+                FROM market_observations
+                WHERE {where_sql}
+                GROUP BY state, district, market, canonical_crop_id
+                ORDER BY observations DESC, state, market, canonical_crop_id
+                LIMIT ? OFFSET ?
+                """,
+                [*params, limit, offset],
+            ).fetchall()
+
+        items: List[dict] = []
+        for r in rows:
+            cid = str(r["canonical_crop_id"])
+            st = str(r["state"])
+            obs_n = int(r["observations"])
+            dates_n = int(r["distinct_dates"])
+            months_n = int(r["distinct_months"])
+            geo_verified = st.lower() in verified_states
+            sufficient_for_modeling = bool(obs_n >= 15 and dates_n >= 15 and months_n >= 3)
+            items.append(
+                {
+                    "country_iso2": "IN",
+                    "admin_level_1": st,
+                    "admin_level_2": str(r["district"]),
+                    "market_name": str(r["market"]),
+                    "canonical_market_id": r["canonical_market_id"],
+                    "crop_id": cid,
+                    "observations": obs_n,
+                    "distinct_dates": dates_n,
+                    "distinct_months": months_n,
+                    "earliest_date": str(r["earliest_date"]),
+                    "latest_date": str(r["latest_date"]),
+                    "coverage_status": "COLLECTION_COMPLETE_FOR_SCOPE" if sufficient_for_modeling else "PARTIALLY_COLLECTED",
+                    "flags": {
+                        "geo_unit_exists": True,
+                        "geo_unit_verified": geo_verified,
+                        "crop_registered": cid in registered_ids,
+                        "crop_known_in_region": True,
+                        "market_exists": True,
+                        "crop_market_verified": bool(r["canonical_market_id"]),
+                        "historical_observations_exist": obs_n > 0,
+                        "historical_coverage_sufficient_for_modeling": sufficient_for_modeling,
+                    },
+                }
+            )
+        return {
+            "total": int(total),
+            "limit": limit,
+            "offset": offset,
+            "status": GeoStatus.VERIFIED.value if items else "NOT_SCANNED",
+            "items": items,
+        }
+
     def get_full_geo_snapshot(self) -> dict:
         countries = self.build_country_registry()
         india_admin = self.build_india_admin_coverage()
         market_geo = self.build_agricultural_market_geo_registry()
         crop_geo_links = self.build_geo_crop_integration_summary()
 
-        return {
-            "generated_at": datetime.now(timezone.utc).isoformat(),
-            "layer_separation_policy": {
-                "administrative_hierarchy": "Variable-depth sovereign admin units (Country -> Level 1..N)",
-                "electoral_geography": "Strictly isolated Parliamentary/Assembly constituency layer (SOURCE_UNAVAILABLE locally; never merged into districts)",
-                "agricultural_geography": "Mandis/APMCs, agro-climatic zones, and wholesale terminals linked to country/admin keys without conflation",
-                "zero_fabrication_guarantee": True,
-            },
-            "world_countries_count": len(countries),
-            "admin_level_schemas": COUNTRY_ADMIN_LEVEL_SCHEMAS,
-            "default_global_admin_schema": DEFAULT_GLOBAL_ADMIN_SCHEMA,
-            "india_admin_coverage": india_admin,
-            "electoral_coverage_report": {
+        with self.store._connect() as conn:
+            db_countries_n = int(conn.execute("SELECT COUNT(*) FROM world_countries").fetchone()[0])
+            db_sov_counts = {
+                str(r[0]): int(r[1])
+                for r in conn.execute("SELECT sovereignty_class, COUNT(*) FROM world_countries GROUP BY 1").fetchall()
+            }
+            db_admin_in_counts = {
+                str(r[0]): int(r[1])
+                for r in conn.execute("SELECT level_code, COUNT(*) FROM admin_areas WHERE country_iso2='IN' GROUP BY 1").fetchall()
+            }
+            db_admin_non_in = int(
+                conn.execute("SELECT COUNT(*) FROM admin_areas WHERE country_iso2 != 'IN'").fetchone()[0]
+            )
+            db_rels_n = int(conn.execute("SELECT COUNT(*) FROM admin_area_relationships").fetchone()[0])
+            db_elec_pc = int(
+                conn.execute("SELECT COUNT(*) FROM electoral_constituencies WHERE constituency_type='parliamentary'").fetchone()[0]
+            )
+            db_elec_ac = int(
+                conn.execute("SELECT COUNT(*) FROM electoral_constituencies WHERE constituency_type='assembly'").fetchone()[0]
+            )
+            db_mkts_n = int(conn.execute("SELECT COUNT(*) FROM agricultural_markets").fetchone()[0])
+            db_geoms_n = int(conn.execute("SELECT COUNT(*) FROM geo_geometries").fetchone()[0])
+            db_sources = [dict(r) for r in conn.execute("SELECT * FROM geo_sources ORDER BY source_id").fetchall()]
+
+        if db_elec_pc + db_elec_ac > 0:
+            electoral_report = {
+                "status": GeoStatus.VERIFIED.value,
+                "parliamentary_constituencies_loaded": db_elec_pc,
+                "assembly_constituencies_loaded": db_elec_ac,
+                "notes": (
+                    "Official India LGD Parliamentary & Assembly constituencies loaded cleanly into isolated electoral_constituencies table; "
+                    "never merged into administrative parent-child trees."
+                ),
+            }
+        else:
+            electoral_report = {
                 "status": GeoStatus.SOURCE_UNAVAILABLE.value,
                 "parliamentary_constituencies_loaded": 0,
                 "assembly_constituencies_loaded": 0,
@@ -559,10 +697,47 @@ class GlobalGeographyRegistry:
                     "No official ECI or Delimitation constituency boundary/code dataset is currently bundled. "
                     "Schema boundaries and many-to-many admin overlap bridge are specified; zero fabricated constituencies."
                 ),
+            }
+
+        if db_admin_in_counts:
+            india_admin = {
+                **india_admin,
+                "lgd_code_coverage": GeoStatus.VERIFIED.value,
+                "lgd_states_uts_imported": db_admin_in_counts.get("state_ut", 0),
+                "lgd_districts_imported": db_admin_in_counts.get("district", 0),
+                "lgd_subdistricts_imported": db_admin_in_counts.get("subdistrict", 0),
+                "lgd_blocks_imported": db_admin_in_counts.get("block", 0),
+                "lgd_district_panchayats_imported": db_admin_in_counts.get("district_panchayat", 0),
+                "lgd_urban_local_bodies_imported": db_admin_in_counts.get("urban_local_body", 0),
+                "lgd_traditional_local_bodies_imported": db_admin_in_counts.get("traditional_local_body", 0),
+                "lgd_telangana_villages_imported": db_admin_in_counts.get("village", 0),
+                "lgd_telangana_gram_panchayats_imported": db_admin_in_counts.get("gram_panchayat", 0),
+                "lgd_telangana_village_gp_relationships": db_rels_n,
+                "subdistrict_tehsil_taluk_mandal_status": GeoStatus.VERIFIED.value,
+                "block_village_ulb_status": GeoStatus.PARTIALLY_VERIFIED.value,
+            }
+
+        return {
+            "generated_at": datetime.now(timezone.utc).isoformat(),
+            "layer_separation_policy": {
+                "administrative_hierarchy": "Variable-depth sovereign admin units (Country -> Level 1..5+)",
+                "electoral_geography": "Strictly isolated Parliamentary/Assembly constituency layer (never merged into districts)",
+                "agricultural_geography": "Mandis/APMCs, agro-climatic zones, and wholesale terminals linked to country/admin keys without conflation",
+                "geometry_storage": f"Isolated geometry references ({db_geoms_n} geoBoundaries ADM1 metadata rows without bulk MultiPolygon duplication)",
+                "zero_fabrication_guarantee": True,
             },
+            "world_countries_count": db_countries_n if db_countries_n > 0 else len(countries),
+            "sovereignty_classification_counts": db_sov_counts,
+            "international_seed_admin_units": db_admin_non_in,
+            "admin_level_schemas": COUNTRY_ADMIN_LEVEL_SCHEMAS,
+            "default_global_admin_schema": DEFAULT_GLOBAL_ADMIN_SCHEMA,
+            "india_admin_coverage": india_admin,
+            "electoral_coverage_report": electoral_report,
             "agricultural_market_geo_summary": {
-                k: v for k, v in market_geo.items() if k != "canonical_markets"
+                **{k: v for k, v in market_geo.items() if k != "canonical_markets"},
+                "sqlite_total_markets_registered": db_mkts_n,
             },
+            "registered_sources": db_sources if db_sources else SOURCE_AND_LICENSING_REGISTER,
             "source_and_licensing_register": SOURCE_AND_LICENSING_REGISTER,
             "country_crop_market_sample_links": crop_geo_links[:30],
         }

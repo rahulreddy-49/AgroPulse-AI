@@ -13,7 +13,10 @@ import httpx
 
 import main as app_main
 from schemas.prediction import DataClassification
+from services.crop_discovery_service import CropDiscoveryService
 from services.crop_registry import CropRegistry
+from services.geo_and_crop_store import GeoAndCropStore
+from services.geo_import_service import GeoImportService
 from services.global_geo_registry import GlobalGeographyRegistry
 from services.mandi_registry import CanonicalMandi, MandiRegistry
 from services.market_expansion_planner import (
@@ -1864,6 +1867,269 @@ class Phase3C8BalancedUniversalAndGeoTests(unittest.TestCase):
         self.assertEqual(in_levels, ["state_ut", "district", "subdistrict", "block", "locality"])
         self.assertEqual(geo["india_admin_coverage"]["subdistrict_tehsil_taluk_mandal_status"], "SOURCE_UNAVAILABLE")
         self.assertGreaterEqual(len(geo["source_and_licensing_register"]), 6)
+
+
+class Phase3C9UniversalMappingAndGlobalGeoTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.db_path = Path(self.tmp.name) / "phase3c9.db"
+        self.repo = MarketRepository(db_path=self.db_path)
+        self.store = GeoAndCropStore(db_path=self.db_path)
+        self.orig_price = app_main.market_price_service
+        self.orig_store = app_main.geo_and_crop_store
+        self.orig_univ = app_main.universal_crop_coverage_service
+        self.orig_geo = app_main.global_geo_registry
+        self.orig_disc = app_main.crop_discovery_service
+
+        app_main.market_price_service = MarketPriceService(repository=self.repo)
+        app_main.geo_and_crop_store = self.store
+        app_main.universal_crop_coverage_service = UniversalCropCoverageService(repository=self.repo)
+        app_main.global_geo_registry = GlobalGeographyRegistry(repository=self.repo, store=self.store)
+        app_main.crop_discovery_service = CropDiscoveryService(store=self.store, repository=self.repo)
+        self.client = TestClient(app_main.app)
+
+    def tearDown(self):
+        app_main.market_price_service = self.orig_price
+        app_main.geo_and_crop_store = self.orig_store
+        app_main.universal_crop_coverage_service = self.orig_univ
+        app_main.global_geo_registry = self.orig_geo
+        app_main.crop_discovery_service = self.orig_disc
+        self.tmp.cleanup()
+
+    def test_universal_crop_preservation_review_promotions_ambiguity_and_discovery(self):
+        reg = CropRegistry()
+        all_crops = reg.get_all_crops()
+        self.assertGreaterEqual(len(all_crops), 198)
+        crop_ids = [c.crop_id for c in all_crops]
+        self.assertEqual(len(crop_ids), len(set(crop_ids)))
+        self.assertIsNotNone(reg.get_crop("sweet_lime_mosambi"))
+        self.assertIsNotNone(reg.get_crop("round_gourd_tinda"))
+        self.assertIsNotNone(reg.get_crop("kohlrabi_knool_khol"))
+
+        # Evidence-promoted official AGMARKNET resolutions
+        promoted = {
+            "Barley (Jau)": "barley",
+            "Ragi (Finger Millet)": "finger_millet",
+            "Same/Savi": "little_millet",
+            "Kulthi(Horse Gram)": "horse_gram_kulthi",
+            "Peas(Dry)": "field_pea_matar_dry",
+            "Castor Seed": "castor_seed",
+            "Water Melon": "watermelon",
+            "Karbuja(Musk Melon)": "muskmelon",
+            "Arecanut(Betelnut/Supari)": "arecanut",
+            "Mousambi(Sweet Lime)": "sweet_lime_mosambi",
+            "Knool Khol": "kohlrabi_knool_khol",
+            "Tinda": "round_gourd_tinda",
+            "Soanf": "fennel",
+            "Ajwan": "ajwain_carom_seeds",
+        }
+        for raw, expected_id in promoted.items():
+            res = reg.resolve_agmarknet_commodity(raw)
+            self.assertEqual(res["status"], "verified", msg=raw)
+            self.assertEqual(res["classification"], "VERIFIED_ALIAS", msg=raw)
+            self.assertEqual(res["crop"].crop_id, expected_id, msg=raw)
+
+        # Ambiguous & unit-heterogeneous crops stay strictly in NEEDS_REVIEW / non-auto-promoted
+        for amb in ["Coconut", "Ginger(Green)", "Green Chilli", "Kinnow", "Tamarind Seed", "Squash(Chappal Kadoo)", "Pegeon Pea (Arhar Fali)"]:
+            res = reg.resolve_agmarknet_commodity(amb)
+            self.assertEqual(res["classification"], "NEEDS_REVIEW", msg=amb)
+            self.assertTrue(res["needs_review"], msg=amb)
+
+        self.assertEqual(reg.resolve_agmarknet_commodity("Wood")["classification"], "NON_CROP")
+
+        # Dynamic discovery preserves raw variants, detects duplicates, and does NOT auto-promote unknowns
+        disc = CropDiscoveryService(store=self.store, repository=self.repo, crops=reg)
+        self.assertEqual(disc.sync_catalog_to_store(), len(all_crops))
+        out = disc.discover_from_records(
+            [
+                ("Green Gram (Moong) (Whole)", 10),
+                ("  Green Gram(Moong)(Whole)  ", 5),
+                ("Unknown Botanical X", 3),
+                ("Firewood", 7),
+                ("Coconut", 9),
+            ],
+            source_name="unit_test_feed",
+            discovered_date="2026-12-13",
+            persist=True,
+        )
+        self.assertEqual(len(out["duplicate_variant_groups"]), 1)
+        self.assertEqual(out["classification_counts"].get("VERIFIED_ALIAS"), 1)
+        self.assertEqual(out["classification_counts"].get("UNKNOWN"), 1)
+        self.assertEqual(out["classification_counts"].get("NON_CROP"), 1)
+        self.assertEqual(out["classification_counts"].get("NEEDS_REVIEW"), 1)
+        self.assertIsNone(reg.resolve_agmarknet_commodity("Unknown Botanical X")["crop"])
+
+    def test_geo_import_idempotency_sovereignty_lgd_electoral_isolation_and_rollback(self):
+        # Create minimal realistic LGD & GeoNames fixture files inside tmpdir
+        fx = Path(self.tmp.name) / "fx"
+        fx.mkdir(parents=True, exist_ok=True)
+        gn_file = fx / "countryInfo.txt"
+        gn_file.write_text(
+            "#ISO\tISO3\tISO-Numeric\tfips\tCountry\tCapital\tArea(in sq km)\tPopulation\tContinent\ttld\tCurrencyCode\tCurrencyName\tPhone\tPostal Code Format\tPostal Code Regex\tLanguages\tgeonameid\tneighbours\tEquivalentFipsCode\n"
+            "IN\tIND\t356\tIN\tIndia\tNew Delhi\t3287590\t1352617328\tAS\t.in\tINR\tRupee\t91\t######\t^(\\d{6})$\ten-IN\t1269750\tCN,NP,PK\t\n"
+            "US\tUSA\t840\tUS\tUnited States\tWashington\t9629091\t327167434\tNA\t.us\tUSD\tDollar\t1\t#####\t^\\d{5}$\ten-US\t6252001\tCA,MX\t\n"
+            "PR\tPRI\t630\tRQ\tPuerto Rico\tSan Juan\t9104\t3195153\tNA\t.pr\tUSD\tDollar\t+1\t#####\t^00[679]\\d{2}$\tes-PR\t4566966\t\t\n"
+            "XK\tXKX\t\tKV\tKosovo\tPristina\t10908\t1845300\tEU\t\tEUR\tEuro\t\t\t\tsq\t831053\t\t\n",
+            encoding="utf-8",
+        )
+        gb_file = fx / "gb_all_adm1.json"
+        gb_file.write_text(
+            json.dumps([
+                {
+                    "boundaryISO": "IND",
+                    "boundaryType": "ADM1",
+                    "boundaryID": "IND-ADM1-TEST",
+                    "boundaryYearRepresented": "2011",
+                    "boundaryCanonical": "States",
+                    "boundaryLicense": "Creative Commons Attribution 2.5 India (CC BY 2.5 IN)",
+                    "gjDownloadURL": "https://example.org/ind.geojson",
+                    "simplifiedGeometryGeoJSON": "https://example.org/ind_simp.geojson",
+                }
+            ]),
+            encoding="utf-8",
+        )
+        (fx / "states.08Dec2026.csv").write_text(
+            "S.No.,State Code,State Version,State Name (In English),State Name (In Local),Census 2001 Code,Census 2011 Code,State or UT\n"
+            "1,36,1,TELANGANA,TELANGANA,,00,S\n",
+            encoding="utf-8",
+        )
+        (fx / "districts.08Dec2026.csv").write_text(
+            "S.No.,State Code,State Name (In English),District Code,District Name(In English),Census 2001 Code,Census 2011 Code\n"
+            "1,36,TELANGANA,514,NALGONDA,23,539\n",
+            encoding="utf-8",
+        )
+        (fx / "subdistricts.08Dec2026.csv").write_text(
+            "S.No.,State Code,State Name,District Code,District Name,Sub-district Code,Sub-district Version,Sub-district Name,Census 2001 Code,Census 2011 Code\n"
+            "1,36,TELANGANA,514,NALGONDA,6304,2,Adavidevulapalli,,00000\n",
+            encoding="utf-8",
+        )
+        (fx / "pri_local_bodies.08Dec2026.csv").write_text(
+            "S.No.,Localbody Type Code,Localbody Type Name,Localbody Code,Localbody Version,Localbody Name (In English),Localbody Name (In Local),Parent Localbody Code,State Code,State Name\n"
+            "1,3,Grama Panchayat,90001,1,GP Alpha,,0,36,TELANGANA\n"
+            "2,3,Grama Panchayat,90002,1,GP Beta,,0,36,TELANGANA\n",
+            encoding="utf-8",
+        )
+        (fx / "villages.08Dec2026.csv").write_text(
+            "S.No.,District Code,District Name (In English),Sub-District Code,Sub-District Name (In English),Village Code,Village Version,Village Name (In English),Village Name (In Local),Village Category,Village Status,Census 2001 Code,Census 2011 Code,Remark,State Code,State Name(In English)\n"
+            "1,514,NALGONDA,6304,Adavidevulapalli,571001,1,Test Village,,Rural,Inhabited,,123456,,36,TELANGANA\n",
+            encoding="utf-8",
+        )
+        # Multiple local bodies mapped to one village
+        (fx / "gp_mapping.08Dec2026.csv").write_text(
+            "S.No.,District Code,District Name (In English),District Census 2011 Code,District Census 2001 Code,Subdistrict Code,Subdistrict Name (In English),Subdistrict Census 2011 Code,Subdistrict Census 2001 Code,Village Code,Village Name (In English),Village Census 2011 Code,Village Census 2001 Code,Local Body Code,Local Body Name (In English),State Code,State Name\n"
+            "1,514,NALGONDA,539,23,6304,Adavidevulapalli,,,571001,Test Village,123456,,90001,GP Alpha,36,TELANGANA\n"
+            "2,514,NALGONDA,539,23,6304,Adavidevulapalli,,,571001,Test Village,123456,,90002,GP Beta,36,TELANGANA\n",
+            encoding="utf-8",
+        )
+        (fx / "parliament_constituencies.08Dec2026.csv").write_text(
+            "S.No.,State Code,State Name,Parliament Constituency Code,Parliament Constituency Name,Assembly Constituency Code,Assembly Constituency Name\n"
+            "1,36,TELANGANA,13,NALGONDA,,\n",
+            encoding="utf-8",
+        )
+        (fx / "assembly_constituencies.08Dec2026.csv").write_text(
+            "S.No.,State Code,State Name,Parliament Constituency Code,Parliament Constituency Name,Assembly Constituency Code,Assembly Constituency Name\n"
+            "1,36,TELANGANA,13,NALGONDA,88,MIRYALAGUDA\n",
+            encoding="utf-8",
+        )
+
+        # Seed one observed uncoordinated AGMARKNET row to test market linking without fabricating lat/lng
+        val = validate_batch(
+            [{
+                "Arrival_Date": "18/11/2026",
+                "State": "Telangana",
+                "District": "Nalgonda",
+                "Market": "Adavidevulapalli Mandi",
+                "Commodity": "Paddy(Common)",
+                "Min_Price": 2100,
+                "Modal_Price": 2250,
+                "Max_Price": 2400,
+            }],
+            source_dataset_id=DATA_GOV_RESOURCE_HISTORICAL,
+            source_name="test",
+            verification_status="verified_official",
+            reference_date=REF_TODAY,
+        )
+        self.repo.upsert_observations(val.accepted)
+
+        imp = GeoImportService(store=self.store, repository=self.repo)
+        imp.import_admin_level_definitions()
+        c_res1 = imp.import_world_countries(geonames_country_info_path=gn_file)
+        c_res2 = imp.import_world_countries(geonames_country_info_path=gn_file)  # Idempotency check
+        self.assertEqual(c_res2["inserted"], 0)
+        self.assertEqual(c_res2["updated"], c_res1["inserted"])
+
+        gb_cnt = imp.import_geoboundaries_metadata(gb_adm1_json_path=gb_file)
+        self.assertEqual(gb_cnt, 1)
+
+        lgd1 = imp.import_india_lgd_csv_directory(csv_dir=fx, target_village_state_code="36", release_tag="08Dec2026")
+        lgd2 = imp.import_india_lgd_csv_directory(csv_dir=fx, target_village_state_code="36", release_tag="08Dec2026")
+        self.assertEqual(lgd1["breakdown"]["telangana_village_gp_links"], 2)
+        self.assertEqual(lgd2["admin_import"]["inserted"], 0)
+        self.assertEqual(lgd2["electoral_import"]["inserted"], 0)
+
+        mkt_sync = imp.sync_international_seed_and_markets()
+        self.assertGreater(mkt_sync["markets_import"]["inserted"], 0)
+
+        # Verify dependent territory vs sovereign vs disputed
+        pr = next(c for c in self.store.query_countries(search="PR")["items"] if c["country_iso2"] == "PR")
+        self.assertEqual(pr["sovereignty_class"], "dependent_territory")
+        self.assertEqual(pr["parent_country_iso2"], "US")
+        xk = next(c for c in self.store.query_countries(search="XK")["items"] if c["country_iso2"] == "XK")
+        self.assertEqual(xk["sovereignty_class"], "disputed_or_former")
+
+        # Verify many-to-many relationships & electoral strictly excluded from admin_areas
+        with self.store._connect() as conn:
+            rels_n = conn.execute("SELECT COUNT(*) FROM admin_area_relationships WHERE child_area_id='IN_LGD_VIL_571001'").fetchone()[0]
+            self.assertEqual(rels_n, 2)
+            elec_in_admin = conn.execute("SELECT COUNT(*) FROM admin_areas WHERE official_name='MIRYALAGUDA'").fetchone()[0]
+            self.assertEqual(elec_in_admin, 0)
+            outdated_geom = conn.execute("SELECT storage_status, license FROM geo_geometries WHERE geometry_ref_id='gb_IN_ADM1'").fetchone()
+            self.assertEqual(outdated_geom["storage_status"], "OUTDATED")
+            self.assertIn("CC BY", outdated_geom["license"])
+            unseeded_mkt = conn.execute(
+                "SELECT lat, lng, coordinate_granularity, admin_area_id FROM agricultural_markets WHERE market_name='Adavidevulapalli Mandi'"
+            ).fetchone()
+            self.assertIsNone(unseeded_mkt["lat"])
+            self.assertIsNone(unseeded_mkt["lng"])
+            self.assertEqual(unseeded_mkt["coordinate_granularity"], "none")
+            self.assertEqual(unseeded_mkt["admin_area_id"], "IN_LGD_DT_514")
+
+        # Verify SQLite transaction rollback on bad foreign-key relation mid-batch
+        before_cnt = self.store.query_administrative_units(country_iso2="IN")["total"]
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.store.upsert_admin_areas_batch(
+                [{
+                    "area_id": "IN_ROLLBACK_TEST",
+                    "country_iso2": "IN",
+                    "level_order": 1,
+                    "level_code": "state_ut",
+                    "official_name": "Rollback Test",
+                    "source_id": "india_lgd_08dec2026",
+                    "verification_status": "VERIFIED",
+                }],
+                relationships=[{
+                    "child_area_id": "IN_ROLLBACK_TEST",
+                    "parent_area_id": "NON_EXISTENT_PARENT_FK",
+                    "relationship_type": "invalid_fk",
+                    "source_id": "india_lgd_08dec2026",
+                    "verification_status": "VERIFIED",
+                }],
+            )
+        after_cnt = self.store.query_administrative_units(country_iso2="IN")["total"]
+        self.assertEqual(before_cnt, after_cnt)
+
+        # Verify ALL 9 Phase 11 paginated read-only endpoints + missing-source handling
+        self.assertEqual(self.client.get("/geo/countries?limit=2&offset=0").json()["limit"], 2)
+        self.assertEqual(self.client.get("/geo/administrative-units?country_iso2=IN&level_code=subdistrict").json()["items"][0]["local_code"], "6304")
+        self.assertEqual(self.client.get("/geo/electoral?country_iso2=IN&constituency_type=assembly").json()["total"], 1)
+        self.assertEqual(self.client.get("/geo/markets?country_iso2=IN&admin_level_1=Telangana").status_code, 200)
+        cov_in = self.client.get("/geo/coverage?country_iso2=IN&crop_id=rice").json()
+        self.assertEqual(cov_in["total"], 1)
+        self.assertFalse(cov_in["items"][0]["flags"]["historical_coverage_sufficient_for_modeling"])
+        cov_zz = self.client.get("/geo/coverage?country_iso2=ZZ").json()
+        self.assertEqual(cov_zz["status"], "SOURCE_UNAVAILABLE")
+        self.assertGreaterEqual(self.client.get("/crops/registry?classification=VERIFIED_CROP&limit=10").json()["total"], 120)
+        self.assertEqual(self.client.get("/crops/discovery").status_code, 200)
 
 
 if __name__ == "__main__":

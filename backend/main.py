@@ -26,8 +26,10 @@ from schemas.prediction import (
     WeatherData,
 )
 from services.ai_service import router as ai_router
+from services.crop_discovery_service import CropDiscoveryService
 from services.crop_registry import crop_registry
 from services.gemini_service import gemini_service
+from services.geo_and_crop_store import GeoAndCropStore
 from services.global_geo_registry import GlobalGeographyRegistry
 from services.groq_service import groq_service
 from services.mandi_registry import mandi_registry
@@ -43,8 +45,10 @@ from services.weather_service import fetch_weather_data, get_farming_advice
 
 market_price_service = MarketPriceService()
 market_ingest_service = MarketIngestService(repository=market_price_service.repository)
+geo_and_crop_store = GeoAndCropStore(db_path=market_price_service.repository.db_path)
 universal_crop_coverage_service = UniversalCropCoverageService(repository=market_price_service.repository)
-global_geo_registry = GlobalGeographyRegistry(repository=market_price_service.repository)
+global_geo_registry = GlobalGeographyRegistry(repository=market_price_service.repository, store=geo_and_crop_store)
+crop_discovery_service = CropDiscoveryService(store=geo_and_crop_store, repository=market_price_service.repository)
 
 DEFAULT_MAX_UPLOAD_BYTES = 5 * 1024 * 1024  # 5 MB
 UPLOAD_CHUNK_BYTES = 64 * 1024  # 64 KB
@@ -450,6 +454,138 @@ def create_app() -> FastAPI:
     def get_global_geography_hierarchy():
         """Global sovereign country, flexible administrative level, electoral separation, and market geo snapshot."""
         return global_geo_registry.get_full_geo_snapshot()
+
+    @application.get("/geo/countries")
+    def list_geo_countries(
+        sovereignty_class: str = Query("", description="Optional sovereignty classification filter"),
+        verification_status: str = Query("", description="Optional verification status filter"),
+        search: str = Query("", description="Optional country name or ISO code search"),
+        limit: int = Query(50, ge=1, le=300),
+        offset: int = Query(0, ge=0),
+    ):
+        """Paginated ISO 3166 country & dependent territory registry."""
+        return geo_and_crop_store.query_countries(
+            sovereignty_class=sovereignty_class.strip() or None,
+            verification_status=verification_status.strip() or None,
+            search=search.strip() or None,
+            limit=limit,
+            offset=offset,
+        )
+
+    @application.get("/geo/administrative-units")
+    def list_geo_administrative_units(
+        country_iso2: str = Query("", description="Optional ISO2 country filter (e.g. IN)"),
+        level_order: int = Query(0, ge=0, le=10, description="Optional level depth (1..5)"),
+        level_code: str = Query("", description="Optional level code (state_ut, district, subdistrict, block, village, urban_local_body, gram_panchayat)"),
+        parent_area_id: str = Query("", description="Optional parent area_id"),
+        search: str = Query("", description="Optional name or LGD code search"),
+        limit: int = Query(50, ge=1, le=500),
+        offset: int = Query(0, ge=0),
+    ):
+        """Paginated flexible-depth administrative hierarchy registry."""
+        return geo_and_crop_store.query_administrative_units(
+            country_iso2=country_iso2.strip() or None,
+            level_order=level_order if level_order > 0 else None,
+            level_code=level_code.strip() or None,
+            parent_area_id=parent_area_id.strip() or None,
+            search=search.strip() or None,
+            limit=limit,
+            offset=offset,
+        )
+
+    @application.get("/geo/coverage")
+    def get_geo_crop_coverage(
+        country_iso2: str = Query("", description="Optional ISO2 country filter"),
+        admin_level_1: str = Query("", description="Optional State/Province filter"),
+        crop_id: str = Query("", description="Optional canonical crop_id filter"),
+        limit: int = Query(50, ge=1, le=500),
+        offset: int = Query(0, ge=0),
+    ):
+        """Unified Country -> Admin Area -> Crop -> Market -> Date coverage matrix."""
+        return global_geo_registry.build_unified_geo_crop_coverage(
+            country_iso2=country_iso2.strip() or None,
+            admin_level_1=admin_level_1.strip() or None,
+            crop_id=crop_id.strip() or None,
+            limit=limit,
+            offset=offset,
+        )
+
+    @application.get("/geo/electoral")
+    def list_geo_electoral_constituencies(
+        country_iso2: str = Query("", description="Optional ISO2 country filter"),
+        state_name: str = Query("", description="Optional state/province name filter"),
+        constituency_type: str = Query("", description="Optional parliamentary or assembly filter"),
+        limit: int = Query(50, ge=1, le=500),
+        offset: int = Query(0, ge=0),
+    ):
+        """Paginated isolated electoral constituencies registry (never merged with administrative districts)."""
+        return geo_and_crop_store.query_electoral(
+            country_iso2=country_iso2.strip() or None,
+            state_name=state_name.strip() or None,
+            constituency_type=constituency_type.strip() or None,
+            limit=limit,
+            offset=offset,
+        )
+
+    @application.get("/geo/markets")
+    def list_geo_markets(
+        country_iso2: str = Query("", description="Optional ISO2 country filter"),
+        admin_level_1: str = Query("", description="Optional state/province filter"),
+        verification_status: str = Query("", description="Optional VERIFIED/PARTIALLY_VERIFIED filter"),
+        limit: int = Query(50, ge=1, le=500),
+        offset: int = Query(0, ge=0),
+    ):
+        """Paginated agricultural markets & mandis linked safely to administrative districts."""
+        return geo_and_crop_store.query_markets(
+            country_iso2=country_iso2.strip() or None,
+            admin_level_1=admin_level_1.strip() or None,
+            verification_status=verification_status.strip() or None,
+            limit=limit,
+            offset=offset,
+        )
+
+    @application.get("/crops/registry")
+    def list_canonical_crops_registry(
+        category: str = Query("", description="Optional crop category filter"),
+        mapping_status: str = Query("", description="Optional verified, needs_review, or unmapped filter"),
+        classification: str = Query("", description="Optional VERIFIED_CROP, NEEDS_REVIEW, or UNKNOWN filter"),
+        search: str = Query("", description="Optional name or alias substring search"),
+        limit: int = Query(50, ge=1, le=300),
+        offset: int = Query(0, ge=0),
+    ):
+        """Paginated universal canonical crop registry covering all 198+ crops."""
+        items = [c.to_dict() for c in crop_registry.get_all_crops()]
+        if category.strip():
+            cat_l = category.strip().lower()
+            items = [i for i in items if i["category"].lower() == cat_l]
+        if mapping_status.strip():
+            ms_l = mapping_status.strip().lower()
+            items = [i for i in items if i["mapping_status"].lower() == ms_l]
+        if classification.strip():
+            cl_u = classification.strip().upper()
+            items = [i for i in items if i["classification"].upper() == cl_u]
+        if search.strip():
+            q = search.strip().lower()
+            items = [
+                i
+                for i in items
+                if q in i["display_name"].lower()
+                or q in i["crop_id"].lower()
+                or any(q in a.lower() for a in i["aliases"])
+                or any(q in a.lower() for a in i["official_agmarknet_names"])
+            ]
+        return {
+            "total": len(items),
+            "limit": limit,
+            "offset": offset,
+            "summary": crop_registry.get_summary(),
+            "items": items[offset : offset + limit],
+        }
+
+    @application.get("/crops/discovery")
+    def get_crop_discovery_queue():
+        """Read-only repeatable discovery audit across SQLite source commodities and review queue."""
+        return crop_discovery_service.scan_sqlite_commodities(persist=False)
 
     @application.post(
         "/admin/ingest/data-gov",
