@@ -6,13 +6,17 @@ from pathlib import Path
 import sqlite3
 from typing import Any, Dict, Iterator, List, Optional, Sequence
 
-from services.crop_registry import CropRegistry, crop_registry
+from services.crop_registry import CropRegistry, crop_registry, normalize_crop_token
 from services.mandi_registry import MandiRegistry, mandi_registry
 from services.market_validator import (
+    LOW_MODAL_REFERENCE_RATIO,
+    HIGH_MODAL_REFERENCE_RATIO,
+    MIN_REFERENCE_SAMPLES,
     QuarantinedMarketRecord,
     RejectedMarketRecord,
     ValidatedMarketRecord,
 )
+import statistics
 
 
 DEFAULT_DB_PATH = Path(__file__).resolve().parent.parent / "data" / "agropulse_market.db"
@@ -518,6 +522,208 @@ class MarketRepository:
                 (partition_key,),
             ).fetchone()
             return dict(row) if row else {}
+
+    def get_commodity_price_baselines(
+        self,
+        *,
+        crops: CropRegistry = crop_registry,
+        min_samples: int = MIN_REFERENCE_SAMPLES,
+    ) -> Dict[str, tuple[float, int]]:
+        """
+        Compute trusted per-commodity median modal_price baselines from verified DB rows
+        only when at least `min_samples` observations exist for that commodity.
+        Excludes non-crop rows.
+        """
+        grouped: Dict[str, List[float]] = {}
+        with self._connect() as conn:
+            rows = conn.execute(
+                """
+                SELECT commodity, modal_price
+                FROM market_observations
+                WHERE verification_status = 'verified_official'
+                  AND modal_price > 0
+                """
+            ).fetchall()
+
+        for r in rows:
+            comm = str(r["commodity"] or "").strip()
+            if not comm:
+                continue
+            match = crops.resolve_agmarknet_commodity(comm)
+            if match.get("status") == "non_crop":
+                continue
+            crop_obj = match.get("crop")
+            key = crop_obj.crop_id if crop_obj is not None else f"raw:{normalize_crop_token(comm)}"
+            grouped.setdefault(key, []).append(float(r["modal_price"]))
+
+        baselines: Dict[str, tuple[float, int]] = {}
+        for key, prices in grouped.items():
+            if len(prices) >= min_samples:
+                baselines[key] = (round(statistics.median(prices), 2), len(prices))
+        return baselines
+
+    def remediate_observations_and_mappings(
+        self,
+        *,
+        crops: CropRegistry = crop_registry,
+        mandis: MandiRegistry = mandi_registry,
+        min_reference_samples: int = MIN_REFERENCE_SAMPLES,
+    ) -> dict:
+        """
+        Transactionally backfill canonical crop/market IDs on existing verified observations,
+        quarantine reference-price outliers (preserving raw source payloads), and synchronize
+        unmapped_markets without altering or fabricating legitimate prices.
+        """
+        now_iso = datetime.now(timezone.utc).isoformat()
+        baselines = self.get_commodity_price_baselines(crops=crops, min_samples=min_reference_samples)
+
+        crop_backfilled = 0
+        market_backfilled = 0
+        quarantined_moved = 0
+        quarantined_details: List[dict] = []
+        unmapped_resolved_removed = 0
+
+        with self._connect() as conn:
+            rows = conn.execute(
+                """
+                SELECT id, arrival_date, state, district, market, commodity, variety, grade,
+                       canonical_crop_id, canonical_market_id, min_price, max_price, modal_price,
+                       source_dataset_id, verification_status, raw_payload_json
+                FROM market_observations
+                ORDER BY id ASC
+                """
+            ).fetchall()
+
+            for r in rows:
+                comm = str(r["commodity"])
+                crop_res = crops.resolve_agmarknet_commodity(comm)
+                crop_status = crop_res.get("status")
+                crop_obj = crop_res.get("crop")
+                new_crop_id = crop_obj.crop_id if (crop_obj is not None and crop_status != "non_crop") else None
+
+                modal_val = float(r["modal_price"])
+                ref_key = crop_obj.crop_id if crop_obj is not None else f"raw:{normalize_crop_token(comm)}"
+                ref_entry = baselines.get(ref_key)
+                if (
+                    crop_status != "non_crop"
+                    and ref_entry is not None
+                    and ref_entry[1] >= min_reference_samples
+                    and ref_entry[0] > 0
+                ):
+                    ref_med, ref_cnt = ref_entry
+                    q_reason: Optional[str] = None
+                    if modal_val < ref_med * LOW_MODAL_REFERENCE_RATIO:
+                        q_reason = (
+                            f"Reclassified during Phase 3C.6 remediation: Suspiciously low modal price ({modal_val}) "
+                            f"vs commodity median ({ref_med}; n={ref_cnt}, threshold >= {LOW_MODAL_REFERENCE_RATIO}x / possible non-quintal unit)"
+                        )
+                    elif modal_val > ref_med * HIGH_MODAL_REFERENCE_RATIO:
+                        q_reason = (
+                            f"Reclassified during Phase 3C.6 remediation: Suspiciously high modal price ({modal_val}) "
+                            f"vs commodity median ({ref_med}; n={ref_cnt}, threshold <= {HIGH_MODAL_REFERENCE_RATIO}x)"
+                        )
+                    if q_reason:
+                        raw_payload = r["raw_payload_json"] or json.dumps(
+                            {
+                                "arrival_date": r["arrival_date"],
+                                "state": r["state"],
+                                "district": r["district"],
+                                "market": r["market"],
+                                "commodity": comm,
+                                "variety": r["variety"],
+                                "grade": r["grade"],
+                                "min_price": r["min_price"],
+                                "modal_price": modal_val,
+                                "max_price": r["max_price"],
+                            },
+                            ensure_ascii=False,
+                        )
+                        conn.execute(
+                            """
+                            INSERT INTO quarantined_records (
+                                arrival_date, state, district, market, commodity,
+                                reason, source_dataset_id, ingested_at, raw_payload_json
+                            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                            """,
+                            (
+                                r["arrival_date"],
+                                r["state"],
+                                r["district"],
+                                r["market"],
+                                comm,
+                                q_reason,
+                                r["source_dataset_id"],
+                                now_iso,
+                                raw_payload,
+                            ),
+                        )
+                        conn.execute("DELETE FROM market_observations WHERE id = ?", (r["id"],))
+                        quarantined_moved += 1
+                        quarantined_details.append(
+                            {
+                                "id": r["id"],
+                                "arrival_date": r["arrival_date"],
+                                "state": r["state"],
+                                "district": r["district"],
+                                "market": r["market"],
+                                "commodity": comm,
+                                "modal_price": modal_val,
+                                "reference_median": ref_med,
+                                "reason": q_reason,
+                            }
+                        )
+                        continue
+
+                mandi_res = mandis.resolve_mandi(
+                    state=str(r["state"]),
+                    district=str(r["district"]),
+                    market=str(r["market"]),
+                    country="India",
+                )
+                new_market_id = mandi_res.mandi.market_id if (mandi_res.status == "matched" and mandi_res.mandi) else None
+
+                if new_crop_id != r["canonical_crop_id"] or new_market_id != r["canonical_market_id"]:
+                    if new_crop_id != r["canonical_crop_id"]:
+                        crop_backfilled += 1
+                    if new_market_id != r["canonical_market_id"]:
+                        market_backfilled += 1
+                    conn.execute(
+                        """
+                        UPDATE market_observations
+                        SET canonical_crop_id = ?, canonical_market_id = ?
+                        WHERE id = ?
+                        """,
+                        (new_crop_id, new_market_id, r["id"]),
+                    )
+
+            # Synchronize unmapped_markets table against improved registry
+            um_rows = conn.execute(
+                "SELECT id, country, state, district, market, reason FROM unmapped_markets"
+            ).fetchall()
+            for um in um_rows:
+                m_res = mandis.resolve_mandi(
+                    country=str(um["country"]),
+                    state=str(um["state"]),
+                    district=str(um["district"]),
+                    market=str(um["market"]),
+                )
+                if m_res.status == "matched":
+                    conn.execute("DELETE FROM unmapped_markets WHERE id = ?", (um["id"],))
+                    unmapped_resolved_removed += 1
+                elif m_res.reason and m_res.reason != um["reason"]:
+                    conn.execute(
+                        "UPDATE unmapped_markets SET reason = ? WHERE id = ?",
+                        (m_res.reason, um["id"]),
+                    )
+
+        return {
+            "baselines_computed": len(baselines),
+            "quarantined_reclassified": quarantined_moved,
+            "quarantined_details": quarantined_details,
+            "crop_ids_updated": crop_backfilled,
+            "market_ids_updated": market_backfilled,
+            "unmapped_markets_resolved": unmapped_resolved_removed,
+        }
 
     def get_exact_market_observations(
         self,

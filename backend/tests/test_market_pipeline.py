@@ -1216,6 +1216,194 @@ class Phase3C4PartitionResumeAndExpansionTests(unittest.TestCase):
         self.assertEqual(cov["crop_coverage"]["category_coverage"][0]["category"], "cereals_and_millets")
 
 
+class Phase3C6DataQualityRemediationTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.repo = MarketRepository(db_path=Path(self.tmp.name) / "phase3c6.db")
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def _obs(self, *, market="Abohar APMC", state="Punjab", district="Fazilka", commodity="Wheat", variety="Other", grade="FAQ", dt="09/12/2026", mn=2400, md=2500, mx=2600):
+        return {
+            "State": state,
+            "District": district,
+            "Market": market,
+            "Commodity": commodity,
+            "Variety": variety,
+            "Grade": grade,
+            "Arrival_Date": dt,
+            "Min_Price": mn,
+            "Modal_Price": md,
+            "Max_Price": mx,
+        }
+
+    def test_commodity_specific_validation_low_high_valid_unusual_and_missing_ref(self):
+        # 1. Missing commodity reference (< 5 reference samples): valid unusual price MUST pass with missing_reference warning
+        low_sample_batch = validate_batch(
+            [self._obs(commodity="Papaya", mn=10, md=15, mx=25)],
+            source_dataset_id="hist",
+            source_name="test",
+            reference_date=REF_TODAY,
+            commodity_medians={"papaya": (3250.0, 2)},  # Only 2 samples < 5 -> untrusted ref
+        )
+        self.assertEqual(low_sample_batch.accepted_count, 1)
+        self.assertEqual(low_sample_batch.quarantined_count, 0)
+        self.assertTrue(any("missing_commodity_reference" in w for w in low_sample_batch.accepted[0].warnings))
+
+        # 2. Trusted commodity reference (>= 5 samples): suspicious low AND suspicious high quarantined; valid unusual accepted!
+        medians = {"radish": (1125.0, 29), "wheat": (2750.0, 100), "turmeric": (17136.0, 45)}
+        mixed = [
+            self._obs(market="APMC Pune", state="Maharashtra", district="Pune", commodity="Raddish", mn=6, md=13, mx=20),
+            self._obs(market="Diglipur", state="Andaman", district="North", commodity="Raddish", mn=20, md=30, mx=50),
+            self._obs(commodity="Wheat", mn=28000, md=30000, mx=32000),  # 10.9x > 8.0x -> quarantined
+            self._obs(market="Warangal APMC", state="Telangana", district="Warangal", commodity="Turmeric", variety="Bulb", mn=4000, md=4279, mx=4500),  # 0.25x >= 0.125x -> accepted!
+            self._obs(market="Nizamabad APMC", state="Telangana", district="Nizamabad", commodity="Turmeric", mn=15000, md=17000, mx=18000),
+            self._obs(market="Indore APMC", state="Madhya Pradesh", district="Indore", commodity="Soyabean", mn=1300, md=7240, mx=7625),  # 5.87x spread -> accepted with wide_intraday_spread warning
+        ]
+        res = validate_batch(
+            mixed,
+            source_dataset_id="hist",
+            source_name="test",
+            reference_date=REF_TODAY,
+            commodity_medians=medians,
+        )
+        self.assertEqual(res.quarantined_count, 3)
+        self.assertEqual(res.accepted_count, 3)
+        self.assertTrue(any("wide_intraday_spread" in w for rec in res.accepted for w in rec.warnings))
+
+        # 3. Cold-start batch-internal robust median catches Rs.15 Papaya outliers when batch has >= 5 Papaya rows
+        cold_batch = [
+            self._obs(market=f"Mkt{i}", commodity="Papaya", mn=2800, md=3200 + i * 50, mx=3600)
+            for i in range(6)
+        ] + [
+            self._obs(market="Mapusa APMC", state="Goa", district="North Goa", commodity="Papaya", mn=10, md=15, mx=25)
+        ]
+        cold_res = validate_batch(
+            cold_batch,
+            source_dataset_id="hist",
+            source_name="test",
+            reference_date=REF_TODAY,
+        )
+        self.assertEqual(cold_res.accepted_count, 6)
+        self.assertEqual(cold_res.quarantined_count, 1)
+        self.assertEqual(cold_res.quarantined[0].market, "Mapusa APMC")
+
+    def test_crop_registry_papaya_pumpkin_radish_and_ambiguity_safeguards(self):
+        reg = CropRegistry()
+        for raw, cid in [("Papaya", "papaya"), ("Pumpkin", "pumpkin"), ("Radish", "radish"), ("Raddish", "radish"), ("Corriander seed", "coriander"), ("Bajra(Pearl Millet/Cumbu)", "pearl_millet"), ("Sesamum(Sesame,Gingelly,Til)", "sesame_til")]:
+            res = reg.resolve_agmarknet_commodity(raw)
+            self.assertEqual(res["status"], "verified", msg=raw)
+            self.assertEqual(res["crop"].crop_id, cid, msg=raw)
+
+        self.assertEqual(reg.resolve_crop("Kaddu").crop_id, "pumpkin")
+        self.assertEqual(reg.resolve_crop("Mooli").crop_id, "radish")
+        self.assertEqual(reg.resolve_crop("Papeeta").crop_id, "papaya")
+
+        # Ambiguous & non-crop labels remain unmerged
+        self.assertEqual(reg.resolve_agmarknet_commodity("basil")["status"], "needs_review")
+        self.assertEqual(reg.resolve_agmarknet_commodity("buttery")["status"], "needs_review")
+        self.assertEqual(reg.resolve_agmarknet_commodity("Chili Red")["status"], "needs_review")
+        self.assertEqual(reg.resolve_agmarknet_commodity("Firewood")["status"], "non_crop")
+        self.assertEqual(reg.resolve_agmarknet_commodity("Cow")["status"], "non_crop")
+
+    def test_mandi_registry_state_district_aliases_and_strict_separation(self):
+        mreg = MandiRegistry()
+        # Verified Telangana & district HQ APMC institutional aliases
+        niz = mreg.resolve_mandi(state="Telangana", district="Nizamabad", market="Nizamabad APMC")
+        self.assertEqual(niz.status, "matched")
+        self.assertEqual(niz.mandi.market_id, "india_telangana_nizamabad_nizamabad-turmeric-yard")
+
+        ind = mreg.resolve_mandi(state="Madhya Pradesh", district="Indore", market="Indore APMC")
+        self.assertEqual(ind.status, "matched")
+        self.assertEqual(ind.mandi.market_id, "india_madhya-pradesh_indore_indore-devi-ahilyabai-mandi")
+
+        pune_hq = mreg.resolve_mandi(state="Maharashtra", district="Pune", market="APMC Pune")
+        self.assertEqual(pune_hq.status, "matched")
+        self.assertEqual(pune_hq.mandi.market_id, "india_maharashtra_pune_gultekdi-market-yard")
+
+        # Ambiguous multi-yard city names must NEVER silently collapse
+        war = mreg.resolve_mandi(state="Telangana", district="Warangal", market="Warangal APMC")
+        self.assertEqual(war.status, "ambiguous")
+        self.assertEqual(len(war.candidate_ids), 2)
+
+        lko = mreg.resolve_mandi(state="Uttar Pradesh", district="Lucknow", market="Lucknow APMC")
+        self.assertEqual(lko.status, "ambiguous")
+
+        # Sub-yards, retail markets, tehsils, and unregistered districts stay cleanly unmapped
+        for st, dist, mkt in [
+            ("Maharashtra", "Pune", "Pune(Khadiki)"),
+            ("Maharashtra", "Nagpur", "APMC Katol"),
+            ("Tamil Nadu", "Coimbatore", "Mettupalayam(Uzhavar Sandhai )"),
+            ("Telangana", "Mahabubabad", "Kesamudram APMC"),
+            ("Punjab", "Fazilka", "Abohar APMC"),
+        ]:
+            u = mreg.resolve_mandi(state=st, district=dist, market=mkt)
+            self.assertEqual(u.status, "unmapped", msg=f"{st}/{dist}/{mkt}")
+
+    def test_multiple_varieties_grades_dedup_and_quarantine_remediation_preservation(self):
+        # Multiple varieties and grades on same crop/mandi/date must stay distinct, while exact duplicates deduplicate
+        rows = [
+            self._obs(market="Nizamabad APMC", state="Telangana", district="Nizamabad", commodity="Turmeric", variety="Bulb", grade="Local", dt="20/11/2026", mn=11009, md=14775, mx=20789),
+            self._obs(market="Nizamabad APMC", state="Telangana", district="Nizamabad", commodity="Turmeric", variety="Finger", grade="Local", dt="20/11/2026", mn=12009, md=23755, mx=23755),
+            self._obs(market="Warangal APMC", state="Telangana", district="Warangal", commodity="Turmeric", variety="Finger", grade="FAQ", dt="23/11/2026", mn=629, md=8579, mx=8579),
+            self._obs(market="Warangal APMC", state="Telangana", district="Warangal", commodity="Turmeric", variety="Finger", grade="Grade Range-2", dt="23/11/2026", mn=5279, md=5279, mx=5279),
+        ]
+        batch = validate_batch(rows + [dict(rows[0])], source_dataset_id="35985678", source_name="hist", reference_date=REF_TODAY)
+        self.assertEqual(batch.accepted_count, 4)
+        self.assertEqual(batch.duplicate_in_batch_count, 1)
+        ins = self.repo.upsert_observations(batch.accepted)
+        self.assertEqual(ins["inserted"], 4)
+
+        # Simulate legacy DB ingestion of 5 normal Radish rows + 1 suspicious Rs.13/qtl Radish row inserted before remediation
+        radish_rows = [
+            self._obs(market=f"Rkt{i}", state="Punjab", district="Ludhiana", commodity="Raddish", dt=f"0{i+1}/12/2026", mn=800, md=1100 + i * 25, mx=1400)
+            for i in range(5)
+        ] + [
+            self._obs(market="APMC Pune", state="Maharashtra", district="Pune", commodity="Raddish", dt="10/12/2026", mn=6, md=13, mx=20)
+        ]
+        b_rad = validate_batch(radish_rows, source_dataset_id="hist", source_name="test", reference_date=REF_TODAY)
+        # During cold batch, >=5 rows triggered quarantine immediately; verify force-insert legacy quarantine audit via remediation too
+        self.assertEqual(b_rad.quarantined_count, 1)
+
+        # Insert raw un-quarantined legacy suspicious record directly to verify remediate_observations_and_mappings preserves raw payload
+        raw_pune = json.dumps(radish_rows[-1])
+        with self.repo._connect() as conn:
+            for r in b_rad.accepted:
+                conn.execute(
+                    """
+                    INSERT INTO market_observations (
+                        arrival_date, state, district, market, commodity, variety, grade,
+                        canonical_crop_id, canonical_market_id, min_price, max_price, modal_price,
+                        price_unit, source_dataset_id, source_name, ingested_at, verification_status, raw_payload_json
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, NULL, NULL, ?, ?, ?, 'INR/quintal', 'hist', 'test', '2026-12-10T00:00:00Z', 'verified_official', ?)
+                    """,
+                    (r.arrival_date, r.state, r.district, r.market, r.commodity, r.variety, r.grade, r.min_price, r.max_price, r.modal_price, r.raw_payload_json),
+                )
+            conn.execute(
+                """
+                INSERT INTO market_observations (
+                    arrival_date, state, district, market, commodity, variety, grade,
+                    canonical_crop_id, canonical_market_id, min_price, max_price, modal_price,
+                    price_unit, source_dataset_id, source_name, ingested_at, verification_status, raw_payload_json
+                ) VALUES ('2026-12-10', 'Maharashtra', 'Pune', 'APMC Pune', 'Raddish', 'Other', 'FAQ', NULL, NULL, 6.0, 20.0, 13.0, 'INR/quintal', 'hist', 'test', '2026-12-10T00:00:00Z', 'verified_official', ?)
+                """,
+                (raw_pune,),
+            )
+
+        rem = self.repo.remediate_observations_and_mappings()
+        self.assertEqual(rem["quarantined_reclassified"], 1)
+        self.assertEqual(rem["quarantined_details"][0]["market"], "APMC Pune")
+        with self.repo._connect() as conn:
+            q_rows = conn.execute("SELECT market, commodity, raw_payload_json, reason FROM quarantined_records").fetchall()
+            self.assertEqual(len(q_rows), 1)
+            self.assertEqual(json.loads(q_rows[0]["raw_payload_json"])["Modal_Price"], 13)
+            self.assertEqual(
+                conn.execute("SELECT canonical_market_id FROM market_observations WHERE market='Nizamabad APMC'").fetchone()[0],
+                "india_telangana_nizamabad_nizamabad-turmeric-yard",
+            )
+
+
 if __name__ == "__main__":
     unittest.main()
 

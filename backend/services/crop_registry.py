@@ -132,7 +132,7 @@ CURATED_CROP_SPECS: Dict[str, dict] = {
     "pearl millet": {
         "aliases": ("Pearl Millet", "Bajra", "Cumbu"),
         "official_agmarknet_names": ("Bajra(Pearl Millet/Cumbu)",),
-        "mapping_status": "needs_review",
+        "mapping_status": "verified",
         "season": "Kharif",
         "price_unit": "INR/quintal",
     },
@@ -303,7 +303,7 @@ CURATED_CROP_SPECS: Dict[str, dict] = {
         "crop_id": "sesame_til",
         "aliases": ("Sesame (Til)", "Sesame", "Til", "Gingelly"),
         "official_agmarknet_names": ("Sesamum(Sesame,Gingelly,Til)",),
-        "mapping_status": "needs_review",
+        "mapping_status": "verified",
         "season": "Kharif/Zaid",
         "price_unit": "INR/quintal",
     },
@@ -480,7 +480,21 @@ CURATED_CROP_SPECS: Dict[str, dict] = {
         "season": "Rabi",
         "price_unit": "INR/quintal",
     },
+    "pumpkin": {
+        "aliases": ("Pumpkin", "Kaddu", "Kashiphal", "Sitaphal"),
+        "official_agmarknet_names": ("Pumpkin",),
+        "mapping_status": "verified",
+        "season": "All-Season",
+        "price_unit": "INR/quintal",
+    },
     # --- Fruits ---
+    "papaya": {
+        "aliases": ("Papaya", "Papeeta", "Papita"),
+        "official_agmarknet_names": ("Papaya",),
+        "mapping_status": "verified",
+        "season": "All-Season",
+        "price_unit": "INR/quintal",
+    },
     "apple": {
         "aliases": ("Apple", "Seb"),
         "official_agmarknet_names": ("Apple",),
@@ -541,7 +555,7 @@ CURATED_CROP_SPECS: Dict[str, dict] = {
     "coriander": {
         "aliases": ("Coriander", "Dhania Seed"),
         "official_agmarknet_names": ("Corriander seed",),
-        "mapping_status": "needs_review",
+        "mapping_status": "verified",
         "season": "Rabi",
         "price_unit": "INR/quintal",
     },

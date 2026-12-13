@@ -33,6 +33,49 @@ STATE_OFFICIAL_ALIASES: Dict[str, str] = {
     "jammu & kashmir": "jammu and kashmir",
 }
 
+DISTRICT_OFFICIAL_ALIASES: Dict[tuple[str, str], str] = {
+    ("haryana", "hissar"): "hisar",
+    ("maharashtra", "sholapur"): "solapur",
+    ("maharashtra", "ahmednagar"): "ahilyanagar",
+    ("west bengal", "burdwan"): "bardhaman",
+    ("uttar pradesh", "allahabad"): "prayagraj",
+}
+
+# Strictly verified 1:1 AGMARKNET institutional aliases scoped to (state, district, market_name)
+VERIFIED_MARKET_ALIASES: Dict[tuple[str, str, str], str] = {
+    # Telangana
+    ("telangana", "nizamabad", "nizamabad apmc"): "india_telangana_nizamabad_nizamabad-turmeric-yard",
+    # Maharashtra (district HQ / verified town APMCs only; tehsils and Pune sub-yards stay separate)
+    ("maharashtra", "pune", "apmc pune"): "india_maharashtra_pune_gultekdi-market-yard",
+    ("maharashtra", "pune", "apmc manchar"): "india_maharashtra_pune_manchar-potato-market",
+    ("maharashtra", "mumbai", "apmc mumbai"): "india_maharashtra_mumbai_vashi-apmc",
+    ("maharashtra", "nagpur", "apmc nagpur"): "india_maharashtra_nagpur_kalamna-market-yard",
+    ("maharashtra", "nagpur", "nagpur"): "india_maharashtra_nagpur_kalamna-market-yard",
+    ("maharashtra", "nashik", "apmc lasalgaon"): "india_maharashtra_nashik_lasalgaon-onion-market",
+    # Madhya Pradesh
+    ("madhya pradesh", "indore", "indore apmc"): "india_madhya-pradesh_indore_indore-devi-ahilyabai-mandi",
+    ("madhya pradesh", "bhopal", "bhopal apmc"): "india_madhya-pradesh_bhopal_karond-krishi-upaj-mandi",
+    ("madhya pradesh", "ujjain", "ujjain apmc"): "india_madhya-pradesh_ujjain_ujjain-soybean-mandi",
+    # Karnataka, Gujarat, Rajasthan, Uttar Pradesh
+    ("karnataka", "mysuru", "mysuru apmc"): "india_karnataka_mysuru_bandipalya-apmc",
+    ("gujarat", "rajkot", "rajkot apmc"): "india_gujarat_rajkot_rajkot-bedi-apmc",
+    ("gujarat", "rajkot", "gondal apmc"): "india_gujarat_rajkot_gondal-groundnut-yard",
+    ("rajasthan", "kota", "kota apmc"): "india_rajasthan_kota_bhamashah-krishi-upaj-mandi",
+    ("uttar pradesh", "agra", "agra apmc"): "india_uttar-pradesh_agra_agra-potato-grain-yard",
+}
+
+# Markets inside registered districts with multiple distinct city yards where raw string is genuinely ambiguous
+AMBIGUOUS_MARKET_ALIASES: Dict[tuple[str, str, str], tuple[str, ...]] = {
+    ("telangana", "warangal", "warangal apmc"): (
+        "india_telangana_warangal_enumamula-grain-market",
+        "india_telangana_warangal_warangal-cotton-market",
+    ),
+    ("uttar pradesh", "lucknow", "lucknow apmc"): (
+        "india_uttar-pradesh_lucknow_dubagga-mandi",
+        "india_uttar-pradesh_lucknow_naveen-galla-mandi",
+    ),
+}
+
 
 def _slugify(value: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", (value or "").strip().lower()).strip("-")
@@ -46,6 +89,11 @@ def normalize_geo_token(value: str) -> str:
 def normalize_state_token(value: str) -> str:
     norm = normalize_geo_token(value)
     return STATE_OFFICIAL_ALIASES.get(norm, norm)
+
+
+def normalize_district_token(state_norm: str, district: str) -> str:
+    norm = normalize_geo_token(district)
+    return DISTRICT_OFFICIAL_ALIASES.get((state_norm, norm), norm)
 
 
 def _strip_market_suffix(market_name: str) -> str:
@@ -146,7 +194,7 @@ class MandiRegistry:
     ) -> MandiMatchResult:
         c_norm = normalize_geo_token(country)
         s_norm = normalize_state_token(state)
-        d_norm = normalize_geo_token(district)
+        d_norm = normalize_district_token(s_norm, district)
         m_norm = normalize_geo_token(market)
         m_stripped = _strip_market_suffix(market)
 
@@ -163,7 +211,11 @@ class MandiRegistry:
             return MandiMatchResult(status="unmapped", reason=f"State '{state}' has no registered markets.")
 
         if d_norm:
-            dist_candidates = [m for m in state_candidates if normalize_geo_token(m.district) == d_norm]
+            dist_candidates = [
+                m
+                for m in state_candidates
+                if normalize_district_token(s_norm, m.district) == d_norm
+            ]
             if not dist_candidates:
                 self._record_unmapped(country, state, district, market, "district_not_in_registry")
                 return MandiMatchResult(
@@ -176,7 +228,26 @@ class MandiRegistry:
             if len(exact) == 1:
                 return MandiMatchResult(status="matched", mandi=exact[0], match_type="exact")
 
-            # 2. Safe stripped-suffix alias match ONLY inside exact district and ONLY if unique
+            # 2. Explicit ambiguity guard when multiple city yards exist for a generic APMC label
+            ambig_cands = AMBIGUOUS_MARKET_ALIASES.get((s_norm, d_norm, m_norm))
+            if ambig_cands:
+                valid_cands = tuple(c for c in ambig_cands if c in self._markets)
+                if len(valid_cands) > 1:
+                    self._record_unmapped(country, state, district, market, "ambiguous_multiple_yards")
+                    return MandiMatchResult(
+                        status="ambiguous",
+                        candidate_ids=valid_cands,
+                        reason=f"Ambiguous market '{market}' in '{district}, {state}' corresponds to multiple registered yards.",
+                    )
+
+            # 3. Verified institutional alias strictly scoped to (state, district, exact normalized market)
+            alias_target_id = VERIFIED_MARKET_ALIASES.get((s_norm, d_norm, m_norm))
+            if alias_target_id:
+                for cand in dist_candidates:
+                    if cand.market_id == alias_target_id:
+                        return MandiMatchResult(status="matched", mandi=cand, match_type="alias")
+
+            # 4. Safe stripped-suffix alias match ONLY inside exact district and ONLY if unique
             if m_stripped:
                 alias_hits = [
                     m
@@ -193,7 +264,7 @@ class MandiRegistry:
                         reason=f"Ambiguous market '{market}' matched multiple mandis in district '{district}'.",
                     )
 
-            # 3. Order-invariant exact word-multiset match ONLY inside exact district and ONLY if unique
+            # 5. Order-invariant exact word-multiset match ONLY inside exact district and ONLY if unique
             # (e.g. 'RYTHU BAZAR MEHDIPATNAM' <-> 'Mehdipatnam Rythu Bazar', 'APMC Vashi' <-> 'Vashi APMC')
             m_sig = _token_signature(market)
             if len(m_sig) >= 2:

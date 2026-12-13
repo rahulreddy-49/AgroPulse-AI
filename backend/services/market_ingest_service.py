@@ -7,8 +7,9 @@ from typing import Any, Awaitable, Callable, Dict, List, Optional, Sequence, Uni
 import httpx
 from loguru import logger
 
+from services.crop_registry import crop_registry
 from services.market_repository import MarketRepository
-from services.market_validator import normalize_text, parse_market_date, validate_batch
+from services.market_validator import MIN_REFERENCE_SAMPLES, normalize_text, parse_market_date, validate_batch
 
 
 DATA_GOV_RESOURCE_DAILY = "9ef84268-d588-465a-a308-a864a43d0070"
@@ -224,12 +225,18 @@ class MarketIngestService:
                 await async_client.aclose()
 
         # Validate & persist whatever valid records were retrieved even if a later page hit rate limit
+        commodity_medians = self.repository.get_commodity_price_baselines(
+            crops=crop_registry,
+            min_samples=MIN_REFERENCE_SAMPLES,
+        )
         validation = validate_batch(
             raw_records,
             source_dataset_id=resource_id,
             source_name=source_name,
             verification_status="verified_official",
             reference_date=reference_date,
+            commodity_medians=commodity_medians,
+            min_reference_samples=MIN_REFERENCE_SAMPLES,
         )
         db_counts = self.repository.upsert_observations(
             validation.accepted,
@@ -266,6 +273,8 @@ class MarketIngestService:
             "rejected": validation.rejected_count,
             "duplicates": total_duplicates,
             "quarantined": validation.quarantined_count,
+            "warnings_count": validation.warning_count,
+            "warnings_sample": validation.warnings[:10],
         }
 
     async def sync_historical_resource(
@@ -799,6 +808,10 @@ class MarketIngestService:
             if owns_client:
                 await async_client.aclose()
 
+        commodity_medians = self.repository.get_commodity_price_baselines(
+            crops=crop_registry,
+            min_samples=MIN_REFERENCE_SAMPLES,
+        )
         validation = validate_batch(
             raw_records,
             source_dataset_id=resource_id,
@@ -807,6 +820,8 @@ class MarketIngestService:
             reference_date=reference_date,
             date_from=parsed_from,
             date_to=parsed_to,
+            commodity_medians=commodity_medians,
+            min_reference_samples=MIN_REFERENCE_SAMPLES,
         )
         db_counts = self.repository.upsert_observations(
             validation.accepted,
@@ -872,5 +887,7 @@ class MarketIngestService:
             "earliest_arrival_date": accepted_dates[0] if accepted_dates else None,
             "latest_arrival_date": accepted_dates[-1] if accepted_dates else None,
             "rejected_sample_reasons": validation.rejected_reasons[:10],
+            "warnings_count": validation.warning_count,
+            "warnings_sample": validation.warnings[:10],
         }
 
