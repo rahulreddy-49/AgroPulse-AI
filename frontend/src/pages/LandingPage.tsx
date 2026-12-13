@@ -151,6 +151,16 @@ const LandingPage: React.FC<LandingPageProps> = ({ toggleDarkMode, isDarkMode })
           <motion.button
             whileHover={{ scale: 1.03 }}
             whileTap={{ scale: 0.97 }}
+            onClick={() => navigate('/explorer')}
+            className="w-full sm:flex-1 py-4 px-8 bg-amber-600 hover:bg-amber-700 text-white rounded-2xl font-black text-base flex items-center justify-center gap-2.5 shadow-xl shadow-amber-600/20 transition-all cursor-pointer"
+          >
+            GLOBAL EXPLORER
+            <ArrowRight size={18} />
+          </motion.button>
+
+          <motion.button
+            whileHover={{ scale: 1.03 }}
+            whileTap={{ scale: 0.97 }}
             onClick={() => navigate('/dashboard?mode=demo')}
             className="w-full sm:flex-1 py-4 px-8 glass-premium rounded-2xl font-black text-base flex items-center justify-center gap-2.5 hover:bg-emerald-500/10 transition-all cursor-pointer"
           >

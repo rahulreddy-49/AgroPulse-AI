@@ -1,0 +1,250 @@
+import React, { useEffect, useState } from 'react';
+import {
+  AlertTriangle,
+  BarChart3,
+  CheckCircle2,
+  Loader2,
+  XCircle,
+} from 'lucide-react';
+import {
+  fetchGeoCoverageStages,
+  fetchGeoHierarchy,
+  fetchGeoMarkets,
+  fetchUniversalCropCoverage,
+} from '../../api/geoService';
+import type { CountryCoverageStageItem } from '../../types/geoExplorer';
+import { getStageMeta } from '../../utils/explorerHelpers';
+
+interface CoverageMatrixPanelProps {
+  onSelectCountryIso2: (iso2: string) => void;
+}
+
+export const CoverageMatrixPanel: React.FC<CoverageMatrixPanelProps> = ({
+  onSelectCountryIso2,
+}) => {
+  const [hierarchy, setHierarchy] = useState<any>(null);
+  const [cropSummary, setCropSummary] = useState<any>(null);
+  const [mappedCoordsTotal, setMappedCoordsTotal] = useState<number>(0);
+  const [unmappedCoordsTotal, setUnmappedCoordsTotal] = useState<number>(0);
+
+  const [stageFilter, setStageFilter] = useState('');
+  const [stagesData, setStagesData] = useState<CountryCoverageStageItem[]>([]);
+  const [stagesTotal, setStagesTotal] = useState(0);
+  const [stageDist, setStageDist] = useState<Record<string, number>>({});
+  const [offset, setOffset] = useState(0);
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    Promise.all([
+      fetchGeoHierarchy(controller.signal),
+      fetchUniversalCropCoverage(controller.signal),
+      fetchGeoMarkets({ has_coordinates: 'true', limit: 1 }, controller.signal),
+      fetchGeoMarkets({ has_coordinates: 'false', limit: 1 }, controller.signal),
+    ])
+      .then(([hier, univ, mWith, mWithout]) => {
+        setHierarchy(hier);
+        setCropSummary(univ?.summary || null);
+        setMappedCoordsTotal(mWith?.total || 0);
+        setUnmappedCoordsTotal(mWithout?.total || 0);
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setLoading(true);
+    fetchGeoCoverageStages(
+      { highest_stage: stageFilter || undefined, limit: 35, offset },
+      controller.signal
+    )
+      .then((res) => {
+        setStagesData(res.items || []);
+        setStagesTotal(res.total || 0);
+        setStageDist(res.stage_distribution || {});
+      })
+      .catch(() => {})
+      .finally(() => setLoading(false));
+    return () => controller.abort();
+  }, [stageFilter, offset]);
+
+  const validatedCountryCount =
+    (stageDist.GEOMETRY_VALIDATED || 0) + (stageDist.SPATIALLY_LINKED || 0);
+
+  const kpis = [
+    {
+      label: 'Countries & Territories',
+      value: hierarchy?.world_countries_count ?? 252,
+      sub: `${validatedCountryCount} validated polygons • ${stageDist.SPATIALLY_LINKED || 0} spatially linked`,
+      accent: 'border-amber-300 bg-amber-50/70 text-amber-900',
+    },
+    {
+      label: 'Imported Boundary Polygons',
+      value: hierarchy?.validated_boundary_polygons?.total ?? 5714,
+      sub: `ADM0 + ADM1 + IND-ADM2 (metadata only excluded)`,
+      accent: 'border-violet-300 bg-violet-50/70 text-violet-900',
+    },
+    {
+      label: 'Agricultural Markets Registered',
+      value: mappedCoordsTotal + unmappedCoordsTotal,
+      sub: `${mappedCoordsTotal} verified coords • ${unmappedCoordsTotal.toLocaleString()} without coords`,
+      accent: 'border-rose-300 bg-rose-50/70 text-rose-900',
+    },
+    {
+      label: 'Canonical Crops & Observations',
+      value: cropSummary?.total_registered_crops ?? 198,
+      sub: `${cropSummary?.crops_with_observed_data ?? 0} observed • ${cropSummary?.needs_review_count ?? 0} unresolved`,
+      accent: 'border-yellow-400 bg-yellow-50/70 text-yellow-950',
+    },
+  ];
+
+  return (
+    <div className="space-y-5">
+      {/* Honest Data Boundary Disclaimer */}
+      <div className="p-4 rounded-2xl bg-amber-50 border border-amber-300 text-xs text-amber-950 flex items-start gap-3">
+        <AlertTriangle size={18} className="text-amber-700 shrink-0 mt-0.5" />
+        <div className="space-y-1">
+          <p className="font-bold">Geographic Geometry Availability ≠ Agricultural Price Coverage</p>
+          <p>
+            Importing an <code>ADM0</code> or <code>ADM1</code> polygon confirms only that verified geometric outlines are loaded for that territory. Currently, verified live &amp; historical price observations (`market_observations`) cover Indian AGMARKNET mandis only; international hubs carry seeded demo coordinates with{' '}
+            <code>NO_SOURCE_DATA_FOUND</code> for real price quotes.
+          </p>
+        </div>
+      </div>
+
+      {/* KPI Row */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+        {kpis.map((k, idx) => (
+          <div key={idx} className={`rounded-2xl border p-4 shadow-sm ${k.accent}`}>
+            <p className="text-[11px] font-bold uppercase tracking-wider opacity-80">{k.label}</p>
+            <p className="text-2xl font-extrabold mt-1">{Number(k.value).toLocaleString()}</p>
+            <p className="text-[11px] mt-1 font-medium opacity-85">{k.sub}</p>
+          </div>
+        ))}
+      </div>
+
+      {/* Stage Filter & 252-Country Table */}
+      <div className="bg-white border border-stone-200 rounded-2xl shadow-sm p-4 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 pb-2 border-b border-stone-200">
+          <div>
+            <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+              <BarChart3 size={16} className="text-violet-700" />
+              Country 8-Stage Coverage Matrix ({stagesTotal} entries)
+            </h3>
+            <p className="text-[11px] text-slate-600">
+              Click any country row to navigate its geographic boundaries and administrative units
+            </p>
+          </div>
+
+          <select
+            aria-label="Filter by coverage stage"
+            value={stageFilter}
+            onChange={(e) => {
+              setStageFilter(e.target.value);
+              setOffset(0);
+            }}
+            className="px-3 py-1.5 text-xs rounded-xl border border-stone-200 bg-white font-semibold"
+          >
+            <option value="">All Coverage Stages (252)</option>
+            <option value="SPATIALLY_LINKED">SPATIALLY_LINKED ({stageDist.SPATIALLY_LINKED || 0})</option>
+            <option value="GEOMETRY_VALIDATED">GEOMETRY_VALIDATED ({stageDist.GEOMETRY_VALIDATED || 0})</option>
+            <option value="REGISTRY_ONLY">REGISTRY_ONLY ({stageDist.REGISTRY_ONLY || 0})</option>
+          </select>
+        </div>
+
+        {loading ? (
+          <div className="py-10 flex items-center justify-center text-xs text-slate-500 gap-2">
+            <Loader2 size={15} className="animate-spin text-violet-700" />
+            Loading country coverage stages...
+          </div>
+        ) : (
+          <div className="border border-stone-200 rounded-xl overflow-hidden">
+            <div className="max-h-[420px] overflow-x-auto overflow-y-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-stone-50 border-b border-stone-200 text-slate-700">
+                  <tr>
+                    <th className="px-3 py-2">Country / ISO2</th>
+                    <th className="px-3 py-2">Highest Stage</th>
+                    <th className="px-3 py-2">Polygons (ADM0/1/2)</th>
+                    <th className="px-3 py-2">Admin / Settlements</th>
+                    <th className="px-3 py-2">Spatial Links</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-stone-100">
+                  {stagesData.map((c) => {
+                    const meta = getStageMeta(c.highest_stage);
+                    return (
+                      <tr
+                        key={c.country_iso2}
+                        onClick={() => onSelectCountryIso2(c.country_iso2)}
+                        className="hover:bg-amber-50/70 cursor-pointer"
+                      >
+                        <td className="px-3 py-2">
+                          <span className="font-bold text-slate-900">
+                            {c.official_name} ({c.country_iso2})
+                          </span>
+                          <span className="block text-[10px] text-slate-500">
+                            {c.sovereignty_class}
+                          </span>
+                        </td>
+                        <td className="px-3 py-2">
+                          <span
+                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded border text-[10px] font-bold ${meta.toneClass}`}
+                          >
+                            {c.highest_stage === 'REGISTRY_ONLY' ? (
+                              <XCircle size={11} />
+                            ) : (
+                              <CheckCircle2 size={11} />
+                            )}
+                            {c.highest_stage}
+                          </span>
+                        </td>
+                        <td className="px-3 py-2 font-mono text-[11px]">
+                          {c.adm0_polygons} / {c.adm1_polygons} / {c.adm2_polygons}
+                        </td>
+                        <td className="px-3 py-2 font-mono text-[11px]">
+                          {c.admin_units_count.toLocaleString()} units ({c.settlement_units_count.toLocaleString()} villages/wards)
+                        </td>
+                        <td className="px-3 py-2 font-mono text-[11px]">
+                          {c.spatial_links_count.toLocaleString()}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="px-3 py-2 bg-stone-50 border-t border-stone-200 flex items-center justify-between text-[11px] text-slate-600">
+              <span>
+                Showing {offset + 1}–{Math.min(offset + stagesData.length, stagesTotal)} of {stagesTotal}
+              </span>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  disabled={offset === 0}
+                  onClick={() => setOffset((p) => Math.max(0, p - 35))}
+                  className="px-2.5 py-1 rounded border border-stone-200 bg-white disabled:opacity-40 cursor-pointer"
+                >
+                  Prev
+                </button>
+                <button
+                  type="button"
+                  disabled={offset + 35 >= stagesTotal}
+                  onClick={() => setOffset((p) => p + 35)}
+                  className="px-2.5 py-1 rounded border border-stone-200 bg-white disabled:opacity-40 cursor-pointer"
+                >
+                  Next
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};
+
+export default CoverageMatrixPanel;
+

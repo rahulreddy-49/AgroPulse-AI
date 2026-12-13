@@ -1,0 +1,247 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import {
+  ArrowLeft,
+  BarChart3,
+  Globe,
+  Map as MapIcon,
+  Store,
+  Wheat,
+} from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { fetchGeoCountries, fetchGeoMarkets } from '../api/geoService';
+import AdminHierarchyPanel from '../components/explorer/AdminHierarchyPanel';
+import CoverageMatrixPanel from '../components/explorer/CoverageMatrixPanel';
+import CropUniversePanel from '../components/explorer/CropUniversePanel';
+import GlobalExplorerMap from '../components/explorer/GlobalExplorerMap';
+import MarketIntelligencePanel from '../components/explorer/MarketIntelligencePanel';
+import type {
+  AdminAreaItem,
+  AgriculturalMarketItem,
+  BoundaryItem,
+  WorldCountryItem,
+} from '../types/geoExplorer';
+
+const COUNTRY_DEFAULT_VIEW: Record<string, { center: [number, number]; zoom: number }> = {
+  IN: { center: [21.1458, 79.0882], zoom: 5 },
+  US: { center: [39.8283, -98.5795], zoom: 4 },
+  BR: { center: [-14.235, -51.9253], zoom: 4 },
+  FR: { center: [46.2276, 2.2137], zoom: 5 },
+  AU: { center: [-25.2744, 133.7751], zoom: 4 },
+  KE: { center: [-0.0236, 37.9062], zoom: 6 },
+};
+
+interface GlobalExplorerPageProps {
+  embedded?: boolean;
+}
+
+export const GlobalExplorerPage: React.FC<GlobalExplorerPageProps> = ({ embedded = false }) => {
+  const navigate = useNavigate();
+  const [activeSection, setActiveSection] = useState<'map' | 'markets' | 'crops' | 'coverage'>('map');
+  const [selectedCountryIso2, setSelectedCountryIso2] = useState<string>('IN');
+  const [selectedArea, setSelectedArea] = useState<AdminAreaItem | null>(null);
+  const [focusCoords, setFocusCoords] = useState<[number, number] | null>([21.1458, 79.0882]);
+  const [focusZoom, setFocusZoom] = useState<number>(5);
+
+  const [viewportBbox, setViewportBbox] = useState<string | null>(null);
+  const [mapMarkets, setMapMarkets] = useState<AgriculturalMarketItem[]>([]);
+  const [totalMarketsUnfiltered, setTotalMarketsUnfiltered] = useState<number>(0);
+  const [selectedMarket, setSelectedMarket] = useState<AgriculturalMarketItem | null>(null);
+  const [cropFilterForMarkets, setCropFilterForMarkets] = useState<string>('');
+
+  // Load verified-coordinate markets bounded by country/viewport for map display
+  useEffect(() => {
+    const controller = new AbortController();
+    Promise.all([
+      fetchGeoMarkets(
+        {
+          country_iso2: selectedCountryIso2 || undefined,
+          has_coordinates: 'true',
+          bbox: viewportBbox || undefined,
+          limit: 150,
+        },
+        controller.signal
+      ),
+      fetchGeoMarkets(
+        { country_iso2: selectedCountryIso2 || undefined, limit: 1 },
+        controller.signal
+      ),
+    ])
+      .then(([mappableRes, allRes]) => {
+        setMapMarkets(mappableRes.items || []);
+        setTotalMarketsUnfiltered(allRes.total || 0);
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [selectedCountryIso2, viewportBbox]);
+
+  const handleSelectCountryIso2 = useCallback(async (iso2: string) => {
+    const code = iso2.toUpperCase();
+    setSelectedCountryIso2(code);
+    setSelectedArea(null);
+    setSelectedMarket(null);
+    if (COUNTRY_DEFAULT_VIEW[code]) {
+      setFocusCoords(COUNTRY_DEFAULT_VIEW[code].center);
+      setFocusZoom(COUNTRY_DEFAULT_VIEW[code].zoom);
+    } else {
+      try {
+        const res = await fetchGeoCountries({ search: code, limit: 1 });
+        if (res.items?.[0]) {
+          // Focus on imported ADM0 boundary centroid if available
+          setFocusZoom(4);
+        }
+      } catch {
+        // Leave current map view if lookup fails
+      }
+    }
+  }, []);
+
+  const handleSelectCountry = useCallback(
+    (country: WorldCountryItem) => {
+      handleSelectCountryIso2(country.country_iso2);
+    },
+    [handleSelectCountryIso2]
+  );
+
+  const handleSelectBoundary = useCallback((boundary: BoundaryItem) => {
+    if (boundary.centroid_lat != null && boundary.centroid_lng != null) {
+      setFocusCoords([boundary.centroid_lat, boundary.centroid_lng]);
+      setFocusZoom(boundary.adm_level === 'ADM2' ? 7 : boundary.adm_level === 'ADM1' ? 5 : 4);
+    }
+  }, []);
+
+  const handleFocusMapArea = useCallback(
+    (area: AdminAreaItem | null, centroid?: [number, number] | null, zoom?: number) => {
+      setSelectedArea(area);
+      if (centroid) {
+        setFocusCoords(centroid);
+        if (zoom) setFocusZoom(zoom);
+      }
+    },
+    []
+  );
+
+  const sectionTabs = [
+    { id: 'map' as const, label: 'Map & Hierarchy', icon: MapIcon, activeClass: 'bg-amber-600 text-white border-amber-600' },
+    { id: 'markets' as const, label: 'Agricultural Markets', icon: Store, activeClass: 'bg-rose-600 text-white border-rose-600' },
+    { id: 'crops' as const, label: '198-Crop Registry', icon: Wheat, activeClass: 'bg-violet-700 text-white border-violet-700' },
+    { id: 'coverage' as const, label: 'Global Coverage Audit', icon: BarChart3, activeClass: 'bg-slate-900 text-white border-slate-900' },
+  ];
+
+  return (
+    <div className={`${embedded ? '' : 'min-h-screen'} bg-[#FAF9F6] text-slate-900 p-4 sm:p-6 space-y-5`}>
+      {/* Top Explorer Banner */}
+      <div className="bg-white border border-stone-200 rounded-2xl shadow-sm p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div className="space-y-1">
+          <div className="flex flex-wrap items-center gap-2">
+            {!embedded && (
+              <button
+                type="button"
+                onClick={() => navigate('/dashboard')}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-stone-100 hover:bg-stone-200 text-xs font-semibold text-slate-800 cursor-pointer"
+              >
+                <ArrowLeft size={13} /> Dashboard
+              </button>
+            )}
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-100 text-amber-900 border border-amber-300 text-[11px] font-bold">
+              <Globe size={12} /> Unified Live Geographic &amp; Market Backend
+            </span>
+          </div>
+          <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight text-slate-900">
+            Global Agricultural Intelligence Explorer
+          </h2>
+          <p className="text-xs text-slate-600">
+            Navigate 252 countries/territories, imported WGS84 boundaries, India LGD hierarchies, verified markets, all 198 canonical crops, and honest data coverage.
+          </p>
+        </div>
+
+        {/* Multi-colour Section Tabs */}
+        <nav aria-label="Explorer sections" className="flex flex-wrap gap-2">
+          {sectionTabs.map((tab) => {
+            const Icon = tab.icon;
+            const isActive = activeSection === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setActiveSection(tab.id)}
+                className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
+                  isActive
+                    ? `${tab.activeClass} shadow-sm`
+                    : 'bg-white text-slate-700 border-stone-200 hover:bg-stone-50'
+                }`}
+              >
+                <Icon size={14} />
+                {tab.label}
+              </button>
+            );
+          })}
+        </nav>
+      </div>
+
+      {/* Section Content */}
+      {activeSection === 'map' && (
+        <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+          <div className="xl:col-span-7 space-y-4">
+            <GlobalExplorerMap
+              selectedCountryIso2={selectedCountryIso2}
+              selectedAreaId={selectedArea?.area_id || null}
+              selectedAreaName={selectedArea?.official_name || null}
+              focusCoords={focusCoords}
+              focusZoom={focusZoom}
+              markets={mapMarkets}
+              totalMarketsUnfiltered={totalMarketsUnfiltered}
+              selectedMarketId={selectedMarket?.market_id || null}
+              onSelectCountryIso2={handleSelectCountryIso2}
+              onSelectBoundary={handleSelectBoundary}
+              onSelectMarket={(mkt) => {
+                setSelectedMarket(mkt);
+                setActiveSection('markets');
+              }}
+              onViewportBboxChange={setViewportBbox}
+            />
+          </div>
+
+          <div className="xl:col-span-5">
+            <AdminHierarchyPanel
+              selectedCountryIso2={selectedCountryIso2}
+              onSelectCountry={handleSelectCountry}
+              onFocusMapArea={handleFocusMapArea}
+            />
+          </div>
+        </div>
+      )}
+
+      {activeSection === 'markets' && (
+        <MarketIntelligencePanel
+          selectedCountryIso2={selectedCountryIso2}
+          selectedMarket={selectedMarket}
+          onSelectMarket={setSelectedMarket}
+          externalCropFilter={cropFilterForMarkets}
+        />
+      )}
+
+      {activeSection === 'crops' && (
+        <CropUniversePanel
+          selectedCountryIso2={selectedCountryIso2}
+          onJumpToCropMarkets={(cropId) => {
+            setCropFilterForMarkets(cropId);
+            setSelectedMarket(null);
+            setActiveSection('markets');
+          }}
+        />
+      )}
+
+      {activeSection === 'coverage' && (
+        <CoverageMatrixPanel
+          onSelectCountryIso2={(iso2) => {
+            handleSelectCountryIso2(iso2);
+            setActiveSection('map');
+          }}
+        />
+      )}
+    </div>
+  );
+};
+
+export default GlobalExplorerPage;
+

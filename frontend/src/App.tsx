@@ -1,7 +1,9 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, lazy, Suspense } from 'react';
 import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
 import LandingPage from './pages/LandingPage';
 import Dashboard from './pages/Dashboard';
+
+const GlobalExplorerPage = lazy(() => import('./pages/GlobalExplorerPage'));
 
 function App() {
   const [isDarkMode, setIsDarkMode] = useState(true);
@@ -24,6 +26,14 @@ function App() {
         <Routes>
           <Route path="/" element={<LandingPage isDarkMode={isDarkMode} toggleDarkMode={toggleDarkMode} />} />
           <Route path="/dashboard" element={<Dashboard isDarkMode={isDarkMode} toggleDarkMode={toggleDarkMode} />} />
+          <Route
+            path="/explorer"
+            element={
+              <Suspense fallback={<div className="min-h-screen bg-[#FAF9F6] flex items-center justify-center text-sm font-semibold text-slate-700">Loading Global Agricultural Explorer...</div>}>
+                <GlobalExplorerPage />
+              </Suspense>
+            }
+          />
         </Routes>
       </div>
     </Router>

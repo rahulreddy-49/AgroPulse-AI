@@ -39,6 +39,25 @@ DISTRICT_OFFICIAL_ALIASES: Dict[tuple[str, str], str] = {
     ("maharashtra", "ahmednagar"): "ahilyanagar",
     ("west bengal", "burdwan"): "bardhaman",
     ("uttar pradesh", "allahabad"): "prayagraj",
+    # Verified historical / transliterated AGMARKNET district spellings -> official LGD district names
+    ("maharashtra", "amarawati"): "amravati",
+    ("maharashtra", "chattrapati sambhajinagar"): "chhatrapati sambhajinagar",
+    ("maharashtra", "vashim"): "washim",
+    ("maharashtra", "dharashiv usmanabad"): "dharashiv",
+    ("maharashtra", "jalana"): "jalna",
+    ("gujarat", "banaskanth"): "banas kantha",
+    ("gujarat", "sabarkantha"): "sabar kantha",
+    ("uttar pradesh", "bulandshahar"): "bulandshahr",
+    ("uttar pradesh", "badaun"): "budaun",
+    ("uttar pradesh", "jalaun orai"): "jalaun",
+    ("madhya pradesh", "khargone"): "khargone west nimar",
+    ("madhya pradesh", "khandwa"): "khandwa east nimar",
+    ("madhya pradesh", "hoshangabad"): "narmadapuram",
+    ("madhya pradesh", "narsinghpur"): "narsimhapur",
+    ("madhya pradesh", "badwani"): "barwani",
+    ("punjab", "bhatinda"): "bathinda",
+    ("punjab", "muktsar"): "sri muktsar sahib",
+    ("tamil nadu", "thiruchirappalli"): "tiruchirappalli",
 }
 
 # Strictly verified 1:1 AGMARKNET institutional aliases scoped to (state, district, market_name)

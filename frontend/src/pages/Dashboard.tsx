@@ -20,6 +20,7 @@ import {
   Zap,
   AlertTriangle,
   Sparkles,
+  Globe,
 } from 'lucide-react';
 import WeatherPanel from '../components/WeatherPanel';
 import PricePrediction from '../components/PredictionCard';
@@ -35,6 +36,7 @@ import cropsData from '../data/crops.json';
 const DiseaseScanner = lazy(() => import('../components/DiseaseScanner'));
 const ArbitragePanel = lazy(() => import('../components/ArbitragePanel'));
 const ProfitSimulator = lazy(() => import('../components/ProfitSimulator'));
+const GlobalExplorerPage = lazy(() => import('../pages/GlobalExplorerPage'));
 
 import { getModelInfo, getSpecificMarketPrice } from '../api/service';
 import { getDemoMarketData } from '../services/demoService';
@@ -183,6 +185,7 @@ const Dashboard: React.FC<DashboardProps> = ({ toggleDarkMode, isDarkMode }) => 
 
   const menuItems = [
     { id: 'overview', icon: LayoutDashboard, label: 'Enterprise Overview', sub: 'Market & Weather' },
+    { id: 'global-explorer', icon: Globe, label: 'Global Explorer', sub: 'Geo, LGD & 198 Crops' },
     { id: 'ai-health', icon: Sparkles, label: 'AI Crop Health', sub: 'Leaf Scanner' },
     { id: 'arbitrage', icon: TrendingUp, label: 'Market Arbitrage', sub: 'Simulated Spreads' },
     { id: 'prediction', icon: Zap, label: 'ML Price Engine', sub: 'Forecast & Simulator' },
@@ -693,6 +696,12 @@ const Dashboard: React.FC<DashboardProps> = ({ toggleDarkMode, isDarkMode }) => 
 
               {activeTab === 'upload' && (
                 <DataUpload isDemo={isDemo} onModelUpdated={refreshModelInfo} />
+              )}
+
+              {activeTab === 'global-explorer' && (
+                <Suspense fallback={<div className="h-64 flex items-center justify-center text-amber-600 font-bold">Loading Global Explorer...</div>}>
+                  <GlobalExplorerPage embedded={true} />
+                </Suspense>
               )}
             </motion.div>
           </AnimatePresence>

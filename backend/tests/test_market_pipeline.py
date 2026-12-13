@@ -2132,6 +2132,493 @@ class Phase3C9UniversalMappingAndGlobalGeoTests(unittest.TestCase):
         self.assertEqual(self.client.get("/crops/discovery").status_code, 200)
 
 
+class Phase3C11BoundaryAndSpatialTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.tmp = tempfile.TemporaryDirectory()
+        self.db_path = Path(self.tmp.name) / "phase3c11.db"
+        self.repo = MarketRepository(db_path=self.db_path)
+        self.store = GeoAndCropStore(db_path=self.db_path)
+        self.geo_imp = GeoImportService(store=self.store)
+        self.geo_imp.import_world_countries()
+
+        # Wire API app against temporary isolated SQLite DB cleanly
+        self.prev_repo = app_main.market_price_service.repository
+        self.prev_store = app_main.geo_and_crop_store
+        self.prev_geo_reg = app_main.global_geo_registry
+        app_main.market_price_service.repository = self.repo
+        app_main.geo_and_crop_store = self.store
+        app_main.global_geo_registry = GlobalGeographyRegistry(repository=self.repo, store=self.store)
+        self.client = TestClient(app_main.app)
+
+    def tearDown(self) -> None:
+        app_main.market_price_service.repository = self.prev_repo
+        app_main.geo_and_crop_store = self.prev_store
+        app_main.global_geo_registry = self.prev_geo_reg
+        self.tmp.cleanup()
+
+    def test_geometry_validation_crs_rings_and_point_in_polygon(self) -> None:
+        from services.geo_boundary_importer import point_in_geometry, validate_geometry
+
+        valid_poly = {
+            "type": "Polygon",
+            "coordinates": [[[78.0, 17.0], [79.0, 17.0], [79.0, 18.0], [78.0, 18.0], [78.0, 17.0]]],
+        }
+        v_ok = validate_geometry(valid_poly, crs_hint="EPSG:4326")
+        self.assertTrue(v_ok["is_valid"])
+        self.assertEqual(v_ok["bbox"], [78.0, 17.0, 79.0, 18.0])
+        self.assertEqual(v_ok["vertex_count"], 5)
+
+        # Reject projected CRS cleanly
+        v_proj = validate_geometry(valid_poly, crs_hint="EPSG:3857")
+        self.assertFalse(v_proj["is_valid"])
+        self.assertIn("EPSG:4326", v_proj["error"])
+
+        # Reject unclosed ring
+        unclosed = {
+            "type": "Polygon",
+            "coordinates": [[[78.0, 17.0], [79.0, 17.0], [79.0, 18.0], [78.0, 18.0]]],
+        }
+        self.assertFalse(validate_geometry(unclosed)["is_valid"])
+
+        # MultiPolygon + Polygon hole test for Point-in-Polygon
+        hole_poly = {
+            "type": "Polygon",
+            "coordinates": [
+                [[0.0, 0.0], [10.0, 0.0], [10.0, 10.0], [0.0, 10.0], [0.0, 0.0]],
+                [[3.0, 3.0], [3.0, 7.0], [7.0, 7.0], [7.0, 3.0], [3.0, 3.0]],
+            ],
+        }
+        self.assertTrue(point_in_geometry(1.5, 1.5, hole_poly))
+        self.assertFalse(point_in_geometry(5.0, 5.0, hole_poly))  # Inside hole -> outside!
+        self.assertFalse(point_in_geometry(12.0, 5.0, hole_poly))
+
+    def test_geopackage_and_shapefile_validators_and_parsers(self) -> None:
+        import struct
+        from services.geo_boundary_importer import parse_geopackage_features, parse_shapefile_features
+
+        # Build valid EPSG:4326 GeoPackage binary WKB Polygon fixture
+        ring = [(78.2, 17.2), (78.8, 17.2), (78.8, 17.8), (78.2, 17.8), (78.2, 17.2)]
+        wkb = bytearray(struct.pack("<BII", 1, 3, 1))
+        wkb += struct.pack("<I", len(ring))
+        for x, y in ring:
+            wkb += struct.pack("<dd", x, y)
+        gpkg_blob = b"GP\x00\x00" + struct.pack("<i", 4326) + bytes(wkb)
+
+        gpkg_path = Path(self.tmp.name) / "test_bounds.gpkg"
+        conn = sqlite3.connect(str(gpkg_path))
+        conn.executescript(
+            """
+            CREATE TABLE gpkg_spatial_ref_sys (srs_name TEXT, srs_id INTEGER PRIMARY KEY, organization TEXT, organization_coordsys_id INTEGER, definition TEXT);
+            INSERT INTO gpkg_spatial_ref_sys VALUES ('WGS 84', 4326, 'EPSG', 4326, 'GEOGCS["WGS 84"]');
+            CREATE TABLE gpkg_contents (table_name TEXT PRIMARY KEY, data_type TEXT, srs_id INTEGER);
+            INSERT INTO gpkg_contents VALUES ('districts', 'features', 4326);
+            CREATE TABLE gpkg_geometry_columns (table_name TEXT, column_name TEXT, geometry_type_name TEXT, srs_id INTEGER);
+            INSERT INTO gpkg_geometry_columns VALUES ('districts', 'geom', 'POLYGON', 4326);
+            CREATE TABLE districts (fid INTEGER PRIMARY KEY, name TEXT, geom BLOB);
+            """
+        )
+        conn.execute("INSERT INTO districts VALUES (1, 'Nizamabad', ?)", (gpkg_blob,))
+        conn.commit()
+        conn.close()
+
+        gpkg_res = parse_geopackage_features(gpkg_path)
+        self.assertEqual(len(gpkg_res["features"]), 1)
+        self.assertTrue(gpkg_res["features"][0]["validation"]["is_valid"])
+        self.assertEqual(gpkg_res["features"][0]["geometry_format"], "GeoPackage")
+
+        # Build ESRI Shapefile Polygon (type 5) + WGS84 .prj fixture (clockwise ring -> negative signed area)
+        shp_pts = [(77.0, 17.0), (77.0, 18.0), (78.0, 18.0), (78.0, 17.0), (77.0, 17.0)]
+        rec_content = bytearray()
+        rec_content += struct.pack("<iddddii", 5, 77.0, 17.0, 78.0, 18.0, 1, len(shp_pts))
+        rec_content += struct.pack("<i", 0)
+        for px, py in shp_pts:
+            rec_content += struct.pack("<dd", px, py)
+        rec_bytes = struct.pack(">ii", 1, len(rec_content) // 2) + bytes(rec_content)
+        total_words = (100 + len(rec_bytes)) // 2
+        shp_header = (
+            struct.pack(">iiiiiii", 9994, 0, 0, 0, 0, 0, total_words)
+            + struct.pack("<iidddd", 1000, 5, 77.0, 17.0, 78.0, 18.0)
+            + struct.pack("<dddd", 0.0, 0.0, 0.0, 0.0)
+        )
+        shp_path = Path(self.tmp.name) / "test_bounds.shp"
+        shp_path.write_bytes(shp_header + rec_bytes)
+        shp_path.with_suffix(".prj").write_text('GEOGCS["GCS_WGS_1984",DATUM["D_WGS_1984"]]', encoding="utf-8")
+
+        shp_res = parse_shapefile_features(shp_path)
+        self.assertEqual(len(shp_res["features"]), 1)
+        self.assertTrue(shp_res["features"][0]["validation"]["is_valid"])
+        self.assertEqual(shp_res["features"][0]["geometry_format"], "Shapefile")
+
+    def test_boundary_import_lgd_expansion_spatial_links_and_api_pagination(self) -> None:
+        from services.geo_boundary_importer import GeoBoundaryImporter
+        from services.spatial_relationship_service import SpatialRelationshipService
+
+        csv_dir = Path(self.tmp.name) / "lgd"
+        csv_dir.mkdir()
+        (csv_dir / "states.08Dec2026.csv").write_text(
+            "State Code,State Version,State Name (In English),State Name (In Local),State or UT,Census 2001 Code,Census 2011 Code\n"
+            "36,1,Telangana,తెలంగాణ,S,,36\n"
+            "28,1,Andhra Pradesh,ఆంధ్ర ప్రదేశ్,S,28,28\n",
+            encoding="utf-8",
+        )
+        (csv_dir / "districts.08Dec2026.csv").write_text(
+            "State Code,District Code,District Name(In English),Census 2001 Code,Census 2011 Code\n"
+            "36,533,Nizamabad,02,533\n"
+            "28,510,Guntur,17,510\n",
+            encoding="utf-8",
+        )
+        (csv_dir / "subdistricts.08Dec2026.csv").write_text(
+            "District Code,Sub-district Code,Sub-district Version,Sub-district Name,Census 2001 Code,Census 2011 Code\n"
+            "533,6304,1,Bodhan,,\n"
+            "510,5060,1,Tenali,,\n",
+            encoding="utf-8",
+        )
+        (csv_dir / "blocks.08Dec2026.csv").write_text(
+            "District Code,Development Block Code,Development Block Version,Development Block Name (In English),Development Block Name (In Local)\n"
+            "533,9001,1,Cross-District Block,\n"
+            "510,9001,1,Cross-District Block,\n",
+            encoding="utf-8",
+        )
+        (csv_dir / "district_panchayats.08Dec2026.csv").write_text(
+            "District Code,District Panchayat Code,District Panchayat\n"
+            "533,701,Nizamabad ZP\n"
+            "510,701,Nizamabad ZP\n",
+            encoding="utf-8",
+        )
+        (csv_dir / "urban_local_bodies.08Dec2026.csv").write_text(
+            "State Code,Local Body Code,Local Body Name (In English),Localbody Type Code,Local Body Version,Census 2011 Code\n"
+            "28,251001,Guntur Municipal Corporation,1,1,\n",
+            encoding="utf-8",
+        )
+        (csv_dir / "traditional_local_bodies.08Dec2026.csv").write_text("State Code,Local Body Code,Local Body Name (In English),Local Body Level\n", encoding="utf-8")
+        (csv_dir / "pri_local_bodies.08Dec2026.csv").write_text(
+            "Localbody Type Code,Localbody Type Name,Localbody Code,Localbody Version,Localbody Name (In English),Parent Localbody Code,State Code,State Name\n"
+            "3,Gram Panchayat,881001,1,Sangareddy GP,0,28,Andhra Pradesh\n",
+            encoding="utf-8",
+        )
+        (csv_dir / "villages.08Dec2026.csv").write_text(
+            "District Code,District Name (In English),Sub-District Code,Village Code,Village Version,Village Name (In English),Village Category,State Code,State Name(In English)\n"
+            "510,Guntur,5060,590111,1,Angalakuduru,Rural,28,Andhra Pradesh\n",
+            encoding="utf-8",
+        )
+        (csv_dir / "gp_mapping.08Dec2026.csv").write_text(
+            "Village Code,Local Body Code,State Code\n"
+            "590111,881001,28\n",
+            encoding="utf-8",
+        )
+        (csv_dir / "parliament_constituencies.08Dec2026.csv").write_text("State Code,State Name,Parliament Constituency Code,Parliament Constituency Name\n", encoding="utf-8")
+        (csv_dir / "assembly_constituencies.08Dec2026.csv").write_text("State Code,State Name,Assembly Constituency Code,Assembly Constituency Name\n", encoding="utf-8")
+
+        wards_csv = csv_dir / "urban_local_body_wards.08Dec2026.csv"
+        wards_csv.write_text(
+            "S.No.,Local Body Code,Local Body Name,Ward Code,Ward Number,Ward Name,State Code,State Name\n"
+            "1,251001,Guntur Municipal Corporation,40001,1,Ward No. 1,28,Andhra Pradesh\n",
+            encoding="utf-8",
+        )
+
+        self.geo_imp.import_india_lgd_csv_directory(csv_dir=csv_dir, target_village_state_code="36")
+        self.geo_imp.import_india_lgd_multi_district_links(csv_dir=csv_dir)
+        self.geo_imp.import_india_ulb_wards_csv(csv_path=wards_csv)
+        ap_res = self.geo_imp.import_india_states_villages_and_pri(csv_dir=csv_dir, state_codes=["28"])
+        self.assertEqual(ap_res["village_rows"], 1)
+        self.assertEqual(ap_res["gp_links"], 1)
+
+        # Genuine validated AGMARKNET record (unseeded yard -> NULL coords preserved) + seeded market sync
+        val = validate_batch(
+            [
+                {
+                    "Arrival_Date": "01/12/2026",
+                    "State": "Telangana",
+                    "District": "Nizamabad",
+                    "Market": "Unknown Small Yard",
+                    "Commodity": "Turmeric",
+                    "Min_Price": 6000,
+                    "Modal_Price": 6800,
+                    "Max_Price": 7500,
+                }
+            ],
+            source_dataset_id=DATA_GOV_RESOURCE_DAILY,
+            source_name="data.gov.in AGMARKNET",
+            verification_status="verified_official",
+            reference_date=REF_TODAY,
+        )
+        self.repo.upsert_observations(val.accepted)
+        self.geo_imp.sync_international_seed_and_markets()
+
+        # GeoJSON boundary import (Natural Earth ADM0 + IND ADM2 enclosing Nizamabad seeded coords ~78.09, 18.67)
+        b_imp = GeoBoundaryImporter(store=self.store)
+        ne_adm0_p = Path(self.tmp.name) / "ne_adm0.geojson"
+        ne_adm0_p.write_text(
+            json.dumps(
+                {
+                    "type": "FeatureCollection",
+                    "features": [
+                        {
+                            "type": "Feature",
+                            "properties": {"ISO_A2": "IN", "ADMIN": "India", "ADM0_A3": "IND"},
+                            "geometry": {
+                                "type": "Polygon",
+                                "coordinates": [[[68.0, 6.0], [97.5, 6.0], [97.5, 37.5], [68.0, 37.5], [68.0, 6.0]]],
+                            },
+                        }
+                    ],
+                }
+            ),
+            encoding="utf-8",
+        )
+        ind_adm2_p = Path(self.tmp.name) / "ind_adm2.geojson"
+        ind_adm2_p.write_text(
+            json.dumps(
+                {
+                    "type": "FeatureCollection",
+                    "features": [
+                        {
+                            "type": "Feature",
+                            "properties": {"shapeName": "Nizamabad", "shapeID": "IND-ADM2-NZB"},
+                            "geometry": {
+                                "type": "Polygon",
+                                "coordinates": [[[77.5, 18.2], [78.8, 18.2], [78.8, 19.2], [77.5, 19.2], [77.5, 18.2]]],
+                            },
+                        }
+                    ],
+                }
+            ),
+            encoding="utf-8",
+        )
+        r1 = b_imp.import_natural_earth_adm0(ne_adm0_p)
+        r2 = b_imp.import_natural_earth_adm0(ne_adm0_p)  # Idempotency check
+        self.assertEqual(r1["inserted"], 1)
+        self.assertEqual(r2["inserted"], 0)
+        self.assertEqual(r2["updated"], 1)
+
+        r3 = b_imp.import_geoboundaries_geojson(
+            ind_adm2_p,
+            country_iso2="IN",
+            adm_level="ADM2",
+            boundary_id="IND-ADM2-76128533",
+            boundary_year="2021",
+            license_name="ODbL 1.0",
+            source_url="https://example.org/ind_adm2.geojson",
+            match_admin_level_order=2,
+        )
+        self.assertEqual(r3["matched_admin_areas"], 1)
+
+        sp = SpatialRelationshipService(store=self.store)
+        sp_res = sp.sync_spatial_relationships()
+        self.assertGreaterEqual(sp_res["point_in_polygon_matches"]["adm2"], 1)
+        st_res = sp.refresh_country_coverage_stages()
+        self.assertEqual(st_res["countries_with_valid_adm0"], 1)
+
+        # Verify unseeded AGMARKNET market preserved NULL coordinates without fabrication
+        with self.store._connect() as conn:
+            unseeded_wx = conn.execute(
+                "SELECT lat, lng, coordinate_status FROM weather_stations_geo WHERE LOWER(station_name) LIKE '%unknown small yard%'"
+            ).fetchone()
+            self.assertIsNotNone(unseeded_wx)
+            self.assertIsNone(unseeded_wx["lat"])
+            self.assertIsNone(unseeded_wx["lng"])
+            self.assertEqual(unseeded_wx["coordinate_status"], "COORDINATES_UNAVAILABLE")
+
+            # Verify DB integrity & FK check cleanly
+            self.assertEqual(conn.execute("PRAGMA integrity_check").fetchone()[0], "ok")
+            self.assertEqual(len(conn.execute("PRAGMA foreign_key_check").fetchall()), 0)
+
+        # Verify Phase 3C.11 paginated read-only API endpoints & default omission of polygon blobs
+        b_meta = self.client.get("/geo/boundaries?country_iso2=IN&adm_level=ADM2").json()
+        self.assertEqual(b_meta["total"], 1)
+        self.assertNotIn("geometry", b_meta["items"][0])
+
+        b_full = self.client.get("/geo/boundaries?country_iso2=IN&adm_level=ADM2&include_geometry=true").json()
+        self.assertIn("geometry", b_full["items"][0])
+
+        adm_b = self.client.get("/geo/administrative-units?country_iso2=IN&boundary_available=true").json()
+        self.assertEqual(adm_b["items"][0]["area_id"], "IN_LGD_DT_533")
+
+        stages_in = self.client.get("/geo/coverage-stages?country_iso2=IN").json()
+        self.assertEqual(stages_in["items"][0]["highest_stage"], "SPATIALLY_LINKED")
+        self.assertTrue(stages_in["items"][0]["stages"]["SETTLEMENTS_IMPORTED"])
+
+        stages_zz = self.client.get("/geo/coverage-stages?country_iso2=AE").json()
+        self.assertEqual(stages_zz["items"][0]["highest_stage"], "REGISTRY_ONLY")
+        self.assertFalse(stages_zz["items"][0]["stages"]["GEOMETRY_VALIDATED"])
+
+        sp_pip = self.client.get("/geo/spatial-links?geometry_verified=true&relationship_type=contained_in_polygon").json()
+        self.assertGreaterEqual(sp_pip["total"], 1)
+
+
+class Phase3C12ExplorerApiTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.tmp = tempfile.TemporaryDirectory()
+        self.db_path = Path(self.tmp.name) / "phase3c12.db"
+        self.repo = MarketRepository(db_path=self.db_path)
+        self.store = GeoAndCropStore(db_path=self.db_path)
+        self.geo_imp = GeoImportService(store=self.store, repository=self.repo)
+        self.geo_imp.import_world_countries()
+        self.geo_imp.import_admin_level_definitions()
+
+        # Seed genuine official observation + unseeded market + US seeded location cleanly
+        val = validate_batch(
+            [
+                {
+                    "Arrival_Date": "01/12/2026",
+                    "State": "Telangana",
+                    "District": "Nizamabad",
+                    "Market": "Bodhan Unseeded APMC",
+                    "Commodity": "Turmeric",
+                    "Min_Price": 6200,
+                    "Modal_Price": 6900,
+                    "Max_Price": 7400,
+                }
+            ],
+            source_dataset_id=DATA_GOV_RESOURCE_DAILY,
+            source_name="data.gov.in AGMARKNET",
+            verification_status="verified_official",
+            reference_date=REF_TODAY,
+        )
+        self.repo.upsert_observations(val.accepted)
+
+        self.store.upsert_admin_areas_batch(
+            [
+                {
+                    "area_id": "IN_LGD_ST_36",
+                    "country_iso2": "IN",
+                    "level_order": 1,
+                    "level_code": "state_ut",
+                    "official_name": "Telangana",
+                    "local_code": "36",
+                    "source_id": "india_lgd_08dec2026",
+                    "verification_status": "VERIFIED",
+                },
+                {
+                    "area_id": "IN_LGD_DT_533",
+                    "country_iso2": "IN",
+                    "level_order": 2,
+                    "level_code": "district",
+                    "parent_area_id": "IN_LGD_ST_36",
+                    "official_name": "Nizamabad",
+                    "local_code": "533",
+                    "source_id": "india_lgd_08dec2026",
+                    "verification_status": "VERIFIED",
+                },
+                {
+                    "area_id": "IN_LGD_PRI_8801",
+                    "country_iso2": "IN",
+                    "level_order": 5,
+                    "level_code": "gram_panchayat",
+                    "parent_area_id": "IN_LGD_ST_36",
+                    "official_name": "Bodhan GP",
+                    "local_code": "8801",
+                    "source_id": "india_lgd_08dec2026",
+                    "verification_status": "VERIFIED",
+                },
+                {
+                    "area_id": "IN_LGD_VIL_571001",
+                    "country_iso2": "IN",
+                    "level_order": 5,
+                    "level_code": "village",
+                    "parent_area_id": "IN_LGD_DT_533",
+                    "official_name": "Bodhan Rural",
+                    "local_code": "571001",
+                    "source_id": "india_lgd_08dec2026",
+                    "verification_status": "VERIFIED",
+                },
+            ],
+            relationships=[
+                {
+                    "child_area_id": "IN_LGD_VIL_571001",
+                    "parent_area_id": "IN_LGD_PRI_8801",
+                    "relationship_type": "village_to_gram_panchayat",
+                    "source_id": "india_lgd_08dec2026",
+                    "verification_status": "VERIFIED",
+                }
+            ],
+        )
+        self.geo_imp.sync_international_seed_and_markets()
+
+        from services.geo_boundary_importer import GeoBoundaryImporter
+
+        b_imp = GeoBoundaryImporter(store=self.store)
+        ind_adm2 = Path(self.tmp.name) / "ind_adm2.geojson"
+        ind_adm2.write_text(
+            json.dumps(
+                {
+                    "type": "FeatureCollection",
+                    "features": [
+                        {
+                            "type": "Feature",
+                            "properties": {"shapeName": "Nizamabad", "shapeID": "IND-ADM2-NZB"},
+                            "geometry": {
+                                "type": "Polygon",
+                                "coordinates": [[[77.5, 18.2], [78.8, 18.2], [78.8, 19.2], [77.5, 19.2], [77.5, 18.2]]],
+                            },
+                        }
+                    ],
+                }
+            ),
+            encoding="utf-8",
+        )
+        b_imp.import_geoboundaries_geojson(
+            ind_adm2,
+            country_iso2="IN",
+            adm_level="ADM2",
+            boundary_id="IND-ADM2-76128533",
+            boundary_year="2021",
+            license_name="ODbL 1.0",
+            source_url="https://example.org/ind_adm2.geojson",
+            match_admin_level_order=2,
+        )
+
+        self.prev_repo = app_main.market_price_service.repository
+        self.prev_store = app_main.geo_and_crop_store
+        self.prev_geo_reg = app_main.global_geo_registry
+        app_main.market_price_service.repository = self.repo
+        app_main.geo_and_crop_store = self.store
+        app_main.global_geo_registry = GlobalGeographyRegistry(repository=self.repo, store=self.store)
+        self.client = TestClient(app_main.app)
+
+    def tearDown(self) -> None:
+        app_main.market_price_service.repository = self.prev_repo
+        app_main.geo_and_crop_store = self.prev_store
+        app_main.global_geo_registry = self.prev_geo_reg
+        self.tmp.cleanup()
+
+    def test_bbox_admin_levels_relationships_market_filters_and_observations(self) -> None:
+        # 1. Valid bbox vs outside bbox vs invalid bbox 400
+        inside = self.client.get("/geo/boundaries?country_iso2=IN&adm_level=ADM2&bbox=77.0,18.0,79.0,19.5").json()
+        self.assertEqual(inside["total"], 1)
+        outside = self.client.get("/geo/boundaries?country_iso2=IN&adm_level=ADM2&bbox=10.0,10.0,15.0,15.0").json()
+        self.assertEqual(outside["total"], 0)
+        bad_bbox = self.client.get("/geo/boundaries?bbox=90.0,20.0,10.0,30.0")
+        self.assertEqual(bad_bbox.status_code, 400)
+
+        # 2. Country-specific admin levels without forcing India hierarchy onto other countries
+        lv_in = self.client.get("/geo/admin-levels?country_iso2=IN").json()
+        lv_us = self.client.get("/geo/admin-levels?country_iso2=US").json()
+        lv_ae = self.client.get("/geo/admin-levels?country_iso2=AE").json()
+        self.assertIn("village", [x["level_code"] for x in lv_in["available_admin_levels"]])
+        self.assertNotIn("village", [x["level_code"] for x in lv_us["available_admin_levels"]])
+        self.assertIn("county", [x["level_code"] for x in lv_us["available_admin_levels"]])
+        self.assertEqual(lv_ae["available_admin_levels"], [])
+
+        # 3. Area cross-hierarchy relationships (village -> gram panchayat)
+        rels = self.client.get("/geo/area-relationships?area_id=IN_LGD_VIL_571001").json()
+        self.assertEqual(rels["parent_relationships"][0]["relationship_type"], "village_to_gram_panchayat")
+
+        # 4. Market filtering by crop, has_coordinates, and missing-coord preservation
+        mkt_crop = self.client.get("/geo/markets?country_iso2=IN&crop_id=turmeric&has_coordinates=false").json()
+        self.assertEqual(mkt_crop["total"], 1)
+        self.assertIsNone(mkt_crop["items"][0]["lat"])
+        mkt_us = self.client.get("/geo/markets?country_iso2=US&has_coordinates=true").json()
+        self.assertGreater(mkt_us["total"], 0)
+
+        # 5. Verified observations endpoint returns genuine provenance & honest empty on US
+        obs_in = self.client.get("/market/observations?crop_id=turmeric&district=Nizamabad").json()
+        self.assertEqual(obs_in["total"], 1)
+        self.assertEqual(obs_in["items"][0]["data_classification"], "LIVE_MARKET_PRICE")
+        self.assertFalse(obs_in["items"][0]["is_synthetic"])
+        obs_empty = self.client.get("/market/observations?state=Iowa&crop_id=turmeric").json()
+        self.assertEqual(obs_empty["total"], 0)
+
+
 if __name__ == "__main__":
     unittest.main()
-

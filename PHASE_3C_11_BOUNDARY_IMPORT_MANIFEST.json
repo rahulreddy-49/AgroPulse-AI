@@ -1,0 +1,589 @@
+{
+  "generated_at": "2026-12-13T16:27:05.394097+00:00",
+  "boundary_geometries_summary": [
+    {
+      "source_id": "geoboundaries_gbopen",
+      "adm_level": "ADM1",
+      "geometry_format": "GeoJSON",
+      "crs": "EPSG:4326",
+      "polygons": 152,
+      "distinct_countries": 5,
+      "valid_polygons": 152,
+      "linked_to_admin_area": 8
+    },
+    {
+      "source_id": "geoboundaries_gbopen",
+      "adm_level": "ADM2",
+      "geometry_format": "GeoJSON",
+      "crs": "EPSG:4326",
+      "polygons": 735,
+      "distinct_countries": 1,
+      "valid_polygons": 735,
+      "linked_to_admin_area": 612
+    },
+    {
+      "source_id": "natural_earth_10m_adm1",
+      "adm_level": "ADM1",
+      "geometry_format": "GeoJSON",
+      "crs": "EPSG:4326",
+      "polygons": 4586,
+      "distinct_countries": 240,
+      "valid_polygons": 4586,
+      "linked_to_admin_area": 35
+    },
+    {
+      "source_id": "natural_earth_50m_adm0",
+      "adm_level": "ADM0",
+      "geometry_format": "GeoJSON",
+      "crs": "EPSG:4326",
+      "polygons": 241,
+      "distinct_countries": 237,
+      "valid_polygons": 241,
+      "linked_to_admin_area": 0
+    }
+  ],
+  "geo_geometries_reference_counts": {
+    "total": 199,
+    "imported_validated": 6,
+    "metadata_only": 193
+  },
+  "supported_formats_tested": [
+    "GeoJSON",
+    "GeoPackage",
+    "Shapefile"
+  ],
+  "india_admin_areas_by_level": {
+    "ward": 97740,
+    "village": 60713,
+    "gram_panchayat": 47592,
+    "traditional_local_body": 14163,
+    "block": 7391,
+    "subdistrict": 7112,
+    "urban_local_body": 5050,
+    "panchayat_body": 2404,
+    "district": 790,
+    "district_panchayat": 698,
+    "state_ut": 36
+  },
+  "india_admin_relationships_by_type": {
+    "block_secondary_district": 16,
+    "dp_secondary_district": 42,
+    "village_to_gram_panchayat": 62297
+  },
+  "india_state_deep_coverage_sample": [
+    {
+      "state_code": "1",
+      "state_name": "Jammu And Kashmir",
+      "villages": 0,
+      "gram_panchayats": 0,
+      "ulb_wards": 1124
+    },
+    {
+      "state_code": "2",
+      "state_name": "Himachal Pradesh",
+      "villages": 0,
+      "gram_panchayats": 0,
+      "ulb_wards": 678
+    },
+    {
+      "state_code": "3",
+      "state_name": "Punjab",
+      "villages": 13014,
+      "gram_panchayats": 13236,
+      "ulb_wards": 3200
+    },
+    {
+      "state_code": "4",
+      "state_name": "Chandigarh",
+      "villages": 0,
+      "gram_panchayats": 0,
+      "ulb_wards": 35
+    },
+    {
+      "state_code": "5",
+      "state_name": "Uttarakhand",
+      "villages": 0,
+      "gram_panchayats": 0,
+      "ulb_wards": 1222
+    },
+    {
+      "state_code": "6",
+      "state_name": "Haryana",
+      "villages": 7090,
+      "gram_panchayats": 6230,
+      "ulb_wards": 1686
+    },
+    {
+      "state_code": "7",
+      "state_name": "Delhi",
+      "villages": 353,
+      "gram_panchayats": 0,
+      "ulb_wards": 280
+    },
+    {
+      "state_code": "8",
+      "state_name": "Rajasthan",
+      "villages": 0,
+      "gram_panchayats": 0,
+      "ulb_wards": 10245
+    },
+    {
+      "state_code": "9",
+      "state_name": "Uttar Pradesh",
+      "villages": 0,
+      "gram_panchayats": 0,
+      "ulb_wards": 13018
+    },
+    {
+      "state_code": "10",
+      "state_name": "Bihar",
+      "villages": 0,
+      "gram_panchayats": 0,
+      "ulb_wards": 5629
+    },
+    {
+      "state_code": "11",
+      "state_name": "Sikkim",
+      "villages": 485,
+      "gram_panchayats": 199,
+      "ulb_wards": 51
+    },
+    {
+      "state_code": "12",
+      "state_name": "Arunachal Pradesh",
+      "villages": 0,
+      "gram_panchayats": 0,
+      "ulb_wards": 59
+    },
+    {
+      "state_code": "13",
+      "state_name": "Nagaland",
+      "villages": 1570,
+      "gram_panchayats": 0,
+      "ulb_wards": 407
+    },
+    {
+      "state_code": "14",
+      "state_name": "Manipur",
+      "villages": 3850,
+      "gram_panchayats": 162,
+      "ulb_wards": 304
+    },
+    {
+      "state_code": "15",
+      "state_name": "Mizoram",
+      "villages": 887,
+      "gram_panchayats": 0,
+      "ulb_wards": 247
+    },
+    {
+      "state_code": "16",
+      "state_name": "Tripura",
+      "villages": 898,
+      "gram_panchayats": 607,
+      "ulb_wards": 320
+    },
+    {
+      "state_code": "17",
+      "state_name": "Meghalaya",
+      "villages": 0,
+      "gram_panchayats": 0,
+      "ulb_wards": 164
+    },
+    {
+      "state_code": "18",
+      "state_name": "Assam",
+      "villages": 0,
+      "gram_panchayats": 0,
+      "ulb_wards": 1177
+    },
+    {
+      "state_code": "19",
+      "state_name": "West Bengal",
+      "villages": 0,
+      "gram_panchayats": 0,
+      "ulb_wards": 3033
+    },
+    {
+      "state_code": "20",
+      "state_name": "Jharkhand",
+      "villages": 0,
+      "gram_panchayats": 0,
+      "ulb_wards": 1112
+    },
+    {
+      "state_code": "21",
+      "state_name": "Odisha",
+      "villages": 0,
+      "gram_panchayats": 0,
+      "ulb_wards": 2591
+    },
+    {
+      "state_code": "22",
+      "state_name": "Chhattisgarh",
+      "villages": 0,
+      "gram_panchayats": 0,
+      "ulb_wards": 3664
+    },
+    {
+      "state_code": "23",
+      "state_name": "Madhya Pradesh",
+      "villages": 0,
+      "gram_panchayats": 0,
+      "ulb_wards": 7690
+    },
+    {
+      "state_code": "24",
+      "state_name": "Gujarat",
+      "villages": 0,
+      "gram_panchayats": 0,
+      "ulb_wards": 1422
+    },
+    {
+      "state_code": "27",
+      "state_name": "Maharashtra",
+      "villages": 0,
+      "gram_panchayats": 0,
+      "ulb_wards": 6706
+    },
+    {
+      "state_code": "28",
+      "state_name": "Andhra Pradesh",
+      "villages": 17957,
+      "gram_panchayats": 13327,
+      "ulb_wards": 3923
+    },
+    {
+      "state_code": "29",
+      "state_name": "Karnataka",
+      "villages": 0,
+      "gram_panchayats": 0,
+      "ulb_wards": 7523
+    },
+    {
+      "state_code": "30",
+      "state_name": "Goa",
+      "villages": 429,
+      "gram_panchayats": 0,
+      "ulb_wards": 226
+    },
+    {
+      "state_code": "31",
+      "state_name": "Lakshadweep",
+      "villages": 27,
+      "gram_panchayats": 10,
+      "ulb_wards": 0
+    },
+    {
+      "state_code": "32",
+      "state_name": "Kerala",
+      "villages": 1666,
+      "gram_panchayats": 941,
+      "ulb_wards": 3613
+    },
+    {
+      "state_code": "33",
+      "state_name": "Tamil Nadu",
+      "villages": 0,
+      "gram_panchayats": 0,
+      "ulb_wards": 12729
+    },
+    {
+      "state_code": "34",
+      "state_name": "Puducherry",
+      "villages": 129,
+      "gram_panchayats": 0,
+      "ulb_wards": 116
+    },
+    {
+      "state_code": "35",
+      "state_name": "Andaman And Nicobar Islands",
+      "villages": 559,
+      "gram_panchayats": 70,
+      "ulb_wards": 24
+    },
+    {
+      "state_code": "36",
+      "state_name": "Telangana",
+      "villages": 11450,
+      "gram_panchayats": 12760,
+      "ulb_wards": 3453
+    },
+    {
+      "state_code": "37",
+      "state_name": "Ladakh",
+      "villages": 248,
+      "gram_panchayats": 0,
+      "ulb_wards": 26
+    },
+    {
+      "state_code": "38",
+      "state_name": "The Dadra And Nagar Haveli And Daman And Diu",
+      "villages": 101,
+      "gram_panchayats": 50,
+      "ulb_wards": 43
+    }
+  ],
+  "market_linking_summary": {
+    "total_markets": 2361,
+    "linked_lgd_district": 2051,
+    "fallback_lgd_state": 276,
+    "linked_intl_seed_l2": 34,
+    "with_verified_coords": 127,
+    "with_null_coords": 2234
+  },
+  "spatial_relationships_breakdown": [
+    {
+      "relationship_type": "located_in_admin_area",
+      "method": "exact_lgd_district",
+      "geometry_verified": 0,
+      "count": 2051
+    },
+    {
+      "relationship_type": "contained_in_polygon",
+      "method": "point_in_polygon",
+      "geometry_verified": 1,
+      "count": 347
+    },
+    {
+      "relationship_type": "located_in_admin_area",
+      "method": "exact_lgd_state",
+      "geometry_verified": 0,
+      "count": 276
+    },
+    {
+      "relationship_type": "grows_in_region",
+      "method": "observed_market_crop",
+      "geometry_verified": 0,
+      "count": 139
+    },
+    {
+      "relationship_type": "monitored_by_weather_source",
+      "method": "open_meteo_point",
+      "geometry_verified": 1,
+      "count": 127
+    },
+    {
+      "relationship_type": "belongs_to_agro_climatic_zone",
+      "method": "icar_state_zone",
+      "geometry_verified": 0,
+      "count": 53
+    },
+    {
+      "relationship_type": "located_in_admin_area",
+      "method": "seed_admin_key",
+      "geometry_verified": 0,
+      "count": 34
+    }
+  ],
+  "geo_import_runs": [
+    {
+      "id": 1,
+      "source_id": "geonames_country_info",
+      "country_iso2": "GLOBAL",
+      "admin_level": "ADM0",
+      "started_at": "2026-12-13T15:25:40.344672+00:00",
+      "finished_at": "2026-12-13T15:25:40.344672+00:00",
+      "status": "success",
+      "rows_seen": 252,
+      "rows_inserted": 252,
+      "rows_updated": 0,
+      "rows_skipped": 0,
+      "checkpoint_cursor": 0,
+      "checksum_sha256": null,
+      "error_message": null
+    },
+    {
+      "id": 2,
+      "source_id": "geoboundaries_gbopen",
+      "country_iso2": "GLOBAL",
+      "admin_level": "ADM1",
+      "started_at": "2026-12-13T15:25:40.410163+00:00",
+      "finished_at": "2026-12-13T15:25:40.410163+00:00",
+      "status": "success",
+      "rows_seen": 198,
+      "rows_inserted": 198,
+      "rows_updated": 0,
+      "rows_skipped": 0,
+      "checkpoint_cursor": 0,
+      "checksum_sha256": null,
+      "error_message": null
+    },
+    {
+      "id": 3,
+      "source_id": "india_lgd_08dec2026",
+      "country_iso2": "IN",
+      "admin_level": "ALL_LGD_AND_TG_DEEP",
+      "started_at": "2026-12-13T15:25:48.692213+00:00",
+      "finished_at": "2026-12-13T15:25:48.692213+00:00",
+      "status": "success",
+      "rows_seen": 64763,
+      "rows_inserted": 64705,
+      "rows_updated": 58,
+      "rows_skipped": 0,
+      "checkpoint_cursor": 0,
+      "checksum_sha256": null,
+      "error_message": null
+    },
+    {
+      "id": 4,
+      "source_id": "natural_earth_50m_adm0",
+      "country_iso2": "GLOBAL",
+      "admin_level": "ADM0",
+      "started_at": "2026-12-13T16:20:46.439724+00:00",
+      "finished_at": "2026-12-13T16:20:46.439724+00:00",
+      "status": "success",
+      "rows_seen": 242,
+      "rows_inserted": 241,
+      "rows_updated": 0,
+      "rows_skipped": 1,
+      "checkpoint_cursor": 0,
+      "checksum_sha256": "3E458FC036AD0A66411F2C1E6CAC49C5D7BFB81CB1123BC513B22511A2B7FDEB",
+      "error_message": null
+    },
+    {
+      "id": 5,
+      "source_id": "natural_earth_10m_adm1",
+      "country_iso2": "GLOBAL",
+      "admin_level": "ADM1",
+      "started_at": "2026-12-13T16:20:52.076629+00:00",
+      "finished_at": "2026-12-13T16:20:52.076629+00:00",
+      "status": "success",
+      "rows_seen": 4596,
+      "rows_inserted": 4586,
+      "rows_updated": 0,
+      "rows_skipped": 10,
+      "checkpoint_cursor": 0,
+      "checksum_sha256": "22D0E3AD85EB3E27F17CABF8BA2D50E554FBC27A87796FF891D958185DA62FB5",
+      "error_message": null
+    },
+    {
+      "id": 6,
+      "source_id": "geoboundaries_gbopen",
+      "country_iso2": "IN",
+      "admin_level": "ADM2",
+      "started_at": "2026-12-13T16:20:53.305073+00:00",
+      "finished_at": "2026-12-13T16:20:53.305073+00:00",
+      "status": "success",
+      "rows_seen": 735,
+      "rows_inserted": 735,
+      "rows_updated": 0,
+      "rows_skipped": 0,
+      "checkpoint_cursor": 0,
+      "checksum_sha256": "1AEE76DD861FB9E04102C0A6F05FF221E0AAF141C9A0FC5F0EBED9E9D96C3700",
+      "error_message": null
+    },
+    {
+      "id": 7,
+      "source_id": "geoboundaries_gbopen",
+      "country_iso2": "US",
+      "admin_level": "ADM1",
+      "started_at": "2026-12-13T16:20:53.908622+00:00",
+      "finished_at": "2026-12-13T16:20:53.908622+00:00",
+      "status": "success",
+      "rows_seen": 56,
+      "rows_inserted": 56,
+      "rows_updated": 0,
+      "rows_skipped": 0,
+      "checkpoint_cursor": 0,
+      "checksum_sha256": "146574003B8EA80BDF0D535AF50A0348AF5027D6532D153DDB690673EF86723D",
+      "error_message": null
+    },
+    {
+      "id": 8,
+      "source_id": "geoboundaries_gbopen",
+      "country_iso2": "BR",
+      "admin_level": "ADM1",
+      "started_at": "2026-12-13T16:20:54.136532+00:00",
+      "finished_at": "2026-12-13T16:20:54.136532+00:00",
+      "status": "success",
+      "rows_seen": 27,
+      "rows_inserted": 27,
+      "rows_updated": 0,
+      "rows_skipped": 0,
+      "checkpoint_cursor": 0,
+      "checksum_sha256": "581D8E89276FBDF9F904CEDF2F95281852B8347E920C1F3E0AF4DC6970A79C95",
+      "error_message": null
+    },
+    {
+      "id": 9,
+      "source_id": "geoboundaries_gbopen",
+      "country_iso2": "FR",
+      "admin_level": "ADM1",
+      "started_at": "2026-12-13T16:20:54.378873+00:00",
+      "finished_at": "2026-12-13T16:20:54.378873+00:00",
+      "status": "success",
+      "rows_seen": 13,
+      "rows_inserted": 13,
+      "rows_updated": 0,
+      "rows_skipped": 0,
+      "checkpoint_cursor": 0,
+      "checksum_sha256": "CB05D9EC15C3E5AAC4A2D0605BB6E8779132AFB4615CD1446ABBE4D3BA441DCA",
+      "error_message": null
+    },
+    {
+      "id": 10,
+      "source_id": "geoboundaries_gbopen",
+      "country_iso2": "AU",
+      "admin_level": "ADM1",
+      "started_at": "2026-12-13T16:20:54.921188+00:00",
+      "finished_at": "2026-12-13T16:20:54.921188+00:00",
+      "status": "success",
+      "rows_seen": 9,
+      "rows_inserted": 9,
+      "rows_updated": 0,
+      "rows_skipped": 0,
+      "checkpoint_cursor": 0,
+      "checksum_sha256": "AB7C1A266EACFC8C93A409C3F87800430788B1C2D715393AD0D92C0A8193F703",
+      "error_message": null
+    },
+    {
+      "id": 11,
+      "source_id": "geoboundaries_gbopen",
+      "country_iso2": "KE",
+      "admin_level": "ADM1",
+      "started_at": "2026-12-13T16:20:55.084001+00:00",
+      "finished_at": "2026-12-13T16:20:55.084001+00:00",
+      "status": "success",
+      "rows_seen": 47,
+      "rows_inserted": 47,
+      "rows_updated": 0,
+      "rows_skipped": 0,
+      "checkpoint_cursor": 0,
+      "checksum_sha256": "5404FFC8B3E0C9EDB66BCC6CB695ACC3EF3365DF0C8ABD652C43DE830F560B3A",
+      "error_message": null
+    },
+    {
+      "id": 12,
+      "source_id": "india_lgd_08dec2026",
+      "country_iso2": "IN",
+      "admin_level": "ULB_WARDS_ALL_INDIA",
+      "started_at": "2026-12-13T16:21:01.928824+00:00",
+      "finished_at": "2026-12-13T16:21:01.928824+00:00",
+      "status": "success",
+      "rows_seen": 97740,
+      "rows_inserted": 97740,
+      "rows_updated": 0,
+      "rows_skipped": 16,
+      "checkpoint_cursor": 0,
+      "checksum_sha256": null,
+      "error_message": null
+    },
+    {
+      "id": 13,
+      "source_id": "india_lgd_08dec2026",
+      "country_iso2": "IN",
+      "admin_level": "VILLAGES_PRI_16_STATES",
+      "started_at": "2026-12-13T16:21:13.664327+00:00",
+      "finished_at": "2026-12-13T16:21:13.664327+00:00",
+      "status": "success",
+      "rows_seen": 85903,
+      "rows_inserted": 85903,
+      "rows_updated": 0,
+      "rows_skipped": 0,
+      "checkpoint_cursor": 0,
+      "checksum_sha256": null,
+      "error_message": null
+    }
+  ]
+}

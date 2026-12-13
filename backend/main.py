@@ -475,20 +475,122 @@ def create_app() -> FastAPI:
     @application.get("/geo/administrative-units")
     def list_geo_administrative_units(
         country_iso2: str = Query("", description="Optional ISO2 country filter (e.g. IN)"),
-        level_order: int = Query(0, ge=0, le=10, description="Optional level depth (1..5)"),
-        level_code: str = Query("", description="Optional level code (state_ut, district, subdistrict, block, village, urban_local_body, gram_panchayat)"),
+        level_order: int = Query(0, ge=0, le=10, description="Optional level depth (1..6)"),
+        level_code: str = Query("", description="Optional level code (state_ut, district, subdistrict, block, village, urban_local_body, gram_panchayat, ward)"),
         parent_area_id: str = Query("", description="Optional parent area_id"),
+        boundary_available: str = Query("", description="Optional true/false filter for linked validated boundary polygon"),
         search: str = Query("", description="Optional name or LGD code search"),
         limit: int = Query(50, ge=1, le=500),
         offset: int = Query(0, ge=0),
     ):
         """Paginated flexible-depth administrative hierarchy registry."""
+        b_avail = None
+        if boundary_available.strip().lower() == "true":
+            b_avail = True
+        elif boundary_available.strip().lower() == "false":
+            b_avail = False
         return geo_and_crop_store.query_administrative_units(
             country_iso2=country_iso2.strip() or None,
             level_order=level_order if level_order > 0 else None,
             level_code=level_code.strip() or None,
             parent_area_id=parent_area_id.strip() or None,
+            boundary_available=b_avail,
             search=search.strip() or None,
+            limit=limit,
+            offset=offset,
+        )
+
+    @application.get("/geo/boundaries")
+    def list_geo_boundaries(
+        country_iso2: str = Query("", description="Optional ISO2 country filter (e.g. IN, US)"),
+        adm_level: str = Query("", description="Optional ADM0, ADM1, ADM2, ADM3 filter"),
+        area_id: str = Query("", description="Optional linked admin_areas.area_id filter"),
+        geom_id: str = Query("", description="Optional exact geom_id lookup"),
+        search: str = Query("", description="Optional boundary feature_name substring search"),
+        bbox: str = Query("", description="Optional bounding box 'min_lng,min_lat,max_lng,max_lat'"),
+        valid_only: bool = Query(True, description="Filter to validated geometries only"),
+        include_geometry: bool = Query(False, description="Include raw GeoJSON polygon coordinates (omitted by default)"),
+        limit: int = Query(50, ge=1, le=300),
+        offset: int = Query(0, ge=0),
+    ):
+        """Paginated validated boundary geometries (large GeoJSON blobs omitted by default)."""
+        parsed_bbox = None
+        if bbox.strip():
+            parts = [p.strip() for p in bbox.split(",")]
+            if len(parts) != 4:
+                raise HTTPException(status_code=400, detail="bbox must contain 4 comma-separated floats: min_lng,min_lat,max_lng,max_lat")
+            try:
+                min_lng, min_lat, max_lng, max_lat = (float(p) for p in parts)
+            except ValueError:
+                raise HTTPException(status_code=400, detail="bbox coordinates must be numeric.")
+            if min_lng >= max_lng or min_lat >= max_lat:
+                raise HTTPException(status_code=400, detail="bbox requires min_lng < max_lng and min_lat < max_lat.")
+            parsed_bbox = (min_lng, min_lat, max_lng, max_lat)
+
+        return geo_and_crop_store.query_boundaries(
+            country_iso2=country_iso2.strip() or None,
+            adm_level=adm_level.strip() or None,
+            area_id=area_id.strip() or None,
+            geom_id=geom_id.strip() or None,
+            search=search.strip() or None,
+            bbox=parsed_bbox,
+            valid_only=valid_only,
+            include_geometry=include_geometry,
+            limit=limit,
+            offset=offset,
+        )
+
+    @application.get("/geo/admin-levels")
+    def get_country_admin_level_summary(
+        country_iso2: str = Query(..., min_length=2, max_length=2, description="ISO 3166-1 alpha-2 country code"),
+    ):
+        """Return actual imported administrative depth levels & schema definitions for a country."""
+        return geo_and_crop_store.query_admin_level_summary(country_iso2=country_iso2.strip())
+
+    @application.get("/geo/area-relationships")
+    def get_admin_area_relationships(
+        area_id: str = Query(..., min_length=1, description="Administrative area_id to inspect cross-hierarchy links"),
+    ):
+        """Return village->GP and cross-district block/DP relationships for an admin unit."""
+        return geo_and_crop_store.query_area_relationships(area_id=area_id.strip())
+
+    @application.get("/geo/coverage-stages")
+    def list_geo_country_coverage_stages(
+        highest_stage: str = Query("", description="Optional filter by highest achieved stage"),
+        country_iso2: str = Query("", description="Optional ISO2 country filter"),
+        limit: int = Query(50, ge=1, le=300),
+        offset: int = Query(0, ge=0),
+    ):
+        """Paginated 8-stage country geography coverage matrix across all 252 ISO countries/territories."""
+        return geo_and_crop_store.query_coverage_stages(
+            highest_stage=highest_stage.strip() or None,
+            country_iso2=country_iso2.strip() or None,
+            limit=limit,
+            offset=offset,
+        )
+
+    @application.get("/geo/spatial-links")
+    def list_geo_spatial_relationships(
+        source_entity_type: str = Query("", description="Optional agricultural_market, admin_area, crop_region"),
+        source_entity_id: str = Query("", description="Optional entity ID filter"),
+        target_entity_type: str = Query("", description="Optional admin_area, boundary_geometry, agro_climatic_zone, weather_station"),
+        relationship_type: str = Query("", description="Optional contained_in_polygon, located_in_admin_area, belongs_to_agro_climatic_zone, etc."),
+        geometry_verified: str = Query("", description="Optional true/false filter for polygon-verified spatial relationships"),
+        limit: int = Query(50, ge=1, le=500),
+        offset: int = Query(0, ge=0),
+    ):
+        """Paginated spatial relationships linking markets, admin areas, polygons, ACZs, weather anchors, and crops."""
+        g_ver = None
+        if geometry_verified.strip().lower() == "true":
+            g_ver = True
+        elif geometry_verified.strip().lower() == "false":
+            g_ver = False
+        return geo_and_crop_store.query_spatial_relationships(
+            source_entity_type=source_entity_type.strip() or None,
+            source_entity_id=source_entity_id.strip() or None,
+            target_entity_type=target_entity_type.strip() or None,
+            relationship_type=relationship_type.strip() or None,
+            geometry_verified=g_ver,
             limit=limit,
             offset=offset,
         )
@@ -531,15 +633,70 @@ def create_app() -> FastAPI:
     def list_geo_markets(
         country_iso2: str = Query("", description="Optional ISO2 country filter"),
         admin_level_1: str = Query("", description="Optional state/province filter"),
+        admin_level_2: str = Query("", description="Optional district/county filter"),
+        admin_area_id: str = Query("", description="Optional linked LGD/seed admin_area_id filter"),
+        crop_id: str = Query("", description="Optional canonical crop_id observed at market"),
+        has_coordinates: str = Query("", description="Optional true/false filter for verified coordinates"),
         verification_status: str = Query("", description="Optional VERIFIED/PARTIALLY_VERIFIED filter"),
+        search: str = Query("", description="Optional market, district, or state search"),
+        bbox: str = Query("", description="Optional bounding box 'min_lng,min_lat,max_lng,max_lat'"),
         limit: int = Query(50, ge=1, le=500),
         offset: int = Query(0, ge=0),
     ):
         """Paginated agricultural markets & mandis linked safely to administrative districts."""
+        has_coords = None
+        if has_coordinates.strip().lower() == "true":
+            has_coords = True
+        elif has_coordinates.strip().lower() == "false":
+            has_coords = False
+        parsed_bbox = None
+        if bbox.strip():
+            parts = [p.strip() for p in bbox.split(",")]
+            if len(parts) != 4:
+                raise HTTPException(status_code=400, detail="bbox must contain 4 comma-separated floats.")
+            try:
+                min_lng, min_lat, max_lng, max_lat = (float(p) for p in parts)
+            except ValueError:
+                raise HTTPException(status_code=400, detail="bbox coordinates must be numeric.")
+            if min_lng >= max_lng or min_lat >= max_lat:
+                raise HTTPException(status_code=400, detail="bbox requires min_lng < max_lng and min_lat < max_lat.")
+            parsed_bbox = (min_lng, min_lat, max_lng, max_lat)
+
         return geo_and_crop_store.query_markets(
             country_iso2=country_iso2.strip() or None,
             admin_level_1=admin_level_1.strip() or None,
+            admin_level_2=admin_level_2.strip() or None,
+            admin_area_id=admin_area_id.strip() or None,
+            crop_id=crop_id.strip() or None,
+            has_coordinates=has_coords,
             verification_status=verification_status.strip() or None,
+            search=search.strip() or None,
+            bbox=parsed_bbox,
+            limit=limit,
+            offset=offset,
+        )
+
+    @application.get("/market/observations")
+    def list_verified_market_observations(
+        crop_id: str = Query("", description="Optional canonical crop_id or commodity filter"),
+        state: str = Query("", description="Optional state filter"),
+        district: str = Query("", description="Optional district filter"),
+        market: str = Query("", description="Optional market name filter"),
+        canonical_market_id: str = Query("", description="Optional canonical_market_id filter"),
+        date_from: str = Query("", description="Optional start date YYYY-MM-DD"),
+        date_to: str = Query("", description="Optional end date YYYY-MM-DD"),
+        limit: int = Query(50, ge=1, le=200),
+        offset: int = Query(0, ge=0),
+    ):
+        """Paginated genuine verified AGMARKNET observations with explicit provenance metadata."""
+        return market_price_service.repository.query_observations(
+            crop_id=crop_id.strip() or None,
+            state=state.strip() or None,
+            district=district.strip() or None,
+            market=market.strip() or None,
+            canonical_market_id=canonical_market_id.strip() or None,
+            date_from=date_from.strip() or None,
+            date_to=date_to.strip() or None,
             limit=limit,
             offset=offset,
         )

@@ -931,3 +931,276 @@ class GeoImportService:
         mkt_res = self.store.upsert_markets_batch(list(market_payloads.values()))
         return {"seed_non_india_admin": seed_admin_res, "markets_import": mkt_res}
 
+    def import_india_lgd_multi_district_links(
+        self,
+        *,
+        csv_dir: Path,
+        release_tag: str = "08Dec2026",
+    ) -> dict:
+        """
+        Capture secondary cross-district memberships for LGD Development Blocks and
+        District Panchayats without creating duplicate area rows.
+        """
+        src_id = f"india_lgd_{release_tag.lower()}"
+        rels: List[dict] = []
+
+        blk_p = csv_dir / f"blocks.{release_tag}.csv"
+        seen_primary_blk: Dict[str, str] = {}
+        multi_blk = 0
+        if blk_p.exists():
+            with blk_p.open("r", encoding="utf-8", errors="replace") as f:
+                for r in csv.DictReader(f):
+                    dcode = str(r.get("District Code") or "").strip()
+                    bcode = str(r.get("Development Block Code") or "").strip()
+                    if not dcode or not bcode:
+                        continue
+                    if bcode not in seen_primary_blk:
+                        seen_primary_blk[bcode] = dcode
+                    elif seen_primary_blk[bcode] != dcode:
+                        rels.append(
+                            {
+                                "child_area_id": f"IN_LGD_BLK_{bcode}",
+                                "parent_area_id": f"IN_LGD_DT_{dcode}",
+                                "relationship_type": "block_secondary_district",
+                                "source_id": src_id,
+                                "verification_status": "VERIFIED",
+                            }
+                        )
+                        multi_blk += 1
+
+        dp_p = csv_dir / f"district_panchayats.{release_tag}.csv"
+        seen_primary_dp: Dict[str, str] = {}
+        multi_dp = 0
+        if dp_p.exists():
+            with dp_p.open("r", encoding="utf-8", errors="replace") as f:
+                for r in csv.DictReader(f):
+                    dcode = str(r.get("Disrict Code") or r.get("District Code") or "").strip()
+                    dpcode = str(r.get("District Panchayat Code") or "").strip()
+                    if not dcode or not dpcode:
+                        continue
+                    if dpcode not in seen_primary_dp:
+                        seen_primary_dp[dpcode] = dcode
+                    elif seen_primary_dp[dpcode] != dcode:
+                        rels.append(
+                            {
+                                "child_area_id": f"IN_LGD_DP_{dpcode}",
+                                "parent_area_id": f"IN_LGD_DT_{dcode}",
+                                "relationship_type": "dp_secondary_district",
+                                "source_id": src_id,
+                                "verification_status": "VERIFIED",
+                            }
+                        )
+                        multi_dp += 1
+
+        if rels:
+            self.store.upsert_admin_areas_batch([], relationships=rels)
+        return {"block_secondary_links": multi_blk, "dp_secondary_links": multi_dp}
+
+    def import_india_ulb_wards_csv(
+        self,
+        *,
+        csv_path: Path,
+        release_tag: str = "08Dec2026",
+        batch_size: int = 4000,
+    ) -> dict:
+        """Import official all-India LGD Urban Local Body Wards (level 6) linked to ULBs."""
+        src_id = f"india_lgd_{release_tag.lower()}"
+        if not csv_path.exists():
+            return {"inserted": 0, "updated": 0, "wards_seen": 0}
+
+        with self.store._connect() as conn:
+            ulb_ids = {
+                str(r[0])
+                for r in conn.execute(
+                    "SELECT area_id FROM admin_areas WHERE country_iso2='IN' AND level_code='urban_local_body'"
+                ).fetchall()
+            }
+
+        ward_areas: List[dict] = []
+        seen_ids: set[str] = set()
+        skipped_missing_parent = 0
+        with csv_path.open("r", encoding="utf-8", errors="replace") as f:
+            for r in csv.DictReader(f):
+                wcode = str(r.get("Ward Code") or "").strip()
+                wname = " ".join(str(r.get("Ward Name") or "").split())
+                lcode = str(r.get("Local Body Code") or "").strip()
+                scode = str(r.get("State Code") or "").strip()
+                if not wcode or not wname:
+                    continue
+                aid = f"IN_LGD_WRD_{wcode}"
+                if aid in seen_ids:
+                    continue
+                seen_ids.add(aid)
+                ulb_aid = f"IN_LGD_ULB_{lcode}" if lcode else ""
+                if ulb_aid and ulb_aid in ulb_ids:
+                    parent_aid = ulb_aid
+                elif scode:
+                    parent_aid = f"IN_LGD_ST_{scode}"
+                    skipped_missing_parent += 1
+                else:
+                    parent_aid = None
+                    skipped_missing_parent += 1
+                ward_num = " ".join(str(r.get("Ward Number") or "").split())
+                ward_areas.append(
+                    {
+                        "area_id": aid,
+                        "country_iso2": "IN",
+                        "level_order": 6,
+                        "level_code": "ward",
+                        "parent_area_id": parent_aid,
+                        "official_name": wname,
+                        "local_code": wcode,
+                        "alt_names": [f"Ward {ward_num}"] if ward_num else [],
+                        "local_body_type": "ulb_ward",
+                        "source_date": "2026-12-08",
+                        "source_id": src_id,
+                        "verification_status": "VERIFIED",
+                    }
+                )
+
+        res = self.store.upsert_admin_areas_batch(ward_areas, batch_size=batch_size)
+        self.store.record_geo_import_run(
+            source_id=src_id,
+            country_iso2="IN",
+            admin_level="ULB_WARDS_ALL_INDIA",
+            status="success",
+            rows_seen=len(ward_areas),
+            rows_inserted=res["inserted"],
+            rows_updated=res["updated"],
+            rows_skipped=skipped_missing_parent,
+        )
+        return {**res, "wards_seen": len(ward_areas), "fallback_state_parent": skipped_missing_parent}
+
+    def import_india_states_villages_and_pri(
+        self,
+        *,
+        csv_dir: Path,
+        state_codes: Sequence[str],
+        release_tag: str = "08Dec2026",
+        batch_size: int = 4000,
+    ) -> dict:
+        """
+        Bounded nationwide expansion beyond Telangana: imports official LGD PRI bodies,
+        Gram Panchayats, Villages, and many-to-many Village <-> GP relationships for
+        selected LGD state codes without overflowing memory or transaction size.
+        """
+        src_id = f"india_lgd_{release_tag.lower()}"
+        target_set = {str(s).strip() for s in state_codes if str(s).strip()}
+        if not target_set:
+            return {"states": [], "pri_rows": 0, "village_rows": 0, "gp_links": 0}
+
+        areas: List[dict] = []
+        pri_ids: set[str] = set()
+        pri_p = csv_dir / f"pri_local_bodies.{release_tag}.csv"
+        pri_cnt = 0
+        if pri_p.exists():
+            with pri_p.open("r", encoding="utf-8", errors="replace") as f:
+                for r in csv.DictReader(f):
+                    sc = str(r.get("State Code") or "").strip()
+                    if sc not in target_set:
+                        continue
+                    lbcode = str(r.get("Localbody Code") or "").strip()
+                    lbname = " ".join(str(r.get("Localbody Name (In English)") or "").split())
+                    tname = str(r.get("Localbody Type Name") or "PRI Local Body").strip()
+                    pcode = str(r.get("Parent Localbody Code") or "").strip()
+                    if not lbcode or not lbname:
+                        continue
+                    aid = f"IN_LGD_PRI_{lbcode}"
+                    pri_ids.add(aid)
+                    areas.append(
+                        {
+                            "area_id": aid,
+                            "country_iso2": "IN",
+                            "level_order": 5,
+                            "level_code": "gram_panchayat" if "gram" in tname.lower() else "panchayat_body",
+                            "parent_area_id": f"IN_LGD_PRI_{pcode}" if (pcode and pcode != "0") else f"IN_LGD_ST_{sc}",
+                            "official_name": lbname,
+                            "local_code": lbcode,
+                            "local_body_type": tname,
+                            "boundary_version": f"LGD_v{r.get('Localbody Version') or 1}",
+                            "source_date": "2026-12-08",
+                            "source_id": src_id,
+                            "verification_status": "VERIFIED",
+                        }
+                    )
+                    pri_cnt += 1
+
+        vil_ids: set[str] = set()
+        vil_p = csv_dir / f"villages.{release_tag}.csv"
+        vil_cnt = 0
+        if vil_p.exists():
+            with vil_p.open("r", encoding="utf-8", errors="replace") as f:
+                for r in csv.DictReader(f):
+                    sc = str(r.get("State Code") or "").strip()
+                    if sc not in target_set:
+                        continue
+                    vcode = str(r.get("Village Code") or "").strip()
+                    vname = " ".join(str(r.get("Village Name (In English)") or "").split())
+                    sdcode = str(r.get("Sub-District Code") or "").strip()
+                    if not vcode or not vname:
+                        continue
+                    aid = f"IN_LGD_VIL_{vcode}"
+                    vil_ids.add(aid)
+                    areas.append(
+                        {
+                            "area_id": aid,
+                            "country_iso2": "IN",
+                            "level_order": 5,
+                            "level_code": "village",
+                            "parent_area_id": f"IN_LGD_SD_{sdcode}" if sdcode else f"IN_LGD_ST_{sc}",
+                            "official_name": vname,
+                            "local_code": vcode,
+                            "census_2001_code": (r.get("Census 2001 Code") or "").strip() or None,
+                            "census_2011_code": (r.get("Census 2011 Code") or "").strip() or None,
+                            "local_body_type": str(r.get("Village Category") or r.get("Village Status") or ""),
+                            "boundary_version": f"LGD_v{r.get('Village Version') or 1}",
+                            "source_date": "2026-12-08",
+                            "source_id": src_id,
+                            "verification_status": "VERIFIED",
+                        }
+                    )
+                    vil_cnt += 1
+
+        rels: List[dict] = []
+        gpm_p = csv_dir / f"gp_mapping.{release_tag}.csv"
+        if gpm_p.exists():
+            with gpm_p.open("r", encoding="utf-8", errors="replace") as f:
+                for r in csv.DictReader(f):
+                    sc = str(r.get("State Code") or "").strip()
+                    if sc not in target_set:
+                        continue
+                    vcode = str(r.get("Village Code") or "").strip()
+                    lbcode = str(r.get("Local Body Code") or "").strip()
+                    if not vcode or not lbcode:
+                        continue
+                    v_aid = f"IN_LGD_VIL_{vcode}"
+                    p_aid = f"IN_LGD_PRI_{lbcode}"
+                    if v_aid in vil_ids and p_aid in pri_ids:
+                        rels.append(
+                            {
+                                "child_area_id": v_aid,
+                                "parent_area_id": p_aid,
+                                "relationship_type": "village_to_gram_panchayat",
+                                "source_id": src_id,
+                                "verification_status": "VERIFIED",
+                            }
+                        )
+
+        up_res = self.store.upsert_admin_areas_batch(areas, relationships=rels, batch_size=batch_size)
+        self.store.record_geo_import_run(
+            source_id=src_id,
+            country_iso2="IN",
+            admin_level=f"VILLAGES_PRI_{len(target_set)}_STATES",
+            status="success",
+            rows_seen=pri_cnt + vil_cnt,
+            rows_inserted=up_res["inserted"],
+            rows_updated=up_res["updated"],
+        )
+        return {
+            "states": sorted(target_set),
+            "pri_rows": pri_cnt,
+            "village_rows": vil_cnt,
+            "gp_links": len(rels),
+            "admin_import": up_res,
+        }
+

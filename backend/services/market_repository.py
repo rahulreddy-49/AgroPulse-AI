@@ -1659,3 +1659,77 @@ class MarketRepository:
             )
         return summary
 
+    def query_observations(
+        self,
+        *,
+        crop_id: Optional[str] = None,
+        state: Optional[str] = None,
+        district: Optional[str] = None,
+        market: Optional[str] = None,
+        canonical_market_id: Optional[str] = None,
+        date_from: Optional[str] = None,
+        date_to: Optional[str] = None,
+        limit: int = 50,
+        offset: int = 0,
+    ) -> dict:
+        """Read-only paginated verified agricultural market observations with explicit provenance."""
+        clauses = ["verification_status = 'verified_official'"]
+        params: List[Any] = []
+        if crop_id:
+            clauses.append("(canonical_crop_id = ? OR LOWER(commodity) = LOWER(?))")
+            params.extend([crop_id.strip().lower(), crop_id.strip()])
+        if state:
+            clauses.append("LOWER(state) LIKE ?")
+            params.append(f"%{state.strip().lower()}%")
+        if district:
+            clauses.append("LOWER(district) LIKE ?")
+            params.append(f"%{district.strip().lower()}%")
+        if market and canonical_market_id:
+            clauses.append("(canonical_market_id = ? OR LOWER(market) LIKE ?)")
+            params.extend([canonical_market_id.strip(), f"%{market.strip().lower()}%"])
+        elif market:
+            clauses.append("LOWER(market) LIKE ?")
+            params.append(f"%{market.strip().lower()}%")
+        elif canonical_market_id:
+            clauses.append("canonical_market_id = ?")
+            params.append(canonical_market_id.strip())
+        if date_from:
+            clauses.append("arrival_date >= ?")
+            params.append(date_from.strip())
+        if date_to:
+            clauses.append("arrival_date <= ?")
+            params.append(date_to.strip())
+
+        where_sql = " AND ".join(clauses)
+        daily_id = "9ef84268-d588-465a-a308-a864a43d0070"
+        with self._connect() as conn:
+            total = conn.execute(f"SELECT COUNT(*) FROM market_observations WHERE {where_sql}", params).fetchone()[0]
+            rows = conn.execute(
+                f"""
+                SELECT id, arrival_date, state, district, market, commodity, variety, grade,
+                       canonical_crop_id, canonical_market_id, min_price, max_price, modal_price,
+                       price_unit, source_dataset_id, source_name, ingested_at, verification_status
+                FROM market_observations
+                WHERE {where_sql}
+                ORDER BY arrival_date DESC, id DESC
+                LIMIT ? OFFSET ?
+                """,
+                [*params, limit, offset],
+            ).fetchall()
+
+        items = []
+        for r in rows:
+            d = dict(r)
+            d["data_classification"] = (
+                "LIVE_MARKET_PRICE" if d["source_dataset_id"] == daily_id else "HISTORICAL_OBSERVATION"
+            )
+            d["is_synthetic"] = False
+            items.append(d)
+
+        return {
+            "total": int(total),
+            "limit": limit,
+            "offset": offset,
+            "items": items,
+        }
+

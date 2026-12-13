@@ -179,32 +179,43 @@ SOURCE_AND_LICENSING_REGISTER: List[dict] = [
     {
         "source_id": "lgd_india",
         "name": "Local Government Directory (LGD), Ministry of Panchayati Raj, Govt of India",
-        "coverage": "India States/UTs, Districts, Subdistricts/Tehsils/Taluks/Mandals, CD Blocks, Gram Panchayats, Villages, ULBs",
+        "coverage": "India States/UTs, Districts, Subdistricts, CD Blocks, Gram Panchayats, Villages (17 States/UTs), ULBs & All-India Wards",
         "url": "https://lgdirectory.gov.in/",
-        "license": "GODL-India (OGD Platform India extracts)",
+        "license": "GODL-India (Government Open Data License - India)",
         "commercial_use_allowed": True,
-        "ingestion_status": GeoStatus.SOURCE_UNAVAILABLE.value,
-        "used_for": "Recommended authoritative source for LGD codes & subdistrict/tehsil/village/block completion",
+        "ingestion_status": GeoStatus.VERIFIED.value,
+        "used_for": "Authoritative LGD codes & deep settlement hierarchy (subdistricts, blocks, villages, GPs, wards)",
     },
     {
         "source_id": "eci_delimitation",
-        "name": "Election Commission of India (ECI) / DataMeet Delimitation Archives",
-        "coverage": "India Lok Sabha Parliamentary & Vidhan Sabha Assembly Constituencies (separate electoral layer)",
-        "license": "ECI Public Reference / Open Data attribution (verify shapefile release terms)",
-        "commercial_use_allowed": None,
-        "ingestion_status": GeoStatus.SOURCE_UNAVAILABLE.value,
-        "used_for": "Electoral geography layer (never merged with administrative districts)",
+        "name": "Election Commission of India (ECI) / LGD Delimitation Reference",
+        "coverage": "India Lok Sabha Parliamentary & Vidhan Sabha Assembly Constituencies (543 PC + 4,116 AC codes, non-polygon)",
+        "license": "GODL-India / ECI Public Reference",
+        "commercial_use_allowed": True,
+        "ingestion_status": GeoStatus.VERIFIED.value,
+        "used_for": "Isolated electoral geography layer (never merged with administrative districts)",
+    },
+    {
+        "source_id": "natural_earth_vector",
+        "name": "Natural Earth Vector Boundaries (1:50m ADM0, 1:10m ADM1)",
+        "coverage": "Global ADM0 (237 countries/territories) & ADM1 (240 countries/territories) WGS84 polygons",
+        "url": "https://www.naturalearthdata.com/",
+        "license": "Public Domain (CC0 Equivalent)",
+        "commercial_use_allowed": True,
+        "attribution_required": False,
+        "ingestion_status": GeoStatus.VERIFIED.value,
+        "used_for": "Global baseline ADM0 & ADM1 boundary polygons",
     },
     {
         "source_id": "geoboundaries",
-        "name": "geoBoundaries Open Political Boundary Database",
-        "coverage": "Global ADM0-ADM2 polygons",
+        "name": "geoBoundaries Open Political Boundary Database (gbOpen)",
+        "coverage": "233 ADM0 / 198 ADM1 metadata refs + imported validated IND-ADM2 & AU/BR/FR/KE/US ADM1 polygons",
         "url": "https://www.geoboundaries.org/",
-        "license": "CC BY 4.0 / ODbL (dataset-dependent)",
+        "license": "CC BY 4.0 / ODbL 1.0 / Public Domain / Etalab 2.0 (dataset-dependent)",
         "commercial_use_allowed": True,
         "attribution_required": True,
-        "ingestion_status": GeoStatus.SOURCE_UNAVAILABLE.value,
-        "used_for": "Recommended open-license boundary polygon source",
+        "ingestion_status": GeoStatus.VERIFIED.value,
+        "used_for": "Open-licensed subnational boundary polygons (ADM1/ADM2)",
     },
     {
         "source_id": "geonames",
@@ -676,6 +687,20 @@ class GlobalGeographyRegistry:
             )
             db_mkts_n = int(conn.execute("SELECT COUNT(*) FROM agricultural_markets").fetchone()[0])
             db_geoms_n = int(conn.execute("SELECT COUNT(*) FROM geo_geometries").fetchone()[0])
+            db_valid_poly_n = int(
+                conn.execute("SELECT COUNT(*) FROM boundary_geometries WHERE is_valid = 1").fetchone()[0]
+            )
+            db_valid_poly_levels = {
+                str(r[0]): int(r[1])
+                for r in conn.execute(
+                    "SELECT adm_level, COUNT(*) FROM boundary_geometries WHERE is_valid = 1 GROUP BY 1"
+                ).fetchall()
+            }
+            db_spatial_links_n = int(conn.execute("SELECT COUNT(*) FROM spatial_relationships").fetchone()[0])
+            db_stages_dist = {
+                str(r[0]): int(r[1])
+                for r in conn.execute("SELECT highest_stage, COUNT(*) FROM country_coverage_stages GROUP BY 1").fetchall()
+            }
             db_sources = [dict(r) for r in conn.execute("SELECT * FROM geo_sources ORDER BY source_id").fetchall()]
 
         if db_elec_pc + db_elec_ac > 0:
@@ -709,9 +734,13 @@ class GlobalGeographyRegistry:
                 "lgd_blocks_imported": db_admin_in_counts.get("block", 0),
                 "lgd_district_panchayats_imported": db_admin_in_counts.get("district_panchayat", 0),
                 "lgd_urban_local_bodies_imported": db_admin_in_counts.get("urban_local_body", 0),
+                "lgd_ulb_wards_imported": db_admin_in_counts.get("ward", 0),
                 "lgd_traditional_local_bodies_imported": db_admin_in_counts.get("traditional_local_body", 0),
+                "lgd_villages_imported": db_admin_in_counts.get("village", 0),
+                "lgd_gram_panchayats_imported": db_admin_in_counts.get("gram_panchayat", 0),
                 "lgd_telangana_villages_imported": db_admin_in_counts.get("village", 0),
                 "lgd_telangana_gram_panchayats_imported": db_admin_in_counts.get("gram_panchayat", 0),
+                "lgd_admin_relationships": db_rels_n,
                 "lgd_telangana_village_gp_relationships": db_rels_n,
                 "subdistrict_tehsil_taluk_mandal_status": GeoStatus.VERIFIED.value,
                 "block_village_ulb_status": GeoStatus.PARTIALLY_VERIFIED.value,
@@ -720,15 +749,25 @@ class GlobalGeographyRegistry:
         return {
             "generated_at": datetime.now(timezone.utc).isoformat(),
             "layer_separation_policy": {
-                "administrative_hierarchy": "Variable-depth sovereign admin units (Country -> Level 1..5+)",
+                "administrative_hierarchy": "Variable-depth sovereign admin units (Country -> Level 1..6)",
                 "electoral_geography": "Strictly isolated Parliamentary/Assembly constituency layer (never merged into districts)",
                 "agricultural_geography": "Mandis/APMCs, agro-climatic zones, and wholesale terminals linked to country/admin keys without conflation",
-                "geometry_storage": f"Isolated geometry references ({db_geoms_n} geoBoundaries ADM1 metadata rows without bulk MultiPolygon duplication)",
+                "geometry_storage": (
+                    f"Separated boundary_geometries ({db_valid_poly_n} validated WGS84 polygons) & "
+                    f"{db_geoms_n} geoBoundaries metadata refs (polygons excluded from default metadata responses)"
+                ),
                 "zero_fabrication_guarantee": True,
             },
             "world_countries_count": db_countries_n if db_countries_n > 0 else len(countries),
             "sovereignty_classification_counts": db_sov_counts,
             "international_seed_admin_units": db_admin_non_in,
+            "validated_boundary_polygons": {
+                "total": db_valid_poly_n,
+                "by_adm_level": db_valid_poly_levels,
+                "metadata_references": db_geoms_n,
+            },
+            "spatial_relationships_count": db_spatial_links_n,
+            "country_coverage_stage_distribution": db_stages_dist,
             "admin_level_schemas": COUNTRY_ADMIN_LEVEL_SCHEMAS,
             "default_global_admin_schema": DEFAULT_GLOBAL_ADMIN_SCHEMA,
             "india_admin_coverage": india_admin,
