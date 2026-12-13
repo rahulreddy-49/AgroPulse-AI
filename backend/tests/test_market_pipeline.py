@@ -93,15 +93,20 @@ class CropAndMandiRegistryTests(unittest.TestCase):
             reg.resolve_crop("Yam").crop_id,
         )
 
-        # Uncertain/ambiguous & non-crop commodities stay needs_review / unmapped
+        # Uncertain/ambiguous, non-crop, and unmapped commodities stay separated cleanly
         basil_res = reg.resolve_agmarknet_commodity("basil")
         self.assertEqual(basil_res["status"], "needs_review")
         self.assertIsNone(basil_res["crop"])
         self.assertTrue(basil_res["needs_review"])
 
         fish_res = reg.resolve_agmarknet_commodity("Fish")
-        self.assertEqual(fish_res["status"], "unmapped")
-        self.assertTrue(fish_res["needs_review"])
+        self.assertEqual(fish_res["status"], "non_crop")
+        self.assertIsNone(fish_res["crop"])
+        self.assertFalse(fish_res["needs_review"])
+
+        unk_res = reg.resolve_agmarknet_commodity("UnmappedExoticPod")
+        self.assertEqual(unk_res["status"], "unmapped")
+        self.assertTrue(unk_res["needs_review"])
 
     def test_mandi_registry_matching_mismatch_ambiguity_and_repeat_init(self):
         reg = MandiRegistry()
@@ -837,7 +842,378 @@ class HistoricalIngestionTests(unittest.TestCase):
             }
         finally:
             check_conn.close()
-        self.assertTrue({"inserted_count", "updated_count", "date_from", "date_to"}.issubset(cols))
+        self.assertTrue(
+            {"inserted_count", "updated_count", "date_from", "date_to", "window_complete", "date_completeness_json", "ordering_mode"}.issubset(cols)
+        )
+
+
+class Phase3C3ReliabilityAndCoverageTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.repo = MarketRepository(db_path=Path(self.tmp.name) / "cov.db")
+        self.orig_price_svc = app_main.market_price_service
+        app_main.market_price_service = MarketPriceService(repository=self.repo)
+        self.client = TestClient(app_main.app)
+
+    def tearDown(self):
+        app_main.market_price_service = self.orig_price_svc
+        self.tmp.cleanup()
+
+    async def _no_sleep(self, _seconds: float) -> None:
+        return None
+
+    def test_phase3c3_crop_non_crop_and_mandi_token_mapping_precision(self):
+        reg = CropRegistry()
+        self.assertEqual(len(reg.get_all_crops()), 193)
+
+        # Confirmed food/medicinal alias resolutions discovered in pilot
+        expected_crop_ids = {
+            "Tapioca": "cassava",
+            "Thondekai": "ivy_gourd_tindora",
+            "Ridgeguard(Tori)": "ridge_gourd",
+            "Raddish": "radish",
+            "Chikoos(Sapota)": "sapota_chikoo",
+            "Green Peas": "peas",
+            "Lak(Teora)": "lathyrus_khesari",
+            "Methi Seeds": "fenugreek",
+            "Kodo Millet(Varagu)": "kodo_millet",
+            "Isabgul(Psyllium)": "isabgol",
+            "French Beans(Frasbean)": "green_beans",
+        }
+        for raw, cid in expected_crop_ids.items():
+            res = reg.resolve_agmarknet_commodity(raw)
+            self.assertEqual(res["status"], "verified", msg=raw)
+            self.assertEqual(res["crop"].crop_id, cid, msg=raw)
+
+        # Distinct similar crops remain strictly separated
+        self.assertNotEqual(
+            reg.resolve_agmarknet_commodity("Green Peas")["crop"].crop_id,
+            reg.resolve_crop("Field Pea (Matar Dry)").crop_id,
+        )
+        self.assertNotEqual(
+            reg.resolve_agmarknet_commodity("Methi Seeds")["crop"].crop_id,
+            reg.resolve_crop("Fenugreek Leaves (Methi)").crop_id,
+        )
+
+        # Uncertain / ambiguous remain needs_review
+        self.assertEqual(reg.resolve_agmarknet_commodity("buttery")["status"], "needs_review")
+        self.assertEqual(reg.resolve_agmarknet_commodity("Chili Red")["status"], "needs_review")
+
+        # Genuinely non-crop items classified non_crop and NOT resolved as crops
+        for nc in ("Firewood", "Cow", "She Buffalo", "Ox", "Goat", "Fish"):
+            nc_res = reg.resolve_agmarknet_commodity(nc)
+            self.assertEqual(nc_res["status"], "non_crop", msg=nc)
+            self.assertIsNone(nc_res["crop"])
+            self.assertIsNone(reg.resolve_crop(nc))
+
+        # Mandi state alias & token-order match inside exact district without merging distinct markets
+        mreg = MandiRegistry()
+        rythu = mreg.resolve_mandi(state="Telangana", district="Hyderabad", market="RYTHU BAZAR MEHDIPATNAM")
+        self.assertEqual(rythu.status, "matched")
+        self.assertEqual(rythu.match_type, "token_order")
+        self.assertEqual(rythu.mandi.market_id, "india_telangana_hyderabad_mehdipatnam-rythu-bazar")
+
+        # Distinct sub-district market must stay unmapped rather than silently merged
+        dist_hingna = mreg.resolve_mandi(state="Maharashtra", district="Nagpur", market="APMC Hingna")
+        self.assertEqual(dist_hingna.status, "unmapped")
+
+    def test_deterministic_sort_params_and_partial_vs_complete_date_windows(self):
+        seen_requests: list[dict] = []
+
+        def mock_api(request: httpx.Request) -> httpx.Response:
+            p = dict(request.url.params)
+            seen_requests.append(p)
+            dt = p.get("filters[Arrival_Date]")
+            if dt == "09/12/2026":
+                # Simulate full day where total=1 matches fetched=1 -> COMPLETE
+                return httpx.Response(
+                    200,
+                    json={
+                        "total": 1,
+                        "records": [
+                            {
+                                "Arrival_Date": "09/12/2026",
+                                "Commodity": "Tapioca",
+                                "District": "Hyderabad",
+                                "Grade": "FAQ",
+                                "Market": "RYTHU BAZAR MEHDIPATNAM",
+                                "Max_Price": 2800,
+                                "Min_Price": 2400,
+                                "Modal_Price": 2600,
+                                "State": "Telangana",
+                                "Variety": "Local",
+                            }
+                        ],
+                    },
+                )
+            # Simulate partial slice where api total=500 > per_date_limit=1 -> PARTIAL
+            return httpx.Response(
+                200,
+                json={
+                    "total": 500,
+                    "records": [
+                        {
+                            "Arrival_Date": "08/12/2026",
+                            "Commodity": "Maize",
+                            "District": "Dhar",
+                            "Grade": "FAQ",
+                            "Market": "Manawar APMC",
+                            "Max_Price": 2700,
+                            "Min_Price": 6.35,  # Quarantined outlier preserved safely
+                            "Modal_Price": 2500,
+                            "State": "Madhya Pradesh",
+                            "Variety": "Local",
+                        }
+                    ],
+                },
+            )
+
+        async def run_both():
+            async with httpx.AsyncClient(transport=httpx.MockTransport(mock_api)) as hc:
+                svc = MarketIngestService(repository=self.repo, sleep_fn=self._no_sleep)
+                with patch("services.market_ingest_service.MAX_PAGE_LIMIT", 1):
+                    r_full = await svc.sync_historical_resource(
+                        target_dates=["2026-12-09"],
+                        max_records=10,
+                        per_date_limit=5,
+                        deterministic_sort=True,
+                        client=hc,
+                        reference_date=REF_TODAY,
+                    )
+                    r_partial = await svc.sync_historical_resource(
+                        target_dates=["2026-12-08"],
+                        max_records=10,
+                        per_date_limit=1,
+                        deterministic_sort=True,
+                        client=hc,
+                        reference_date=REF_TODAY,
+                    )
+                return r_full, r_partial
+
+        with patch.dict(os.environ, {"DATA_GOV_API_KEY": "KEY"}, clear=False):
+            r_full, r_partial = asyncio.run(run_both())
+
+        # Verified officially supported sort keys were sent
+        self.assertEqual(seen_requests[0].get("sort[Market]"), "asc")
+        self.assertEqual(seen_requests[0].get("sort[Commodity]"), "asc")
+        self.assertTrue(r_full["window_complete"])
+        self.assertEqual(r_full["date_windows"][0]["status"], "complete")
+
+        # Partial window with api_total=500 and fetched=1 is NEVER marked complete
+        self.assertFalse(r_partial["window_complete"])
+        self.assertEqual(r_partial["incomplete_dates_count"], 1)
+        self.assertEqual(r_partial["date_windows"][0]["status"], "partial")
+        self.assertEqual(r_partial["quarantined"], 1)
+        self.assertEqual(r_partial["inserted"], 0)
+
+        # Coverage endpoint summarizes temporal, crop/non-crop, mandi, and 4-state availability semantics cleanly
+        cov_full = self.client.get(
+            "/market/coverage",
+            params={"crop": "Cassava", "state": "Telangana", "district": "Hyderabad", "market": "Mehdipatnam Rythu Bazar", "check_date": "2026-12-09"},
+        ).json()
+        self.assertEqual(cov_full["total_observations"], 1)
+        self.assertEqual(cov_full["availability_check"]["availability_status"], "OBSERVATION_AVAILABLE")
+        self.assertEqual(cov_full["mandi_coverage"]["token_order_match_rows"], 1)
+
+        cov_partial = self.client.get(
+            "/market/coverage",
+            params={"check_date": "2026-12-08"},
+        ).json()
+        self.assertEqual(cov_partial["availability_check"]["availability_status"], "DATE_NOT_COLLECTED")
+
+        cov_missing_crop = self.client.get(
+            "/market/coverage",
+            params={"crop": "Wheat", "check_date": "2026-12-09"},
+        ).json()
+        self.assertEqual(cov_missing_crop["availability_check"]["availability_status"], "DATE_COLLECTED_COMMODITY_UNAVAILABLE")
+
+
+class Phase3C4PartitionResumeAndExpansionTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.repo = MarketRepository(db_path=Path(self.tmp.name) / "part.db")
+        self.orig_price_svc = app_main.market_price_service
+        app_main.market_price_service = MarketPriceService(repository=self.repo)
+        self.client = TestClient(app_main.app)
+
+    def tearDown(self):
+        app_main.market_price_service = self.orig_price_svc
+        self.tmp.cleanup()
+
+    async def _no_sleep(self, _seconds: float) -> None:
+        return None
+
+    def test_partition_resume_after_interruption_subdivision_and_skip_complete(self):
+        secret = "PART_SECRET_KEY"
+        offsets_seen: list[int] = []
+        state = {"phase": 1}
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            p = dict(request.url.params)
+            off = int(p.get("offset", "0"))
+            dt = p.get("filters[Arrival_Date]")
+            comm = p.get("filters[Commodity]")
+
+            # Failed partition test (always 503)
+            if dt == "01/12/2026":
+                return httpx.Response(503, json={"error": "Upstream busy"})
+
+            # Huge partition triggering subdivision hint
+            if dt == "02/12/2026":
+                return httpx.Response(
+                    200,
+                    json={
+                        "total": 1800,
+                        "records": [
+                            {
+                                "Arrival_Date": "02/12/2026",
+                                "Commodity": "Wheat",
+                                "District": "Pune",
+                                "Grade": "FAQ",
+                                "Market": "Baramati APMC",
+                                "Max_Price": 2700,
+                                "Min_Price": 2500,
+                                "Modal_Price": 2600,
+                                "State": "Maharashtra",
+                                "Variety": "Lokwan",
+                            }
+                        ],
+                    },
+                )
+
+            # Resumable 2-page partition (total=2, page size=1): fails on page 2 during phase 1, succeeds in phase 2
+            offsets_seen.append(off)
+            if off == 0:
+                return httpx.Response(
+                    200,
+                    json={
+                        "total": 2,
+                        "records": [
+                            {
+                                "Arrival_Date": "03/12/2026",
+                                "Commodity": comm or "Wheat",
+                                "District": "Pune",
+                                "Grade": "FAQ",
+                                "Market": "Baramati APMC",
+                                "Max_Price": 2680,
+                                "Min_Price": 2480,
+                                "Modal_Price": 2580,
+                                "State": "Maharashtra",
+                                "Variety": "Lokwan",
+                            }
+                        ],
+                    },
+                )
+            if state["phase"] == 1:
+                return httpx.Response(503, json={"error": "Interrupted on page 2"})
+            return httpx.Response(
+                200,
+                json={
+                    "total": 2,
+                    "records": [
+                        {
+                            "Arrival_Date": "03/12/2026",
+                            "Commodity": comm or "Wheat",
+                            "District": "Nashik",
+                            "Grade": "FAQ",
+                            "Market": "Lasalgaon Onion Market",
+                            "Max_Price": 2750,
+                            "Min_Price": 2550,
+                            "Modal_Price": 2650,
+                            "State": "Maharashtra",
+                            "Variety": "Other",
+                        }
+                    ],
+                },
+            )
+
+        async def run_sequence():
+            async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as hc:
+                svc = MarketIngestService(repository=self.repo, max_retries=0, sleep_fn=self._no_sleep)
+                with patch("services.market_ingest_service.MAX_PAGE_LIMIT", 1):
+                    # 1. Interrupted run stops after page 1 (offset=0 -> next_offset=1, partial)
+                    r_interrupted = await svc.sync_historical_resource(
+                        target_dates=["2026-12-03"],
+                        state="Maharashtra",
+                        commodity="Wheat",
+                        max_records=10,
+                        max_pages=5,
+                        resume=True,
+                        client=hc,
+                        reference_date=REF_TODAY,
+                    )
+                    # 2. Resume run picks up strictly from offset=1 -> finishes partition cleanly as complete!
+                    state["phase"] = 2
+                    r_resumed = await svc.sync_historical_resource(
+                        target_dates=["2026-12-03"],
+                        state="Maharashtra",
+                        commodity="Wheat",
+                        max_records=10,
+                        max_pages=5,
+                        resume=True,
+                        client=hc,
+                        reference_date=REF_TODAY,
+                    )
+                    # 3. Repeat with skip_completed_partitions=True makes ZERO HTTP calls & skips cleanly
+                    calls_before_skip = len(offsets_seen)
+                    r_skipped = await svc.sync_historical_resource(
+                        target_dates=["2026-12-03"],
+                        state="Maharashtra",
+                        commodity="Wheat",
+                        max_records=10,
+                        max_pages=5,
+                        skip_completed_partitions=True,
+                        client=hc,
+                        reference_date=REF_TODAY,
+                    )
+                    calls_after_skip = len(offsets_seen)
+
+                    # 4. Subdivision detection & failed partition recording
+                    r_subdiv = await svc.sync_historical_resource(
+                        target_dates=["2026-12-02"],
+                        max_records=1,
+                        max_pages=1,
+                        client=hc,
+                        reference_date=REF_TODAY,
+                    )
+                    r_failed = await svc.sync_historical_resource(
+                        target_dates=["2026-12-01"],
+                        max_records=5,
+                        max_pages=1,
+                        client=hc,
+                        reference_date=REF_TODAY,
+                    )
+                    return r_interrupted, r_resumed, r_skipped, calls_before_skip, calls_after_skip, r_subdiv, r_failed
+
+        with patch.dict(os.environ, {"DATA_GOV_API_KEY": secret}, clear=False):
+            r_int, r_res, r_skip, c_before, c_after, r_sub, r_fail = asyncio.run(run_sequence())
+
+        self.assertEqual(r_int["inserted"], 1)
+        self.assertEqual(r_int["date_windows"][0]["status"], "partial")
+        self.assertEqual(r_int["date_windows"][0]["next_offset"], 1)
+
+        self.assertEqual(r_res["resumed_from_offset"], 1)
+        self.assertEqual(r_res["inserted"], 1)
+        self.assertTrue(r_res["window_complete"])
+        self.assertEqual(r_res["date_windows"][0]["status"], "complete")
+        self.assertEqual(offsets_seen, [0, 1, 1])  # page 0 succeeded, page 1 failed (503), resume started at offset=1!
+
+        self.assertEqual(c_before, c_after)
+        self.assertEqual(r_skip["skipped_completed_partitions"], 1)
+        self.assertEqual(r_skip["inserted"], 0)
+
+        self.assertTrue(r_sub["subdivision_recommended"])
+        self.assertEqual(r_sub["date_windows"][0]["status"], "partial")
+
+        self.assertEqual(r_fail["failed_dates_count"], 1)
+        self.assertEqual(r_fail["date_windows"][0]["status"], "failed")
+
+        cov = self.client.get("/market/coverage", params={"check_date": "2026-12-01"}).json()
+        self.assertEqual(cov["availability_check"]["partition_status"], "failed")
+        self.assertEqual(cov["date_window_completeness"]["complete_partitions_count"], 1)
+        self.assertEqual(cov["date_window_completeness"]["partial_partitions_count"], 1)
+        self.assertEqual(cov["date_window_completeness"]["failed_partitions_count"], 1)
+        self.assertEqual(cov["crop_coverage"]["category_coverage"][0]["category"], "cereals_and_millets")
 
 
 if __name__ == "__main__":

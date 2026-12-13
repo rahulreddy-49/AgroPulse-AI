@@ -418,6 +418,25 @@ def create_app() -> FastAPI:
             "repository": market_price_service.repository.get_stats(),
         }
 
+    @application.get("/market/coverage")
+    def get_market_coverage(
+        crop: str = Query("", description="Optional crop filter for availability check"),
+        state: str = Query("", description="Optional state filter for availability check"),
+        district: str = Query("", description="Optional district filter for availability check"),
+        market: str = Query("", description="Optional market filter for availability check"),
+        check_date: str = Query("", description="Optional ISO YYYY-MM-DD date for completeness/availability check"),
+    ):
+        """Read-only curated SQLite historical coverage summary and missing-data diagnostics."""
+        return market_price_service.repository.get_coverage_summary(
+            crops=crop_registry,
+            mandis=mandi_registry,
+            crop=crop or None,
+            state=state or None,
+            district=district or None,
+            market=market or None,
+            check_date=check_date or None,
+        )
+
     @application.post(
         "/admin/ingest/data-gov",
         dependencies=[Depends(require_admin_api_key)],
@@ -463,6 +482,9 @@ def create_app() -> FastAPI:
         state: str = Query("", description="Optional State filter"),
         commodity: str = Query("", description="Optional Commodity filter"),
         sort_order: str = Query("desc", description="Arrival_Date sort order ('desc' or 'asc')"),
+        deterministic_sort: bool = Query(True, description="Request supported Market/Commodity sorting on exact-date queries"),
+        resume: bool = Query(True, description="Resume interrupted partial/failed partitions from saved next_offset"),
+        skip_completed_partitions: bool = Query(False, description="Skip partitions already recorded as complete"),
     ):
         """Admin-triggered bounded historical AGMARKNET synchronization from data.gov.in."""
         result = await market_ingest_service.sync_historical_resource(
@@ -475,6 +497,9 @@ def create_app() -> FastAPI:
             state=state or None,
             commodity=commodity or None,
             sort_order=sort_order,
+            deterministic_sort=deterministic_sort,
+            resume=resume,
+            skip_completed_partitions=skip_completed_partitions,
         )
         if result["status"] == "bad_request":
             raise HTTPException(status_code=400, detail=result["message"])

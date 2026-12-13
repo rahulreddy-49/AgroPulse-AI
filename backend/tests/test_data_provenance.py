@@ -10,6 +10,8 @@ from fastapi.testclient import TestClient
 import main as app_main
 from schemas.prediction import DataClassification
 from services import weather_service
+from services.market_price_service import MarketPriceService
+from services.market_repository import MarketRepository
 from services.ml_service import CropPriceModel, TRAINING_SOURCE_SYNTHETIC, TRAINING_SOURCE_UPLOADED
 
 VALID_CLASSIFICATIONS = {item.value for item in DataClassification}
@@ -20,12 +22,17 @@ class DataProvenanceTests(unittest.TestCase):
         self.tmp_dir = tempfile.TemporaryDirectory()
         self.isolated_model = CropPriceModel(model_dir=Path(self.tmp_dir.name), auto_init=True)
         self.orig_model = app_main.crop_model
+        self.orig_price_svc = app_main.market_price_service
         app_main.crop_model = self.isolated_model
+        app_main.market_price_service = MarketPriceService(
+            repository=MarketRepository(db_path=Path(self.tmp_dir.name) / "empty_market.db")
+        )
         weather_service.weather_cache.clear()
         self.client = TestClient(app_main.app)
 
     def tearDown(self):
         app_main.crop_model = self.orig_model
+        app_main.market_price_service = self.orig_price_svc
         weather_service.weather_cache.clear()
         self.tmp_dir.cleanup()
 

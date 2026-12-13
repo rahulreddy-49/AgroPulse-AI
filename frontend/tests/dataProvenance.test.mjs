@@ -266,5 +266,24 @@ test('frontend components render provenance labels and profit simulator disclaim
   assert.equal(histProv.classification, 'HISTORICAL_OBSERVATION');
   assert.equal(histProv.isSynthetic, false);
   assert.equal(histProv.label, 'Historical Observation');
+
+  // Verified MarketCharts renders Observed Series + as_of_date without mislabeling it Demo Series
+  const histChartText = JSON.stringify(
+    MarketCharts({
+      activeCrop: 'Wheat',
+      dataOverride: [{ month: '2026-11', price_inr: 2490 }],
+      provenanceOverride: {
+        data_classification: 'HISTORICAL_OBSERVATION',
+        is_synthetic: false,
+        is_verified_real_data: true,
+        as_of_date: '2026-11-20',
+        source_name: 'data.gov.in AGMARKNET Historical',
+      },
+    })
+  );
+  assert.ok(histChartText.includes('Observed Series'));
+  assert.ok(histChartText.includes('As of 2026-11-20'));
+  assert.equal(histChartText.includes('Demo Series'), false);
+  assert.equal(histChartText.includes('Simulated Seasonal Price Curve'), false);
 });
 

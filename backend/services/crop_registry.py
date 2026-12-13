@@ -10,6 +10,40 @@ CROPS_JSON_PATH = REPO_ROOT / "frontend" / "src" / "data" / "crops.json"
 
 VALID_MAPPING_STATUSES = {"verified", "needs_review", "unmapped"}
 
+# Genuinely non-crop AGMARKNET commodities (livestock, fuelwood, aquaculture) kept separate from agricultural crops
+NON_CROP_AGMARKNET_COMMODITIES: Dict[str, dict] = {
+    "firewood": {
+        "commodity_class": "non_crop_fuel",
+        "category": "forestry_and_fuel",
+        "reason": "Forestry/fuelwood commodity; excluded from agricultural crop catalogue.",
+    },
+    "cow": {
+        "commodity_class": "non_crop_livestock",
+        "category": "livestock",
+        "reason": "Livestock commodity; excluded from agricultural crop catalogue.",
+    },
+    "she buffalo": {
+        "commodity_class": "non_crop_livestock",
+        "category": "livestock",
+        "reason": "Livestock commodity; excluded from agricultural crop catalogue.",
+    },
+    "ox": {
+        "commodity_class": "non_crop_livestock",
+        "category": "livestock",
+        "reason": "Livestock commodity; excluded from agricultural crop catalogue.",
+    },
+    "goat": {
+        "commodity_class": "non_crop_livestock",
+        "category": "livestock",
+        "reason": "Livestock commodity; excluded from agricultural crop catalogue.",
+    },
+    "fish": {
+        "commodity_class": "non_crop_aquaculture",
+        "category": "aquaculture",
+        "reason": "Aquaculture/fishery commodity; excluded from agricultural crop catalogue.",
+    },
+}
+
 
 def _slugify(value: str) -> str:
     return re.sub(r"[^a-z0-9]+", "_", value.strip().lower()).strip("_")
@@ -50,6 +84,10 @@ AMBIGUOUS_AGMARKNET_COMMODITIES: Dict[str, dict] = {
     "basil": {
         "suggested_crop_id": None,
         "reason": "Culinary sweet basil vs. medicinal Holy Basil (Tulsi) cannot be resolved without botanical variety.",
+    },
+    "buttery": {
+        "suggested_crop_id": None,
+        "reason": "Ambiguous raw AGMARKNET commodity string ('buttery'); cannot determine botanical identity safely.",
     },
 }
 
@@ -112,8 +150,9 @@ CURATED_CROP_SPECS: Dict[str, dict] = {
         "price_unit": "INR/quintal",
     },
     "kodo millet": {
-        "aliases": ("Kodo Millet", "Kodra", "Kodon"),
-        "mapping_status": "unmapped",
+        "aliases": ("Kodo Millet", "Kodra", "Kodon", "Varagu"),
+        "official_agmarknet_names": ("Kodo Millet(Varagu)",),
+        "mapping_status": "verified",
         "season": "Kharif",
         "price_unit": "INR/quintal",
     },
@@ -232,8 +271,9 @@ CURATED_CROP_SPECS: Dict[str, dict] = {
     },
     "lathyrus (khesari)": {
         "crop_id": "lathyrus_khesari",
-        "aliases": ("Lathyrus (Khesari)", "Khesari", "Grass Pea", "Teora"),
-        "mapping_status": "unmapped",
+        "aliases": ("Lathyrus (Khesari)", "Khesari", "Grass Pea", "Teora", "Lakh"),
+        "official_agmarknet_names": ("Lak(Teora)",),
+        "mapping_status": "verified",
         "season": "Rabi",
         "price_unit": "INR/quintal",
     },
@@ -338,6 +378,50 @@ CURATED_CROP_SPECS: Dict[str, dict] = {
         "season": "Rabi",
         "price_unit": "INR/quintal",
     },
+    "radish": {
+        "aliases": ("Radish", "Raddish", "Mooli", "Mullangi"),
+        "official_agmarknet_names": ("Raddish", "Radish"),
+        "mapping_status": "verified",
+        "season": "Rabi",
+        "price_unit": "INR/quintal",
+    },
+    "ridge gourd": {
+        "aliases": ("Ridge Gourd", "Turai", "Tori", "Jhinga", "Beerakaya"),
+        "official_agmarknet_names": ("Ridgeguard(Tori)", "Ridge Gourd"),
+        "mapping_status": "verified",
+        "season": "Zaid/Kharif",
+        "price_unit": "INR/quintal",
+    },
+    "ivy gourd (tindora)": {
+        "crop_id": "ivy_gourd_tindora",
+        "aliases": ("Ivy Gourd (Tindora)", "Tindora", "Kundru", "Dondakaya", "Kovakkai", "Thondekai"),
+        "official_agmarknet_names": ("Thondekai", "Tindora", "Tendli", "Kovakkai"),
+        "mapping_status": "verified",
+        "season": "All-Season",
+        "price_unit": "INR/quintal",
+    },
+    "green beans": {
+        "aliases": ("Green Beans", "French Beans", "Frasbean", "Farash Bean"),
+        "official_agmarknet_names": ("French Beans(Frasbean)", "French Beans (Frasbean)"),
+        "mapping_status": "verified",
+        "season": "Kharif/Rabi",
+        "price_unit": "INR/quintal",
+    },
+    "peas": {
+        "aliases": ("Peas", "Green Peas", "Hara Matar"),
+        "official_agmarknet_names": ("Green Peas", "Peas Wet"),
+        "mapping_status": "verified",
+        "season": "Rabi",
+        "price_unit": "INR/quintal",
+    },
+    "fenugreek leaves (methi)": {
+        "crop_id": "fenugreek_leaves_methi",
+        "aliases": ("Fenugreek Leaves (Methi)", "Methi Bhaji", "Kasuri Methi Fresh"),
+        "official_agmarknet_names": ("Methi(Leaves)",),
+        "mapping_status": "needs_review",
+        "season": "Rabi",
+        "price_unit": "INR/quintal",
+    },
     "cucumber": {
         "aliases": ("Cucumber", "Kheera", "Kakdi"),
         "official_agmarknet_names": ("Cucumbar(Kheera)", "Cucumber(Kheera)"),
@@ -431,6 +515,14 @@ CURATED_CROP_SPECS: Dict[str, dict] = {
         "season": "Zaid",
         "price_unit": "INR/quintal",
     },
+    "sapota (chikoo)": {
+        "crop_id": "sapota_chikoo",
+        "aliases": ("Sapota (Chikoo)", "Sapota", "Chikoo", "Chiku"),
+        "official_agmarknet_names": ("Chikoos(Sapota)", "Sapota"),
+        "mapping_status": "verified",
+        "season": "All-Season",
+        "price_unit": "INR/quintal",
+    },
     # --- Spices & Condiments ---
     "turmeric": {
         "aliases": ("Turmeric", "Haldi"),
@@ -453,6 +545,13 @@ CURATED_CROP_SPECS: Dict[str, dict] = {
         "season": "Rabi",
         "price_unit": "INR/quintal",
     },
+    "fenugreek": {
+        "aliases": ("Fenugreek", "Methi Seeds", "Methi Dana"),
+        "official_agmarknet_names": ("Methi Seeds",),
+        "mapping_status": "verified",
+        "season": "Rabi",
+        "price_unit": "INR/quintal",
+    },
     "cumin": {
         "aliases": ("Cumin", "Jeera"),
         "official_agmarknet_names": ("Cummin Seed(Jeera)",),
@@ -462,7 +561,7 @@ CURATED_CROP_SPECS: Dict[str, dict] = {
     },
     "chili pepper": {
         "aliases": ("Chili Pepper", "Chilli", "Chillies", "Mirchi"),
-        "official_agmarknet_names": ("Chillies (Red)", "Green Chilli"),
+        "official_agmarknet_names": ("Chillies (Red)", "Chili Red", "Green Chilli", "Dry Chillies"),
         "mapping_status": "needs_review",
         "season": "Kharif/Rabi",
         "price_unit": "INR/quintal",
@@ -533,7 +632,21 @@ CURATED_CROP_SPECS: Dict[str, dict] = {
         "season": "Kharif/Perennial",
         "price_unit": "unknown",
     },
+    "isabgol": {
+        "aliases": ("Isabgol", "Isabgul", "Psyllium", "Psyllium Husk"),
+        "official_agmarknet_names": ("Isabgul(Psyllium)",),
+        "mapping_status": "verified",
+        "season": "Rabi",
+        "price_unit": "INR/quintal",
+    },
     # --- Regional & Less-Common ---
+    "cassava": {
+        "aliases": ("Cassava", "Tapioca", "Maravalli", "Kappa"),
+        "official_agmarknet_names": ("Tapioca",),
+        "mapping_status": "verified",
+        "season": "All-Season",
+        "price_unit": "INR/quintal",
+    },
     "elephant foot yam (suran)": {
         "crop_id": "elephant_foot_yam",
         "aliases": ("Elephant Foot Yam (Suran)", "Suran", "Jimikand", "Zamikand"),
@@ -561,6 +674,7 @@ class CropRegistry:
         self._alias_index: Dict[str, str] = {}
         self._agmarknet_index: Dict[str, str] = {}
         self._ambiguous_index: Dict[str, dict] = {}
+        self._non_crop_index: Dict[str, dict] = {}
         self._category_counts: Dict[str, int] = {}
         self._duplicates_in_source: List[str] = []
         self._load()
@@ -571,6 +685,9 @@ class CropRegistry:
 
         for amb_key, amb_info in AMBIGUOUS_AGMARKNET_COMMODITIES.items():
             self._ambiguous_index[normalize_crop_token(amb_key)] = dict(amb_info)
+
+        for nc_key, nc_info in NON_CROP_AGMARKNET_COMMODITIES.items():
+            self._non_crop_index[normalize_crop_token(nc_key)] = dict(nc_info)
 
         for category, items in raw.items():
             cat_count = 0
@@ -627,7 +744,7 @@ class CropRegistry:
 
     def resolve_crop(self, query: str) -> Optional[CanonicalCrop]:
         norm = normalize_crop_token(query)
-        if not norm or norm in self._ambiguous_index:
+        if not norm or norm in self._ambiguous_index or norm in self._non_crop_index:
             return None
         crop_id = self._alias_index.get(norm) or self._agmarknet_index.get(norm)
         if crop_id:
@@ -638,6 +755,16 @@ class CropRegistry:
         norm = normalize_crop_token(raw_commodity)
         if not norm:
             return {"status": "unmapped", "crop": None, "needs_review": True}
+        if norm in self._non_crop_index:
+            nc = self._non_crop_index[norm]
+            return {
+                "status": "non_crop",
+                "crop": None,
+                "needs_review": False,
+                "commodity_class": nc["commodity_class"],
+                "category": nc["category"],
+                "reason": nc["reason"],
+            }
         if norm in self._ambiguous_index:
             return {
                 "status": "needs_review",
@@ -664,6 +791,8 @@ class CropRegistry:
             "verified_mappings": sum(1 for c in crops if c.mapping_status == "verified"),
             "needs_review_mappings": sum(1 for c in crops if c.mapping_status == "needs_review"),
             "unmapped_crops": sum(1 for c in crops if c.mapping_status == "unmapped"),
+            "classified_non_crop_labels": len(self._non_crop_index),
+            "explicitly_ambiguous_labels": len(self._ambiguous_index),
         }
 
 

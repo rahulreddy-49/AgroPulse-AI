@@ -27,6 +27,10 @@ STATE_OFFICIAL_ALIASES: Dict[str, str] = {
     "uttaranchal": "uttarakhand",
     "keralam": "kerala",
     "pondicherry": "puducherry",
+    "chattisgarh": "chhattisgarh",
+    "nct of delhi": "delhi",
+    "andaman and nicobar": "andaman and nicobar islands",
+    "jammu & kashmir": "jammu and kashmir",
 }
 
 
@@ -56,6 +60,11 @@ def _strip_market_suffix(market_name: str) -> str:
     return token
 
 
+def _token_signature(value: str) -> tuple[str, ...]:
+    cleaned = normalize_geo_token(value)
+    return tuple(sorted(cleaned.split())) if cleaned else ()
+
+
 @dataclass(frozen=True)
 class CanonicalMandi:
     market_id: str
@@ -80,6 +89,7 @@ class MandiMatchResult:
     mandi: Optional[CanonicalMandi] = None
     candidate_ids: tuple[str, ...] = ()
     reason: str = ""
+    match_type: str = ""  # "exact" | "alias" | "token_order" | ""
 
 
 class MandiRegistry:
@@ -164,7 +174,7 @@ class MandiRegistry:
             # 1. Exact full-name match within (state, district)
             exact = [m for m in dist_candidates if normalize_geo_token(m.market_name) == m_norm]
             if len(exact) == 1:
-                return MandiMatchResult(status="matched", mandi=exact[0])
+                return MandiMatchResult(status="matched", mandi=exact[0], match_type="exact")
 
             # 2. Safe stripped-suffix alias match ONLY inside exact district and ONLY if unique
             if m_stripped:
@@ -175,12 +185,26 @@ class MandiRegistry:
                     or m_stripped in {normalize_geo_token(a) for a in m.aliases}
                 ]
                 if len(alias_hits) == 1:
-                    return MandiMatchResult(status="matched", mandi=alias_hits[0])
+                    return MandiMatchResult(status="matched", mandi=alias_hits[0], match_type="alias")
                 if len(alias_hits) > 1:
                     return MandiMatchResult(
                         status="ambiguous",
                         candidate_ids=tuple(m.market_id for m in alias_hits),
                         reason=f"Ambiguous market '{market}' matched multiple mandis in district '{district}'.",
+                    )
+
+            # 3. Order-invariant exact word-multiset match ONLY inside exact district and ONLY if unique
+            # (e.g. 'RYTHU BAZAR MEHDIPATNAM' <-> 'Mehdipatnam Rythu Bazar', 'APMC Vashi' <-> 'Vashi APMC')
+            m_sig = _token_signature(market)
+            if len(m_sig) >= 2:
+                sig_hits = [m for m in dist_candidates if _token_signature(m.market_name) == m_sig]
+                if len(sig_hits) == 1:
+                    return MandiMatchResult(status="matched", mandi=sig_hits[0], match_type="token_order")
+                if len(sig_hits) > 1:
+                    return MandiMatchResult(
+                        status="ambiguous",
+                        candidate_ids=tuple(m.market_id for m in sig_hits),
+                        reason=f"Ambiguous word-order match for '{market}' in district '{district}'.",
                     )
 
             self._record_unmapped(country, state, district, market, "market_not_in_district_registry")
@@ -189,10 +213,10 @@ class MandiRegistry:
                 reason=f"Market '{market}' is not present among registered mandis for '{district}, {state}'.",
             )
 
-        # 3. Without district supplied, allow exact market-name match ONLY if strictly unique across entire state
+        # 4. Without district supplied, allow exact market-name match ONLY if strictly unique across entire state
         state_exact = [m for m in state_candidates if normalize_geo_token(m.market_name) == m_norm]
         if len(state_exact) == 1:
-            return MandiMatchResult(status="matched", mandi=state_exact[0])
+            return MandiMatchResult(status="matched", mandi=state_exact[0], match_type="exact")
         if len(state_exact) > 1:
             return MandiMatchResult(
                 status="ambiguous",

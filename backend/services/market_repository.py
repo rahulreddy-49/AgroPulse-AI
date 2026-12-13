@@ -1,10 +1,13 @@
 from contextlib import contextmanager
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
+import json
 import os
 from pathlib import Path
 import sqlite3
-from typing import Dict, Iterator, List, Optional, Sequence
+from typing import Any, Dict, Iterator, List, Optional, Sequence
 
+from services.crop_registry import CropRegistry, crop_registry
+from services.mandi_registry import MandiRegistry, mandi_registry
 from services.market_validator import (
     QuarantinedMarketRecord,
     RejectedMarketRecord,
@@ -20,6 +23,18 @@ def get_market_db_path() -> Path:
     if configured:
         return Path(configured)
     return DEFAULT_DB_PATH
+
+
+def _entry_is_subpartition_filtered(entry: dict) -> bool:
+    if entry.get("state_filter") or entry.get("commodity_filter"):
+        return True
+    pk = str(entry.get("partition_key") or "")
+    for seg in pk.split("|"):
+        if seg.startswith("state=") and len(seg) > len("state="):
+            return True
+        if seg.startswith("commodity=") and len(seg) > len("commodity="):
+            return True
+    return False
 
 
 class MarketRepository:
@@ -119,6 +134,28 @@ class MarketRepository:
                     UNIQUE(country, state, district, market)
                 );
 
+                CREATE TABLE IF NOT EXISTS collection_partitions (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    partition_key TEXT NOT NULL UNIQUE,
+                    source_dataset_id TEXT NOT NULL,
+                    date_from TEXT,
+                    date_to TEXT,
+                    state_filter TEXT NOT NULL DEFAULT '',
+                    commodity_filter TEXT NOT NULL DEFAULT '',
+                    sort_order TEXT NOT NULL DEFAULT 'asc',
+                    api_total INTEGER,
+                    fetched_count INTEGER NOT NULL DEFAULT 0,
+                    next_offset INTEGER NOT NULL DEFAULT 0,
+                    status TEXT NOT NULL,
+                    subdivision_suggested INTEGER NOT NULL DEFAULT 0,
+                    last_run_id INTEGER,
+                    error_message TEXT,
+                    updated_at TEXT NOT NULL
+                );
+
+                CREATE INDEX IF NOT EXISTS idx_partitions_status
+                    ON collection_partitions (source_dataset_id, status);
+
                 CREATE TABLE IF NOT EXISTS ingestion_runs (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
                     source_dataset_id TEXT NOT NULL,
@@ -135,6 +172,9 @@ class MarketRepository:
                     quarantined_count INTEGER NOT NULL DEFAULT 0,
                     date_from TEXT,
                     date_to TEXT,
+                    window_complete INTEGER NOT NULL DEFAULT 0,
+                    date_completeness_json TEXT,
+                    ordering_mode TEXT,
                     error_message TEXT
                 );
                 """
@@ -148,6 +188,9 @@ class MarketRepository:
                 "updated_count": "INTEGER NOT NULL DEFAULT 0",
                 "date_from": "TEXT",
                 "date_to": "TEXT",
+                "window_complete": "INTEGER NOT NULL DEFAULT 0",
+                "date_completeness_json": "TEXT",
+                "ordering_mode": "TEXT",
             }
             for col_name, col_def in migrations.items():
                 if col_name not in existing_cols:
@@ -354,6 +397,9 @@ class MarketRepository:
         quarantined_count: int = 0,
         date_from: Optional[str] = None,
         date_to: Optional[str] = None,
+        window_complete: bool = False,
+        date_completeness_json: Optional[str] = None,
+        ordering_mode: Optional[str] = None,
         error_message: Optional[str] = None,
     ) -> int:
         finished_at = datetime.now(timezone.utc).isoformat()
@@ -364,8 +410,9 @@ class MarketRepository:
                     source_dataset_id, source_name, started_at, finished_at, status,
                     fetched_count, accepted_count, inserted_count, updated_count,
                     rejected_count, duplicate_count, quarantined_count,
-                    date_from, date_to, error_message
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    date_from, date_to, window_complete, date_completeness_json, ordering_mode,
+                    error_message
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     source_dataset_id,
@@ -382,10 +429,95 @@ class MarketRepository:
                     quarantined_count,
                     date_from,
                     date_to,
+                    1 if window_complete else 0,
+                    date_completeness_json,
+                    ordering_mode,
                     error_message,
                 ),
             )
             return int(cur.lastrowid)
+
+    def get_partition(self, partition_key: str) -> Optional[dict]:
+        with self._connect() as conn:
+            row = conn.execute(
+                "SELECT * FROM collection_partitions WHERE partition_key = ?",
+                (partition_key,),
+            ).fetchone()
+            return dict(row) if row else None
+
+    def upsert_partition(
+        self,
+        *,
+        partition_key: str,
+        source_dataset_id: str,
+        date_from: Optional[str] = None,
+        date_to: Optional[str] = None,
+        state_filter: str = "",
+        commodity_filter: str = "",
+        sort_order: str = "asc",
+        api_total: Optional[int] = None,
+        fetched_count: int = 0,
+        next_offset: int = 0,
+        status: str = "partial",
+        subdivision_suggested: bool = False,
+        last_run_id: Optional[int] = None,
+        error_message: Optional[str] = None,
+    ) -> dict:
+        now_iso = datetime.now(timezone.utc).isoformat()
+        with self._connect() as conn:
+            conn.execute(
+                """
+                INSERT INTO collection_partitions (
+                    partition_key, source_dataset_id, date_from, date_to,
+                    state_filter, commodity_filter, sort_order,
+                    api_total, fetched_count, next_offset, status,
+                    subdivision_suggested, last_run_id, error_message, updated_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(partition_key) DO UPDATE SET
+                    date_from = COALESCE(excluded.date_from, collection_partitions.date_from),
+                    date_to = COALESCE(excluded.date_to, collection_partitions.date_to),
+                    api_total = COALESCE(excluded.api_total, collection_partitions.api_total),
+                    fetched_count = CASE
+                        WHEN excluded.status = 'complete' THEN excluded.fetched_count
+                        WHEN excluded.fetched_count > collection_partitions.fetched_count THEN excluded.fetched_count
+                        ELSE collection_partitions.fetched_count
+                    END,
+                    next_offset = CASE
+                        WHEN excluded.next_offset > collection_partitions.next_offset THEN excluded.next_offset
+                        ELSE collection_partitions.next_offset
+                    END,
+                    status = CASE
+                        WHEN collection_partitions.status = 'complete' AND excluded.status != 'complete' THEN collection_partitions.status
+                        ELSE excluded.status
+                    END,
+                    subdivision_suggested = excluded.subdivision_suggested,
+                    last_run_id = excluded.last_run_id,
+                    error_message = excluded.error_message,
+                    updated_at = excluded.updated_at
+                """,
+                (
+                    partition_key,
+                    source_dataset_id,
+                    date_from,
+                    date_to,
+                    state_filter,
+                    commodity_filter,
+                    sort_order,
+                    api_total,
+                    fetched_count,
+                    next_offset,
+                    status,
+                    1 if subdivision_suggested else 0,
+                    last_run_id,
+                    error_message,
+                    now_iso,
+                ),
+            )
+            row = conn.execute(
+                "SELECT * FROM collection_partitions WHERE partition_key = ?",
+                (partition_key,),
+            ).fetchone()
+            return dict(row) if row else {}
 
     def get_exact_market_observations(
         self,
@@ -498,4 +630,586 @@ class MarketRepository:
                 "source_dataset_counts": {r["source_dataset_id"]: r["cnt"] for r in source_rows},
                 "last_ingestion_run": dict(last_run) if last_run else None,
             }
+
+    def check_market_availability(
+        self,
+        *,
+        crop: Optional[str] = None,
+        state: Optional[str] = None,
+        district: Optional[str] = None,
+        market: Optional[str] = None,
+        check_date: Optional[str] = None,
+        crops: CropRegistry = crop_registry,
+        mandis: MandiRegistry = mandi_registry,
+    ) -> dict:
+        """
+        Explicitly distinguish absent observations, uncollected dates, collected-but-missing crop/mandi slices,
+        and partially collected date windows without fabricating zero prices.
+        """
+        with self._connect() as conn:
+            total_rows = conn.execute("SELECT COUNT(*) FROM market_observations").fetchone()[0]
+            if total_rows == 0:
+                return {
+                    "availability_status": "NO_OBSERVATION_EXISTS",
+                    "partition_status": "not_collected",
+                    "reason": "Curated market database contains zero observations.",
+                    "observation_count": 0,
+                    "is_partial_window": False,
+                }
+
+            # Inspect per-date completeness metadata; only unfiltered full-day partitions mark an entire calendar date complete
+            date_status_map: Dict[str, dict] = {}
+            sub_partition_map: Dict[tuple[str, str, str], dict] = {}
+            for part in conn.execute(
+                "SELECT * FROM collection_partitions ORDER BY id ASC"
+            ).fetchall():
+                if part["date_from"] and part["date_from"] == part["date_to"]:
+                    st_f = (part["state_filter"] or "").strip().lower()
+                    cm_f = (part["commodity_filter"] or "").strip().lower()
+                    entry = {
+                        "date": part["date_from"],
+                        "status": part["status"],
+                        "api_total": part["api_total"],
+                        "fetched": part["fetched_count"],
+                    }
+                    if not st_f and not cm_f:
+                        date_status_map[part["date_from"]] = entry
+                    else:
+                        sub_partition_map[(part["date_from"], st_f, cm_f)] = entry
+                        date_status_map.setdefault(
+                            part["date_from"],
+                            {"date": part["date_from"], "status": "failed" if part["status"] == "failed" else "partial"},
+                        )
+            for run in conn.execute(
+                "SELECT id, source_dataset_id, date_completeness_json, window_complete, date_from, date_to FROM ingestion_runs ORDER BY id ASC"
+            ).fetchall():
+                raw_dc = run["date_completeness_json"]
+                if raw_dc:
+                    try:
+                        parsed_dc = json.loads(raw_dc)
+                        if isinstance(parsed_dc, list):
+                            for entry in parsed_dc:
+                                dt = entry.get("date")
+                                if not dt:
+                                    continue
+                                is_filtered = _entry_is_subpartition_filtered(entry)
+                                eff_status = (
+                                    "partial"
+                                    if is_filtered and entry.get("status") == "complete"
+                                    else entry.get("status", "partial")
+                                )
+                                if date_status_map.get(dt, {}).get("status") != "complete":
+                                    date_status_map[dt] = {**entry, "status": eff_status}
+                    except ValueError:
+                        pass
+
+            if check_date:
+                date_obs_count = conn.execute(
+                    "SELECT COUNT(*) FROM market_observations WHERE arrival_date = ?", (check_date,)
+                ).fetchone()[0]
+                if date_obs_count == 0:
+                    dt_state = date_status_map.get(check_date, {}).get("status")
+                    if dt_state == "failed":
+                        return {
+                            "availability_status": "DATE_NOT_COLLECTED",
+                            "partition_status": "failed",
+                            "reason": f"Collection attempt for date {check_date} failed prior to retrieving observations.",
+                            "check_date": check_date,
+                            "observation_count": 0,
+                            "is_partial_window": False,
+                        }
+                    if dt_state == "complete":
+                        return {
+                            "availability_status": "DATE_COLLECTED_COMMODITY_UNAVAILABLE",
+                            "partition_status": "source_empty",
+                            "reason": f"Source returned zero observations for date {check_date}; absent dates are never treated as zero price.",
+                            "check_date": check_date,
+                            "observation_count": 0,
+                            "is_partial_window": False,
+                        }
+                    return {
+                        "availability_status": "DATE_NOT_COLLECTED",
+                        "partition_status": "not_collected",
+                        "reason": f"No observations have been collected for date {check_date}. Absent dates are never treated as zero price.",
+                        "check_date": check_date,
+                        "observation_count": 0,
+                        "is_partial_window": False,
+                    }
+
+            clauses: List[str] = ["verification_status = 'verified_official'"]
+            params: List[Any] = []
+            if check_date:
+                clauses.append("arrival_date = ?")
+                params.append(check_date)
+
+            canonical_market = (
+                mandis.resolve_mandi(
+                    state=(state or "").strip(),
+                    district=(district or "").strip(),
+                    market=(market or "").strip(),
+                    country="India",
+                )
+                if state and market
+                else None
+            )
+            if canonical_market and canonical_market.status == "matched" and canonical_market.mandi:
+                clauses.append(
+                    "(canonical_market_id = ? OR (LOWER(state) = LOWER(?) AND LOWER(district) = LOWER(?) AND LOWER(market) = LOWER(?)))"
+                )
+                params.extend(
+                    [
+                        canonical_market.mandi.market_id,
+                        state.strip(),
+                        (district or "").strip(),
+                        market.strip(),
+                    ]
+                )
+            else:
+                if state and state.strip():
+                    clauses.append("LOWER(state) = LOWER(?)")
+                    params.append(state.strip())
+                if district and district.strip():
+                    clauses.append("LOWER(district) = LOWER(?)")
+                    params.append(district.strip())
+                if market and market.strip():
+                    clauses.append("LOWER(market) = LOWER(?)")
+                    params.append(market.strip())
+            if crop and crop.strip():
+                canonical = crops.resolve_crop(crop)
+                if canonical:
+                    names = list(canonical.aliases) + list(canonical.official_agmarknet_names)
+                    sub = ["canonical_crop_id = ?"]
+                    params.append(canonical.crop_id)
+                    for nm in names:
+                        sub.append("LOWER(commodity) = LOWER(?)")
+                        params.append(nm)
+                    clauses.append("(" + " OR ".join(sub) + ")")
+                else:
+                    clauses.append("LOWER(commodity) = LOWER(?)")
+                    params.append(crop.strip())
+
+            sql = f"SELECT arrival_date FROM market_observations WHERE {' AND '.join(clauses)} ORDER BY arrival_date DESC"
+            matches = [r["arrival_date"] for r in conn.execute(sql, params).fetchall()]
+
+            if not matches:
+                if check_date:
+                    dt_state = date_status_map.get(check_date, {}).get("status", "partial")
+                    return {
+                        "availability_status": "DATE_COLLECTED_COMMODITY_UNAVAILABLE",
+                        "partition_status": dt_state if dt_state in {"complete", "partial"} else "partial",
+                        "reason": f"Date {check_date} has verified observations in database, but none for requested crop/location.",
+                        "check_date": check_date,
+                        "observation_count": 0,
+                        "is_partial_window": dt_state == "partial",
+                    }
+                return {
+                    "availability_status": "NO_OBSERVATION_EXISTS",
+                    "partition_status": "not_collected",
+                    "reason": "No verified observation matches the requested crop and market criteria.",
+                    "observation_count": 0,
+                    "is_partial_window": False,
+                }
+
+            latest_dt = matches[0]
+            st_q = (state or "").strip().lower()
+            cm_q = (crop or "").strip().lower()
+            sub_info = sub_partition_map.get((latest_dt, st_q, cm_q))
+            dt_info = sub_info or date_status_map.get(latest_dt, {})
+            is_partial = dt_info.get("status") == "partial"
+            if is_partial:
+                return {
+                    "availability_status": "PARTIAL_DATE_WINDOW",
+                    "partition_status": "partial",
+                    "reason": f"{len(matches)} verified observation(s) found; latest date {latest_dt} was only partially collected from API.",
+                    "latest_arrival_date": latest_dt,
+                    "observation_count": len(matches),
+                    "is_partial_window": True,
+                }
+            return {
+                "availability_status": "OBSERVATION_AVAILABLE",
+                "partition_status": "complete" if dt_info.get("status") == "complete" else "observed",
+                "reason": f"{len(matches)} verified observation(s) present.",
+                "latest_arrival_date": latest_dt,
+                "observation_count": len(matches),
+                "is_partial_window": False,
+            }
+
+    def get_coverage_summary(
+        self,
+        *,
+        crops: CropRegistry = crop_registry,
+        mandis: MandiRegistry = mandi_registry,
+        reference_date: Optional[date] = None,
+        crop: Optional[str] = None,
+        state: Optional[str] = None,
+        district: Optional[str] = None,
+        market: Optional[str] = None,
+        check_date: Optional[str] = None,
+    ) -> dict:
+        """
+        Compute an exact, evidence-backed agricultural coverage audit from SQLite observations.
+        Never fills absent dates with synthetic prices.
+        """
+        today_str = (reference_date or datetime.now(timezone.utc).date()).isoformat()
+        historical_id = "35985678-0d79-46b4-9ed6-6f13308a1d24"
+        daily_id = "9ef84268-d588-465a-a308-a864a43d0070"
+
+        with self._connect() as conn:
+            obs_rows = conn.execute(
+                """
+                SELECT arrival_date, state, district, market, commodity, canonical_crop_id,
+                       canonical_market_id, source_dataset_id, verification_status
+                FROM market_observations
+                ORDER BY arrival_date ASC
+                """
+            ).fetchall()
+            quarantined_count = conn.execute("SELECT COUNT(*) FROM quarantined_records").fetchone()[0]
+            rejected_count = conn.execute("SELECT COUNT(*) FROM rejected_records").fetchone()[0]
+            runs = conn.execute("SELECT * FROM ingestion_runs ORDER BY id ASC").fetchall()
+            partition_rows = [
+                dict(p)
+                for p in conn.execute("SELECT * FROM collection_partitions ORDER BY id ASC").fetchall()
+            ]
+
+        total_obs = len(obs_rows)
+        dates_set = {r["arrival_date"] for r in obs_rows}
+        earliest_dt = min(dates_set) if dates_set else None
+        latest_dt = max(dates_set) if dates_set else None
+
+        # Source & classification breakdown
+        by_source: Dict[str, int] = {}
+        hist_obs_count = 0
+        daily_obs_count = 0
+        live_eligible_rows = 0
+        historical_class_rows = 0
+
+        # Geo, crop, mandi, temporal aggregations
+        by_state: Dict[str, Dict[str, Any]] = {}
+        district_keys: set[tuple[str, str]] = set()
+        raw_commodity_counts: Dict[str, int] = {}
+        matched_crop_rows = 0
+        matched_crop_ids: set[str] = set()
+        crop_category_stats: Dict[str, Dict[str, Any]] = {}
+        needs_review_commodities: Dict[str, int] = {}
+        non_crop_commodities: Dict[str, Dict[str, Any]] = {}
+        unmapped_crop_commodities: Dict[str, int] = {}
+
+        mandi_counts: Dict[tuple[str, str, str], int] = {}
+        mandi_exact_count = 0
+        mandi_alias_count = 0
+        mandi_token_count = 0
+        mandi_ambiguous: Dict[tuple[str, str, str], str] = {}
+        mandi_unresolved: Dict[tuple[str, str, str], dict] = {}
+        matched_mandi_ids: set[str] = set()
+
+        yearly_counts: Dict[str, Dict[str, Any]] = {}
+        monthly_counts: Dict[str, Dict[str, Any]] = {}
+        daily_counts: Dict[str, Dict[str, Any]] = {}
+
+        # Cache per-tuple resolutions for fast summary scan
+        crop_cache: Dict[str, dict] = {}
+        mandi_cache: Dict[tuple[str, str, str], Any] = {}
+
+        for r in obs_rows:
+            arr_dt = r["arrival_date"]
+            st = r["state"]
+            dist = r["district"]
+            mkt = r["market"]
+            comm = r["commodity"]
+            src_id = r["source_dataset_id"]
+
+            by_source[src_id] = by_source.get(src_id, 0) + 1
+            if src_id == historical_id:
+                hist_obs_count += 1
+                historical_class_rows += 1
+            elif src_id == daily_id:
+                daily_obs_count += 1
+                if arr_dt == today_str:
+                    live_eligible_rows += 1
+                else:
+                    historical_class_rows += 1
+            else:
+                if arr_dt == today_str:
+                    live_eligible_rows += 1
+                else:
+                    historical_class_rows += 1
+
+            # State / District
+            st_norm = st
+            st_entry = by_state.setdefault(st_norm, {"observations": 0, "markets": set(), "crops": set()})
+            st_entry["observations"] += 1
+            st_entry["markets"].add((dist.lower(), mkt.lower()))
+            st_entry["crops"].add(comm.lower())
+            district_keys.add((st.lower(), dist.lower()))
+
+            # Temporal
+            yr = arr_dt[:4]
+            mo = arr_dt[:7]
+            y_entry = yearly_counts.setdefault(yr, {"observations": 0, "dates": set(), "crops": set(), "markets": set()})
+            y_entry["observations"] += 1
+            y_entry["dates"].add(arr_dt)
+            y_entry["crops"].add(comm.lower())
+            y_entry["markets"].add((st.lower(), dist.lower(), mkt.lower()))
+
+            m_entry = monthly_counts.setdefault(mo, {"observations": 0, "dates": set(), "crops": set(), "markets": set()})
+            m_entry["observations"] += 1
+            m_entry["dates"].add(arr_dt)
+            m_entry["crops"].add(comm.lower())
+            m_entry["markets"].add((st.lower(), dist.lower(), mkt.lower()))
+
+            d_entry = daily_counts.setdefault(arr_dt, {"observations": 0, "crops": set(), "markets": set()})
+            d_entry["observations"] += 1
+            d_entry["crops"].add(comm.lower())
+            d_entry["markets"].add((st.lower(), dist.lower(), mkt.lower()))
+
+            # Dynamic registry-backed crop coverage
+            raw_commodity_counts[comm] = raw_commodity_counts.get(comm, 0) + 1
+            if comm not in crop_cache:
+                crop_cache[comm] = crops.resolve_agmarknet_commodity(comm)
+            c_res = crop_cache[comm]
+            c_obj = c_res.get("crop")
+            if c_obj is not None:
+                matched_crop_ids.add(c_obj.crop_id)
+                matched_crop_rows += 1
+                cat_entry = crop_category_stats.setdefault(
+                    c_obj.category, {"observations": 0, "crops": set()}
+                )
+                cat_entry["observations"] += 1
+                cat_entry["crops"].add(c_obj.crop_id)
+                if c_res["status"] == "needs_review":
+                    needs_review_commodities[comm] = needs_review_commodities.get(comm, 0) + 1
+            elif c_res["status"] == "non_crop":
+                nc = non_crop_commodities.setdefault(
+                    comm,
+                    {"count": 0, "commodity_class": c_res.get("commodity_class"), "category": c_res.get("category")},
+                )
+                nc["count"] += 1
+            elif c_res["status"] == "needs_review":
+                needs_review_commodities[comm] = needs_review_commodities.get(comm, 0) + 1
+            else:
+                unmapped_crop_commodities[comm] = unmapped_crop_commodities.get(comm, 0) + 1
+
+            # Dynamic registry-backed mandi coverage
+            mkt_key = (st, dist, mkt)
+            mandi_counts[mkt_key] = mandi_counts.get(mkt_key, 0) + 1
+            if mkt_key not in mandi_cache:
+                mandi_cache[mkt_key] = mandis.resolve_mandi(state=st, district=dist, market=mkt, country="India")
+            m_res = mandi_cache[mkt_key]
+            if m_res.status == "matched" and m_res.mandi:
+                matched_mandi_ids.add(m_res.mandi.market_id)
+                if m_res.match_type == "exact":
+                    mandi_exact_count += 1
+                elif m_res.match_type == "token_order":
+                    mandi_token_count += 1
+                else:
+                    mandi_alias_count += 1
+            elif m_res.status == "ambiguous":
+                mandi_ambiguous[mkt_key] = m_res.reason
+            else:
+                mandi_unresolved[mkt_key] = {"state": st, "district": dist, "market": mkt, "reason": m_res.reason}
+
+        # Identify missing calendar days inside observed range (explicitly labeled missing, never filled with prices)
+        missing_dates_in_span: List[str] = []
+        if earliest_dt and latest_dt:
+            cur_d = date.fromisoformat(earliest_dt)
+            end_d = date.fromisoformat(latest_dt)
+            while cur_d <= end_d:
+                iso = cur_d.isoformat()
+                if iso not in dates_set:
+                    missing_dates_in_span.append(iso)
+                cur_d += timedelta(days=1)
+
+        # Completeness analysis across ingestion_runs and collection_partitions
+        complete_windows: List[dict] = []
+        incomplete_windows: List[dict] = []
+        failed_windows: List[dict] = []
+        date_window_records: List[dict] = []
+        per_date_statuses: Dict[str, str] = {}
+        status_rank = {"complete": 3, "partial": 2, "failed": 1}
+
+        for run in runs:
+            rdict = dict(run)
+            dc_raw = rdict.get("date_completeness_json")
+            dc_list = []
+            if dc_raw:
+                try:
+                    dc_list = json.loads(dc_raw)
+                except ValueError:
+                    dc_list = []
+            for entry in dc_list:
+                date_window_records.append(entry)
+                st_val = entry.get("status", "partial")
+                if st_val == "complete":
+                    complete_windows.append(entry)
+                elif st_val == "failed":
+                    failed_windows.append(entry)
+                else:
+                    incomplete_windows.append(entry)
+                dt_k = entry.get("date")
+                if dt_k:
+                    is_filtered = _entry_is_subpartition_filtered(entry)
+                    eff_day_status = "partial" if is_filtered and st_val == "complete" else st_val
+                    prev_rank = status_rank.get(per_date_statuses.get(dt_k, ""), 0)
+                    if status_rank.get(eff_day_status, 0) >= prev_rank:
+                        per_date_statuses[dt_k] = eff_day_status
+            if not dc_list and (rdict.get("date_from") or rdict.get("date_to")):
+                st_val = "failed" if rdict.get("status") not in ("success", "ok") and rdict.get("fetched_count", 0) == 0 else (
+                    "complete" if rdict.get("window_complete") else "partial"
+                )
+                inferred_entry = {
+                    "run_id": rdict["id"],
+                    "date_from": rdict.get("date_from"),
+                    "date_to": rdict.get("date_to"),
+                    "status": st_val,
+                    "fetched_count": rdict.get("fetched_count", 0),
+                }
+                date_window_records.append(inferred_entry)
+                if st_val == "complete":
+                    complete_windows.append(inferred_entry)
+                elif st_val == "failed":
+                    failed_windows.append(inferred_entry)
+                else:
+                    incomplete_windows.append(inferred_entry)
+
+        # Ensure every observed DB date appears in per_date_statuses if not already resolved
+        for obs_dt in dates_set:
+            if obs_dt not in per_date_statuses:
+                per_date_statuses[obs_dt] = "partial"
+
+        complete_partitions_count = sum(1 for p in partition_rows if p["status"] == "complete")
+        partial_partitions_count = sum(1 for p in partition_rows if p["status"] == "partial")
+        failed_partitions_count = sum(1 for p in partition_rows if p["status"] == "failed")
+
+        unresolved_reasons: Dict[str, int] = {}
+        for info in mandi_unresolved.values():
+            reason_tag = "state_not_in_registry" if "State '" in info["reason"] else (
+                "district_not_in_registry" if "District '" in info["reason"] else "market_not_in_district_registry"
+            )
+            unresolved_reasons[reason_tag] = unresolved_reasons.get(reason_tag, 0) + 1
+
+        summary = {
+            "earliest_arrival_date": earliest_dt,
+            "latest_arrival_date": latest_dt,
+            "total_observations": total_obs,
+            "source_breakdown": {
+                "historical_resource_observations": hist_obs_count,
+                "daily_resource_observations": daily_obs_count,
+                "by_source_dataset_id": by_source,
+            },
+            "classification_summary": {
+                "live_market_price_eligible_rows": live_eligible_rows,
+                "historical_observation_rows": historical_class_rows,
+                "estimated_value_note": "Requests for unsynced mandis inside a covered state resolve dynamically to ESTIMATED_VALUE.",
+                "synthetic_demo_fallback_note": "Requests with no verified local or state observation resolve to SYNTHETIC_DEMO_DATA; absent dates never become zero prices.",
+            },
+            "crop_coverage": {
+                "distinct_raw_commodities": len(raw_commodity_counts),
+                "matched_canonical_crop_ids": len(matched_crop_ids),
+                "matched_observation_rows": matched_crop_rows,
+                "needs_review_commodities": needs_review_commodities,
+                "non_crop_commodities": non_crop_commodities,
+                "unmapped_crop_commodities": unmapped_crop_commodities,
+                "category_coverage": [
+                    {
+                        "category": cat,
+                        "observations": info["observations"],
+                        "distinct_crops": len(info["crops"]),
+                    }
+                    for cat, info in sorted(crop_category_stats.items(), key=lambda x: (-x[1]["observations"], x[0]))
+                ],
+                "top_commodities": [
+                    {"commodity": k, "observations": v}
+                    for k, v in sorted(raw_commodity_counts.items(), key=lambda x: (-x[1], x[0]))[:25]
+                ],
+            },
+            "mandi_coverage": {
+                "distinct_mandis_observed": len(mandi_counts),
+                "matched_canonical_mandis": len(matched_mandi_ids),
+                "exact_match_rows": mandi_exact_count,
+                "alias_match_rows": mandi_alias_count,
+                "token_order_match_rows": mandi_token_count,
+                "ambiguous_mandis_count": len(mandi_ambiguous),
+                "unresolved_mandis_count": len(mandi_unresolved),
+                "unresolved_reason_breakdown": unresolved_reasons,
+                "top_mandis": [
+                    {"state": k[0], "district": k[1], "market": k[2], "observations": v}
+                    for k, v in sorted(mandi_counts.items(), key=lambda x: (-x[1], x[0]))[:25]
+                ],
+            },
+            "geography_coverage": {
+                "states_count": len(by_state),
+                "districts_count": len(district_keys),
+                "by_state": [
+                    {
+                        "state": s_name,
+                        "observations": info["observations"],
+                        "distinct_markets": len(info["markets"]),
+                        "distinct_commodities": len(info["crops"]),
+                    }
+                    for s_name, info in sorted(by_state.items(), key=lambda x: (-x[1]["observations"], x[0]))
+                ],
+            },
+            "temporal_coverage": {
+                "observed_dates_count": len(dates_set),
+                "missing_calendar_dates_in_span": missing_dates_in_span,
+                "yearly_counts": [
+                    {
+                        "year": yr,
+                        "observations": info["observations"],
+                        "distinct_dates": len(info["dates"]),
+                        "distinct_commodities": len(info["crops"]),
+                        "distinct_markets": len(info["markets"]),
+                    }
+                    for yr, info in sorted(yearly_counts.items())
+                ],
+                "monthly_counts": [
+                    {
+                        "month": mo,
+                        "observations": info["observations"],
+                        "distinct_dates": len(info["dates"]),
+                        "distinct_commodities": len(info["crops"]),
+                        "distinct_markets": len(info["markets"]),
+                    }
+                    for mo, info in sorted(monthly_counts.items())
+                ],
+                "daily_counts": [
+                    {
+                        "date": dt,
+                        "observations": info["observations"],
+                        "distinct_commodities": len(info["crops"]),
+                        "distinct_markets": len(info["markets"]),
+                    }
+                    for dt, info in sorted(daily_counts.items())
+                ],
+            },
+            "date_window_completeness": {
+                "complete_windows_count": len(complete_windows),
+                "incomplete_windows_count": len(incomplete_windows),
+                "failed_windows_count": len(failed_windows),
+                "complete_dates_count": sum(1 for v in per_date_statuses.values() if v == "complete"),
+                "partial_dates_count": sum(1 for v in per_date_statuses.values() if v == "partial"),
+                "failed_dates_count": sum(1 for v in per_date_statuses.values() if v == "failed"),
+                "complete_partitions_count": complete_partitions_count,
+                "partial_partitions_count": partial_partitions_count,
+                "failed_partitions_count": failed_partitions_count,
+                "partitions": partition_rows,
+                "windows": date_window_records,
+            },
+            "audit_counts": {
+                "quarantined_records": quarantined_count,
+                "rejected_records": rejected_count,
+                "total_ingestion_runs": len(runs),
+            },
+        }
+        if any([crop, state, district, market, check_date]):
+            summary["availability_check"] = self.check_market_availability(
+                crop=crop,
+                state=state,
+                district=district,
+                market=market,
+                check_date=check_date,
+                crops=crops,
+                mandis=mandis,
+            )
+        return summary
 

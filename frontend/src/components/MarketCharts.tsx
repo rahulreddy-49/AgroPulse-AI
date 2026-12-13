@@ -235,13 +235,16 @@ const MarketCharts: React.FC<MarketChartsProps> = ({
         <div className="flex items-center gap-2">
           <div className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
           <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">
-            {activeCrop} Demo Series (₹/qtl)
+            {provenance.isSynthetic
+              ? `${activeCrop} Demo Series (₹/qtl)`
+              : `${activeCrop} Observed Series (₹/qtl)`}
           </span>
         </div>
         <div className="flex items-center gap-2">
           <div className="w-2.5 h-2.5 rounded-full bg-amber-500" />
           <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">
             {provenance.sourceName}
+            {provenance.asOfDate ? ` • As of ${provenance.asOfDate}` : ''}
           </span>
         </div>
         <div className="ml-auto">

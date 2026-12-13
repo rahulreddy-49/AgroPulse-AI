@@ -187,7 +187,7 @@ const Dashboard: React.FC<DashboardProps> = ({ toggleDarkMode, isDarkMode }) => 
     { id: 'arbitrage', icon: TrendingUp, label: 'Market Arbitrage', sub: 'Simulated Spreads' },
     { id: 'prediction', icon: Zap, label: 'ML Price Engine', sub: 'Forecast & Simulator' },
     { id: 'weather', icon: CloudRain, label: 'Climate Intelligence', sub: 'Weather & Advice' },
-    { id: 'market', icon: ShoppingCart, label: 'Market Analytics', sub: 'Demo Trend Curves' },
+    { id: 'market', icon: ShoppingCart, label: 'Market Analytics', sub: 'Price Trend Curves' },
     { id: 'tutor', icon: MessageSquare, label: 'AI Strategy Tutor', sub: 'Agronomy Chat' },
     { id: 'upload', icon: UploadCloud, label: 'Data Lab', sub: 'CSV Retraining' },
   ];
@@ -522,10 +522,13 @@ const Dashboard: React.FC<DashboardProps> = ({ toggleDarkMode, isDarkMode }) => 
                         <div className="flex flex-wrap justify-between items-center gap-4 mb-6">
                           <div>
                             <h3 className="text-xl font-black tracking-tight text-emerald-500">
-                              Simulated Market Price Vectors
+                              {marketProvenance.isSynthetic
+                                ? 'Simulated Market Price Vectors'
+                                : 'Verified Market Price Vectors'}
                             </h3>
                             <p className="text-[10px] font-bold text-amber-400 uppercase tracking-widest">
-                              {marketProvenance.label} • 12-Month Curve (₹/Quintal)
+                              {marketProvenance.label}
+                              {marketProvenance.asOfDate ? ` • As of ${marketProvenance.asOfDate}` : ''} • Monthly Curve (₹/Quintal)
                             </p>
                           </div>
                           <CropSelector
@@ -575,15 +578,24 @@ const Dashboard: React.FC<DashboardProps> = ({ toggleDarkMode, isDarkMode }) => 
                             <p className="text-sm font-black text-emerald-500 mt-1">{selectedCrop}</p>
                           </div>
                           <div>
-                            <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Simulated 12M Range</p>
+                            <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">
+                              {marketProvenance.isSynthetic ? 'Simulated 12M Range' : 'Observed Price Range'}
+                            </p>
                             <p className="text-sm font-black text-amber-400 mt-1">
                               {formatCurrency(metrics.lowest_price_inr)} – {formatCurrency(metrics.highest_price_inr)}
                             </p>
                           </div>
                           <div>
-                            <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Simulated Trend</p>
+                            <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">
+                              {marketProvenance.isSynthetic ? 'Simulated Trend' : 'Observed Trend'}
+                            </p>
                             <p className="text-sm font-black text-amber-400 mt-1">
-                              {marketData?.trend || 'Stable'} (Demo)
+                              {marketData?.trend || 'Stable'}
+                              {marketProvenance.isSynthetic
+                                ? ' (Demo)'
+                                : marketProvenance.asOfDate
+                                ? ` (${marketProvenance.asOfDate})`
+                                : ''}
                             </p>
                           </div>
                         </div>
