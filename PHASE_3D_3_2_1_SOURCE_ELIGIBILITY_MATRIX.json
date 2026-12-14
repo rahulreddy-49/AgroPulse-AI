@@ -1,0 +1,249 @@
+{
+  "phase": "PHASE_3D_3_2_1",
+  "generated_at_utc": "2026-12-14T17:12:00+00:00",
+  "allowed_rights_gates": [
+    "TECHNICALLY_VERIFIED",
+    "LICENSE_REVIEW_PENDING",
+    "WRITTEN_CLARIFICATION_REQUIRED",
+    "ELIGIBLE_FOR_APPROVED_INTERNAL_USE",
+    "ELIGIBLE_FOR_APPROVED_DISPLAY",
+    "ELIGIBLE_FOR_APPROVED_COMMERCIAL_USE",
+    "ELIGIBLE_FOR_APPROVED_REDISTRIBUTION",
+    "BLOCKED"
+  ],
+  "critical_safeguards_enforced": [
+    "TECHNICALLY_VERIFIED does NOT confer legal eligibility.",
+    "CC BY 4.0 does NOT override Section 1 FAO Statistical Database Terms prohibiting commercial promotion or implied endorsement.",
+    "ELIGIBLE_FOR_APPROVED_INTERNAL_USE does NOT permit UI display, ML SaaS deployment, or redistribution.",
+    "ELIGIBLE_FOR_APPROVED_COMMERCIAL_USE is assigned to ZERO datasets/use-cases; commercial monetization stays BLOCKED / WRITTEN_CLARIFICATION_REQUIRED until FAO replies to `FAO-Q1`–`FAO-Q5` and counsel approves."
+  ],
+  "use_case_rights_gates": [
+    {
+      "use_case_id": "1_internal_rnd",
+      "use_case": "1. Internal research and development",
+      "gate_state": "ELIGIBLE_FOR_APPROVED_INTERNAL_USE",
+      "prerequisite_for_execution": "Internal engineering approval + Flag='X' excluded/non-value metadata only + attribution record stored.",
+      "commercial_permission_implied": false,
+      "rationale": "Consistent with CC BY 4.0 and FAO General/Statistical Database Terms when non-promotional and internal."
+    },
+    {
+      "use_case_id": "2_private_storage",
+      "use_case": "2. Private database storage (non-X isolated tables)",
+      "gate_state": "ELIGIBLE_FOR_APPROVED_INTERNAL_USE",
+      "prerequisite_for_execution": "Strict isolation from AGMARKNET/WorldBank/NASA tables + DateUpdate & SHA-256 provenance + ZERO Flag='X' values stored.",
+      "commercial_permission_implied": false,
+      "rationale": "Downloading and storing FAO-owned rows for internal R&D allowed subject to Sec. 2/3 compliance."
+    },
+    {
+      "use_case_id": "3_display",
+      "use_case": "3. Displaying attributed statistics in AgroPulse UI",
+      "gate_state": "LICENSE_REVIEW_PENDING",
+      "commercial_saas_gate": "WRITTEN_CLARIFICATION_REQUIRED",
+      "prerequisite_for_execution": "Free/non-promotional display requires legal sign-off on Sec. 1 boundary + exact Sec. 3 citation + Sec. 4 non-endorsement + NO FAO logo; paid product UI additionally blocked pending `FAO-Q1`.",
+      "commercial_permission_implied": false,
+      "rationale": "Display permission never implies redistribution or commercial promotion permission."
+    },
+    {
+      "use_case_id": "4_analytical_insights",
+      "use_case": "4. Analytical insights (charts, derived regional/seasonal indices)",
+      "gate_state": "LICENSE_REVIEW_PENDING",
+      "prerequisite_for_execution": "Methodological modification disclosure + clear distinction between FAOSTAT historical series and AgroPulse calculations.",
+      "commercial_permission_implied": false,
+      "rationale": "Internal analysis is permitted; public/commercial presentation requires Sec. 1 promotional & Sec. 4 non-endorsement review."
+    },
+    {
+      "use_case_id": "5_ml_training",
+      "use_case": "5. ML training using derived statistics",
+      "gate_state": "WRITTEN_CLARIFICATION_REQUIRED",
+      "prerequisite_for_execution": "Written FAO clarification (`FAO-Q2`) for commercial model weights/endpoints; strictly excluded until resolved.",
+      "commercial_permission_implied": false,
+      "rationale": "FAO DB Terms do not explicitly address AI/ML feature training vs Sec. 1 enterprise use."
+    },
+    {
+      "use_case_id": "6_ai_recommendations",
+      "use_case": "6. AI recommendations through AgroPulse-AI",
+      "gate_state": "BLOCKED",
+      "secondary_gate": "WRITTEN_CLARIFICATION_REQUIRED",
+      "prerequisite_for_execution": "Written clarification (`FAO-Q1`, `FAO-Q2`, `FAO-Q4`) + binding product UI disclaimer proving outputs are NOT endorsed/verified by FAO.",
+      "commercial_permission_implied": false,
+      "rationale": "High risk of implied FAO endorsement (violating Sec. 1 & Sec. 4) and commercial promotion if automated advisory cites FAO."
+    },
+    {
+      "use_case_id": "7_commercial_deployment",
+      "use_case": "7. Commercial deployment (paid SaaS / monetized API)",
+      "gate_state": "BLOCKED",
+      "secondary_gate": "WRITTEN_CLARIFICATION_REQUIRED",
+      "prerequisite_for_execution": "Mandatory written FAO clarification on Sec. 1 ('promotion of a commercial enterprise and/or its product(s) or services') + counsel sign-off.",
+      "commercial_permission_implied": false,
+      "rationale": "Technical readiness (`TECHNICALLY_VERIFIED`) MUST NOT enable commercial usage while Sec. 1 vs CC BY 4.0 tension remains unresolved."
+    },
+    {
+      "use_case_id": "8_redistribution",
+      "use_case": "8. Redistribution or export (bulk CSV/JSON/API re-dissemination)",
+      "gate_state": "BLOCKED",
+      "secondary_gate": "WRITTEN_CLARIFICATION_REQUIRED",
+      "prerequisite_for_execution": "Independent third-party rights audit (`FAO-Q3`), zero Flag='X' export guarantee, exact CC BY 4.0 downstream attribution, and Sec. 1 review.",
+      "commercial_permission_implied": false,
+      "rationale": "Display does NOT grant redistribution permission; Sec. 2 external rightsholder liability rests on re-user."
+    }
+  ],
+  "datasets_count": 13,
+  "datasets": [
+    {
+      "dataset_code": "QCL",
+      "dataset_name": "Production: Crops and livestock products",
+      "technical_status": "TECHNICALLY_VERIFIED",
+      "internal_use_gate": "ELIGIBLE_FOR_APPROVED_INTERNAL_USE",
+      "display_gate": "LICENSE_REVIEW_PENDING",
+      "commercial_gate": "BLOCKED",
+      "redistribution_gate": "BLOCKED",
+      "legal_gate_summary": "WRITTEN_CLARIFICATION_REQUIRED",
+      "flag_x_rows": 111118,
+      "notes": "Bulk CSV & schema verified (4,209,110 rows, 1961-2024). Internal/private non-X ingestion technically ready pending internal governance approval; commercial UI, AI recommendations, ML SaaS, and redistribution remain BLOCKED pending `FAO-Q1`–`FAO-Q5`."
+    },
+    {
+      "dataset_code": "PP",
+      "dataset_name": "Prices: Producer Prices",
+      "technical_status": "TECHNICALLY_VERIFIED",
+      "internal_use_gate": "ELIGIBLE_FOR_APPROVED_INTERNAL_USE",
+      "display_gate": "LICENSE_REVIEW_PENDING",
+      "commercial_gate": "BLOCKED",
+      "redistribution_gate": "BLOCKED",
+      "legal_gate_summary": "WRITTEN_CLARIFICATION_REQUIRED",
+      "flag_x_rows": 4649,
+      "notes": "Bulk CSV verified (1,319,583 rows, 1991-2025; India 5,665 annual 7021 rows only; Note column absent). Internal non-X benchmark storage ready pending governance approval; commercial/display/redistribution BLOCKED until FAO clarification & price-stage/currency safeguards locked."
+    },
+    {
+      "dataset_code": "RL",
+      "dataset_name": "Land, Inputs and Sustainability: Land Use",
+      "technical_status": "TECHNICALLY_VERIFIED",
+      "internal_use_gate": "ELIGIBLE_FOR_APPROVED_INTERNAL_USE",
+      "display_gate": "LICENSE_REVIEW_PENDING",
+      "commercial_gate": "BLOCKED",
+      "redistribution_gate": "BLOCKED",
+      "legal_gate_summary": "WRITTEN_CLARIFICATION_REQUIRED",
+      "flag_x_rows": 9289,
+      "notes": "Bulk CSV verified (421,850 rows). Secondary land-use context for internal non-X use; commercial & redistribution BLOCKED."
+    },
+    {
+      "dataset_code": "RFN",
+      "dataset_name": "Land, Inputs and Sustainability: Fertilizers by Nutrient",
+      "technical_status": "TECHNICALLY_VERIFIED",
+      "internal_use_gate": "LICENSE_REVIEW_PENDING",
+      "display_gate": "BLOCKED",
+      "commercial_gate": "BLOCKED",
+      "redistribution_gate": "BLOCKED",
+      "legal_gate_summary": "BLOCKED",
+      "flag_x_rows": 22699,
+      "notes": "22,699 Flag='X' rows (~8.86%, 21,462 'Data sourced from another international organization' + 107 Eurostat). Blocked pending external partner rights review."
+    },
+    {
+      "dataset_code": "RP",
+      "dataset_name": "Land, Inputs and Sustainability: Pesticides Use",
+      "technical_status": "TECHNICALLY_VERIFIED",
+      "internal_use_gate": "LICENSE_REVIEW_PENDING",
+      "display_gate": "BLOCKED",
+      "commercial_gate": "BLOCKED",
+      "redistribution_gate": "BLOCKED",
+      "legal_gate_summary": "BLOCKED",
+      "flag_x_rows": 7333,
+      "notes": "7,333 Flag='X' rows (~7.01%, Eurostat sales database). Blocked pending third-party rights verification."
+    },
+    {
+      "dataset_code": "FBS",
+      "dataset_name": "Food Balances: Food Balances (2010-)",
+      "technical_status": "LICENSE_REVIEW_PENDING",
+      "internal_use_gate": "LICENSE_REVIEW_PENDING",
+      "display_gate": "BLOCKED",
+      "commercial_gate": "BLOCKED",
+      "redistribution_gate": "BLOCKED",
+      "legal_gate_summary": "LICENSE_REVIEW_PENDING",
+      "flag_x_rows": "UNMEASURED (HEAD-only)",
+      "notes": "Only HTTP 200 HEAD verified (64.8 MB ZIP); CSV schema and Flag='X' distribution not yet inspected."
+    },
+    {
+      "dataset_code": "QI",
+      "dataset_name": "Production: Production Indices",
+      "technical_status": "LICENSE_REVIEW_PENDING",
+      "internal_use_gate": "LICENSE_REVIEW_PENDING",
+      "display_gate": "BLOCKED",
+      "commercial_gate": "BLOCKED",
+      "redistribution_gate": "BLOCKED",
+      "legal_gate_summary": "LICENSE_REVIEW_PENDING",
+      "flag_x_rows": "UNMEASURED (HEAD-only)",
+      "notes": "Only HTTP 200 HEAD verified (16.2 MB ZIP); requires CSV schema + Flag='X' verification."
+    },
+    {
+      "dataset_code": "QV",
+      "dataset_name": "Production: Value of Agricultural Production",
+      "technical_status": "LICENSE_REVIEW_PENDING",
+      "internal_use_gate": "LICENSE_REVIEW_PENDING",
+      "display_gate": "BLOCKED",
+      "commercial_gate": "BLOCKED",
+      "redistribution_gate": "BLOCKED",
+      "legal_gate_summary": "LICENSE_REVIEW_PENDING",
+      "flag_x_rows": "UNMEASURED (HEAD-only)",
+      "notes": "Only HTTP 200 HEAD verified (30.3 MB ZIP); requires Int$/SLC/USD schema & Flag='X' inspection."
+    },
+    {
+      "dataset_code": "RFB",
+      "dataset_name": "Land, Inputs and Sustainability: Fertilizers by Product",
+      "technical_status": "LICENSE_REVIEW_PENDING",
+      "internal_use_gate": "BLOCKED",
+      "display_gate": "BLOCKED",
+      "commercial_gate": "BLOCKED",
+      "redistribution_gate": "BLOCKED",
+      "legal_gate_summary": "BLOCKED",
+      "flag_x_rows": "UNMEASURED (HEAD-only)",
+      "notes": "Unparsed locally and shares RFN partner-org sourcing profile."
+    },
+    {
+      "dataset_code": "ESB",
+      "dataset_name": "Land, Inputs and Sustainability: Cropland Nutrient Balance",
+      "technical_status": "LICENSE_REVIEW_PENDING",
+      "internal_use_gate": "LICENSE_REVIEW_PENDING",
+      "display_gate": "BLOCKED",
+      "commercial_gate": "BLOCKED",
+      "redistribution_gate": "BLOCKED",
+      "legal_gate_summary": "LICENSE_REVIEW_PENDING",
+      "flag_x_rows": "UNMEASURED (HEAD-only)",
+      "notes": "Only HTTP 200 HEAD verified (8.0 MB ZIP); requires CSV inspection."
+    },
+    {
+      "dataset_code": "TCLI",
+      "dataset_name": "Trade: Crops and livestock products indicators",
+      "technical_status": "LICENSE_REVIEW_PENDING",
+      "internal_use_gate": "BLOCKED",
+      "display_gate": "BLOCKED",
+      "commercial_gate": "BLOCKED",
+      "redistribution_gate": "BLOCKED",
+      "legal_gate_summary": "BLOCKED",
+      "flag_x_rows": "UNMEASURED (HEAD-only)",
+      "notes": "Inherits UNSD & Eurostat external trade origins; unparsed CSV."
+    },
+    {
+      "dataset_code": "TCL",
+      "dataset_name": "Trade: Crops and livestock products",
+      "technical_status": "BLOCKED",
+      "internal_use_gate": "BLOCKED",
+      "display_gate": "BLOCKED",
+      "commercial_gate": "BLOCKED",
+      "redistribution_gate": "BLOCKED",
+      "legal_gate_summary": "BLOCKED",
+      "flag_x_rows": "UNMEASURED (HEAD-only)",
+      "notes": "273.5 MB / 17.14M rows disproportionate for SQLite + heavy UNSD/Eurostat external trade restrictions."
+    },
+    {
+      "dataset_code": "CP",
+      "dataset_name": "Prices: Consumer Price Indices",
+      "technical_status": "BLOCKED",
+      "internal_use_gate": "BLOCKED",
+      "display_gate": "BLOCKED",
+      "commercial_gate": "BLOCKED",
+      "redistribution_gate": "BLOCKED",
+      "legal_gate_summary": "BLOCKED",
+      "flag_x_rows": "UNMEASURED (HEAD-only)",
+      "notes": "National/Food CPI compiled from IMF/UNSD/OECD/UNCTAD with zero individual crop price series."
+    }
+  ]
+}

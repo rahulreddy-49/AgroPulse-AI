@@ -3791,5 +3791,7 @@
         "Rely on domestic Indian / non-FAOSTAT sources; FAOSTAT QCL/PP has no dedicated series."
       ]
     }
-  ]
+  ],
+  "superseded_by": "PHASE_3D_3_2_1_CROP_CROSSWALK_CORRECTIONS.json",
+  "phase_3d3_2_1_sync_note": "Historical Phase 3D.3.2 audit artifact synchronized with Phase 3D.3.2.1; authoritative locked values reside in PHASE_3D_3_2_1_CROP_CROSSWALK_CORRECTIONS.json and PHASE_3D_3_2_1_FINAL_INGESTION_SPECIFICATION.md."
 }

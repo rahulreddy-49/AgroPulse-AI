@@ -198,5 +198,8 @@
       "eligibility_status": "NOT_RECOMMENDED",
       "status_rationale": "General/Food CPI basket contains zero crop-specific agricultural price signals and depends heavily on IMF/UNSD/OECD third-party series."
     }
-  ]
+  ],
+  "superseded_by": "PHASE_3D_3_2_1_SOURCE_ELIGIBILITY_MATRIX.json",
+  "phase_3d3_2_1_sync_note": "Historical Phase 3D.3.2 audit artifact synchronized with Phase 3D.3.2.1; authoritative locked values reside in PHASE_3D_3_2_1_SOURCE_ELIGIBILITY_MATRIX.json and PHASE_3D_3_2_1_FINAL_INGESTION_SPECIFICATION.md.",
+  "phase_3d3_2_1_commercial_gate_notice": "Commercial deployment, commercial ML, AI recommendations, and redistribution remain BLOCKED / WRITTEN_CLARIFICATION_REQUIRED per PHASE_3D_3_2_1_SOURCE_ELIGIBILITY_MATRIX.json."
 }

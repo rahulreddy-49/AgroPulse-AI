@@ -175,5 +175,7 @@
       "topic": "QCL Item 406 ('Green garlic') vs dry bulb garlic in India",
       "question": "In QCL bulk data for India (2022–2024: ~387k–393k ha and ~3.21M–3.32M tonnes under Item Code 406 'Green garlic', CPC 01252), can FAO confirm that Item 406 captures India's official aggregate garlic crop (including dry bulb garlic) and explain why no separate dry-bulb garlic CPC code is published in QCL/PP?"
     }
-  ]
+  ],
+  "superseded_by": "PHASE_3D_3_2_1_SOURCE_ELIGIBILITY_MATRIX.json",
+  "phase_3d3_2_1_sync_note": "Historical Phase 3D.3.2 audit artifact synchronized with Phase 3D.3.2.1; authoritative locked values reside in PHASE_3D_3_2_1_SOURCE_ELIGIBILITY_MATRIX.json and PHASE_3D_3_2_1_FINAL_INGESTION_SPECIFICATION.md."
 }

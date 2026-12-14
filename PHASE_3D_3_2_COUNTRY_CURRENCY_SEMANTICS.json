@@ -241,7 +241,8 @@
       "RULE-GEO-3: All 34 `Area Code >= 5000` entries (World, Africa, Americas, Asia, Europe, Oceania, LIFDC, etc.) must be tagged `is_regional_aggregate=1` or quarantined from country tables.",
       "RULE-GEO-4: Join FAOSTAT country rows to AgroPulse `world_countries` via UN M49 (`Area Code (M49)` padded to 3 digits == `world_countries.numeric_code`) plus explicit handling for Taiwan (`M49 158 -> TW`), China (`351` excluded as aggregate), and historical dissolved states (`country_iso2 = NULL`).",
       "RULE-GEO-5: National-level FAOSTAT country figures NEVER aggregate or substitute for AgroPulse sub-national AGMARKNET district/mandi prices."
-    ]
+    ],
+    "phase_3d3_2_1_correction_note": "203 + 8 overlapped at 186 Serbia and Montenegro (CS); authoritative exact reconciliation (188 + 14 + 7 + 35 = 244) is in PHASE_3D_3_2_1_COUNTRY_RECONCILIATION.json."
   },
   "producer_price_currency_and_time_semantics": {
     "elements": {
@@ -257,7 +258,7 @@
         "unit": "SLC",
         "semantic_definition": "Standard Local Currency: historical prices backward-converted into the country's current local currency denomination.",
         "inflation_adjusted": false,
-        "warning": "Use 5531 (not 5530) for longitudinal local-currency price series continuity across redenominations; still nominal (NOT real/CPI-adjusted)."
+        "warning": "Redenomination-scaled nominal currency; does NOT make hyperinflation or pre-Euro converted series automatically comparable with current prices. Preserve 5530 and 5531 separately per PHASE_3D_3_2_1."
       },
       "5532": {
         "element_name": "Producer Price (USD/tonne)",
@@ -346,5 +347,7 @@
       "FAOSTAT PP national average != World Bank Pink Sheet international FOB/CIF export benchmark (`international_commodity_benchmarks`).",
       "Annual 7021 rows MUST NOT be interpolated smoothly into synthetic daily/monthly prices for ML price prediction."
     ]
-  }
+  },
+  "superseded_by": "PHASE_3D_3_2_1_COUNTRY_RECONCILIATION.json",
+  "phase_3d3_2_1_sync_note": "Historical Phase 3D.3.2 audit artifact synchronized with Phase 3D.3.2.1; authoritative locked values reside in PHASE_3D_3_2_1_COUNTRY_RECONCILIATION.json and PHASE_3D_3_2_1_FINAL_INGESTION_SPECIFICATION.md."
 }

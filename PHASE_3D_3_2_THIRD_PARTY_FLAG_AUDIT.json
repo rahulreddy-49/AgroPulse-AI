@@ -397,6 +397,9 @@
   "quarantine_policy": {
     "default_ingestion_filter": "When ingesting QCL/PP/RL, route Flag='X' rows either to skip/count (`quarantined_third_party_x_skipped`) or an isolated restricted audit table with `quarantine_reason='FAO_SECTION_2_FLAG_X_EXTERNAL_SOURCE'`.",
     "api_redistribution_guard": "NEVER include `flag='X'` rows in public API endpoints, bulk exports, or commercial ML feature pipelines unless written per-source clearance is documented.",
-    "assumption_prohibition": "Do NOT treat all `Flag='X'` rows as sharing identical licensing (e.g., Eurostat open reuse terms differ from unnamed unofficial series or proprietary industry fertilizer statistics)."
-  }
+    "assumption_prohibition": "Do NOT treat all `Flag='X'` rows as sharing identical licensing (e.g., Eurostat open reuse terms differ from unnamed unofficial series or proprietary industry fertilizer statistics).",
+    "phase_3d3_2_1_zero_value_rule": "Zero Flag=X numeric values may be persisted in quarantine/audit tables; use metadata-only faostat_third_party_rights_audit per PHASE_3D_3_2_1_THIRD_PARTY_RIGHTS_GATING.json."
+  },
+  "superseded_by": "PHASE_3D_3_2_1_THIRD_PARTY_RIGHTS_GATING.json",
+  "phase_3d3_2_1_sync_note": "Historical Phase 3D.3.2 audit artifact synchronized with Phase 3D.3.2.1; authoritative locked values reside in PHASE_3D_3_2_1_THIRD_PARTY_RIGHTS_GATING.json and PHASE_3D_3_2_1_FINAL_INGESTION_SPECIFICATION.md."
 }

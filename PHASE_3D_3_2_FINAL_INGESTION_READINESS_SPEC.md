@@ -4,6 +4,11 @@
 **Status:** **DOCUMENTATION ONLY** — Zero SQLite tables created, zero schema migrations applied, zero ingestion scripts added, zero `.joblib` or `.env` changes.  
 **Predecessor Design:** [`PHASE_3D_3_1_FUTURE_INGESTION_DESIGN.md`](./PHASE_3D_3_1_FUTURE_INGESTION_DESIGN.md)
 
+**Locked Successor Specification:** [`PHASE_3D_3_2_1_FINAL_INGESTION_SPECIFICATION.md`](./PHASE_3D_3_2_1_FINAL_INGESTION_SPECIFICATION.md) & [`PHASE_3D_3_2_1_REVISION_LOG_SCHEMA.sql`](./PHASE_3D_3_2_1_REVISION_LOG_SCHEMA.sql)
+
+> [!WARNING]
+> **Superseded Draft Schema Notice:** This Phase 3D.3.2 draft is preserved as part of the engineering audit trail. Its SQL schema and validation bullets have been superseded by [`PHASE_3D_3_2_1_REVISION_LOG_SCHEMA.sql`](./PHASE_3D_3_2_1_REVISION_LOG_SCHEMA.sql) and [`PHASE_3D_3_2_1_FINAL_INGESTION_SPECIFICATION.md`](./PHASE_3D_3_2_1_FINAL_INGESTION_SPECIFICATION.md) (adding all 21 revision-log fields, removing numeric `value` storage for `Flag='X'`, replacing `FARM_GATE_OR_FIRST_SALE` with `price_stage_status`, removing universal `SLC` preference, and locking commercial licensing to `BLOCKED`).
+
 ---
 
 ## 1. Strict Domain & Provenance Isolation Guarantee
@@ -174,7 +179,7 @@ CREATE TABLE IF NOT EXISTS faostat_producer_prices (
     ),
     value REAL NOT NULL CHECK (value >= 0 AND typeof(value) IN ('real', 'integer')),
     flag TEXT NOT NULL CHECK (flag IN ('A', 'E', 'I', 'B', 'P')),
-    price_stage TEXT NOT NULL DEFAULT 'FARM_GATE_OR_FIRST_SALE',
+    price_stage_status TEXT NOT NULL DEFAULT 'SOURCE_DEFINED_UNVERIFIED', -- Superseded by Phase 3D.3.2.1 (NO universal FARM_GATE_OR_FIRST_SALE default)
     is_real_inflation_adjusted INTEGER NOT NULL DEFAULT 0 CHECK (is_real_inflation_adjusted = 0),
     is_third_party_restricted INTEGER NOT NULL DEFAULT 0 CHECK (is_third_party_restricted = 0),
     note TEXT NOT NULL DEFAULT '',
@@ -186,8 +191,9 @@ CREATE TABLE IF NOT EXISTS faostat_producer_prices (
     UNIQUE(area_code, item_code, element_code, year, months_code)
 );
 
--- 4. Optional Quarantined Audit Log for Excluded Flag = 'X' Third-Party Series
-CREATE TABLE IF NOT EXISTS faostat_flag_x_quarantine (
+-- 4. Metadata-Only Audit Log for Excluded Flag = 'X' Third-Party Series (Value column removed per Phase 3D.3.2.1)
+-- Authoritative DDL in PHASE_3D_3_2_1_REVISION_LOG_SCHEMA.sql (`faostat_third_party_rights_audit`)
+CREATE TABLE IF NOT EXISTS faostat_third_party_rights_audit (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     source_id TEXT NOT NULL,
     area_code INTEGER NOT NULL,
@@ -195,11 +201,8 @@ CREATE TABLE IF NOT EXISTS faostat_flag_x_quarantine (
     element_code INTEGER NOT NULL,
     year INTEGER NOT NULL,
     months_code INTEGER NOT NULL DEFAULT 7021,
-    unit TEXT NOT NULL,
-    value REAL NOT NULL,
     flag TEXT NOT NULL CHECK (flag = 'X'),
-    note TEXT NOT NULL DEFAULT '',
-    quarantine_reason TEXT NOT NULL DEFAULT 'FAO_SECTION_2_THIRD_PARTY_REVIEW_REQUIRED',
+    rights_verification_status TEXT NOT NULL DEFAULT 'THIRD_PARTY_RIGHTS_UNVERIFIED',
     payload_id INTEGER NOT NULL REFERENCES raw_ingestion_payloads(id),
     imported_at TEXT NOT NULL,
     UNIQUE(source_id, area_code, item_code, element_code, year, months_code)
@@ -211,9 +214,9 @@ CREATE TABLE IF NOT EXISTS faostat_flag_x_quarantine (
 ## 4. Mandatory Validation & Edge-Case Checklist Before First Ingestion (`Phase 3D.4+`)
 
 1. **Allowlist Only Raw Crops (`CPC` Filter):** Exclude `QCL` livestock stocks (`5111`, `5112`, `5114`), meat/milk/eggs, and processed/semi-processed products (`767 Cotton lint`, `216x` oils, `235x` raw sugar, `242x` wine, `51` beer).
-2. **Quarantine `Flag = 'X'`:** Enforced directly by SQL `CHECK (flag IN ('A', 'E', 'I', 'B', 'P'))` on core analytical tables; any `'X'` row is filtered or quarantined to `faostat_flag_x_quarantine`.
-3. **India Annual-Only Price Assertion:** Queries feeding India forecasting must filter strictly on `area_code = 100 AND months_code = 7021 AND element_code = 5531` (or `5532` for USD), never `5539` (PPI) and never expecting monthly quotes (`7001–7012`).
-4. **Prevent Redenomination Corruption:** Require `element_code = 5531 (SLC)` rather than `5530 (LCU)` for longitudinal local-currency comparison across multi-decade horizons.
-5. **Crosswalk Join Enforcement:** Join `canonical_crop_id` strictly using [`PHASE_3D_3_2_CROP_CROSSWALK_REVIEW.json`](./PHASE_3D_3_2_CROP_CROSSWALK_REVIEW.json) (`VERIFIED_EXACT_MATCH` only; `AMBIGUOUS_AGGREGATE_ITEM` keeps `canonical_crop_id = NULL`, protecting all 8 Indian millets, 4 dry beans, chickpeas, `mint`, `colocasia_arbi`, and `copra`).
-6. **UI Provenance & Disclaimers (`Attribution + No Endorsement`):** Every API endpoint exposing FAOSTAT data must return `source_citation`, `license: "CC-BY-4.0 (subject to FAO Statistical Database Terms of Use)"`, `non_endorsement_notice`, `data_classification: "HISTORICAL_OBSERVATION"`, and `price_stage` (`FARM_GATE_OR_FIRST_SALE` vs `APMC_WHOLESALE_MODAL`).
+2. **Exclude `Flag = 'X'` Values:** Enforced directly by SQL `CHECK (flag IN ('A', 'E', 'I', 'B', 'P'))`; no third-party numeric values may be persisted in any quarantine table (metadata-only `faostat_third_party_rights_audit` per Phase 3D.3.2.1).
+3. **India Annual-Only Price Assertion:** Queries feeding India forecasting must filter strictly on `area_code = 100 AND months_code = 7021` and an explicit verified element (`5530`, `5531`, or `5532`), never `5539` (PPI) and never expecting monthly quotes (`7001–7012`).
+4. **Preserve Raw Currency Semantics (`LCU`/`SLC`/`USD`):** Do NOT assume `5531 (SLC)` resolves all historical comparability issues; store original `LCU`/`SLC`/`USD` separately and log all 8 FX provenance fields on any derived conversion (per Phase 3D.3.2.1).
+5. **Crosswalk Join Enforcement:** Join `canonical_crop_id` strictly using [`PHASE_3D_3_2_1_CROP_CROSSWALK_CORRECTIONS.json`](./PHASE_3D_3_2_1_CROP_CROSSWALK_CORRECTIONS.json) (`64` `VERIFIED_EXACT_MATCH` only; `garlic`, `mustard`, `rapeseed`, `taro` held provisional; `AMBIGUOUS_AGGREGATE_ITEM` keeps `canonical_crop_id = NULL`).
+6. **UI Provenance & Disclaimers (`Attribution + No Endorsement`):** Every API endpoint exposing FAOSTAT data must return `source_citation`, `license: "CC-BY-4.0 (subject to FAO Statistical Database Terms of Use)"`, `non_endorsement_notice`, `data_classification: "HISTORICAL_OBSERVATION"`, and `price_stage_status` (`SOURCE_DEFINED_UNVERIFIED` / `UNKNOWN` / `NOT_APPLICABLE`, never universal `FARM_GATE_OR_FIRST_SALE`).
 7. **Commercial Gate:** Do **NOT** enable paid commercial SaaS distribution or external public FAOSTAT export endpoints until Rahul receives written clarification from FAO (`FAO-Q1`–`FAO-Q5`) and legal review is recorded.

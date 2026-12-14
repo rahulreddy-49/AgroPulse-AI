@@ -1,0 +1,101 @@
+{
+  "phase": "PHASE_3D_3_2_1",
+  "generated_at_utc": "2026-12-14T17:12:00+00:00",
+  "core_policy": "CRITICAL CORRECTION TO PHASE 3D.3.2: Quarantine status does NOT grant legal permission to store third-party-owned numerical values. Flag = 'X' observations MUST NOT be inserted into core FAOSTAT tables AND MUST NOT have their numerical values copied into `faostat_third_party_rights_audit`. Only minimum non-value audit metadata (dataset code, composite source record identifier, flag='X', documented source organization string when present, archive payload hash, import run ID, review state, rights state, and decision rationale) may be logged.",
+  "allowed_rights_verification_states": [
+    "THIRD_PARTY_RIGHTS_UNVERIFIED",
+    "RIGHTS_VERIFIED_FOR_INTERNAL_USE",
+    "RIGHTS_VERIFIED_FOR_DISPLAY",
+    "RIGHTS_VERIFIED_FOR_REDISTRIBUTION",
+    "RIGHTS_DENIED",
+    "MANUAL_REVIEW_REQUIRED"
+  ],
+  "non_implication_rules": [
+    "RIGHTS_VERIFIED_FOR_INTERNAL_USE does NOT permit UI display, ML SaaS monetization, or redistribution.",
+    "RIGHTS_VERIFIED_FOR_DISPLAY does NOT permit bulk API/CSV redistribution or derivative redistribution.",
+    "Default state for EVERY Flag = 'X' record and unverified external compilation dataset = THIRD_PARTY_RIGHTS_UNVERIFIED.",
+    "Never collapse heterogeneous Flag='X' sources (`Eurostat`, `UNSD`, `IMF`, `OECD`, unnamed `Unofficial figure`) into one blanket license decision."
+  ],
+  "per_dataset_flag_x_decisions": {
+    "QCL": {
+      "total_rows": 4209110,
+      "flag_x_rows": 111118,
+      "share_pct": 2.64,
+      "notes_evidence": "83,290 Flag='X' rows carry Note='Unofficial figure'; remainder carry blank Note. Source entity frequently unnamed.",
+      "default_rights_state_for_x_records": "THIRD_PARTY_RIGHTS_UNVERIFIED",
+      "ingestion_action": "Skip numeric Value completely; log metadata-only pointer to `faostat_third_party_rights_audit` if triage needed; ingest ONLY Flag IN ('A','E','I','B','P')."
+    },
+    "PP": {
+      "total_rows": 1319583,
+      "flag_x_rows": 4649,
+      "share_pct": 0.35,
+      "notes_evidence": "PP CSV schema omits Note column completely (`15` columns total); India Item 406 nominal USD/LCU/SLC prices include Flag='X'. External organization unnamed in CSV.",
+      "default_rights_state_for_x_records": "THIRD_PARTY_RIGHTS_UNVERIFIED",
+      "ingestion_action": "Skip numeric Value; do NOT persist unverified Flag='X' farm-gate values anywhere in SQLite."
+    },
+    "RL": {
+      "total_rows": 421850,
+      "flag_x_rows": 9289,
+      "share_pct": 2.2,
+      "notes_evidence": "Concentrated in Forest land (3,082), Irrigation equipped (1,694), Naturally regenerating/Planted/Primary forest.",
+      "default_rights_state_for_x_records": "THIRD_PARTY_RIGHTS_UNVERIFIED",
+      "ingestion_action": "Skip Flag='X' rows completely; retain only verified non-X cropland/land categories if RL is approved later."
+    },
+    "RFN": {
+      "total_rows": 256304,
+      "flag_x_rows": 22699,
+      "share_pct": 8.86,
+      "notes_evidence": "21,462 rows explicitly note 'Data sourced from another international organization'; 107 note 'Data sourced from Eurostat'.",
+      "default_rights_state_for_x_records": "THIRD_PARTY_RIGHTS_UNVERIFIED",
+      "dataset_level_gate": "MANUAL_REVIEW_REQUIRED (hold entire dataset out until external partner terms resolved)."
+    },
+    "RP": {
+      "total_rows": 104650,
+      "flag_x_rows": 7333,
+      "share_pct": 7.01,
+      "notes_evidence": "Includes explicit Note='Taken from Eurostat sales database'.",
+      "default_rights_state_for_x_records": "THIRD_PARTY_RIGHTS_UNVERIFIED",
+      "dataset_level_gate": "MANUAL_REVIEW_REQUIRED (defer dataset pending third-party rights review)."
+    },
+    "CP": {
+      "total_rows": null,
+      "flag_x_rows": "UNMEASURED (metadata-only)",
+      "notes_evidence": "Compiled primarily from IMF, UNSD, OECD, BCEAO, ECCB, UNdata, UNCTAD, historical ILO.",
+      "default_rights_state_for_x_records": "THIRD_PARTY_RIGHTS_UNVERIFIED",
+      "dataset_level_gate": "RIGHTS_DENIED (for current AgroPulse scope — aggregate non-crop CPI + heavy third-party dependency)."
+    },
+    "TCL": {
+      "total_rows": null,
+      "flag_x_rows": "UNMEASURED (metadata-only)",
+      "notes_evidence": "Mainly UNSD, Eurostat, and national trade authorities; 273.5 MB / 17.14M rows.",
+      "default_rights_state_for_x_records": "THIRD_PARTY_RIGHTS_UNVERIFIED",
+      "dataset_level_gate": "RIGHTS_DENIED (out of SQLite scope + heavy third-party UNSD/Eurostat origin)."
+    },
+    "TCLI": {
+      "total_rows": null,
+      "flag_x_rows": "UNMEASURED (metadata-only)",
+      "notes_evidence": "Built on UNSD/Eurostat trade series, QCL production, and MK GDP.",
+      "default_rights_state_for_x_records": "THIRD_PARTY_RIGHTS_UNVERIFIED",
+      "dataset_level_gate": "MANUAL_REVIEW_REQUIRED"
+    }
+  },
+  "permitted_audit_table_columns": [
+    "audit_id",
+    "dataset_code",
+    "source_record_identifier (composite area|item|element|year|months_code — NO value!)",
+    "source_flag ('X')",
+    "source_organization (nullable; only when explicitly named in dataset metadata/note)",
+    "source_payload_sha256",
+    "import_run_id",
+    "review_status",
+    "rights_verification_status (constrained to the 6 official states)",
+    "decision_rationale",
+    "recorded_at_utc"
+  ],
+  "explicitly_prohibited_in_audit_table": [
+    "value",
+    "numeric_price",
+    "production_quantity",
+    "raw_csv_row_with_value"
+  ]
+}

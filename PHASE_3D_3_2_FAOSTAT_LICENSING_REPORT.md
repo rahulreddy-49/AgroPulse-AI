@@ -5,6 +5,16 @@
 **Phase Mode:** **DISCOVERY & DESIGN ONLY** — Zero database ingestion, zero DDL migrations, zero source/adapter/ML/`.joblib`/`.env` edits, zero external FAO communications, zero commits/pushes.  
 **Report Timestamp (UTC):** `2026-12-14T16:50:00+00:00`
 
+**Phase 3D.3.2.1 Status:** **HISTORICAL BASELINE — AUTHORITATIVE CORRECTIONS LOCKED IN [`PHASE_3D_3_2_1_FINAL_AUDIT_CORRECTIONS_REPORT.md`](./PHASE_3D_3_2_1_FINAL_AUDIT_CORRECTIONS_REPORT.md)**
+
+> [!WARNING]
+> **Phase 3D.3.2.1 Corrections Notice (Preserving Historical Record):** Subsequent independent verification (`Phase 3D.3.2.1`) resolved six audit corrections without deleting this historical report:
+> 1. **Country Arithmetic:** `186 Serbia and Montenegro` (`CS`) was double-counted in `203 + 8 = 211`. Authoritative zero-overlap totals for all `244` `QCL` Area Codes are `188 MATCHED_CURRENT_COUNTRY` + `14 MATCHED_TERRITORY` + `7 HISTORICAL_ENTITY` + `35 REGIONAL_AGGREGATE` = `244` ([`PHASE_3D_3_2_1_COUNTRY_RECONCILIATION.json`](./PHASE_3D_3_2_1_COUNTRY_RECONCILIATION.json)).
+> 2. **Crop Crosswalk:** `garlic` (`406`), `mustard` (`292`), `rapeseed` (`270`), and `taro` (`136`) moved from `VERIFIED_EXACT_MATCH` to **`PROVISIONAL_REQUIRES_VERIFICATION`** (`64 VERIFIED_EXACT_MATCH + 4 PROVISIONAL_REQUIRES_VERIFICATION + 54 AMBIGUOUS_AGGREGATE_ITEM + 38 UNRESOLVED_BASKET_OR_DERIVATIVE + 38 NOT_COVERED = 198`, zero `VERIFIED_EXACT_MATCH` crops requiring manual review — [`PHASE_3D_3_2_1_CROP_CROSSWALK_CORRECTIONS.json`](./PHASE_3D_3_2_1_CROP_CROSSWALK_CORRECTIONS.json)).
+> 3. **`Flag = 'X'` Storage:** Storing numeric third-party `value` rows in any quarantine table is prohibited; use metadata-only `faostat_third_party_rights_audit` ([`PHASE_3D_3_2_1_THIRD_PARTY_RIGHTS_GATING.json`](./PHASE_3D_3_2_1_THIRD_PARTY_RIGHTS_GATING.json)).
+> 4. **Producer Price & Currency Semantics:** Removed universal `FARM_GATE_OR_FIRST_SALE` default and universal `SLC` preference (`SLC` still fails hyperinflation/pre-Euro comparability — [`PHASE_3D_3_2_1_FINAL_INGESTION_SPECIFICATION.md`](./PHASE_3D_3_2_1_FINAL_INGESTION_SPECIFICATION.md)).
+> 5. **Commercial Rights Gates:** Commercial SaaS, AI recommendations, commercial ML, and redistribution remain strictly **`BLOCKED` / `WRITTEN_CLARIFICATION_REQUIRED`** ([`PHASE_3D_3_2_1_SOURCE_ELIGIBILITY_MATRIX.json`](./PHASE_3D_3_2_1_SOURCE_ELIGIBILITY_MATRIX.json)).
+
 > [!IMPORTANT]
 > **Compliance Scope Disclaimer:** This assessment documents factual licensing text, schema properties, and engineering controls derived strictly from official FAO legal pages, FAOSTAT catalogue metadata (`datasets_E.json`), and local archive inspections (`QCL`, `PP`, `RFN`, `RL`, `RP`). **This report is NOT formal legal advice.** Where clauses are ambiguous or commercial rights overlap with FAO promotional restrictions, formal written clarification from FAO (or qualified legal counsel review) is required before production commercial rollout.
 
