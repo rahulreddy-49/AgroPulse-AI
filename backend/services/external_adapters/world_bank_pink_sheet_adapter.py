@@ -15,7 +15,7 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 import httpx
 
 from services.external_data_repository import ExternalDataRepository
-from .base import compute_sha256, fetch_bytes_with_backoff, utc_now_iso
+from .base import compute_sha256, fetch_bytes_with_backoff, redact_sensitive_text, utc_now_iso
 
 
 WB_PINK_SHEET_SOURCE_ID = "global_worldbank_pink_sheet"
@@ -299,27 +299,34 @@ class WorldBankPinkSheetAdapter:
                     transport=self.transport,
                 )
                 if not fetch_res.ok:
-                    self.repository.record_raw_payload(
+                    safe_err = redact_sensitive_text(fetch_res.error_message)
+                    self.repository.record_failed_partition_atomic(
+                        run_id=run_id,
                         source_id=self.source_id,
-                        request_signature=f"wb_pink_sheet:url:from={date_from}:to={date_to}",
-                        payload_sha256=fetch_res.payload_sha256,
-                        http_status=fetch_res.status_code or 0,
-                        content_type=fetch_res.content_type,
-                        raw_payload=fetch_res.error_message or "",
-                        import_run_id=run_id,
-                        validation_result="http_error",
+                        partition_key="monthly_prices_global",
+                        partition_status="failed",
+                        error_message=safe_err,
+                        raw_payload_meta={
+                            "request_signature": f"wb_pink_sheet:url:from={date_from}:to={date_to}",
+                            "payload_sha256": fetch_res.payload_sha256,
+                            "http_status": fetch_res.status_code or 0,
+                            "content_type": fetch_res.content_type,
+                            "raw_payload": safe_err,
+                            "validation_result": "http_error",
+                        },
                     )
                     self.repository.finish_import_run(
                         run_id=run_id,
                         status="failed",
-                        error_message=fetch_res.error_message,
+                        error_message=safe_err,
                     )
                     return {
                         "source_id": self.source_id,
                         "run_id": run_id,
                         "status": "failed",
+                        "outcome_classification": "failed",
                         "http_status": fetch_res.status_code,
-                        "error": fetch_res.error_message,
+                        "error": safe_err,
                     }
                 xlsx_bytes = fetch_res.content
                 http_status = fetch_res.status_code or 200
@@ -344,16 +351,6 @@ class WorldBankPinkSheetAdapter:
                     "filter_date_to": date_to,
                 },
                 ensure_ascii=False,
-            )
-            payload_id = self.repository.record_raw_payload(
-                source_id=self.source_id,
-                request_signature=req_sig,
-                payload_sha256=payload_sha256,
-                http_status=http_status,
-                content_type=content_type,
-                raw_payload=manifest_payload,
-                import_run_id=run_id,
-                validation_result="valid_xlsx",
             )
 
             # Classify series columns
@@ -482,7 +479,6 @@ class WorldBankPinkSheetAdapter:
                             "price_stage": "INTERNATIONAL_BENCHMARK",
                             "benchmark_type": "GLOBAL_MONTHLY_BENCHMARK",
                             "data_classification": "HISTORICAL_OBSERVATION",
-                            "payload_id": payload_id,
                             "payload_sha256": payload_sha256,
                             "fetch_timestamp": fetch_ts,
                             "source_url": source_url,
@@ -492,23 +488,35 @@ class WorldBankPinkSheetAdapter:
                 if max_rows is not None and len(valid_records) >= max_rows:
                     break
 
-            rej_count = self.repository.insert_rejected_batch(rejected_rows, import_run_id=run_id)
-            ins_res = self.repository.insert_international_benchmarks_batch(valid_records)
+            is_truncated = max_rows is not None and len(valid_records) >= max_rows
+            partition_status = "partial_truncated" if is_truncated else "completed"
+            fetched_cells = len(valid_records) + missing_cells_skipped + len(rejected_rows)
 
-            if latest_period:
-                self.repository.upsert_watermark(
-                    source_id=self.source_id,
-                    partition_key="monthly_prices_global",
-                    last_completed_date=latest_period,
-                    last_run_id=run_id,
-                    notes=f"workbook_span={workbook_earliest_period}..{workbook_latest_period}; ingested_span={earliest_period}..{latest_period}",
-                )
+            commit_res = self.repository.commit_benchmark_partition_atomic(
+                run_id=run_id,
+                source_id=self.source_id,
+                partition_key="monthly_prices_global",
+                request_signature=req_sig,
+                payload_sha256=payload_sha256,
+                http_status=http_status,
+                content_type=content_type,
+                raw_payload=manifest_payload,
+                validation_result="valid_xlsx",
+                valid_records=valid_records,
+                rejected_rows=rejected_rows,
+                available_count=fetched_cells,
+                fetched_count=fetched_cells,
+                advance_watermark=bool(latest_period and not is_truncated),
+                completed_date=latest_period,
+                watermark_notes=f"workbook_span={workbook_earliest_period}..{workbook_latest_period}; ingested_span={earliest_period}..{latest_period}; truncated={is_truncated}",
+                partition_status=partition_status,
+            )
 
-            fetched_cells = len(valid_records) + missing_cells_skipped + rej_count
             summary = {
                 "source_id": self.source_id,
                 "run_id": run_id,
                 "status": "completed",
+                "outcome_classification": "success",
                 "workbook_sha256": payload_sha256,
                 "workbook_period_span": f"{workbook_earliest_period}..{workbook_latest_period}",
                 "ingested_period_span": f"{earliest_period}..{latest_period}" if earliest_period else None,
@@ -520,9 +528,11 @@ class WorldBankPinkSheetAdapter:
                 "fetched_cells": fetched_cells,
                 "missing_cells_skipped": missing_cells_skipped,
                 "validated": len(valid_records),
-                "inserted": ins_res["inserted"],
-                "duplicates": ins_res["duplicates"],
-                "rejected": rej_count,
+                "inserted": commit_res["inserted"],
+                "duplicates": commit_res["duplicates"],
+                "rejected": commit_res["rejected_inserted"],
+                "rejected_duplicates_skipped": commit_res["rejected_duplicates"],
+                "watermark_advanced": commit_res["watermark_advanced"],
                 "unmapped_observations": unmapped_obs_count,
             }
             self.repository.finish_import_run(
@@ -530,17 +540,25 @@ class WorldBankPinkSheetAdapter:
                 status="completed",
                 fetched_count=fetched_cells,
                 accepted_count=len(valid_records),
-                inserted_count=ins_res["inserted"],
-                rejected_count=rej_count,
-                duplicate_count=ins_res["duplicates"],
+                inserted_count=commit_res["inserted"],
+                rejected_count=commit_res["rejected_inserted"],
+                duplicate_count=commit_res["duplicates"],
                 summary_meta=summary,
             )
             return summary
         except Exception as exc:
+            safe_err = redact_sensitive_text(str(exc))
+            self.repository.record_failed_partition_atomic(
+                run_id=run_id,
+                source_id=self.source_id,
+                partition_key="monthly_prices_global",
+                partition_status="failed",
+                error_message=safe_err,
+            )
             self.repository.finish_import_run(
                 run_id=run_id,
                 status="failed",
-                error_message=str(exc),
+                error_message=safe_err,
             )
             raise
 

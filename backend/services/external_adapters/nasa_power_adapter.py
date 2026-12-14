@@ -9,8 +9,14 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import httpx
 
-from services.external_data_repository import ExternalDataRepository
-from .base import fetch_bytes_with_backoff, utc_now_iso
+from services.external_data_repository import (
+    ExternalDataRepository,
+    NASA_DATA_REPRESENTATION,
+    NASA_IS_DIRECT_STATION_MEASUREMENT,
+    NASA_MEASUREMENT_TYPE,
+    NASA_OBSERVATION_METHOD,
+)
+from .base import fetch_bytes_with_backoff, redact_sensitive_text, utc_now_iso
 
 
 NASA_POWER_SOURCE_ID = "climate_nasa_power_agroclimatology"
@@ -29,6 +35,9 @@ APPROVED_NASA_PARAMETERS: Tuple[str, ...] = (
 )
 
 MAX_DATE_RANGE_DAYS = 31
+DEFAULT_AUTO_MARKETS = 5
+MAX_AUTO_MARKETS = 10
+MAX_EXPLICIT_MARKETS = 25
 
 
 def _validate_parameter_value(param: str, val: Any, fill_value: float) -> Tuple[bool, Optional[float], Optional[str]]:
@@ -99,11 +108,43 @@ class NasaPowerClimateAdapter:
             )
         return d0.strftime("%Y%m%d"), d1.strftime("%Y%m%d"), span_days
 
+    @staticmethod
+    def validate_market_limits(
+        market_ids: Optional[Sequence[str]],
+        auto_select_limit: Any,
+    ) -> Optional[List[str]]:
+        """
+        Validate market-selection bounds strictly without silent clamping or truncation.
+        Enforces MAX_AUTO_MARKETS (10) and MAX_EXPLICIT_MARKETS (25).
+        """
+        if not isinstance(auto_select_limit, int) or isinstance(auto_select_limit, bool):
+            raise ValueError(
+                f"auto_select_limit must be an integer between 1 and {MAX_AUTO_MARKETS} (got {auto_select_limit!r})."
+            )
+        if auto_select_limit <= 0 or auto_select_limit > MAX_AUTO_MARKETS:
+            raise ValueError(
+                f"auto_select_limit ({auto_select_limit}) out of allowed range [1..{MAX_AUTO_MARKETS}]; "
+                "excessive or non-positive limits are rejected cleanly rather than clamped."
+            )
+
+        if market_ids is None:
+            return None
+
+        cleaned = [str(m).strip() for m in market_ids if str(m).strip()]
+        if not cleaned or len(cleaned) != len(market_ids):
+            raise ValueError("market_ids must contain only non-empty market identifiers when provided.")
+        if len(cleaned) > MAX_EXPLICIT_MARKETS:
+            raise ValueError(
+                f"Explicit market_ids count ({len(cleaned)}) exceeds documented maximum {MAX_EXPLICIT_MARKETS}; "
+                "requests are rejected cleanly rather than truncated."
+            )
+        return cleaned
+
     def ingest_markets(
         self,
         *,
         market_ids: Optional[Sequence[str]] = None,
-        auto_select_limit: int = 5,
+        auto_select_limit: int = DEFAULT_AUTO_MARKETS,
         country_iso2: Optional[str] = None,
         start_date: str = "2026-11-15",
         end_date: str = "2026-11-28",
@@ -111,9 +152,10 @@ class NasaPowerClimateAdapter:
     ) -> Dict[str, Any]:
         """
         Ingest daily agroclimatology observations for verified-coordinate markets.
-        Any supplied market_id lacking verified SQLite coordinates is rejected loudly
-        without making any network call.
+        Enforces market-selection bounds, 31-day limit, verified-coordinate gating,
+        atomic partition commits, and explicit gridded model provenance.
         """
+        validated_market_ids = self.validate_market_limits(market_ids, auto_select_limit)
         start_compact, end_compact, span_days = self.validate_date_window(start_date, end_date)
         requested_params = [p.strip().upper() for p in parameters if p.strip()]
         unsupported = [p for p in requested_params if p not in APPROVED_NASA_PARAMETERS]
@@ -123,8 +165,8 @@ class NasaPowerClimateAdapter:
         resolved_targets: List[dict] = []
         blocked_targets: List[dict] = []
 
-        if market_ids:
-            for mid in market_ids:
+        if validated_market_ids is not None:
+            for mid in validated_market_ids:
                 mkt = self.repository.get_market_with_verified_coords(mid)
                 if mkt is None:
                     blocked_targets.append(
@@ -154,34 +196,43 @@ class NasaPowerClimateAdapter:
         total_inserted = 0
         total_duplicates = 0
         total_rejected = 0
+        succeeded_markets = 0
         market_results: List[Dict[str, Any]] = []
         errors: List[str] = []
 
         try:
-            # Record any explicitly blocked markets into external_rejected_records
-            if blocked_targets:
-                blk_rows = [
+            # Record blocked missing-coordinate markets atomically (zero HTTP calls, no watermark change)
+            for b in blocked_targets:
+                mid = b["market_id"]
+                blk_row = {
+                    "source_id": self.source_id,
+                    "record_identifier": f"{mid}:{start_date}..{end_date}",
+                    "reason": b["reason"],
+                    "raw_record": b,
+                }
+                rec_res = self.repository.record_failed_partition_atomic(
+                    run_id=run_id,
+                    source_id=self.source_id,
+                    partition_key=f"market:{mid}",
+                    partition_status="blocked_unverified_coords",
+                    error_message=b["reason"],
+                    rejected_rows=[blk_row],
+                )
+                total_rejected += rec_res["rejected_inserted"]
+                errors.append(f"{mid}:{b['reason']}")
+                market_results.append(
                     {
-                        "source_id": self.source_id,
-                        "record_identifier": f"{b['market_id']}:{start_date}..{end_date}",
+                        "market_id": mid,
+                        "status": "blocked_unverified_coords",
                         "reason": b["reason"],
-                        "raw_record": b,
+                        "rejected_inserted": rec_res["rejected_inserted"],
+                        "watermark_advanced": False,
                     }
-                    for b in blocked_targets
-                ]
-                total_rejected += self.repository.insert_rejected_batch(blk_rows, import_run_id=run_id)
-                for b in blocked_targets:
-                    errors.append(f"{b['market_id']}:{b['reason']}")
-                    market_results.append(
-                        {
-                            "market_id": b["market_id"],
-                            "status": "blocked_unverified_coords",
-                            "reason": b["reason"],
-                        }
-                    )
+                )
 
             for mkt in resolved_targets:
                 mid = mkt["market_id"]
+                partition_key = f"market:{mid}"
                 lat = float(mkt["lat"])
                 lng = float(mkt["lng"])
                 coord_prov = (
@@ -214,23 +265,30 @@ class NasaPowerClimateAdapter:
                 raw_text = fetch_res.content.decode("utf-8", errors="replace")
 
                 if not fetch_res.ok:
-                    self.repository.record_raw_payload(
+                    safe_err = redact_sensitive_text(fetch_res.error_message)
+                    self.repository.record_failed_partition_atomic(
+                        run_id=run_id,
                         source_id=self.source_id,
-                        request_signature=req_sig,
-                        payload_sha256=fetch_res.payload_sha256,
-                        http_status=fetch_res.status_code or 0,
-                        content_type=fetch_res.content_type,
-                        raw_payload=raw_text[:20000],
-                        import_run_id=run_id,
-                        validation_result="http_error",
+                        partition_key=partition_key,
+                        partition_status="failed",
+                        error_message=safe_err,
+                        raw_payload_meta={
+                            "request_signature": req_sig,
+                            "payload_sha256": fetch_res.payload_sha256,
+                            "http_status": fetch_res.status_code or 0,
+                            "content_type": fetch_res.content_type,
+                            "raw_payload": redact_sensitive_text(raw_text[:20000]),
+                            "validation_result": "http_error",
+                        },
                     )
-                    errors.append(f"{mid}:{fetch_res.error_message}")
+                    errors.append(f"{mid}:{safe_err}")
                     market_results.append(
                         {
                             "market_id": mid,
-                            "status": "error",
+                            "status": "failed",
                             "http_status": fetch_res.status_code,
-                            "error": fetch_res.error_message,
+                            "error": safe_err,
+                            "watermark_advanced": False,
                         }
                     )
                     continue
@@ -238,48 +296,61 @@ class NasaPowerClimateAdapter:
                 try:
                     payload_json = json.loads(raw_text)
                 except json.JSONDecodeError as exc:
-                    self.repository.record_raw_payload(
+                    safe_err = redact_sensitive_text(f"JSONDecodeError:{exc}")
+                    self.repository.record_failed_partition_atomic(
+                        run_id=run_id,
                         source_id=self.source_id,
-                        request_signature=req_sig,
-                        payload_sha256=fetch_res.payload_sha256,
-                        http_status=fetch_res.status_code or 200,
-                        content_type=fetch_res.content_type,
-                        raw_payload=raw_text[:20000],
-                        import_run_id=run_id,
-                        validation_result="invalid_json",
+                        partition_key=partition_key,
+                        partition_status="failed",
+                        error_message=safe_err,
+                        raw_payload_meta={
+                            "request_signature": req_sig,
+                            "payload_sha256": fetch_res.payload_sha256,
+                            "http_status": fetch_res.status_code or 200,
+                            "content_type": fetch_res.content_type,
+                            "raw_payload": raw_text[:20000],
+                            "validation_result": "invalid_json",
+                        },
                     )
-                    errors.append(f"{mid}:JSONDecodeError:{exc}")
-                    market_results.append({"market_id": mid, "status": "error", "error": str(exc)})
+                    errors.append(f"{mid}:{safe_err}")
+                    market_results.append(
+                        {
+                            "market_id": mid,
+                            "status": "failed",
+                            "error": safe_err,
+                            "watermark_advanced": False,
+                        }
+                    )
                     continue
 
                 param_dict = (payload_json.get("properties") or {}).get("parameter")
                 if not isinstance(param_dict, dict):
-                    self.repository.record_raw_payload(
+                    safe_err = "Missing properties.parameter in response"
+                    self.repository.record_failed_partition_atomic(
+                        run_id=run_id,
                         source_id=self.source_id,
-                        request_signature=req_sig,
-                        payload_sha256=fetch_res.payload_sha256,
-                        http_status=fetch_res.status_code or 200,
-                        content_type=fetch_res.content_type,
-                        raw_payload=raw_text[:20000],
-                        import_run_id=run_id,
-                        validation_result="unexpected_schema",
+                        partition_key=partition_key,
+                        partition_status="failed",
+                        error_message=safe_err,
+                        raw_payload_meta={
+                            "request_signature": req_sig,
+                            "payload_sha256": fetch_res.payload_sha256,
+                            "http_status": fetch_res.status_code or 200,
+                            "content_type": fetch_res.content_type,
+                            "raw_payload": raw_text[:20000],
+                            "validation_result": "unexpected_schema",
+                        },
                     )
-                    errors.append(f"{mid}:Missing properties.parameter in response")
+                    errors.append(f"{mid}:{safe_err}")
                     market_results.append(
-                        {"market_id": mid, "status": "error", "error": "Missing properties.parameter"}
+                        {
+                            "market_id": mid,
+                            "status": "failed",
+                            "error": safe_err,
+                            "watermark_advanced": False,
+                        }
                     )
                     continue
-
-                payload_id = self.repository.record_raw_payload(
-                    source_id=self.source_id,
-                    request_signature=req_sig,
-                    payload_sha256=fetch_res.payload_sha256,
-                    http_status=fetch_res.status_code or 200,
-                    content_type=fetch_res.content_type,
-                    raw_payload=raw_text,
-                    import_run_id=run_id,
-                    validation_result="valid_json",
-                )
 
                 header = payload_json.get("header") or {}
                 fill_value = float(header.get("fill_value", -999.0))
@@ -336,7 +407,10 @@ class NasaPowerClimateAdapter:
                                 "value": clean_val,
                                 "unit": unit_str,
                                 "coordinate_provenance": coord_prov,
-                                "payload_id": payload_id,
+                                "measurement_type": NASA_MEASUREMENT_TYPE,
+                                "data_representation": NASA_DATA_REPRESENTATION,
+                                "observation_method": NASA_OBSERVATION_METHOD,
+                                "is_direct_station_measurement": NASA_IS_DIRECT_STATION_MEASUREMENT,
                                 "payload_sha256": fetch_res.payload_sha256,
                                 "fetch_timestamp": fetch_ts,
                                 "source_url": self.endpoint_url,
@@ -344,23 +418,51 @@ class NasaPowerClimateAdapter:
                             }
                         )
 
-                rej_count = self.repository.insert_rejected_batch(rejected_rows, import_run_id=run_id)
-                ins_res = self.repository.insert_weather_observations_batch(valid_records)
-
-                if latest_obs_date:
-                    self.repository.upsert_watermark(
+                try:
+                    commit_res = self.repository.commit_weather_partition_atomic(
+                        run_id=run_id,
                         source_id=self.source_id,
-                        partition_key=f"market:{mid}",
-                        last_completed_date=latest_obs_date,
-                        last_run_id=run_id,
-                        notes=f"span_days={span_days}, lat={lat:.4f}, lng={lng:.4f}",
+                        partition_key=partition_key,
+                        request_signature=req_sig,
+                        payload_sha256=fetch_res.payload_sha256,
+                        http_status=fetch_res.status_code or 200,
+                        content_type=fetch_res.content_type,
+                        raw_payload=raw_text,
+                        validation_result="valid_json",
+                        valid_records=valid_records,
+                        rejected_rows=rejected_rows,
+                        fetched_count=mkt_fetched,
+                        advance_watermark=bool(latest_obs_date),
+                        completed_date=latest_obs_date,
+                        watermark_notes=f"span_days={span_days}, lat={lat:.4f}, lng={lng:.4f}",
+                        partition_status="completed",
                     )
+                except Exception as exc:
+                    safe_err = redact_sensitive_text(f"PartitionPersistError:{type(exc).__name__}:{exc}")
+                    self.repository.record_failed_partition_atomic(
+                        run_id=run_id,
+                        source_id=self.source_id,
+                        partition_key=partition_key,
+                        partition_status="failed",
+                        error_message=safe_err,
+                    )
+                    errors.append(f"{mid}:{safe_err}")
+                    market_results.append(
+                        {
+                            "market_id": mid,
+                            "status": "failed",
+                            "error": safe_err,
+                            "watermark_advanced": False,
+                        }
+                    )
+                    continue
 
+                succeeded_markets += 1
                 total_fetched += mkt_fetched
                 total_accepted += len(valid_records)
-                total_inserted += ins_res["inserted"]
-                total_duplicates += ins_res["duplicates"]
-                total_rejected += rej_count
+                total_inserted += commit_res["inserted"]
+                total_duplicates += commit_res["duplicates"]
+                total_rejected += commit_res["rejected_inserted"]
 
                 market_results.append(
                     {
@@ -372,33 +474,44 @@ class NasaPowerClimateAdapter:
                         "status": "completed",
                         "fetched": mkt_fetched,
                         "validated": len(valid_records),
-                        "inserted": ins_res["inserted"],
-                        "duplicates": ins_res["duplicates"],
-                        "rejected": rej_count,
+                        "inserted": commit_res["inserted"],
+                        "duplicates": commit_res["duplicates"],
+                        "rejected": commit_res["rejected_inserted"],
+                        "rejected_duplicates_skipped": commit_res["rejected_duplicates"],
                         "latest_date": latest_obs_date,
+                        "watermark_advanced": commit_res["watermark_advanced"],
                         "payload_sha256": fetch_res.payload_sha256,
                     }
                 )
 
             final_status = (
                 "completed"
-                if not errors
-                else ("partial" if total_accepted > 0 else "failed")
+                if not errors and succeeded_markets > 0
+                else ("partial" if succeeded_markets > 0 else "failed")
             )
+            outcome_classification = "success" if final_status == "completed" else final_status
             summary = {
                 "source_id": self.source_id,
                 "run_id": run_id,
                 "status": final_status,
+                "outcome_classification": outcome_classification,
                 "date_from": start_date,
                 "date_to": end_date,
                 "span_days": span_days,
                 "markets_queried": len(resolved_targets),
+                "markets_succeeded": succeeded_markets,
                 "markets_blocked": len(blocked_targets),
                 "fetched": total_fetched,
                 "validated": total_accepted,
                 "inserted": total_inserted,
                 "duplicates": total_duplicates,
                 "rejected": total_rejected,
+                "provenance": {
+                    "measurement_type": NASA_MEASUREMENT_TYPE,
+                    "data_representation": NASA_DATA_REPRESENTATION,
+                    "observation_method": NASA_OBSERVATION_METHOD,
+                    "is_direct_station_measurement": NASA_IS_DIRECT_STATION_MEASUREMENT,
+                },
                 "markets": market_results,
                 "errors": errors,
             }
@@ -410,7 +523,7 @@ class NasaPowerClimateAdapter:
                 inserted_count=total_inserted,
                 rejected_count=total_rejected,
                 duplicate_count=total_duplicates,
-                error_message="; ".join(errors) if errors else None,
+                error_message=redact_sensitive_text("; ".join(errors)) if errors else None,
                 summary_meta=summary,
             )
             return summary
@@ -423,6 +536,6 @@ class NasaPowerClimateAdapter:
                 inserted_count=total_inserted,
                 rejected_count=total_rejected,
                 duplicate_count=total_duplicates,
-                error_message=str(exc),
+                error_message=redact_sensitive_text(str(exc)),
             )
             raise

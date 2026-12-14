@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import re
 import time
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -22,6 +23,22 @@ def utc_now_iso() -> str:
 def compute_sha256(data: bytes) -> str:
     """Return lowercase hexadecimal SHA-256 digest of raw payload bytes."""
     return hashlib.sha256(data).hexdigest()
+
+
+_SECRET_QUERY_RE = re.compile(
+    r"((?:^|[?&\s])(?:api[-_]?key|key|token|access_token|secret|password)\s*=\s*)([^\s&;,'\"]+)",
+    re.IGNORECASE,
+)
+_BEARER_RE = re.compile(r"(Bearer\s+)[A-Za-z0-9._\-]+", re.IGNORECASE)
+
+
+def redact_sensitive_text(text: Optional[str]) -> str:
+    """Scrub accidental API keys, tokens, or Bearer credentials from logged error text."""
+    if not text:
+        return ""
+    scrubbed = _SECRET_QUERY_RE.sub(r"\1[REDACTED]", str(text))
+    scrubbed = _BEARER_RE.sub(r"\1[REDACTED]", scrubbed)
+    return scrubbed
 
 
 @dataclass(frozen=True)
@@ -95,13 +112,17 @@ def fetch_bytes_with_backoff(
                         content_type=content_type,
                         content=raw_bytes,
                         payload_sha256=digest,
-                        error_message=f"HTTP {response.status_code} (non-retryable): {response.text[:300]}",
+                        error_message=redact_sensitive_text(
+                            f"HTTP {response.status_code} (non-retryable): {response.text[:300]}"
+                        ),
                         attempts=attempts,
                     )
 
                 # Retry only on 5xx transient responses
                 if 500 <= response.status_code < 600 and attempt < max_retries:
-                    last_error = f"HTTP {response.status_code}: {response.text[:300]}"
+                    last_error = redact_sensitive_text(
+                        f"HTTP {response.status_code}: {response.text[:300]}"
+                    )
                     time.sleep(backoff_base_seconds * (2**attempt))
                     continue
 
@@ -111,11 +132,13 @@ def fetch_bytes_with_backoff(
                     content_type=content_type,
                     content=raw_bytes,
                     payload_sha256=digest,
-                    error_message=f"HTTP {response.status_code}: {response.text[:300]}",
+                    error_message=redact_sensitive_text(
+                        f"HTTP {response.status_code}: {response.text[:300]}"
+                    ),
                     attempts=attempts,
                 )
             except (httpx.TimeoutException, httpx.TransportError) as exc:
-                last_error = f"{type(exc).__name__}: {exc}"
+                last_error = redact_sensitive_text(f"{type(exc).__name__}: {exc}")
                 if attempt < max_retries:
                     time.sleep(backoff_base_seconds * (2**attempt))
                     continue

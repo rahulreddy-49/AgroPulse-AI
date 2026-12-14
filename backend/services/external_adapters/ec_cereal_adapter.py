@@ -11,7 +11,7 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 import httpx
 
 from services.external_data_repository import ExternalDataRepository
-from .base import compute_sha256, fetch_bytes_with_backoff, utc_now_iso
+from .base import compute_sha256, fetch_bytes_with_backoff, redact_sensitive_text, utc_now_iso
 
 
 EC_CEREAL_SOURCE_ID = "global_ec_agrifood_cereal_prices"
@@ -195,13 +195,16 @@ class EcAgriFoodCerealAdapter:
         total_inserted = 0
         total_duplicates = 0
         total_rejected = 0
+        total_rejected_duplicates = 0
         total_unmapped = 0
+        succeeded_countries = 0
         country_results: List[Dict[str, Any]] = []
         failed_countries: List[str] = []
 
         try:
             for code in member_state_codes:
                 code_clean = code.strip().upper()
+                partition_key = f"member_state:{code_clean}"
                 params: Dict[str, Any] = {
                     "memberStateCodes": code_clean,
                     "beginDate": ec_begin,
@@ -223,23 +226,30 @@ class EcAgriFoodCerealAdapter:
                 raw_text = fetch_res.content.decode("utf-8", errors="replace")
 
                 if not fetch_res.ok:
-                    self.repository.record_raw_payload(
+                    safe_err = redact_sensitive_text(fetch_res.error_message)
+                    self.repository.record_failed_partition_atomic(
+                        run_id=run_id,
                         source_id=self.source_id,
-                        request_signature=req_sig,
-                        payload_sha256=fetch_res.payload_sha256,
-                        http_status=fetch_res.status_code or 0,
-                        content_type=fetch_res.content_type,
-                        raw_payload=raw_text[:20000],
-                        import_run_id=run_id,
-                        validation_result="http_error",
+                        partition_key=partition_key,
+                        partition_status="failed",
+                        error_message=safe_err,
+                        raw_payload_meta={
+                            "request_signature": req_sig,
+                            "payload_sha256": fetch_res.payload_sha256,
+                            "http_status": fetch_res.status_code or 0,
+                            "content_type": fetch_res.content_type,
+                            "raw_payload": redact_sensitive_text(raw_text[:20000]),
+                            "validation_result": "http_error",
+                        },
                     )
-                    failed_countries.append(f"{code_clean}:{fetch_res.error_message}")
+                    failed_countries.append(f"{code_clean}:{safe_err}")
                     country_results.append(
                         {
                             "country_code": code_clean,
-                            "status": "error",
+                            "status": "failed",
                             "http_status": fetch_res.status_code,
-                            "error": fetch_res.error_message,
+                            "error": safe_err,
+                            "watermark_advanced": False,
                         }
                     )
                     continue
@@ -247,52 +257,64 @@ class EcAgriFoodCerealAdapter:
                 try:
                     parsed_json = json.loads(raw_text)
                 except json.JSONDecodeError as exc:
-                    self.repository.record_raw_payload(
+                    safe_err = redact_sensitive_text(f"JSONDecodeError:{exc}")
+                    self.repository.record_failed_partition_atomic(
+                        run_id=run_id,
                         source_id=self.source_id,
-                        request_signature=req_sig,
-                        payload_sha256=fetch_res.payload_sha256,
-                        http_status=fetch_res.status_code or 200,
-                        content_type=fetch_res.content_type,
-                        raw_payload=raw_text[:20000],
-                        import_run_id=run_id,
-                        validation_result="invalid_json",
+                        partition_key=partition_key,
+                        partition_status="failed",
+                        error_message=safe_err,
+                        raw_payload_meta={
+                            "request_signature": req_sig,
+                            "payload_sha256": fetch_res.payload_sha256,
+                            "http_status": fetch_res.status_code or 200,
+                            "content_type": fetch_res.content_type,
+                            "raw_payload": raw_text[:20000],
+                            "validation_result": "invalid_json",
+                        },
                     )
-                    failed_countries.append(f"{code_clean}:JSONDecodeError:{exc}")
+                    failed_countries.append(f"{code_clean}:{safe_err}")
                     country_results.append(
-                        {"country_code": code_clean, "status": "error", "error": str(exc)}
+                        {
+                            "country_code": code_clean,
+                            "status": "failed",
+                            "error": safe_err,
+                            "watermark_advanced": False,
+                        }
                     )
                     continue
 
                 if not isinstance(parsed_json, list):
-                    self.repository.record_raw_payload(
+                    safe_err = "Expected JSON list"
+                    self.repository.record_failed_partition_atomic(
+                        run_id=run_id,
                         source_id=self.source_id,
-                        request_signature=req_sig,
-                        payload_sha256=fetch_res.payload_sha256,
-                        http_status=fetch_res.status_code or 200,
-                        content_type=fetch_res.content_type,
-                        raw_payload=raw_text[:20000],
-                        import_run_id=run_id,
-                        validation_result="unexpected_schema",
+                        partition_key=partition_key,
+                        partition_status="failed",
+                        error_message=safe_err,
+                        raw_payload_meta={
+                            "request_signature": req_sig,
+                            "payload_sha256": fetch_res.payload_sha256,
+                            "http_status": fetch_res.status_code or 200,
+                            "content_type": fetch_res.content_type,
+                            "raw_payload": raw_text[:20000],
+                            "validation_result": "unexpected_schema",
+                        },
                     )
-                    failed_countries.append(f"{code_clean}:Expected JSON list")
+                    failed_countries.append(f"{code_clean}:{safe_err}")
                     country_results.append(
-                        {"country_code": code_clean, "status": "error", "error": "Expected JSON list"}
+                        {
+                            "country_code": code_clean,
+                            "status": "failed",
+                            "error": safe_err,
+                            "watermark_advanced": False,
+                        }
                     )
                     continue
 
                 available_in_response = len(parsed_json)
                 bounded_rows = parsed_json[: max(1, int(max_records_per_country))]
-
-                payload_id = self.repository.record_raw_payload(
-                    source_id=self.source_id,
-                    request_signature=req_sig,
-                    payload_sha256=fetch_res.payload_sha256,
-                    http_status=fetch_res.status_code or 200,
-                    content_type=fetch_res.content_type,
-                    raw_payload=raw_text,
-                    import_run_id=run_id,
-                    validation_result="valid_json",
-                )
+                is_truncated = available_in_response > len(bounded_rows)
 
                 valid_records: List[Dict[str, Any]] = []
                 rejected_rows: List[Dict[str, Any]] = []
@@ -387,7 +409,6 @@ class EcAgriFoodCerealAdapter:
                             "price_stage": stage_name,
                             "benchmark_type": "EU_WEEKLY_CEREAL_WHOLESALE",
                             "data_classification": "HISTORICAL_OBSERVATION",
-                            "payload_id": payload_id,
                             "payload_sha256": fetch_res.payload_sha256,
                             "fetch_timestamp": fetch_ts,
                             "source_url": self.endpoint_url,
@@ -395,55 +416,93 @@ class EcAgriFoodCerealAdapter:
                         }
                     )
 
-                rej_count = self.repository.insert_rejected_batch(rejected_rows, import_run_id=run_id)
-                ins_res = self.repository.insert_international_benchmarks_batch(valid_records)
-
-                if latest_date_seen:
-                    self.repository.upsert_watermark(
+                partition_status = "partial_truncated" if is_truncated else "completed"
+                try:
+                    commit_res = self.repository.commit_benchmark_partition_atomic(
+                        run_id=run_id,
                         source_id=self.source_id,
-                        partition_key=f"member_state:{code_clean}",
-                        last_completed_date=latest_date_seen,
-                        last_run_id=run_id,
-                        notes=f"available={available_in_response}, bounded={len(bounded_rows)}",
+                        partition_key=partition_key,
+                        request_signature=req_sig,
+                        payload_sha256=fetch_res.payload_sha256,
+                        http_status=fetch_res.status_code or 200,
+                        content_type=fetch_res.content_type,
+                        raw_payload=raw_text,
+                        validation_result="valid_json",
+                        valid_records=valid_records,
+                        rejected_rows=rejected_rows,
+                        available_count=available_in_response,
+                        fetched_count=len(bounded_rows),
+                        advance_watermark=bool(latest_date_seen and not is_truncated),
+                        completed_date=latest_date_seen,
+                        watermark_notes=f"available={available_in_response}, bounded={len(bounded_rows)}, truncated={is_truncated}",
+                        partition_status=partition_status,
                     )
+                except Exception as exc:
+                    safe_err = redact_sensitive_text(f"PartitionPersistError:{type(exc).__name__}:{exc}")
+                    self.repository.record_failed_partition_atomic(
+                        run_id=run_id,
+                        source_id=self.source_id,
+                        partition_key=partition_key,
+                        partition_status="failed",
+                        error_message=safe_err,
+                    )
+                    failed_countries.append(f"{code_clean}:{safe_err}")
+                    country_results.append(
+                        {
+                            "country_code": code_clean,
+                            "status": "failed",
+                            "error": safe_err,
+                            "watermark_advanced": False,
+                        }
+                    )
+                    continue
 
+                succeeded_countries += 1
                 total_fetched += len(bounded_rows)
                 total_accepted += len(valid_records)
-                total_inserted += ins_res["inserted"]
-                total_duplicates += ins_res["duplicates"]
-                total_rejected += rej_count
+                total_inserted += commit_res["inserted"]
+                total_duplicates += commit_res["duplicates"]
+                total_rejected += commit_res["rejected_inserted"]
+                total_rejected_duplicates += commit_res["rejected_duplicates"]
                 total_unmapped += country_unmapped
 
                 country_results.append(
                     {
                         "country_code": code_clean,
-                        "status": "completed",
+                        "status": partition_status,
                         "available_in_response": available_in_response,
                         "fetched": len(bounded_rows),
                         "validated": len(valid_records),
-                        "inserted": ins_res["inserted"],
-                        "duplicates": ins_res["duplicates"],
-                        "rejected": rej_count,
+                        "inserted": commit_res["inserted"],
+                        "duplicates": commit_res["duplicates"],
+                        "rejected": commit_res["rejected_inserted"],
+                        "rejected_duplicates_skipped": commit_res["rejected_duplicates"],
                         "unmapped": country_unmapped,
                         "latest_date": latest_date_seen,
+                        "watermark_advanced": commit_res["watermark_advanced"],
                         "payload_sha256": fetch_res.payload_sha256,
                     }
                 )
 
             final_status = (
                 "completed"
-                if not failed_countries
-                else ("partial" if total_fetched > 0 or total_accepted > 0 else "failed")
+                if not failed_countries and succeeded_countries > 0
+                else ("partial" if succeeded_countries > 0 else "failed")
             )
+            outcome_classification = "success" if final_status == "completed" else final_status
             summary = {
                 "source_id": self.source_id,
                 "run_id": run_id,
                 "status": final_status,
+                "outcome_classification": outcome_classification,
+                "countries_succeeded": succeeded_countries,
+                "countries_failed": len(failed_countries),
                 "fetched": total_fetched,
                 "validated": total_accepted,
                 "inserted": total_inserted,
                 "duplicates": total_duplicates,
                 "rejected": total_rejected,
+                "rejected_duplicates_skipped": total_rejected_duplicates,
                 "unmapped_observations": total_unmapped,
                 "countries": country_results,
                 "errors": failed_countries,
@@ -456,7 +515,7 @@ class EcAgriFoodCerealAdapter:
                 inserted_count=total_inserted,
                 rejected_count=total_rejected,
                 duplicate_count=total_duplicates,
-                error_message="; ".join(failed_countries) if failed_countries else None,
+                error_message=redact_sensitive_text("; ".join(failed_countries)) if failed_countries else None,
                 summary_meta=summary,
             )
             return summary
@@ -469,7 +528,7 @@ class EcAgriFoodCerealAdapter:
                 inserted_count=total_inserted,
                 rejected_count=total_rejected,
                 duplicate_count=total_duplicates,
-                error_message=str(exc),
+                error_message=redact_sensitive_text(str(exc)),
             )
             raise
 

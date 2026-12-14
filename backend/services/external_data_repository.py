@@ -9,6 +9,15 @@ from typing import Any, Dict, Iterator, List, Optional, Sequence
 from services.market_repository import get_market_db_path
 
 
+NASA_MEASUREMENT_TYPE = "GRIDDED_SATELLITE_AND_REANALYSIS_MODEL"
+NASA_DATA_REPRESENTATION = (
+    "Gridded satellite and reanalysis model agroclimatology interpolated at market coordinates "
+    "(not a physical mandi ground weather station)"
+)
+NASA_OBSERVATION_METHOD = "NASA POWER Daily Point API (AG Community gridded agroclimatology)"
+NASA_IS_DIRECT_STATION_MEASUREMENT = False
+
+
 class ExternalDataRepository:
     """
     Isolated SQLite repository for Phase 3D.2 verified external data sources:
@@ -113,6 +122,10 @@ class ExternalDataRepository:
                     value REAL NOT NULL,
                     unit TEXT NOT NULL,
                     coordinate_provenance TEXT NOT NULL,
+                    measurement_type TEXT NOT NULL DEFAULT 'GRIDDED_SATELLITE_AND_REANALYSIS_MODEL',
+                    data_representation TEXT NOT NULL DEFAULT 'Gridded satellite and reanalysis model agroclimatology interpolated at market coordinates (not a physical mandi ground weather station)',
+                    observation_method TEXT NOT NULL DEFAULT 'NASA POWER Daily Point API (AG Community gridded agroclimatology)',
+                    is_direct_station_measurement INTEGER NOT NULL DEFAULT 0,
                     payload_id INTEGER,
                     payload_sha256 TEXT NOT NULL,
                     fetch_timestamp TEXT NOT NULL,
@@ -140,6 +153,9 @@ class ExternalDataRepository:
                 CREATE INDEX IF NOT EXISTS idx_ext_rejected_source
                     ON external_rejected_records (source_id, rejected_at DESC);
 
+                CREATE UNIQUE INDEX IF NOT EXISTS idx_ext_rejected_unique
+                    ON external_rejected_records (source_id, record_identifier, reason, raw_record_json);
+
                 CREATE TABLE IF NOT EXISTS source_watermarks (
                     source_id TEXT NOT NULL,
                     partition_key TEXT NOT NULL,
@@ -149,8 +165,59 @@ class ExternalDataRepository:
                     updated_at TEXT NOT NULL,
                     PRIMARY KEY (source_id, partition_key)
                 );
+
+                CREATE TABLE IF NOT EXISTS ingestion_partition_outcomes (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    run_id INTEGER NOT NULL,
+                    source_id TEXT NOT NULL,
+                    partition_key TEXT NOT NULL,
+                    status TEXT NOT NULL,
+                    available_count INTEGER,
+                    fetched_count INTEGER NOT NULL DEFAULT 0,
+                    accepted_count INTEGER NOT NULL DEFAULT 0,
+                    inserted_count INTEGER NOT NULL DEFAULT 0,
+                    duplicate_count INTEGER NOT NULL DEFAULT 0,
+                    rejected_count INTEGER NOT NULL DEFAULT 0,
+                    watermark_advanced INTEGER NOT NULL DEFAULT 0,
+                    completed_date TEXT,
+                    error_message TEXT,
+                    recorded_at TEXT NOT NULL,
+                    UNIQUE(run_id, partition_key),
+                    FOREIGN KEY (run_id) REFERENCES ingestion_runs(id)
+                );
+
+                CREATE INDEX IF NOT EXISTS idx_partition_outcomes_source_partition
+                    ON ingestion_partition_outcomes (source_id, partition_key, recorded_at DESC);
                 """
             )
+            self._ensure_weather_provenance_columns(conn)
+
+    def _ensure_weather_provenance_columns(self, conn: sqlite3.Connection) -> None:
+        """Non-destructively migrate existing weather_daily_observations rows with explicit provenance metadata."""
+        existing_cols = {
+            row[1] for row in conn.execute("PRAGMA table_info(weather_daily_observations)").fetchall()
+        }
+        migrations = [
+            (
+                "measurement_type",
+                f"ALTER TABLE weather_daily_observations ADD COLUMN measurement_type TEXT NOT NULL DEFAULT '{NASA_MEASUREMENT_TYPE}'",
+            ),
+            (
+                "data_representation",
+                f"ALTER TABLE weather_daily_observations ADD COLUMN data_representation TEXT NOT NULL DEFAULT '{NASA_DATA_REPRESENTATION}'",
+            ),
+            (
+                "observation_method",
+                f"ALTER TABLE weather_daily_observations ADD COLUMN observation_method TEXT NOT NULL DEFAULT '{NASA_OBSERVATION_METHOD}'",
+            ),
+            (
+                "is_direct_station_measurement",
+                "ALTER TABLE weather_daily_observations ADD COLUMN is_direct_station_measurement INTEGER NOT NULL DEFAULT 0",
+            ),
+        ]
+        for col_name, ddl in migrations:
+            if col_name not in existing_cols:
+                conn.execute(ddl)
 
     def start_import_run(
         self,
@@ -211,6 +278,50 @@ class ExternalDataRepository:
                 ),
             )
 
+    @staticmethod
+    def _record_raw_payload_on_conn(
+        conn: sqlite3.Connection,
+        *,
+        source_id: str,
+        request_signature: str,
+        payload_sha256: str,
+        http_status: int,
+        content_type: str,
+        raw_payload: str,
+        import_run_id: Optional[int],
+        validation_result: str,
+    ) -> int:
+        now_iso = datetime.now(timezone.utc).isoformat()
+        existing = conn.execute(
+            """
+            SELECT id FROM raw_ingestion_payloads
+            WHERE source_id = ? AND request_signature = ? AND payload_sha256 = ?
+            """,
+            (source_id, request_signature, payload_sha256),
+        ).fetchone()
+        if existing:
+            return int(existing["id"])
+        cur = conn.execute(
+            """
+            INSERT INTO raw_ingestion_payloads (
+                source_id, request_signature, payload_sha256, http_status,
+                fetched_at, content_type, raw_payload, import_run_id, validation_result
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                source_id,
+                request_signature,
+                payload_sha256,
+                int(http_status),
+                now_iso,
+                content_type,
+                raw_payload,
+                import_run_id,
+                validation_result,
+            ),
+        )
+        return int(cur.lastrowid)
+
     def record_raw_payload(
         self,
         *,
@@ -223,37 +334,52 @@ class ExternalDataRepository:
         import_run_id: Optional[int],
         validation_result: str,
     ) -> int:
-        now_iso = datetime.now(timezone.utc).isoformat()
         with self._write_lock, self._connect() as conn:
-            existing = conn.execute(
-                """
-                SELECT id FROM raw_ingestion_payloads
-                WHERE source_id = ? AND request_signature = ? AND payload_sha256 = ?
-                """,
-                (source_id, request_signature, payload_sha256),
-            ).fetchone()
-            if existing:
-                return int(existing["id"])
+            return self._record_raw_payload_on_conn(
+                conn,
+                source_id=source_id,
+                request_signature=request_signature,
+                payload_sha256=payload_sha256,
+                http_status=http_status,
+                content_type=content_type,
+                raw_payload=raw_payload,
+                import_run_id=import_run_id,
+                validation_result=validation_result,
+            )
+
+    @staticmethod
+    def _insert_rejected_on_conn(
+        conn: sqlite3.Connection,
+        rows: Sequence[dict],
+        *,
+        import_run_id: Optional[int] = None,
+    ) -> dict:
+        if not rows:
+            return {"inserted": 0, "duplicates": 0}
+        now_iso = datetime.now(timezone.utc).isoformat()
+        inserted = 0
+        duplicates = 0
+        for r in rows:
             cur = conn.execute(
                 """
-                INSERT INTO raw_ingestion_payloads (
-                    source_id, request_signature, payload_sha256, http_status,
-                    fetched_at, content_type, raw_payload, import_run_id, validation_result
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                INSERT OR IGNORE INTO external_rejected_records (
+                    source_id, record_identifier, reason, raw_record_json, import_run_id, rejected_at
+                ) VALUES (?, ?, ?, ?, ?, ?)
                 """,
                 (
-                    source_id,
-                    request_signature,
-                    payload_sha256,
-                    int(http_status),
-                    now_iso,
-                    content_type,
-                    raw_payload,
+                    r["source_id"],
+                    r["record_identifier"],
+                    r["reason"],
+                    json.dumps(r.get("raw_record", {}), ensure_ascii=False),
                     import_run_id,
-                    validation_result,
+                    now_iso,
                 ),
             )
-            return int(cur.lastrowid)
+            if cur.rowcount == 1:
+                inserted += 1
+            else:
+                duplicates += 1
+        return {"inserted": inserted, "duplicates": duplicates}
 
     def insert_rejected_batch(
         self,
@@ -263,25 +389,65 @@ class ExternalDataRepository:
     ) -> int:
         if not rows:
             return 0
-        now_iso = datetime.now(timezone.utc).isoformat()
         with self._write_lock, self._connect() as conn:
-            for r in rows:
-                conn.execute(
+            res = self._insert_rejected_on_conn(conn, rows, import_run_id=import_run_id)
+            return res["inserted"]
+
+    @staticmethod
+    def _insert_benchmarks_on_conn(
+        conn: sqlite3.Connection,
+        records: Sequence[dict],
+        *,
+        payload_id: Optional[int] = None,
+        batch_size: int = 500,
+    ) -> dict:
+        inserted = 0
+        duplicates = 0
+        for start in range(0, len(records), batch_size):
+            chunk = records[start : start + batch_size]
+            for r in chunk:
+                eff_payload_id = payload_id if payload_id is not None else r.get("payload_id")
+                cur = conn.execute(
                     """
-                    INSERT INTO external_rejected_records (
-                        source_id, record_identifier, reason, raw_record_json, import_run_id, rejected_at
-                    ) VALUES (?, ?, ?, ?, ?, ?)
+                    INSERT OR IGNORE INTO international_commodity_benchmarks (
+                        source_id, series_code, original_product_name, canonical_crop_id,
+                        mapping_status, unmapped_reason, country_code, market_name,
+                        observation_start_date, observation_end_date, reference_period,
+                        price_value, currency, measurement_unit, price_stage, benchmark_type,
+                        data_classification, payload_id, payload_sha256, fetch_timestamp,
+                        source_url, validation_status
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """,
                     (
                         r["source_id"],
-                        r["record_identifier"],
-                        r["reason"],
-                        json.dumps(r.get("raw_record", {}), ensure_ascii=False),
-                        import_run_id,
-                        now_iso,
+                        r["series_code"],
+                        r["original_product_name"],
+                        r.get("canonical_crop_id"),
+                        r["mapping_status"],
+                        r.get("unmapped_reason"),
+                        r.get("country_code", "GLOBAL"),
+                        r.get("market_name", ""),
+                        r["observation_start_date"],
+                        r["observation_end_date"],
+                        r["reference_period"],
+                        float(r["price_value"]),
+                        r["currency"],
+                        r["measurement_unit"],
+                        r.get("price_stage", ""),
+                        r["benchmark_type"],
+                        r.get("data_classification", "ESTIMATED_VALUE"),
+                        eff_payload_id,
+                        r["payload_sha256"],
+                        r["fetch_timestamp"],
+                        r["source_url"],
+                        r["validation_status"],
                     ),
                 )
-        return len(rows)
+                if cur.rowcount == 1:
+                    inserted += 1
+                else:
+                    duplicates += 1
+        return {"inserted": inserted, "duplicates": duplicates}
 
     def insert_international_benchmarks_batch(
         self,
@@ -293,52 +459,58 @@ class ExternalDataRepository:
         Insert validated international benchmark observations idempotently.
         Never overwrites existing observations silently; tracks exact inserted vs duplicate counts.
         """
+        with self._write_lock, self._connect() as conn:
+            return self._insert_benchmarks_on_conn(conn, records, batch_size=batch_size)
+
+    @staticmethod
+    def _insert_weather_on_conn(
+        conn: sqlite3.Connection,
+        records: Sequence[dict],
+        *,
+        payload_id: Optional[int] = None,
+        batch_size: int = 500,
+    ) -> dict:
         inserted = 0
         duplicates = 0
-        with self._write_lock, self._connect() as conn:
-            for start in range(0, len(records), batch_size):
-                chunk = records[start : start + batch_size]
-                for r in chunk:
-                    cur = conn.execute(
-                        """
-                        INSERT OR IGNORE INTO international_commodity_benchmarks (
-                            source_id, series_code, original_product_name, canonical_crop_id,
-                            mapping_status, unmapped_reason, country_code, market_name,
-                            observation_start_date, observation_end_date, reference_period,
-                            price_value, currency, measurement_unit, price_stage, benchmark_type,
-                            data_classification, payload_id, payload_sha256, fetch_timestamp,
-                            source_url, validation_status
-                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                        """,
-                        (
-                            r["source_id"],
-                            r["series_code"],
-                            r["original_product_name"],
-                            r.get("canonical_crop_id"),
-                            r["mapping_status"],
-                            r.get("unmapped_reason"),
-                            r.get("country_code", "GLOBAL"),
-                            r.get("market_name", ""),
-                            r["observation_start_date"],
-                            r["observation_end_date"],
-                            r["reference_period"],
-                            float(r["price_value"]),
-                            r["currency"],
-                            r["measurement_unit"],
-                            r.get("price_stage", ""),
-                            r["benchmark_type"],
-                            r.get("data_classification", "ESTIMATED_VALUE"),
-                            r.get("payload_id"),
-                            r["payload_sha256"],
-                            r["fetch_timestamp"],
-                            r["source_url"],
-                            r["validation_status"],
-                        ),
-                    )
-                    if cur.rowcount == 1:
-                        inserted += 1
-                    else:
-                        duplicates += 1
+        for start in range(0, len(records), batch_size):
+            chunk = records[start : start + batch_size]
+            for r in chunk:
+                eff_payload_id = payload_id if payload_id is not None else r.get("payload_id")
+                cur = conn.execute(
+                    """
+                    INSERT OR IGNORE INTO weather_daily_observations (
+                        source_id, market_id, latitude, longitude, observation_date,
+                        parameter_name, value, unit, coordinate_provenance,
+                        measurement_type, data_representation, observation_method,
+                        is_direct_station_measurement,
+                        payload_id, payload_sha256, fetch_timestamp, source_url, validation_status
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        r["source_id"],
+                        r["market_id"],
+                        float(r["latitude"]),
+                        float(r["longitude"]),
+                        r["observation_date"],
+                        r["parameter_name"],
+                        float(r["value"]),
+                        r["unit"],
+                        r["coordinate_provenance"],
+                        r.get("measurement_type", NASA_MEASUREMENT_TYPE),
+                        r.get("data_representation", NASA_DATA_REPRESENTATION),
+                        r.get("observation_method", NASA_OBSERVATION_METHOD),
+                        1 if r.get("is_direct_station_measurement", False) else 0,
+                        eff_payload_id,
+                        r["payload_sha256"],
+                        r["fetch_timestamp"],
+                        r["source_url"],
+                        r["validation_status"],
+                    ),
+                )
+                if cur.rowcount == 1:
+                    inserted += 1
+                else:
+                    duplicates += 1
         return {"inserted": inserted, "duplicates": duplicates}
 
     def insert_weather_observations_batch(
@@ -347,42 +519,33 @@ class ExternalDataRepository:
         *,
         batch_size: int = 500,
     ) -> dict:
-        inserted = 0
-        duplicates = 0
         with self._write_lock, self._connect() as conn:
-            for start in range(0, len(records), batch_size):
-                chunk = records[start : start + batch_size]
-                for r in chunk:
-                    cur = conn.execute(
-                        """
-                        INSERT OR IGNORE INTO weather_daily_observations (
-                            source_id, market_id, latitude, longitude, observation_date,
-                            parameter_name, value, unit, coordinate_provenance,
-                            payload_id, payload_sha256, fetch_timestamp, source_url, validation_status
-                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                        """,
-                        (
-                            r["source_id"],
-                            r["market_id"],
-                            float(r["latitude"]),
-                            float(r["longitude"]),
-                            r["observation_date"],
-                            r["parameter_name"],
-                            float(r["value"]),
-                            r["unit"],
-                            r["coordinate_provenance"],
-                            r.get("payload_id"),
-                            r["payload_sha256"],
-                            r["fetch_timestamp"],
-                            r["source_url"],
-                            r["validation_status"],
-                        ),
-                    )
-                    if cur.rowcount == 1:
-                        inserted += 1
-                    else:
-                        duplicates += 1
-        return {"inserted": inserted, "duplicates": duplicates}
+            return self._insert_weather_on_conn(conn, records, batch_size=batch_size)
+
+    @staticmethod
+    def _upsert_watermark_on_conn(
+        conn: sqlite3.Connection,
+        *,
+        source_id: str,
+        partition_key: str,
+        last_completed_date: Optional[str],
+        last_run_id: Optional[int],
+        notes: str = "",
+    ) -> None:
+        now_iso = datetime.now(timezone.utc).isoformat()
+        conn.execute(
+            """
+            INSERT INTO source_watermarks (
+                source_id, partition_key, last_completed_date, last_run_id, notes, updated_at
+            ) VALUES (?, ?, ?, ?, ?, ?)
+            ON CONFLICT(source_id, partition_key) DO UPDATE SET
+                last_completed_date = COALESCE(excluded.last_completed_date, source_watermarks.last_completed_date),
+                last_run_id = excluded.last_run_id,
+                notes = excluded.notes,
+                updated_at = excluded.updated_at
+            """,
+            (source_id, partition_key, last_completed_date, last_run_id, notes, now_iso),
+        )
 
     def upsert_watermark(
         self,
@@ -393,21 +556,280 @@ class ExternalDataRepository:
         last_run_id: Optional[int],
         notes: str = "",
     ) -> None:
-        now_iso = datetime.now(timezone.utc).isoformat()
         with self._write_lock, self._connect() as conn:
-            conn.execute(
-                """
-                INSERT INTO source_watermarks (
-                    source_id, partition_key, last_completed_date, last_run_id, notes, updated_at
-                ) VALUES (?, ?, ?, ?, ?, ?)
-                ON CONFLICT(source_id, partition_key) DO UPDATE SET
-                    last_completed_date = COALESCE(excluded.last_completed_date, source_watermarks.last_completed_date),
-                    last_run_id = excluded.last_run_id,
-                    notes = excluded.notes,
-                    updated_at = excluded.updated_at
-                """,
-                (source_id, partition_key, last_completed_date, last_run_id, notes, now_iso),
+            self._upsert_watermark_on_conn(
+                conn,
+                source_id=source_id,
+                partition_key=partition_key,
+                last_completed_date=last_completed_date,
+                last_run_id=last_run_id,
+                notes=notes,
             )
+
+    @staticmethod
+    def _record_partition_outcome_on_conn(
+        conn: sqlite3.Connection,
+        *,
+        run_id: int,
+        source_id: str,
+        partition_key: str,
+        status: str,
+        available_count: Optional[int],
+        fetched_count: int,
+        accepted_count: int,
+        inserted_count: int,
+        duplicate_count: int,
+        rejected_count: int,
+        watermark_advanced: bool,
+        completed_date: Optional[str],
+        error_message: Optional[str] = None,
+    ) -> None:
+        now_iso = datetime.now(timezone.utc).isoformat()
+        conn.execute(
+            """
+            INSERT INTO ingestion_partition_outcomes (
+                run_id, source_id, partition_key, status, available_count,
+                fetched_count, accepted_count, inserted_count, duplicate_count,
+                rejected_count, watermark_advanced, completed_date, error_message, recorded_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(run_id, partition_key) DO UPDATE SET
+                status = excluded.status,
+                available_count = excluded.available_count,
+                fetched_count = excluded.fetched_count,
+                accepted_count = excluded.accepted_count,
+                inserted_count = excluded.inserted_count,
+                duplicate_count = excluded.duplicate_count,
+                rejected_count = excluded.rejected_count,
+                watermark_advanced = excluded.watermark_advanced,
+                completed_date = excluded.completed_date,
+                error_message = excluded.error_message,
+                recorded_at = excluded.recorded_at
+            """,
+            (
+                run_id,
+                source_id,
+                partition_key,
+                status,
+                available_count,
+                int(fetched_count),
+                int(accepted_count),
+                int(inserted_count),
+                int(duplicate_count),
+                int(rejected_count),
+                1 if watermark_advanced else 0,
+                completed_date,
+                error_message,
+                now_iso,
+            ),
+        )
+
+    def commit_benchmark_partition_atomic(
+        self,
+        *,
+        run_id: int,
+        source_id: str,
+        partition_key: str,
+        request_signature: str,
+        payload_sha256: str,
+        http_status: int,
+        content_type: str,
+        raw_payload: str,
+        validation_result: str,
+        valid_records: Sequence[dict],
+        rejected_rows: Sequence[dict],
+        available_count: Optional[int],
+        fetched_count: int,
+        advance_watermark: bool,
+        completed_date: Optional[str],
+        watermark_notes: str = "",
+        partition_status: str = "completed",
+    ) -> dict:
+        """
+        Persist raw payload, rejected rows, validated benchmark observations, optional
+        watermark advancement, and partition outcome inside ONE atomic SQLite transaction.
+        If any write fails, the entire partition rolls back with zero orphan rows.
+        """
+        with self._write_lock, self._connect() as conn:
+            payload_id = self._record_raw_payload_on_conn(
+                conn,
+                source_id=source_id,
+                request_signature=request_signature,
+                payload_sha256=payload_sha256,
+                http_status=http_status,
+                content_type=content_type,
+                raw_payload=raw_payload,
+                import_run_id=run_id,
+                validation_result=validation_result,
+            )
+            rej_res = self._insert_rejected_on_conn(conn, rejected_rows, import_run_id=run_id)
+            ins_res = self._insert_benchmarks_on_conn(conn, valid_records, payload_id=payload_id)
+            did_advance = bool(advance_watermark and completed_date)
+            if did_advance:
+                self._upsert_watermark_on_conn(
+                    conn,
+                    source_id=source_id,
+                    partition_key=partition_key,
+                    last_completed_date=completed_date,
+                    last_run_id=run_id,
+                    notes=watermark_notes,
+                )
+            self._record_partition_outcome_on_conn(
+                conn,
+                run_id=run_id,
+                source_id=source_id,
+                partition_key=partition_key,
+                status=partition_status,
+                available_count=available_count,
+                fetched_count=fetched_count,
+                accepted_count=len(valid_records),
+                inserted_count=ins_res["inserted"],
+                duplicate_count=ins_res["duplicates"],
+                rejected_count=rej_res["inserted"],
+                watermark_advanced=did_advance,
+                completed_date=completed_date if did_advance else None,
+            )
+            return {
+                "payload_id": payload_id,
+                "inserted": ins_res["inserted"],
+                "duplicates": ins_res["duplicates"],
+                "rejected_inserted": rej_res["inserted"],
+                "rejected_duplicates": rej_res["duplicates"],
+                "watermark_advanced": did_advance,
+            }
+
+    def commit_weather_partition_atomic(
+        self,
+        *,
+        run_id: int,
+        source_id: str,
+        partition_key: str,
+        request_signature: str,
+        payload_sha256: str,
+        http_status: int,
+        content_type: str,
+        raw_payload: str,
+        validation_result: str,
+        valid_records: Sequence[dict],
+        rejected_rows: Sequence[dict],
+        fetched_count: int,
+        advance_watermark: bool,
+        completed_date: Optional[str],
+        watermark_notes: str = "",
+        partition_status: str = "completed",
+    ) -> dict:
+        """
+        Persist raw NASA POWER payload, rejected sentinel/bound records, validated daily weather
+        observations, optional watermark advancement, and partition outcome atomically.
+        """
+        with self._write_lock, self._connect() as conn:
+            payload_id = self._record_raw_payload_on_conn(
+                conn,
+                source_id=source_id,
+                request_signature=request_signature,
+                payload_sha256=payload_sha256,
+                http_status=http_status,
+                content_type=content_type,
+                raw_payload=raw_payload,
+                import_run_id=run_id,
+                validation_result=validation_result,
+            )
+            rej_res = self._insert_rejected_on_conn(conn, rejected_rows, import_run_id=run_id)
+            ins_res = self._insert_weather_on_conn(conn, valid_records, payload_id=payload_id)
+            did_advance = bool(advance_watermark and completed_date)
+            if did_advance:
+                self._upsert_watermark_on_conn(
+                    conn,
+                    source_id=source_id,
+                    partition_key=partition_key,
+                    last_completed_date=completed_date,
+                    last_run_id=run_id,
+                    notes=watermark_notes,
+                )
+            self._record_partition_outcome_on_conn(
+                conn,
+                run_id=run_id,
+                source_id=source_id,
+                partition_key=partition_key,
+                status=partition_status,
+                available_count=fetched_count,
+                fetched_count=fetched_count,
+                accepted_count=len(valid_records),
+                inserted_count=ins_res["inserted"],
+                duplicate_count=ins_res["duplicates"],
+                rejected_count=rej_res["inserted"],
+                watermark_advanced=did_advance,
+                completed_date=completed_date if did_advance else None,
+            )
+            return {
+                "payload_id": payload_id,
+                "inserted": ins_res["inserted"],
+                "duplicates": ins_res["duplicates"],
+                "rejected_inserted": rej_res["inserted"],
+                "rejected_duplicates": rej_res["duplicates"],
+                "watermark_advanced": did_advance,
+            }
+
+    def record_failed_partition_atomic(
+        self,
+        *,
+        run_id: int,
+        source_id: str,
+        partition_key: str,
+        partition_status: str,
+        error_message: str,
+        rejected_rows: Sequence[dict] = (),
+        raw_payload_meta: Optional[dict] = None,
+    ) -> dict:
+        """
+        Atomically record a failed or coordinate-blocked partition outcome (and optional HTTP/schema
+        error payload or blocked-market rejection) WITHOUT advancing source_watermarks.
+        """
+        with self._write_lock, self._connect() as conn:
+            payload_id: Optional[int] = None
+            if raw_payload_meta is not None:
+                payload_id = self._record_raw_payload_on_conn(
+                    conn,
+                    source_id=source_id,
+                    request_signature=raw_payload_meta["request_signature"],
+                    payload_sha256=raw_payload_meta["payload_sha256"],
+                    http_status=raw_payload_meta["http_status"],
+                    content_type=raw_payload_meta.get("content_type", ""),
+                    raw_payload=raw_payload_meta.get("raw_payload", ""),
+                    import_run_id=run_id,
+                    validation_result=raw_payload_meta["validation_result"],
+                )
+            rej_res = self._insert_rejected_on_conn(conn, rejected_rows, import_run_id=run_id)
+            self._record_partition_outcome_on_conn(
+                conn,
+                run_id=run_id,
+                source_id=source_id,
+                partition_key=partition_key,
+                status=partition_status,
+                available_count=None,
+                fetched_count=0,
+                accepted_count=0,
+                inserted_count=0,
+                duplicate_count=0,
+                rejected_count=rej_res["inserted"],
+                watermark_advanced=False,
+                completed_date=None,
+                error_message=error_message,
+            )
+            return {
+                "payload_id": payload_id,
+                "rejected_inserted": rej_res["inserted"],
+                "rejected_duplicates": rej_res["duplicates"],
+            }
+
+    def get_partition_outcomes_for_run(self, run_id: int) -> List[dict]:
+        with self._connect() as conn:
+            return [
+                dict(r)
+                for r in conn.execute(
+                    "SELECT * FROM ingestion_partition_outcomes WHERE run_id = ? ORDER BY id",
+                    (int(run_id),),
+                ).fetchall()
+            ]
 
     def get_verified_coordinate_markets(
         self,
@@ -543,7 +965,28 @@ class ExternalDataRepository:
                 """,
                 [*params, limit, offset],
             ).fetchall()
-        return {"total": int(total), "limit": limit, "offset": offset, "items": [dict(r) for r in rows]}
+        items = []
+        for r in rows:
+            item = dict(r)
+            item["measurement_type"] = item.get("measurement_type") or NASA_MEASUREMENT_TYPE
+            item["data_representation"] = item.get("data_representation") or NASA_DATA_REPRESENTATION
+            item["observation_method"] = item.get("observation_method") or NASA_OBSERVATION_METHOD
+            item["is_direct_station_measurement"] = bool(item.get("is_direct_station_measurement", 0))
+            items.append(item)
+        return {
+            "total": int(total),
+            "limit": limit,
+            "offset": offset,
+            "provenance": {
+                "source_id": "climate_nasa_power_agroclimatology",
+                "measurement_type": NASA_MEASUREMENT_TYPE,
+                "data_representation": NASA_DATA_REPRESENTATION,
+                "observation_method": NASA_OBSERVATION_METHOD,
+                "is_direct_station_measurement": NASA_IS_DIRECT_STATION_MEASUREMENT,
+                "coordinate_note": "Point queries anchor strictly to verified market coordinates (e.g. district_centroid) and do not indicate an on-site mandi weather station sensor.",
+            },
+            "items": items,
+        }
 
     def get_source_ingestion_status(self) -> dict:
         with self._connect() as conn:
@@ -603,13 +1046,26 @@ class ExternalDataRepository:
                     """
                 ).fetchall()
             ]
+            partition_outcomes = [
+                dict(r)
+                for r in conn.execute(
+                    "SELECT * FROM ingestion_partition_outcomes ORDER BY id DESC LIMIT 100"
+                ).fetchall()
+            ]
         return {
             "international_benchmarks": bench_summary,
             "weather_daily_observations": wx_summary,
+            "nasa_power_provenance": {
+                "measurement_type": NASA_MEASUREMENT_TYPE,
+                "data_representation": NASA_DATA_REPRESENTATION,
+                "observation_method": NASA_OBSERVATION_METHOD,
+                "is_direct_station_measurement": NASA_IS_DIRECT_STATION_MEASUREMENT,
+            },
             "raw_payload_counts": payload_counts,
             "rejected_counts": rejected_counts,
             "watermarks": watermarks,
             "recent_import_runs": runs,
+            "recent_partition_outcomes": partition_outcomes,
         }
 
     def list_import_runs(self, *, source_id: Optional[str] = None, limit: int = 30, offset: int = 0) -> dict:
@@ -627,5 +1083,16 @@ class ExternalDataRepository:
                 f"SELECT * FROM ingestion_runs WHERE {where_sql} ORDER BY id DESC LIMIT ? OFFSET ?",
                 [*params, limit, offset],
             ).fetchall()
-        return {"total": int(total), "limit": limit, "offset": offset, "items": [dict(r) for r in rows]}
+            items = []
+            for r in rows:
+                d = dict(r)
+                d["partition_outcomes"] = [
+                    dict(p)
+                    for p in conn.execute(
+                        "SELECT * FROM ingestion_partition_outcomes WHERE run_id = ? ORDER BY id",
+                        (d["id"],),
+                    ).fetchall()
+                ]
+                items.append(d)
+        return {"total": int(total), "limit": limit, "offset": offset, "items": items}
 
