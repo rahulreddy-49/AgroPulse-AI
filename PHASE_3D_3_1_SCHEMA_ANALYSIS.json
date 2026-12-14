@@ -1,0 +1,1661 @@
+{
+  "phase": "PHASE_3D_3_1",
+  "generated_at_utc": "2026-12-14T16:30:00+00:00",
+  "verified_schemas": {
+    "QCL": {
+      "main_csv": "Production_Crops_Livestock_E_All_Data_(Normalized).csv",
+      "columns": [
+        "Area Code",
+        "Area Code (M49)",
+        "Area",
+        "Item Code",
+        "Item Code (CPC)",
+        "Item",
+        "Element Code",
+        "Element",
+        "Year Code",
+        "Year",
+        "Unit",
+        "Value",
+        "Flag",
+        "Note"
+      ],
+      "aux_files": {
+        "Production_Crops_Livestock_E_AreaCodes.csv": {
+          "columns": [
+            "Area Code",
+            "M49 Code",
+            "Area"
+          ],
+          "rows": 244,
+          "sample": [
+            {
+              "Area Code": "2",
+              "M49 Code": "'004",
+              "Area": "Afghanistan"
+            },
+            {
+              "Area Code": "5100",
+              "M49 Code": "'002",
+              "Area": "Africa"
+            },
+            {
+              "Area Code": "3",
+              "M49 Code": "'008",
+              "Area": "Albania"
+            }
+          ]
+        },
+        "Production_Crops_Livestock_E_Elements.csv": {
+          "columns": [
+            "Element Code",
+            "Element"
+          ],
+          "rows": 20,
+          "sample": [
+            {
+              "Element Code": "5312",
+              "Element": "Area harvested"
+            },
+            {
+              "Element Code": "5423",
+              "Element": "Extraction Rate"
+            },
+            {
+              "Element Code": "5313",
+              "Element": "Laying"
+            }
+          ]
+        },
+        "Production_Crops_Livestock_E_Flags.csv": {
+          "columns": [
+            "Flag",
+            " Description"
+          ],
+          "rows": 5,
+          "sample": [
+            {
+              "Flag": "A",
+              " Description": "Official figure"
+            },
+            {
+              "Flag": "E",
+              " Description": "Estimated value"
+            },
+            {
+              "Flag": "I",
+              " Description": "Value imputed by a receiving agency"
+            }
+          ]
+        },
+        "Production_Crops_Livestock_E_ItemCodes.csv": {
+          "columns": [
+            "Item Code",
+            "CPC Code",
+            "Item"
+          ],
+          "rows": 312,
+          "sample": [
+            {
+              "Item Code": "809",
+              "CPC Code": "'01929.07",
+              "Item": "Abaca; manila hemp; raw"
+            },
+            {
+              "Item Code": "800",
+              "CPC Code": "'01929.06",
+              "Item": "Agave fibres; raw; n.e.c."
+            },
+            {
+              "Item Code": "221",
+              "CPC Code": "'01371",
+              "Item": "Almonds; in shell"
+            }
+          ]
+        }
+      },
+      "elements": [
+        {
+          "element_code": "5111",
+          "element": "Stocks",
+          "units": [
+            "An"
+          ]
+        },
+        {
+          "element_code": "5112",
+          "element": "Stocks",
+          "units": [
+            "1000 An"
+          ]
+        },
+        {
+          "element_code": "5114",
+          "element": "Stocks",
+          "units": [
+            "No"
+          ]
+        },
+        {
+          "element_code": "5312",
+          "element": "Area harvested",
+          "units": [
+            "ha"
+          ]
+        },
+        {
+          "element_code": "5313",
+          "element": "Laying",
+          "units": [
+            "1000 An"
+          ]
+        },
+        {
+          "element_code": "5318",
+          "element": "Milk Animals",
+          "units": [
+            "An"
+          ]
+        },
+        {
+          "element_code": "5320",
+          "element": "Producing Animals/Slaughtered",
+          "units": [
+            "An"
+          ]
+        },
+        {
+          "element_code": "5321",
+          "element": "Producing Animals/Slaughtered",
+          "units": [
+            "1000 An"
+          ]
+        },
+        {
+          "element_code": "5412",
+          "element": "Yield",
+          "units": [
+            "kg/ha"
+          ]
+        },
+        {
+          "element_code": "5413",
+          "element": "Yield",
+          "units": [
+            "No/An"
+          ]
+        },
+        {
+          "element_code": "5417",
+          "element": "Yield/Carcass Weight",
+          "units": [
+            "kg/An"
+          ]
+        },
+        {
+          "element_code": "5424",
+          "element": "Yield/Carcass Weight",
+          "units": [
+            "g/An"
+          ]
+        },
+        {
+          "element_code": "5510",
+          "element": "Production",
+          "units": [
+            "t"
+          ]
+        },
+        {
+          "element_code": "5513",
+          "element": "Production",
+          "units": [
+            "1000 No"
+          ]
+        }
+      ],
+      "flag_counts": {
+        "A": 1837346,
+        "E": 1778734,
+        "I": 387557,
+        "X": 111118,
+        "M": 94355
+      },
+      "empty_value_rows": 94355,
+      "negative_value_rows": 0,
+      "sample_records": [
+        {
+          "Area Code": "2",
+          "Area Code (M49)": "'004",
+          "Area": "Afghanistan",
+          "Item Code": "221",
+          "Item Code (CPC)": "'01371",
+          "Item": "Almonds, in shell",
+          "Element Code": "5312",
+          "Element": "Area harvested",
+          "Year Code": "1961",
+          "Year": "1961",
+          "Unit": "ha",
+          "Value": "0.000000",
+          "Flag": "A",
+          "Note": ""
+        },
+        {
+          "Area Code": "2",
+          "Area Code (M49)": "'004",
+          "Area": "Afghanistan",
+          "Item Code": "221",
+          "Item Code (CPC)": "'01371",
+          "Item": "Almonds, in shell",
+          "Element Code": "5312",
+          "Element": "Area harvested",
+          "Year Code": "1962",
+          "Year": "1962",
+          "Unit": "ha",
+          "Value": "0.000000",
+          "Flag": "A",
+          "Note": ""
+        },
+        {
+          "Area Code": "2",
+          "Area Code (M49)": "'004",
+          "Area": "Afghanistan",
+          "Item Code": "221",
+          "Item Code (CPC)": "'01371",
+          "Item": "Almonds, in shell",
+          "Element Code": "5312",
+          "Element": "Area harvested",
+          "Year Code": "1963",
+          "Year": "1963",
+          "Unit": "ha",
+          "Value": "0.000000",
+          "Flag": "A",
+          "Note": ""
+        }
+      ],
+      "india_sample_records": [
+        {
+          "Area Code": "100",
+          "Area Code (M49)": "'356",
+          "Area": "India",
+          "Item Code": "221",
+          "Item Code (CPC)": "'01371",
+          "Item": "Almonds, in shell",
+          "Element Code": "5312",
+          "Element": "Area harvested",
+          "Year Code": "2010",
+          "Year": "2010",
+          "Unit": "ha",
+          "Value": "",
+          "Flag": "M",
+          "Note": ""
+        },
+        {
+          "Area Code": "100",
+          "Area Code (M49)": "'356",
+          "Area": "India",
+          "Item Code": "221",
+          "Item Code (CPC)": "'01371",
+          "Item": "Almonds, in shell",
+          "Element Code": "5312",
+          "Element": "Area harvested",
+          "Year Code": "2011",
+          "Year": "2011",
+          "Unit": "ha",
+          "Value": "23000.000000",
+          "Flag": "A",
+          "Note": ""
+        },
+        {
+          "Area Code": "100",
+          "Area Code (M49)": "'356",
+          "Area": "India",
+          "Item Code": "221",
+          "Item Code (CPC)": "'01371",
+          "Item": "Almonds, in shell",
+          "Element Code": "5312",
+          "Element": "Area harvested",
+          "Year Code": "2012",
+          "Year": "2012",
+          "Unit": "ha",
+          "Value": "22000.000000",
+          "Flag": "A",
+          "Note": ""
+        },
+        {
+          "Area Code": "100",
+          "Area Code (M49)": "'356",
+          "Area": "India",
+          "Item Code": "221",
+          "Item Code (CPC)": "'01371",
+          "Item": "Almonds, in shell",
+          "Element Code": "5312",
+          "Element": "Area harvested",
+          "Year Code": "2013",
+          "Year": "2013",
+          "Unit": "ha",
+          "Value": "21000.000000",
+          "Flag": "A",
+          "Note": ""
+        },
+        {
+          "Area Code": "100",
+          "Area Code (M49)": "'356",
+          "Area": "India",
+          "Item Code": "221",
+          "Item Code (CPC)": "'01371",
+          "Item": "Almonds, in shell",
+          "Element Code": "5312",
+          "Element": "Area harvested",
+          "Year Code": "2014",
+          "Year": "2014",
+          "Unit": "ha",
+          "Value": "21000.000000",
+          "Flag": "A",
+          "Note": ""
+        }
+      ]
+    },
+    "PP": {
+      "main_csv": "Prices_E_All_Data_(Normalized).csv",
+      "columns": [
+        "Area Code",
+        "Area Code (M49)",
+        "Area",
+        "Item Code",
+        "Item Code (CPC)",
+        "Item",
+        "Element Code",
+        "Element",
+        "Year Code",
+        "Year",
+        "Months Code",
+        "Months",
+        "Unit",
+        "Value",
+        "Flag"
+      ],
+      "aux_files": {
+        "Prices_E_AreaCodes.csv": {
+          "columns": [
+            "Area Code",
+            "M49 Code",
+            "Area"
+          ],
+          "rows": 233,
+          "sample": [
+            {
+              "Area Code": "2",
+              "M49 Code": "'004",
+              "Area": "Afghanistan"
+            },
+            {
+              "Area Code": "5100",
+              "M49 Code": "'002",
+              "Area": "Africa"
+            },
+            {
+              "Area Code": "3",
+              "M49 Code": "'008",
+              "Area": "Albania"
+            }
+          ]
+        },
+        "Prices_E_Elements.csv": {
+          "columns": [
+            "Element Code",
+            "Element"
+          ],
+          "rows": 4,
+          "sample": [
+            {
+              "Element Code": "5530",
+              "Element": "Producer Price (LCU/tonne)"
+            },
+            {
+              "Element Code": "5531",
+              "Element": "Producer Price (SLC/tonne)"
+            },
+            {
+              "Element Code": "5532",
+              "Element": "Producer Price (USD/tonne)"
+            }
+          ]
+        },
+        "Prices_E_Flags.csv": {
+          "columns": [
+            "Flag",
+            " Description"
+          ],
+          "rows": 5,
+          "sample": [
+            {
+              "Flag": "A",
+              " Description": "Official value"
+            },
+            {
+              "Flag": "B",
+              " Description": "Time series break"
+            },
+            {
+              "Flag": "E",
+              " Description": "Estimated value"
+            }
+          ]
+        },
+        "Prices_E_ItemCodes.csv": {
+          "columns": [
+            "Item Code",
+            "CPC Code",
+            "Item"
+          ],
+          "rows": 241,
+          "sample": [
+            {
+              "Item Code": "809",
+              "CPC Code": "'01929.07",
+              "Item": "Abaca; manila hemp; raw"
+            },
+            {
+              "Item Code": "800",
+              "CPC Code": "'01929.06",
+              "Item": "Agave fibres; raw; n.e.c."
+            },
+            {
+              "Item Code": "2051",
+              "CPC Code": "'F2051",
+              "Item": "Agriculture"
+            }
+          ]
+        }
+      },
+      "elements": [
+        {
+          "element_code": "5530",
+          "element": "Producer Price (LCU/tonne)",
+          "units": [
+            "LCU"
+          ]
+        },
+        {
+          "element_code": "5531",
+          "element": "Producer Price (SLC/tonne)",
+          "units": [
+            "SLC"
+          ]
+        },
+        {
+          "element_code": "5532",
+          "element": "Producer Price (USD/tonne)",
+          "units": [
+            "USD"
+          ]
+        },
+        {
+          "element_code": "5539",
+          "element": "Producer Price Index (2014-2016 = 100)",
+          "units": [
+            ""
+          ]
+        }
+      ],
+      "flag_counts": {
+        "A": 881156,
+        "E": 433451,
+        "X": 4649,
+        "B": 180,
+        "I": 147
+      },
+      "empty_value_rows": 0,
+      "negative_value_rows": 0,
+      "sample_records": [
+        {
+          "Area Code": "2",
+          "Area Code (M49)": "'004",
+          "Area": "Afghanistan",
+          "Item Code": "221",
+          "Item Code (CPC)": "'01371",
+          "Item": "Almonds, in shell",
+          "Element Code": "5530",
+          "Element": "Producer Price (LCU/tonne)",
+          "Year Code": "1993",
+          "Year": "1993",
+          "Months Code": "7021",
+          "Months": "Annual value",
+          "Unit": "LCU",
+          "Value": "46000.000000",
+          "Flag": "A"
+        },
+        {
+          "Area Code": "2",
+          "Area Code (M49)": "'004",
+          "Area": "Afghanistan",
+          "Item Code": "221",
+          "Item Code (CPC)": "'01371",
+          "Item": "Almonds, in shell",
+          "Element Code": "5530",
+          "Element": "Producer Price (LCU/tonne)",
+          "Year Code": "1994",
+          "Year": "1994",
+          "Months Code": "7021",
+          "Months": "Annual value",
+          "Unit": "LCU",
+          "Value": "50000.000000",
+          "Flag": "A"
+        },
+        {
+          "Area Code": "2",
+          "Area Code (M49)": "'004",
+          "Area": "Afghanistan",
+          "Item Code": "221",
+          "Item Code (CPC)": "'01371",
+          "Item": "Almonds, in shell",
+          "Element Code": "5530",
+          "Element": "Producer Price (LCU/tonne)",
+          "Year Code": "1995",
+          "Year": "1995",
+          "Months Code": "7021",
+          "Months": "Annual value",
+          "Unit": "LCU",
+          "Value": "62000.000000",
+          "Flag": "A"
+        }
+      ],
+      "india_sample_records": [
+        {
+          "Area Code": "100",
+          "Area Code (M49)": "'356",
+          "Area": "India",
+          "Item Code": "711",
+          "Item Code (CPC)": "'01654",
+          "Item": "Anise, badian, coriander, cumin, caraway, fennel and juniper berries, raw",
+          "Element Code": "5530",
+          "Element": "Producer Price (LCU/tonne)",
+          "Year Code": "2001",
+          "Year": "2001",
+          "Months Code": "7021",
+          "Months": "Annual value",
+          "Unit": "LCU",
+          "Value": "29485.000000",
+          "Flag": "A"
+        },
+        {
+          "Area Code": "100",
+          "Area Code (M49)": "'356",
+          "Area": "India",
+          "Item Code": "711",
+          "Item Code (CPC)": "'01654",
+          "Item": "Anise, badian, coriander, cumin, caraway, fennel and juniper berries, raw",
+          "Element Code": "5531",
+          "Element": "Producer Price (SLC/tonne)",
+          "Year Code": "2001",
+          "Year": "2001",
+          "Months Code": "7021",
+          "Months": "Annual value",
+          "Unit": "SLC",
+          "Value": "29485.000000",
+          "Flag": "A"
+        },
+        {
+          "Area Code": "100",
+          "Area Code (M49)": "'356",
+          "Area": "India",
+          "Item Code": "711",
+          "Item Code (CPC)": "'01654",
+          "Item": "Anise, badian, coriander, cumin, caraway, fennel and juniper berries, raw",
+          "Element Code": "5532",
+          "Element": "Producer Price (USD/tonne)",
+          "Year Code": "2001",
+          "Year": "2001",
+          "Months Code": "7021",
+          "Months": "Annual value",
+          "Unit": "USD",
+          "Value": "624.900000",
+          "Flag": "A"
+        },
+        {
+          "Area Code": "100",
+          "Area Code (M49)": "'356",
+          "Area": "India",
+          "Item Code": "711",
+          "Item Code (CPC)": "'01654",
+          "Item": "Anise, badian, coriander, cumin, caraway, fennel and juniper berries, raw",
+          "Element Code": "5539",
+          "Element": "Producer Price Index (2014-2016 = 100)",
+          "Year Code": "1991",
+          "Year": "1991",
+          "Months Code": "7021",
+          "Months": "Annual value",
+          "Unit": "",
+          "Value": "19.060000",
+          "Flag": "E"
+        },
+        {
+          "Area Code": "100",
+          "Area Code (M49)": "'356",
+          "Area": "India",
+          "Item Code": "711",
+          "Item Code (CPC)": "'01654",
+          "Item": "Anise, badian, coriander, cumin, caraway, fennel and juniper berries, raw",
+          "Element Code": "5539",
+          "Element": "Producer Price Index (2014-2016 = 100)",
+          "Year Code": "1992",
+          "Year": "1992",
+          "Months Code": "7021",
+          "Months": "Annual value",
+          "Unit": "",
+          "Value": "17.960000",
+          "Flag": "E"
+        }
+      ]
+    },
+    "RFN": {
+      "main_csv": "Inputs_FertilizersNutrient_E_All_Data_(Normalized).csv",
+      "columns": [
+        "Area Code",
+        "Area Code (M49)",
+        "Area",
+        "Item Code",
+        "Item",
+        "Element Code",
+        "Element",
+        "Year Code",
+        "Year",
+        "Unit",
+        "Value",
+        "Flag",
+        "Note"
+      ],
+      "aux_files": {
+        "Inputs_FertilizersNutrient_E_AreaCodes.csv": {
+          "columns": [
+            "Area Code",
+            "M49 Code",
+            "Area"
+          ],
+          "rows": 311,
+          "sample": [
+            {
+              "Area Code": "2",
+              "M49 Code": "'004",
+              "Area": "Afghanistan"
+            },
+            {
+              "Area Code": "5100",
+              "M49 Code": "'002",
+              "Area": "Africa"
+            },
+            {
+              "Area Code": "51000",
+              "M49 Code": "'002.03",
+              "Area": "Africa (excluding intra-trade)"
+            }
+          ]
+        },
+        "Inputs_FertilizersNutrient_E_Elements.csv": {
+          "columns": [
+            "Element Code",
+            "Element"
+          ],
+          "rows": 7,
+          "sample": [
+            {
+              "Element Code": "5157",
+              "Element": "Agricultural Use"
+            },
+            {
+              "Element Code": "5910",
+              "Element": "Export quantity"
+            },
+            {
+              "Element Code": "5610",
+              "Element": "Import quantity"
+            }
+          ]
+        },
+        "Inputs_FertilizersNutrient_E_Flags.csv": {
+          "columns": [
+            "Flag",
+            " Description"
+          ],
+          "rows": 6,
+          "sample": [
+            {
+              "Flag": "A",
+              " Description": "Official value"
+            },
+            {
+              "Flag": "E",
+              " Description": "Estimated value"
+            },
+            {
+              "Flag": "I",
+              " Description": "Value imputed by a receiving agency"
+            }
+          ]
+        },
+        "Inputs_FertilizersNutrient_E_ItemCodes.csv": {
+          "columns": [
+            "Item Code",
+            "Item"
+          ],
+          "rows": 3,
+          "sample": [
+            {
+              "Item Code": "3102",
+              "Item": "Nutrient nitrogen N (total)"
+            },
+            {
+              "Item Code": "3103",
+              "Item": "Nutrient phosphate P2O5 (total)"
+            },
+            {
+              "Item Code": "3104",
+              "Item": "Nutrient potash K2O (total)"
+            }
+          ]
+        }
+      },
+      "elements": [
+        {
+          "element_code": "5157",
+          "element": "Agricultural Use",
+          "units": [
+            "t"
+          ]
+        },
+        {
+          "element_code": "5159",
+          "element": "Use per area of cropland",
+          "units": [
+            "kg/ha"
+          ]
+        },
+        {
+          "element_code": "5172",
+          "element": "Use per capita",
+          "units": [
+            "kg/cap"
+          ]
+        },
+        {
+          "element_code": "5173",
+          "element": "Use per value of agricultural production",
+          "units": [
+            "g/Int$"
+          ]
+        },
+        {
+          "element_code": "5510",
+          "element": "Production",
+          "units": [
+            "t"
+          ]
+        },
+        {
+          "element_code": "5610",
+          "element": "Import quantity",
+          "units": [
+            "t"
+          ]
+        },
+        {
+          "element_code": "5910",
+          "element": "Export quantity",
+          "units": [
+            "t"
+          ]
+        }
+      ],
+      "flag_counts": {
+        "E": 170941,
+        "A": 35871,
+        "I": 26720,
+        "X": 22699,
+        "M": 60,
+        "P": 13
+      },
+      "empty_value_rows": 60,
+      "negative_value_rows": 0,
+      "sample_records": [
+        {
+          "Area Code": "2",
+          "Area Code (M49)": "'004",
+          "Area": "Afghanistan",
+          "Item Code": "3102",
+          "Item": "Nutrient nitrogen N (total)",
+          "Element Code": "5510",
+          "Element": "Production",
+          "Year Code": "1974",
+          "Year": "1974",
+          "Unit": "t",
+          "Value": "19117.000000",
+          "Flag": "A",
+          "Note": "Official data from questionnaire"
+        },
+        {
+          "Area Code": "2",
+          "Area Code (M49)": "'004",
+          "Area": "Afghanistan",
+          "Item Code": "3102",
+          "Item": "Nutrient nitrogen N (total)",
+          "Element Code": "5510",
+          "Element": "Production",
+          "Year Code": "1975",
+          "Year": "1975",
+          "Unit": "t",
+          "Value": "14774.000000",
+          "Flag": "A",
+          "Note": "Official data from questionnaire"
+        },
+        {
+          "Area Code": "2",
+          "Area Code (M49)": "'004",
+          "Area": "Afghanistan",
+          "Item Code": "3102",
+          "Item": "Nutrient nitrogen N (total)",
+          "Element Code": "5510",
+          "Element": "Production",
+          "Year Code": "1976",
+          "Year": "1976",
+          "Unit": "t",
+          "Value": "26203.000000",
+          "Flag": "A",
+          "Note": "Official data from questionnaire"
+        }
+      ],
+      "india_sample_records": [
+        {
+          "Area Code": "100",
+          "Area Code (M49)": "'356",
+          "Area": "India",
+          "Item Code": "3102",
+          "Item": "Nutrient nitrogen N (total)",
+          "Element Code": "5510",
+          "Element": "Production",
+          "Year Code": "1961",
+          "Year": "1961",
+          "Unit": "t",
+          "Value": "154299.000000",
+          "Flag": "A",
+          "Note": "Official data from questionnaire"
+        },
+        {
+          "Area Code": "100",
+          "Area Code (M49)": "'356",
+          "Area": "India",
+          "Item Code": "3102",
+          "Item": "Nutrient nitrogen N (total)",
+          "Element Code": "5510",
+          "Element": "Production",
+          "Year Code": "1962",
+          "Year": "1962",
+          "Unit": "t",
+          "Value": "194194.000000",
+          "Flag": "A",
+          "Note": "Official data from questionnaire"
+        },
+        {
+          "Area Code": "100",
+          "Area Code (M49)": "'356",
+          "Area": "India",
+          "Item Code": "3102",
+          "Item": "Nutrient nitrogen N (total)",
+          "Element Code": "5510",
+          "Element": "Production",
+          "Year Code": "1963",
+          "Year": "1963",
+          "Unit": "t",
+          "Value": "219072.000000",
+          "Flag": "A",
+          "Note": "Official data from questionnaire"
+        },
+        {
+          "Area Code": "100",
+          "Area Code (M49)": "'356",
+          "Area": "India",
+          "Item Code": "3102",
+          "Item": "Nutrient nitrogen N (total)",
+          "Element Code": "5510",
+          "Element": "Production",
+          "Year Code": "1964",
+          "Year": "1964",
+          "Unit": "t",
+          "Value": "243230.000000",
+          "Flag": "A",
+          "Note": "Official data from questionnaire"
+        },
+        {
+          "Area Code": "100",
+          "Area Code (M49)": "'356",
+          "Area": "India",
+          "Item Code": "3102",
+          "Item": "Nutrient nitrogen N (total)",
+          "Element Code": "5510",
+          "Element": "Production",
+          "Year Code": "1965",
+          "Year": "1965",
+          "Unit": "t",
+          "Value": "237889.000000",
+          "Flag": "A",
+          "Note": "Official data from questionnaire"
+        }
+      ]
+    },
+    "RL": {
+      "main_csv": "Inputs_LandUse_E_All_Data_(Normalized).csv",
+      "columns": [
+        "Area Code",
+        "Area Code (M49)",
+        "Area",
+        "Item Code",
+        "Item",
+        "Element Code",
+        "Element",
+        "Year Code",
+        "Year",
+        "Unit",
+        "Value",
+        "Flag",
+        "Note"
+      ],
+      "aux_files": {
+        "Inputs_LandUse_E_AreaCodes.csv": {
+          "columns": [
+            "Area Code",
+            "M49 Code",
+            "Area"
+          ],
+          "rows": 284,
+          "sample": [
+            {
+              "Area Code": "2",
+              "M49 Code": "'004",
+              "Area": "Afghanistan"
+            },
+            {
+              "Area Code": "5100",
+              "M49 Code": "'002",
+              "Area": "Africa"
+            },
+            {
+              "Area Code": "3",
+              "M49 Code": "'008",
+              "Area": "Albania"
+            }
+          ]
+        },
+        "Inputs_LandUse_E_Elements.csv": {
+          "columns": [
+            "Element Code",
+            "Element"
+          ],
+          "rows": 9,
+          "sample": [
+            {
+              "Element Code": "5110",
+              "Element": "Area"
+            },
+            {
+              "Element Code": "7277",
+              "Element": "Area per capita"
+            },
+            {
+              "Element Code": "72151",
+              "Element": "Carbon stock in living biomass"
+            }
+          ]
+        },
+        "Inputs_LandUse_E_Flags.csv": {
+          "columns": [
+            "Flag",
+            " Description"
+          ],
+          "rows": 5,
+          "sample": [
+            {
+              "Flag": "A",
+              " Description": "Official value"
+            },
+            {
+              "Flag": "E",
+              " Description": "Estimated value"
+            },
+            {
+              "Flag": "I",
+              " Description": "Value imputed by a receiving agency"
+            }
+          ]
+        },
+        "Inputs_LandUse_E_ItemCodes.csv": {
+          "columns": [
+            "Item Code",
+            "Item"
+          ],
+          "rows": 51,
+          "sample": [
+            {
+              "Item Code": "6610",
+              "Item": "Agricultural land"
+            },
+            {
+              "Item Code": "66710",
+              "Item": "Agricultural practices"
+            },
+            {
+              "Item Code": "6602",
+              "Item": "Agriculture"
+            }
+          ]
+        }
+      },
+      "elements": [
+        {
+          "element_code": "5110",
+          "element": "Area",
+          "units": [
+            "1000 ha"
+          ]
+        },
+        {
+          "element_code": "7208",
+          "element": "Share in Agricultural land",
+          "units": [
+            "%"
+          ]
+        },
+        {
+          "element_code": "7209",
+          "element": "Share in Land area",
+          "units": [
+            "%"
+          ]
+        },
+        {
+          "element_code": "7210",
+          "element": "Share in Forest land",
+          "units": [
+            "%"
+          ]
+        },
+        {
+          "element_code": "72151",
+          "element": "Carbon stock in living biomass",
+          "units": [
+            "million t"
+          ]
+        },
+        {
+          "element_code": "7252",
+          "element": "Share in Cropland",
+          "units": [
+            "%"
+          ]
+        },
+        {
+          "element_code": "7277",
+          "element": "Area per capita",
+          "units": [
+            "ha/cap"
+          ]
+        },
+        {
+          "element_code": "7278",
+          "element": "Value of agricultural production (Int. $) per Area",
+          "units": [
+            "USD_PPP/ha"
+          ]
+        }
+      ],
+      "flag_counts": {
+        "E": 209188,
+        "I": 133694,
+        "A": 69594,
+        "X": 9289,
+        "L": 85
+      },
+      "empty_value_rows": 85,
+      "negative_value_rows": 0,
+      "sample_records": [
+        {
+          "Area Code": "2",
+          "Area Code (M49)": "'004",
+          "Area": "Afghanistan",
+          "Item Code": "6600",
+          "Item": "Country area",
+          "Element Code": "5110",
+          "Element": "Area",
+          "Year Code": "1961",
+          "Year": "1961",
+          "Unit": "1000 ha",
+          "Value": "65286.000000",
+          "Flag": "A",
+          "Note": ""
+        },
+        {
+          "Area Code": "2",
+          "Area Code (M49)": "'004",
+          "Area": "Afghanistan",
+          "Item Code": "6600",
+          "Item": "Country area",
+          "Element Code": "5110",
+          "Element": "Area",
+          "Year Code": "1962",
+          "Year": "1962",
+          "Unit": "1000 ha",
+          "Value": "65286.000000",
+          "Flag": "A",
+          "Note": ""
+        },
+        {
+          "Area Code": "2",
+          "Area Code (M49)": "'004",
+          "Area": "Afghanistan",
+          "Item Code": "6600",
+          "Item": "Country area",
+          "Element Code": "5110",
+          "Element": "Area",
+          "Year Code": "1963",
+          "Year": "1963",
+          "Unit": "1000 ha",
+          "Value": "65286.000000",
+          "Flag": "A",
+          "Note": ""
+        }
+      ],
+      "india_sample_records": [
+        {
+          "Area Code": "100",
+          "Area Code (M49)": "'356",
+          "Area": "India",
+          "Item Code": "6600",
+          "Item": "Country area",
+          "Element Code": "5110",
+          "Element": "Area",
+          "Year Code": "1961",
+          "Year": "1961",
+          "Unit": "1000 ha",
+          "Value": "328726.000000",
+          "Flag": "A",
+          "Note": ""
+        },
+        {
+          "Area Code": "100",
+          "Area Code (M49)": "'356",
+          "Area": "India",
+          "Item Code": "6600",
+          "Item": "Country area",
+          "Element Code": "5110",
+          "Element": "Area",
+          "Year Code": "1962",
+          "Year": "1962",
+          "Unit": "1000 ha",
+          "Value": "328726.000000",
+          "Flag": "A",
+          "Note": ""
+        },
+        {
+          "Area Code": "100",
+          "Area Code (M49)": "'356",
+          "Area": "India",
+          "Item Code": "6600",
+          "Item": "Country area",
+          "Element Code": "5110",
+          "Element": "Area",
+          "Year Code": "1963",
+          "Year": "1963",
+          "Unit": "1000 ha",
+          "Value": "328726.000000",
+          "Flag": "A",
+          "Note": ""
+        },
+        {
+          "Area Code": "100",
+          "Area Code (M49)": "'356",
+          "Area": "India",
+          "Item Code": "6600",
+          "Item": "Country area",
+          "Element Code": "5110",
+          "Element": "Area",
+          "Year Code": "1964",
+          "Year": "1964",
+          "Unit": "1000 ha",
+          "Value": "328726.000000",
+          "Flag": "A",
+          "Note": ""
+        },
+        {
+          "Area Code": "100",
+          "Area Code (M49)": "'356",
+          "Area": "India",
+          "Item Code": "6600",
+          "Item": "Country area",
+          "Element Code": "5110",
+          "Element": "Area",
+          "Year Code": "1965",
+          "Year": "1965",
+          "Unit": "1000 ha",
+          "Value": "328726.000000",
+          "Flag": "A",
+          "Note": ""
+        }
+      ]
+    },
+    "RP": {
+      "main_csv": "Inputs_Pesticides_Use_E_All_Data_(Normalized).csv",
+      "columns": [
+        "Area Code",
+        "Area Code (M49)",
+        "Area",
+        "Item Code",
+        "Item",
+        "Element Code",
+        "Element",
+        "Year Code",
+        "Year",
+        "Unit",
+        "Value",
+        "Flag",
+        "Note"
+      ],
+      "aux_files": {
+        "Inputs_Pesticides_Use_E_AreaCodes.csv": {
+          "columns": [
+            "Area Code",
+            "M49 Code",
+            "Area"
+          ],
+          "rows": 256,
+          "sample": [
+            {
+              "Area Code": "5100",
+              "M49 Code": "'002",
+              "Area": "Africa"
+            },
+            {
+              "Area Code": "3",
+              "M49 Code": "'008",
+              "Area": "Albania"
+            },
+            {
+              "Area Code": "4",
+              "M49 Code": "'012",
+              "Area": "Algeria"
+            }
+          ]
+        },
+        "Inputs_Pesticides_Use_E_Elements.csv": {
+          "columns": [
+            "Element Code",
+            "Element"
+          ],
+          "rows": 4,
+          "sample": [
+            {
+              "Element Code": "5157",
+              "Element": "Agricultural Use"
+            },
+            {
+              "Element Code": "5159",
+              "Element": "Use per area of cropland"
+            },
+            {
+              "Element Code": "5172",
+              "Element": "Use per capita"
+            }
+          ]
+        },
+        "Inputs_Pesticides_Use_E_Flags.csv": {
+          "columns": [
+            "Flag",
+            " Description"
+          ],
+          "rows": 5,
+          "sample": [
+            {
+              "Flag": "A",
+              " Description": "Official value"
+            },
+            {
+              "Flag": "E",
+              " Description": "Estimated value"
+            },
+            {
+              "Flag": "I",
+              " Description": "Value imputed by a receiving agency"
+            }
+          ]
+        },
+        "Inputs_Pesticides_Use_E_ItemCodes.csv": {
+          "columns": [
+            "Item Code",
+            "Item"
+          ],
+          "rows": 38,
+          "sample": [
+            {
+              "Item Code": "1334",
+              "Item": "Fung & Bact – Benzimidazoles"
+            },
+            {
+              "Item Code": "1338",
+              "Item": "Fung & Bact - Biopesticides"
+            },
+            {
+              "Item Code": "1336",
+              "Item": "Fung & Bact – Diazines; morpholines"
+            }
+          ]
+        }
+      },
+      "elements": [
+        {
+          "element_code": "5157",
+          "element": "Agricultural Use",
+          "units": [
+            "t"
+          ]
+        },
+        {
+          "element_code": "5159",
+          "element": "Use per area of cropland",
+          "units": [
+            "kg/ha"
+          ]
+        },
+        {
+          "element_code": "5172",
+          "element": "Use per capita",
+          "units": [
+            "kg/cap"
+          ]
+        },
+        {
+          "element_code": "5173",
+          "element": "Use per value of agricultural production",
+          "units": [
+            "g/Int$"
+          ]
+        }
+      ],
+      "flag_counts": {
+        "E": 51658,
+        "A": 33221,
+        "I": 12421,
+        "X": 7333,
+        "L": 17
+      },
+      "empty_value_rows": 17,
+      "negative_value_rows": 0,
+      "sample_records": [
+        {
+          "Area Code": "3",
+          "Area Code (M49)": "'008",
+          "Area": "Albania",
+          "Item Code": "1357",
+          "Item": "Pesticides (total)",
+          "Element Code": "5157",
+          "Element": "Agricultural Use",
+          "Year Code": "1990",
+          "Year": "1990",
+          "Unit": "t",
+          "Value": "121.000000",
+          "Flag": "I",
+          "Note": ""
+        },
+        {
+          "Area Code": "3",
+          "Area Code (M49)": "'008",
+          "Area": "Albania",
+          "Item Code": "1357",
+          "Item": "Pesticides (total)",
+          "Element Code": "5157",
+          "Element": "Agricultural Use",
+          "Year Code": "1991",
+          "Year": "1991",
+          "Unit": "t",
+          "Value": "121.000000",
+          "Flag": "I",
+          "Note": ""
+        },
+        {
+          "Area Code": "3",
+          "Area Code (M49)": "'008",
+          "Area": "Albania",
+          "Item Code": "1357",
+          "Item": "Pesticides (total)",
+          "Element Code": "5157",
+          "Element": "Agricultural Use",
+          "Year Code": "1992",
+          "Year": "1992",
+          "Unit": "t",
+          "Value": "121.000000",
+          "Flag": "I",
+          "Note": ""
+        }
+      ],
+      "india_sample_records": [
+        {
+          "Area Code": "100",
+          "Area Code (M49)": "'356",
+          "Area": "India",
+          "Item Code": "1357",
+          "Item": "Pesticides (total)",
+          "Element Code": "5157",
+          "Element": "Agricultural Use",
+          "Year Code": "1990",
+          "Year": "1990",
+          "Unit": "t",
+          "Value": "75000.000000",
+          "Flag": "A",
+          "Note": ""
+        },
+        {
+          "Area Code": "100",
+          "Area Code (M49)": "'356",
+          "Area": "India",
+          "Item Code": "1357",
+          "Item": "Pesticides (total)",
+          "Element Code": "5157",
+          "Element": "Agricultural Use",
+          "Year Code": "1991",
+          "Year": "1991",
+          "Unit": "t",
+          "Value": "72133.000000",
+          "Flag": "A",
+          "Note": ""
+        },
+        {
+          "Area Code": "100",
+          "Area Code (M49)": "'356",
+          "Area": "India",
+          "Item Code": "1357",
+          "Item": "Pesticides (total)",
+          "Element Code": "5157",
+          "Element": "Agricultural Use",
+          "Year Code": "1992",
+          "Year": "1992",
+          "Unit": "t",
+          "Value": "70791.000000",
+          "Flag": "A",
+          "Note": ""
+        },
+        {
+          "Area Code": "100",
+          "Area Code (M49)": "'356",
+          "Area": "India",
+          "Item Code": "1357",
+          "Item": "Pesticides (total)",
+          "Element Code": "5157",
+          "Element": "Agricultural Use",
+          "Year Code": "1993",
+          "Year": "1993",
+          "Unit": "t",
+          "Value": "66074.000000",
+          "Flag": "I",
+          "Note": ""
+        },
+        {
+          "Area Code": "100",
+          "Area Code (M49)": "'356",
+          "Area": "India",
+          "Item Code": "1357",
+          "Item": "Pesticides (total)",
+          "Element Code": "5157",
+          "Element": "Agricultural Use",
+          "Year Code": "1994",
+          "Year": "1994",
+          "Unit": "t",
+          "Value": "61357.000000",
+          "Flag": "A",
+          "Note": ""
+        }
+      ]
+    }
+  },
+  "flags_legend": {
+    "A": [
+      "Official figure",
+      "Official value"
+    ],
+    "B": [
+      "Time series break"
+    ],
+    "E": [
+      "Estimated value"
+    ],
+    "I": [
+      "Value imputed by a receiving agency"
+    ],
+    "L": [
+      "Missing value; data exist but were not collected"
+    ],
+    "M": [
+      "Missing value; data cannot exist"
+    ],
+    "P": [
+      "Provisional value"
+    ],
+    "X": [
+      "Figure from external organization",
+      "Value from external organization"
+    ]
+  },
+  "pp_temporal_and_india_findings": {
+    "months_breakdown_global": [
+      {
+        "code": "7021",
+        "months": "Annual value",
+        "rows": 943447
+      },
+      {
+        "code": "7001",
+        "months": "January",
+        "rows": 33995
+      },
+      {
+        "code": "7009",
+        "months": "September",
+        "rows": 32988
+      },
+      {
+        "code": "7008",
+        "months": "August",
+        "rows": 32206
+      },
+      {
+        "code": "7010",
+        "months": "October",
+        "rows": 32054
+      },
+      {
+        "code": "7007",
+        "months": "July",
+        "rows": 32012
+      },
+      {
+        "code": "7006",
+        "months": "June",
+        "rows": 31919
+      },
+      {
+        "code": "7011",
+        "months": "November",
+        "rows": 31074
+      },
+      {
+        "code": "7012",
+        "months": "December",
+        "rows": 30770
+      },
+      {
+        "code": "7005",
+        "months": "May",
+        "rows": 30340
+      },
+      {
+        "code": "7003",
+        "months": "March",
+        "rows": 29821
+      },
+      {
+        "code": "7004",
+        "months": "April",
+        "rows": 29750
+      },
+      {
+        "code": "7002",
+        "months": "February",
+        "rows": 29207
+      }
+    ],
+    "india_months_breakdown": [
+      {
+        "code": "7021",
+        "months": "Annual value",
+        "rows": 5665
+      }
+    ],
+    "india_years_span": [
+      "1991",
+      "2025",
+      35
+    ],
+    "india_elements": [
+      {
+        "code": "5539",
+        "element": "Producer Price Index (2014-2016 = 100)",
+        "unit": "",
+        "rows": 4270
+      },
+      {
+        "code": "5530",
+        "element": "Producer Price (LCU/tonne)",
+        "unit": "LCU",
+        "rows": 465
+      },
+      {
+        "code": "5531",
+        "element": "Producer Price (SLC/tonne)",
+        "unit": "SLC",
+        "rows": 465
+      },
+      {
+        "code": "5532",
+        "element": "Producer Price (USD/tonne)",
+        "unit": "USD",
+        "rows": 465
+      }
+    ],
+    "critical_note": "PP globally contains Annual (Months Code 7021) + monthly values (7001..7012, since 2010), whereas India reports ONLY Annual value (7021, 1991..2025). Element 5539 is unitless Producer Price Index (2014-2016=100), not currency."
+  },
+  "qcl_critical_findings": {
+    "area_classification": {
+      "total": 244,
+      "countries_under_5000": 210,
+      "aggregates_ge_5000": 34
+    },
+    "crop_yield_unit_verified": "kg/ha (Element Code 5412) — NOT hg/ha in current 2025-12-31 bulk CSV",
+    "mixed_domain_warning": "QCL mixes 169 crop items (Area/Yield/Production), processed products (oils, sugar, wine, beer, cotton lint), livestock headcounts/slaughter, and FAO aggregate totals (CPC prefix 'F'). Ingestion must filter strictly on verified item codes and country Area Code < 5000."
+  }
+}

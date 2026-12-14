@@ -1,0 +1,402 @@
+{
+  "phase": "PHASE_3D_3_2",
+  "generated_at_utc": "2026-12-14T16:50:00+00:00",
+  "verified_flag_definitions": {
+    "A": {
+      "official_meaning": "Official figure / Official value",
+      "origin": "Reported officially by national statistical offices / ministries / official country questionnaires.",
+      "licensing_status": "Standard FAOSTAT CC BY 4.0 + FAO Statistical Database Terms of Use (still check Sec. 1 commercial-promotion rule).",
+      "ingestion_action": "INGEST_STANDARD_WITH_PROVENANCE"
+    },
+    "E": {
+      "official_meaning": "Estimated value",
+      "origin": "Computed/estimated by FAO Statistics Division using statistical models or gap-filling methodologies.",
+      "licensing_status": "FAO intellectual property under CC BY 4.0 + FAO Statistical Database Terms of Use.",
+      "ingestion_action": "INGEST_WITH_ESTIMATED_PROVENANCE_TAG (never display as official national census without showing flag='E')"
+    },
+    "I": {
+      "official_meaning": "Value imputed by a receiving agency (or FAO imputation)",
+      "origin": "Value imputed by FAO / partner receiving agency to fill series gaps.",
+      "licensing_status": "FAO Statistical Database Terms of Use; verify methodology if used in sensitivity-critical ML models.",
+      "ingestion_action": "INGEST_WITH_IMPUTED_PROVENANCE_TAG (distinguish from Flag='A' official figures in ML feature weights)"
+    },
+    "M": {
+      "official_meaning": "Missing value; data cannot exist",
+      "origin": "Structural non-existence (e.g., crop cannot grow or element is structurally inapplicable); serialized as empty string '' in CSV Value.",
+      "licensing_status": "N/A (no numeric observation).",
+      "ingestion_action": "SKIP_EMPTY_DO_NOT_COERCE_TO_ZERO (increment missing_values_skipped; assert Value == '')"
+    },
+    "L": {
+      "official_meaning": "Missing value; data exist but were not collected",
+      "origin": "Real-world quantity exists but was not reported or collected; serialized as empty string '' when present.",
+      "licensing_status": "N/A (no numeric observation).",
+      "ingestion_action": "SKIP_EMPTY_DO_NOT_COERCE_TO_ZERO (increment missing_values_skipped)"
+    },
+    "X": {
+      "official_meaning": "Figure from external organization / Value from external organization",
+      "origin": "Non-identical heterogeneous bucket spanning: (a) partner international/regional statistical agencies (e.g., Eurostat, UNSD, OECD, IMF, IFA), (b) external agricultural surveys, and (c) unofficial/non-government commodity series.",
+      "licensing_status": "SECTION 2 THIRD-PARTY REVIEW REQUIRED — Not all X records have identical licensing or copyright ownership; redistribution risk under FAO Section 2 rests with the re-user.",
+      "ingestion_action": "QUARANTINE_UNTIL_PERMISSIONS_VERIFIED (do not expose in public UI, API redistribution, or ML commercial training without per-domain third-party clearance; if stored internally for audit, isolate with is_third_party_restricted=1)"
+    },
+    "B": {
+      "official_meaning": "Time series break (additional flag present in PP/QCL/Flags.csv)",
+      "origin": "Indicates methodological/currency/reporting discontinuity.",
+      "licensing_status": "FAO Statistical Database Terms of Use.",
+      "ingestion_action": "INGEST_WITH_BREAK_WARNING (critical for PP time-series differencing / lag features)"
+    },
+    "P": {
+      "official_meaning": "Provisional value (present in Flags.csv metadata)",
+      "origin": "Preliminary figure subject to revision in next FAOSTAT release.",
+      "licensing_status": "FAO Statistical Database Terms of Use.",
+      "ingestion_action": "INGEST_WITH_PROVISIONAL_TAG (must support revision audit when Flag transitions P -> A)"
+    }
+  },
+  "flag_x_empirical_audit_verified_domains": {
+    "QCL": {
+      "total_measured_rows": 4209110,
+      "flag_distribution": {
+        "A": 1837346,
+        "E": 1778734,
+        "I": 387557,
+        "X": 111118,
+        "M": 94355
+      },
+      "flag_x_rows": 111118,
+      "flag_x_share_pct": 2.64,
+      "flag_x_top_items": [
+        [
+          "Molasses",
+          2611
+        ],
+        [
+          "Raw cane or beet sugar (centrifugal only)",
+          2549
+        ],
+        [
+          "Beer of barley, malted",
+          2295
+        ],
+        [
+          "Coconuts, in shell",
+          2087
+        ],
+        [
+          "Soya bean oil",
+          1693
+        ],
+        [
+          "Other vegetables, fresh n.e.c.",
+          1628
+        ],
+        [
+          "Meat of chickens, fresh or chilled",
+          1537
+        ],
+        [
+          "Cotton seed",
+          1434
+        ],
+        [
+          "Unmanufactured tobacco",
+          1338
+        ],
+        [
+          "Seed cotton, unginned",
+          1257
+        ],
+        [
+          "Sunflower-seed oil, crude",
+          1252
+        ],
+        [
+          "Meat of cattle with the bone, fresh or chilled",
+          1223
+        ]
+      ],
+      "flag_x_notes_observed": [
+        [
+          "Unofficial figure",
+          83290
+        ]
+      ],
+      "catalog_third_party_indicators": [
+        "Contains 111,118 Flag='X' rows across commodities, processed items, and livestock; 83,290 carry Note='Unofficial figure', leaving external attribution unspecified for the remainder."
+      ]
+    },
+    "PP": {
+      "total_measured_rows": 1319583,
+      "flag_distribution": {
+        "A": 881156,
+        "E": 433451,
+        "X": 4649,
+        "B": 180,
+        "I": 147
+      },
+      "flag_x_rows": 4649,
+      "flag_x_share_pct": 0.35,
+      "flag_x_top_items": [
+        [
+          "Hen eggs in shell, fresh",
+          465
+        ],
+        [
+          "Meat of cattle with the bone, fresh or chilled (biological)",
+          216
+        ],
+        [
+          "Meat of sheep, fresh or chilled (biological)",
+          162
+        ],
+        [
+          "Meat of chickens, fresh or chilled (biological)",
+          126
+        ],
+        [
+          "Meat of goat, fresh or chilled (biological)",
+          120
+        ],
+        [
+          "Sugar cane",
+          111
+        ],
+        [
+          "Oranges",
+          98
+        ],
+        [
+          "Meat of pig with the bone, fresh or chilled (biological)",
+          96
+        ],
+        [
+          "Raw milk of cattle",
+          90
+        ],
+        [
+          "Groundnuts, excluding shelled",
+          86
+        ],
+        [
+          "Bananas",
+          77
+        ],
+        [
+          "Coffee, green",
+          75
+        ]
+      ],
+      "flag_x_notes_observed": [],
+      "catalog_third_party_indicators": [
+        "Contains 4,649 Flag='X' rows (eggs, meat, sugarcane, oranges, groundnuts, bananas, coffee, etc.) with empty Note column in PP CSV (source organization not named at row level)."
+      ]
+    },
+    "RFN": {
+      "total_measured_rows": 256304,
+      "flag_distribution": {
+        "E": 170941,
+        "A": 35871,
+        "I": 26720,
+        "X": 22699,
+        "M": 60,
+        "P": 13
+      },
+      "flag_x_rows": 22699,
+      "flag_x_share_pct": 8.86,
+      "flag_x_top_items": [
+        [
+          "Nutrient nitrogen N (total)",
+          8672
+        ],
+        [
+          "Nutrient phosphate P2O5 (total)",
+          7814
+        ],
+        [
+          "Nutrient potash K2O (total)",
+          6213
+        ]
+      ],
+      "flag_x_notes_observed": [
+        [
+          "Data sourced from another international organization",
+          21462
+        ],
+        [
+          "Data sourced from Eurostat",
+          107
+        ]
+      ],
+      "catalog_third_party_indicators": [
+        "Contains 22,699 Flag='X' rows (~8.86%): 21,462 carry Note='Data sourced from another international organization' (historically IFA/industry or partner orgs per RFN methodology) and 107 carry Note='Data sourced from Eurostat'."
+      ]
+    },
+    "RL": {
+      "total_measured_rows": 421850,
+      "flag_distribution": {
+        "E": 209188,
+        "I": 133694,
+        "A": 69594,
+        "X": 9289,
+        "L": 85
+      },
+      "flag_x_rows": 9289,
+      "flag_x_share_pct": 2.2,
+      "flag_x_top_items": [
+        [
+          "Forest land",
+          3082
+        ],
+        [
+          "Land area equipped for irrigation",
+          1694
+        ],
+        [
+          "Naturally regenerating forest",
+          1456
+        ],
+        [
+          "Planted Forest",
+          1257
+        ],
+        [
+          "Primary Forest",
+          1117
+        ],
+        [
+          "Country area",
+          132
+        ],
+        [
+          "Permanent meadows and pastures",
+          85
+        ],
+        [
+          "Agriculture area actually irrigated",
+          84
+        ],
+        [
+          "Arable land",
+          69
+        ],
+        [
+          "Permanent crops",
+          68
+        ],
+        [
+          "Temporary fallow",
+          56
+        ],
+        [
+          "Temporary crops",
+          39
+        ]
+      ],
+      "flag_x_notes_observed": [],
+      "catalog_third_party_indicators": [
+        "Contains 9,289 Flag='X' rows heavily concentrated in Forest land (3,082), Irrigation equipped (1,694), Naturally regenerating forest (1,456), Planted forest (1,257), Primary forest (1,117) aligned with FRA/partner submissions."
+      ]
+    },
+    "RP": {
+      "total_measured_rows": 104650,
+      "flag_distribution": {
+        "E": 51658,
+        "A": 33221,
+        "I": 12421,
+        "X": 7333,
+        "L": 17
+      },
+      "flag_x_rows": 7333,
+      "flag_x_share_pct": 7.01,
+      "flag_x_top_items": [
+        [
+          "Pesticides (total)",
+          442
+        ],
+        [
+          "Herbicides",
+          419
+        ],
+        [
+          "Insecticides",
+          412
+        ],
+        [
+          "Fungicides and Bactericides",
+          409
+        ],
+        [
+          "Plant Growth Regulators",
+          325
+        ],
+        [
+          "Insecticides - nes",
+          319
+        ],
+        [
+          "Fung & Bact - nes",
+          313
+        ],
+        [
+          "Herbicides - nes",
+          311
+        ],
+        [
+          "Insecticides – Pyrethroids",
+          295
+        ],
+        [
+          "Fung & Bact – Triazoles, diazoles",
+          292
+        ],
+        [
+          "Other Pesticides nes",
+          290
+        ],
+        [
+          "Herbicides – Phenoxy hormone products",
+          286
+        ]
+      ],
+      "flag_x_notes_observed": [
+        [
+          "Taken from Eurostat sales database",
+          2
+        ]
+      ],
+      "catalog_third_party_indicators": [
+        "Contains 7,333 Flag='X' rows (~7.01%) across pesticide totals and groups; explicit Note='Taken from Eurostat sales database' observed."
+      ]
+    }
+  },
+  "metadata_only_third_party_risk_domains": {
+    "CP": {
+      "dataset_name": "Prices: Consumer Price Indices",
+      "evidence_from_catalog": "Description states CPI originates from IMF, UNSD, OECD, BCEAO, ECCB, UNdata, UNCTAD, and national statistical offices (originally ILO until 2014).",
+      "third_party_risk": "HIGH — Multi-institution third-party compilation."
+    },
+    "TCL": {
+      "dataset_name": "Trade: Crops and livestock products",
+      "evidence_from_catalog": "Description states data is mainly provided by UNSD, Eurostat, and other national authorities.",
+      "third_party_risk": "HIGH — Heavy UNSD / Eurostat third-party trade dependency + 273.5 MB scale."
+    },
+    "TCLI": {
+      "dataset_name": "Trade: Crops and livestock products indicators",
+      "evidence_from_catalog": "Derived from UNSD/Eurostat trade flows, QCL production, and MK macro GDP indicators.",
+      "third_party_risk": "HIGH — Inherits UNSD/Eurostat trade restrictions."
+    },
+    "RFB": {
+      "dataset_name": "Land, Inputs and Sustainability: Fertilizers by Product",
+      "evidence_from_catalog": "Sister domain to RFN (fertilizer product categories; likely inherits partner international org X-flags).",
+      "third_party_risk": "MEDIUM_HIGH — Requires Flag='X' verification before use."
+    },
+    "ESB": {
+      "dataset_name": "Land, Inputs and Sustainability: Cropland Nutrient Balance",
+      "evidence_from_catalog": "Derived cropland nutrient balance relying on mineral fertilizer (RFN) and crop inputs.",
+      "third_party_risk": "MEDIUM — Derived inputs inherit upstream Flag='X' uncertainty."
+    }
+  },
+  "quarantine_policy": {
+    "default_ingestion_filter": "When ingesting QCL/PP/RL, route Flag='X' rows either to skip/count (`quarantined_third_party_x_skipped`) or an isolated restricted audit table with `quarantine_reason='FAO_SECTION_2_FLAG_X_EXTERNAL_SOURCE'`.",
+    "api_redistribution_guard": "NEVER include `flag='X'` rows in public API endpoints, bulk exports, or commercial ML feature pipelines unless written per-source clearance is documented.",
+    "assumption_prohibition": "Do NOT treat all `Flag='X'` rows as sharing identical licensing (e.g., Eurostat open reuse terms differ from unnamed unofficial series or proprietary industry fertilizer statistics)."
+  }
+}

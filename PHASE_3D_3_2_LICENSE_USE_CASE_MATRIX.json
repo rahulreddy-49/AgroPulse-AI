@@ -1,0 +1,179 @@
+{
+  "phase": "PHASE_3D_3_2",
+  "generated_at_utc": "2026-12-14T16:50:00+00:00",
+  "disclaimer": "Engineering and licensing compliance assessment based strictly on official FAO terms text retrieved 2026-12-14. This is NOT formal legal advice; written FAO clarification or qualified legal counsel review is required where noted.",
+  "governing_documents": [
+    {
+      "title": "FAO Statistical Database Terms of Use (includes FAOSTAT in Annex 1)",
+      "url": "https://www.fao.org/contact-us/terms/db-terms-of-use/en/",
+      "base_open_license": "Creative Commons Attribution 4.0 International (CC BY 4.0)",
+      "key_attribution_template": "FAO. [YYYY (year of last update)]. [Name of database: Name of dataset OR Name of database]. [Accessed on [DD Month YYYY]]. [URL] Licence: CC-BY-4.0.",
+      "key_prohibition_clause": "Section 1 (Prohibited uses): Subject to CC BY 4.0, datasets 'shall not be used for or in conjunction with the promotion of a commercial enterprise and/or its product(s) or services (s), and/or in any way that suggests that FAO endorses any company, product or service' (and shall not be falsified, misrepresented, or used to de-anonymize).",
+      "third_party_clause": "Section 2 (Third party exceptions): Excludes datasets or parts thereof explicitly identified as third-party owned, which remain subject to their respective rights holders' terms.",
+      "no_endorsement_and_warranty_clauses": "Section 4 (No endorsement) & Section 5 (Exclusion of liability): Datasets provided 'as is'; FAO does not warrant accuracy/completeness/non-infringement and may discontinue without notice.",
+      "dispute_clause": "Section 6 (Dispute resolution): Amicable settlement or UNCITRAL arbitration; preserves FAO privileges and immunities."
+    },
+    {
+      "title": "FAO General Website Terms and Conditions",
+      "url": "https://www.fao.org/contact-us/terms/en/",
+      "scope_note": "Applies to general fao.org web content and states that specific statistical databases are governed separately by the Open Data Licensing Policy and Statistical Databases Terms of Use.",
+      "relevant_clauses": [
+        "FAO logo is strictly prohibited without prior written permission (Use of FAO logo).",
+        "Commercial resale/adaptation requests for general web content go to FAO copyright licensing.",
+        "Third-party components risk of infringement rests solely with the re-user."
+      ]
+    }
+  ],
+  "use_cases": [
+    {
+      "use_case_id": "internal_rnd",
+      "use_case_name": "1. Internal research and development",
+      "relevant_clause": "Statistical Databases Terms of Use preamble (CC BY 4.0) + General Terms ('private study, research')",
+      "official_url": "https://www.fao.org/contact-us/terms/db-terms-of-use/en/",
+      "supporting_wording": "Users are encouraged to 'access, download, copy, translate, adapt, distribute, transfer and publish data' under CC BY 4.0, provided FAO attribution is preserved and prohibited uses are avoided.",
+      "interpretation_explicit": true,
+      "preliminary_status": "PERMITTED_WITH_ATTRIBUTION_AND_NO_ENDORSEMENT",
+      "written_clarification_needed": false,
+      "legal_risk": "LOW",
+      "unresolved_questions": [
+        "Maintain source provenance records (attribution, access date, dataset DateUpdate) internally so downstream uses stay traceable."
+      ]
+    },
+    {
+      "use_case_id": "private_database_storage",
+      "use_case_name": "2. Private database storage",
+      "relevant_clause": "Statistical Databases Terms of Use preamble ('download, copy, distribute, transfer')",
+      "official_url": "https://www.fao.org/contact-us/terms/db-terms-of-use/en/",
+      "supporting_wording": "CC BY 4.0 complemented by FAO Statistical Database Terms grants permission to download and store copies locally provided provenance/licensing metadata is maintained and third-party subsets are respected.",
+      "interpretation_explicit": true,
+      "preliminary_status": "PERMITTED_WITH_ISOLATION_AND_PROVENANCE",
+      "written_clarification_needed": false,
+      "legal_risk": "LOW",
+      "unresolved_questions": [
+        "Should store `flag` and external-source notes verbatim and keep bulk ZIP SHA-256 + accessed_at UTC so third-party Flag='X' subsets remain identifiable."
+      ]
+    },
+    {
+      "use_case_id": "displaying_attributed_statistics",
+      "use_case_name": "3. Displaying attributed statistics to users",
+      "relevant_clause": "Sections 1, 3, and 4 (Prohibited uses, Attribution, No endorsement) + General Terms (No FAO logo)",
+      "official_url": "https://www.fao.org/contact-us/terms/db-terms-of-use/en/",
+      "supporting_wording": "Section 3 requires exact citation: 'FAO. [YYYY]. [Name of database: Name of dataset OR Name of database]. [Accessed on [DD Month YYYY]]. [URL] Licence: CC-BY-4.0.' Section 1 prohibits enterprise promotion or implied endorsement.",
+      "interpretation_explicit": true,
+      "preliminary_status": "PERMITTED_IF_STRICTLY_FACTUAL_NON_PROMOTIONAL_AND_NON_X",
+      "written_clarification_needed": true,
+      "legal_risk": "MEDIUM",
+      "unresolved_questions": [
+        "Whether displaying FAOSTAT historical series inside a free vs paid user dashboard triggers 'in conjunction with the promotion of a commercial enterprise and/or its product(s) or services' if the product showcases 'Powered by FAO data' in marketing.",
+        "Whether Flag='X' third-party rows (especially RFN OECD/IFA/Eurostat and RP Eurostat subsets) may be publicly displayed without third-party clearance."
+      ]
+    },
+    {
+      "use_case_id": "analytical_insights",
+      "use_case_name": "4. Analytical insights (aggregations, seasonal trends, yield comparisons)",
+      "relevant_clause": "CC BY 4.0 adaptation rights + Section 1 (no falsifying/misrepresenting) + Section 3 (Attribution)",
+      "official_url": "https://www.fao.org/contact-us/terms/db-terms-of-use/en/",
+      "supporting_wording": "Users may 'adapt' data under CC BY 4.0 but Section 1 prohibits using datasets 'in a manner that falsifies or misrepresents their content' and Section 3 requires clear attribution indicating modifications/adaptations.",
+      "interpretation_explicit": true,
+      "preliminary_status": "PERMITTED_FOR_NON_X_WITH_METHODOLOGY_DISCLOSURE",
+      "written_clarification_needed": false,
+      "legal_risk": "LOW_MEDIUM",
+      "unresolved_questions": [
+        "Computed national averages, yield trends, or charts derived from QCL/PP must explicitly label themselves as AgroPulse-AI derived calculations based on FAOSTAT (`HISTORICAL_OBSERVATION`), avoiding attribution that implies FAO endorsed the analytical interpretation."
+      ]
+    },
+    {
+      "use_case_id": "ml_training_derived_statistics",
+      "use_case_name": "5. ML training using derived statistics (macro yield/supply features)",
+      "relevant_clause": "CC BY 4.0 adaptation/text-and-data analysis + Section 1 (no misrepresentation / no commercial promotion) + Section 5 (as-is)",
+      "official_url": "https://www.fao.org/contact-us/terms/db-terms-of-use/en/",
+      "supporting_wording": "Statistical Database Terms do not mention AI/ML training explicitly; CC BY 4.0 broadly permits adapting and extracting derived statistical properties, subject to FAO Section 1/3/4 restrictions on endorsement, enterprise promotion, and misrepresentation.",
+      "interpretation_explicit": false,
+      "preliminary_status": "REQUIRES_CLEAR_BOUNDARY_AND_WRITTEN_CONFIRMATION_FOR_COMMERCIAL_MODELS",
+      "written_clarification_needed": true,
+      "legal_risk": "MEDIUM",
+      "unresolved_questions": [
+        "Does FAO consider training commercial crop-price/yield forecasting models using FAOSTAT macro features (country production, producer price indices) an allowable CC BY 4.0 'adaptation', or restricted by Section 1 if the resulting SaaS model is sold commercially?",
+        "Must trained model documentation carry the formal CC BY 4.0 FAO dataset citation whenever FAOSTAT macro features influence outputs?"
+      ]
+    },
+    {
+      "use_case_id": "agropulse_recommendations",
+      "use_case_name": "6. Recommendations through AgroPulse-AI (decision support / advisory outputs)",
+      "relevant_clause": "Sections 1, 4, and 5 (Prohibited uses, No endorsement, Exclusion of liability)",
+      "official_url": "https://www.fao.org/contact-us/terms/db-terms-of-use/en/",
+      "supporting_wording": "Section 1 bars use 'in any way that suggests that FAO endorses any company, product or service', and Section 4/5 disclaim FAO responsibility/liability for third-party conclusions or losses.",
+      "interpretation_explicit": false,
+      "preliminary_status": "HIGH_DISCLOSURE_REQUIREMENT_AND_CLARIFICATION_RECOMMENDED",
+      "written_clarification_needed": true,
+      "legal_risk": "MEDIUM_HIGH",
+      "unresolved_questions": [
+        "Could farmer-facing AI crop/price recommendations referencing FAOSTAT context be misconstrued as FAO-backed agricultural advice unless accompanied by prominent non-endorsement & historical-lag disclaimers?",
+        "Are automated decision-support prompts permitted in a SaaS advisory product under Section 1?"
+      ]
+    },
+    {
+      "use_case_id": "commercial_deployment",
+      "use_case_name": "7. Commercial deployment (paid subscriptions, B2B SaaS, monetized API)",
+      "relevant_clause": "Section 1 (Prohibited uses: 'promotion of a commercial enterprise and/or its product(s) or services') vs CC BY 4.0",
+      "official_url": "https://www.fao.org/contact-us/terms/db-terms-of-use/en/",
+      "supporting_wording": "FAO DB Terms impose an explicit FAO-specific restriction atop CC BY 4.0: datasets 'shall not be used for or in conjunction with the promotion of a commercial enterprise and/or its product(s) or services (s)' — creating tension between CC BY 4.0 commercial reuse and FAO's additional promotional prohibition.",
+      "interpretation_explicit": false,
+      "preliminary_status": "REQUIRES_WRITTEN_FAO_CLARIFICATION_BEFORE_COMMERCIAL_LAUNCH",
+      "written_clarification_needed": true,
+      "legal_risk": "HIGH",
+      "unresolved_questions": [
+        "Where is the exact legal boundary between permitted CC BY 4.0 commercial software/API incorporation vs prohibited 'in conjunction with the promotion of a commercial enterprise and/or its product(s) or services'?",
+        "Is mentioning FAOSTAT on a commercial product's feature/pricing/landing page prohibited even with strict non-endorsement disclaimers?",
+        "Can monetized SaaS tiers display FAOSTAT tables/charts internally inside the application UI without triggering promotional restriction?"
+      ]
+    },
+    {
+      "use_case_id": "redistribution_or_export",
+      "use_case_name": "8. Redistribution or export (CSV/JSON bulk download or public API re-dissemination)",
+      "relevant_clause": "CC BY 4.0 redistribution + Section 2 (Third party exceptions) + Section 3 (Attribution)",
+      "official_url": "https://www.fao.org/contact-us/terms/db-terms-of-use/en/",
+      "supporting_wording": "Re-dissemination is governed by CC BY 4.0 ONLY for FAO-owned data; Section 2 explicitly excludes third-party-owned subsets and General Terms state third-party infringement risk rests solely with the re-user.",
+      "interpretation_explicit": true,
+      "preliminary_status": "RESTRICTED_QUARANTINE_FLAG_X_AND_CHECK_COMMERCIAL_TERMS",
+      "written_clarification_needed": true,
+      "legal_risk": "HIGH",
+      "unresolved_questions": [
+        "Must AgroPulse-AI strip/withhold all Flag='X' ('Figure/Value from external organization') rows from any public API response, CSV export, or redistributed derivative?",
+        "Which specific Flag='X' series in QCL (111,118 rows) and PP (4,649 rows) belong to third parties vs non-official estimates lacking third-party copyright?"
+      ]
+    }
+  ],
+  "written_clarification_questions_for_fao": [
+    {
+      "id": "FAO-Q1",
+      "recipient_note": "FAO Statistics Division (faostat@fao.org) / FAO Copyright & Licensing (via Licence Request Form or copyright email per https://www.fao.org/contact-us/terms/en/)",
+      "topic": "Commercial SaaS boundary vs Section 1 commercial-promotion restriction",
+      "question": "AgroPulse-AI is an agricultural intelligence platform that intends to display historical macro crop production (QCL) and annual producer price benchmarks (PP) to farmers and agribusinesses alongside Indian APMC market prices, using strict CC-BY-4.0 attribution and non-endorsement disclaimers. Does offering a paid or freemium subscription tier that displays attributed FAOSTAT statistics violate Section 1 of the FAO Statistical Database Terms of Use ('shall not be used for or in conjunction with the promotion of a commercial enterprise and/or its product(s) or services'), provided FAO's name, dataset, and logo are NOT used in advertising or promotional materials?"
+    },
+    {
+      "id": "FAO-Q2",
+      "recipient_note": "FAO Copyright & Statistics Division",
+      "topic": "Use of derived FAOSTAT statistics inside ML forecasting features",
+      "question": "Under the Statistical Database Terms of Use and CC BY 4.0, is AgroPulse-AI permitted to use derived national macro statistics (historical yield, production volume, and annual producer price indices from QCL and PP) as contextual features inside machine-learning forecasting models in a commercial product, provided users see the required dataset attribution and an explicit disclaimer that AgroPulse-AI model outputs are our own and not endorsed or verified by FAO?"
+    },
+    {
+      "id": "FAO-Q3",
+      "recipient_note": "FAO Statistics Division (ESS)",
+      "topic": "Identification and redistribution status of Flag='X' rows across QCL, PP, RFN, RL, and RP",
+      "question": "Several series in QCL (111,118 rows labeled Flag='X' with Note='Unofficial figure' on 83,290 rows), PP (4,649 rows with empty Note), RFN ('Data sourced from another international organization' / Eurostat), RL (forestry/irrigation), and RP (Eurostat) carry Flag='X' ('Figure/Value from external organization'). Which exact Flag='X' rows constitute Section 2 third-party-owned subsets requiring separate third-party permission before internal storage, display, or redistribution?"
+    },
+    {
+      "id": "FAO-Q4",
+      "recipient_note": "FAO Statistics Division (ESS)",
+      "topic": "Exact attribution string formatting when combining QCL and PP in unified UI cards",
+      "question": "When an application view displays selected series from both 'Production: Crops and livestock products (QCL)' and 'Prices: Producer Prices (PP)' side-by-side with non-FAO national data, is citing each domain explicitly using FAO's Section 3 template ('FAO. [YYYY]. FAOSTAT: [Dataset Name]. [Accessed on DD Month YYYY]. [URL] Licence: CC-BY-4.0.') in an adjacent provenance badge and data-sources footer sufficient to satisfy Section 3 and Section 4 (no implied endorsement)?"
+    },
+    {
+      "id": "FAO-Q5",
+      "recipient_note": "FAO Statistics Division (ESS)",
+      "topic": "QCL Item 406 ('Green garlic') vs dry bulb garlic in India",
+      "question": "In QCL bulk data for India (2022–2024: ~387k–393k ha and ~3.21M–3.32M tonnes under Item Code 406 'Green garlic', CPC 01252), can FAO confirm that Item 406 captures India's official aggregate garlic crop (including dry bulb garlic) and explain why no separate dry-bulb garlic CPC code is published in QCL/PP?"
+    }
+  ]
+}
