@@ -1,0 +1,294 @@
+{
+  "phase": "PHASE_3D_3_2_2",
+  "generated_at_utc": "2026-12-14T17:30:00+00:00",
+  "supersedes": "PHASE_3D_3_2_1_THIRD_PARTY_RIGHTS_GATING.json",
+  "core_policy": "Dual-gate persistence enforcement: BEFORE persistent storage in any table, staging layer, log, backup, export, or raw payload store, BOTH the Dataset-Level Rights Gate AND Record-Level Rights Gate must authorize the intended action. Unfiltered mixed archives containing unverified Flag = 'X' records MUST NOT be retained.",
+  "explicit_legal_and_rights_statements": [
+    "A metadata-only audit record does not grant permission to retain the source archive.",
+    "A verified right to retain a hash does not grant permission to retain the source values.",
+    "A right to store data internally does not imply display, commercial use, ML monetization or redistribution.",
+    "A dataset-level permission must not override a record-level restriction.",
+    "A record-level permission must not override a dataset-level restriction.",
+    "Technical accessibility of an archive or endpoint NEVER implies legal permission."
+  ],
+  "dataset_level_rights_states": [
+    "TECHNICALLY_VERIFIED",
+    "LICENSE_REVIEW_PENDING",
+    "WRITTEN_CLARIFICATION_REQUIRED",
+    "ELIGIBLE_FOR_APPROVED_INTERNAL_USE",
+    "ELIGIBLE_FOR_APPROVED_DISPLAY",
+    "ELIGIBLE_FOR_APPROVED_COMMERCIAL_USE",
+    "ELIGIBLE_FOR_APPROVED_REDISTRIBUTION",
+    "BLOCKED",
+    "MANUAL_REVIEW_REQUIRED"
+  ],
+  "record_level_rights_states": [
+    "THIRD_PARTY_RIGHTS_UNVERIFIED",
+    "RIGHTS_VERIFIED_FOR_INTERNAL_USE",
+    "RIGHTS_VERIFIED_FOR_DISPLAY",
+    "RIGHTS_VERIFIED_FOR_REDISTRIBUTION",
+    "RIGHTS_DENIED",
+    "MANUAL_REVIEW_REQUIRED"
+  ],
+  "verified_flag_x_counts": {
+    "QCL": 111118,
+    "PP": 4649,
+    "RL": 9289,
+    "RFN": 22699,
+    "RP": 7333,
+    "metadata_only_datasets_note": "Do not invent counts for unparsed archives (`FBS`, `QI`, `QV`, `RFB`, `ESB`, `TCL`, `TCLI`, `CP`): UNMEASURED_METADATA_ONLY."
+  },
+  "per_dataset_decisions": {
+    "QCL": {
+      "dataset_level_gate": "LICENSE_REVIEW_PENDING",
+      "flag_x_rows": 111118,
+      "flag_x_handling": "Skip unverified Flag='X' numerical values completely; never persist full mixed archive",
+      "raw_payload_retention_eligibility": "PROHIBITED_FULL_ARCHIVE_ONLY_FILTERED_NON_X_METADATA_AND_APPROVED_ROWS",
+      "temporary_processing_eligibility": "TRANSIENT_EPHEMERAL_STRIP_ONLY_AFTER_DOCUMENTED_APPROVAL"
+    },
+    "PP": {
+      "dataset_level_gate": "LICENSE_REVIEW_PENDING",
+      "flag_x_rows": 4649,
+      "flag_x_handling": "Skip unverified Flag='X' numerical values completely; never persist full mixed archive",
+      "raw_payload_retention_eligibility": "PROHIBITED_FULL_ARCHIVE_ONLY_FILTERED_NON_X_METADATA_AND_APPROVED_ROWS",
+      "temporary_processing_eligibility": "TRANSIENT_EPHEMERAL_STRIP_ONLY_AFTER_DOCUMENTED_APPROVAL"
+    },
+    "RL": {
+      "dataset_level_gate": "LICENSE_REVIEW_PENDING",
+      "flag_x_rows": 9289,
+      "flag_x_handling": "Skip unverified Flag='X' numerical values completely; never persist full mixed archive",
+      "raw_payload_retention_eligibility": "PROHIBITED_FULL_ARCHIVE_ONLY_FILTERED_NON_X_METADATA_AND_APPROVED_ROWS",
+      "temporary_processing_eligibility": "TRANSIENT_EPHEMERAL_STRIP_ONLY_AFTER_DOCUMENTED_APPROVAL"
+    },
+    "RFN": {
+      "dataset_level_gate": "MANUAL_REVIEW_REQUIRED",
+      "flag_x_rows": 22699,
+      "flag_x_handling": "Preserve dataset-level MANUAL_REVIEW_REQUIRED block",
+      "raw_payload_retention_eligibility": "BLOCKED_THIRD_PARTY_REVIEW_REQUIRED",
+      "temporary_processing_eligibility": "BLOCKED_PENDING_DATASET_MANUAL_REVIEW"
+    },
+    "RP": {
+      "dataset_level_gate": "MANUAL_REVIEW_REQUIRED",
+      "flag_x_rows": 7333,
+      "flag_x_handling": "Preserve dataset-level MANUAL_REVIEW_REQUIRED block",
+      "raw_payload_retention_eligibility": "BLOCKED_THIRD_PARTY_REVIEW_REQUIRED",
+      "temporary_processing_eligibility": "BLOCKED_PENDING_DATASET_MANUAL_REVIEW"
+    },
+    "FBS": {
+      "dataset_level_gate": "LICENSE_REVIEW_PENDING",
+      "flag_x_rows": "UNMEASURED_METADATA_ONLY",
+      "flag_x_handling": "Block pending CSV schema & rights verification",
+      "raw_payload_retention_eligibility": "BLOCKED_UNVERIFIED_ARCHIVE",
+      "temporary_processing_eligibility": "BLOCKED_PENDING_SCHEMA_AND_RIGHTS_INSPECTION"
+    },
+    "QI": {
+      "dataset_level_gate": "LICENSE_REVIEW_PENDING",
+      "flag_x_rows": "UNMEASURED_METADATA_ONLY",
+      "flag_x_handling": "Block pending CSV schema & rights verification",
+      "raw_payload_retention_eligibility": "BLOCKED_UNVERIFIED_ARCHIVE",
+      "temporary_processing_eligibility": "BLOCKED_PENDING_SCHEMA_AND_RIGHTS_INSPECTION"
+    },
+    "QV": {
+      "dataset_level_gate": "LICENSE_REVIEW_PENDING",
+      "flag_x_rows": "UNMEASURED_METADATA_ONLY",
+      "flag_x_handling": "Block pending CSV schema & rights verification",
+      "raw_payload_retention_eligibility": "BLOCKED_UNVERIFIED_ARCHIVE",
+      "temporary_processing_eligibility": "BLOCKED_PENDING_SCHEMA_AND_RIGHTS_INSPECTION"
+    },
+    "RFB": {
+      "dataset_level_gate": "MANUAL_REVIEW_REQUIRED",
+      "flag_x_rows": "UNMEASURED_METADATA_ONLY",
+      "flag_x_handling": "Preserve dataset-level MANUAL_REVIEW_REQUIRED block",
+      "raw_payload_retention_eligibility": "BLOCKED_THIRD_PARTY_REVIEW_REQUIRED",
+      "temporary_processing_eligibility": "BLOCKED_PENDING_SCHEMA_AND_THIRD_PARTY_REVIEW"
+    },
+    "ESB": {
+      "dataset_level_gate": "LICENSE_REVIEW_PENDING",
+      "flag_x_rows": "UNMEASURED_METADATA_ONLY",
+      "flag_x_handling": "Block pending CSV schema & rights verification",
+      "raw_payload_retention_eligibility": "BLOCKED_UNVERIFIED_ARCHIVE",
+      "temporary_processing_eligibility": "BLOCKED_PENDING_SCHEMA_AND_RIGHTS_INSPECTION"
+    },
+    "TCLI": {
+      "dataset_level_gate": "MANUAL_REVIEW_REQUIRED",
+      "flag_x_rows": "UNMEASURED_METADATA_ONLY",
+      "flag_x_handling": "Preserve dataset-level MANUAL_REVIEW_REQUIRED block",
+      "raw_payload_retention_eligibility": "BLOCKED_THIRD_PARTY_REVIEW_REQUIRED",
+      "temporary_processing_eligibility": "BLOCKED_PENDING_DATASET_MANUAL_REVIEW"
+    },
+    "TCL": {
+      "dataset_level_gate": "BLOCKED",
+      "flag_x_rows": "UNMEASURED_METADATA_ONLY",
+      "flag_x_handling": "Preserve BLOCKED exclusion",
+      "raw_payload_retention_eligibility": "PROHIBITED_OUT_OF_SCOPE_AND_THIRD_PARTY_RESTRICTED",
+      "temporary_processing_eligibility": "BLOCKED"
+    },
+    "CP": {
+      "dataset_level_gate": "BLOCKED",
+      "flag_x_rows": "UNMEASURED_METADATA_ONLY",
+      "flag_x_handling": "Preserve BLOCKED exclusion",
+      "raw_payload_retention_eligibility": "PROHIBITED_OUT_OF_SCOPE_AND_THIRD_PARTY_RESTRICTED",
+      "temporary_processing_eligibility": "BLOCKED"
+    }
+  },
+  "raw_payload_retention_policy_by_location": [
+    {
+      "location": "raw_ingestion_payloads",
+      "existing_implemented_behavior": "Stores `raw_payload TEXT NOT NULL` + `payload_sha256` for Phase 3D.2 EC/WB/NASA feeds; currently stores ZERO FAOSTAT payloads.",
+      "allowed_content": "Manifest metadata JSON ONLY (dataset_code, release DateUpdate, filtered record counts, checksum of verified-filtered payload ONLY if archive storage rights are verified; NEVER full Flag='X' mixed archive).",
+      "prohibited_content": "Full unfiltered FAOSTAT CSV/ZIP payload containing unverified Flag='X' values, Flag='X' numerical values, prices, quantities, or reversible encodings.",
+      "retention_period": "RETENTION_POLICY_PENDING",
+      "deletion_behavior": "Reject/rollback transaction if payload write attempts unfiltered Flag='X' content; purge approved non-X metadata per future approved schedule.",
+      "verification_evidence": "Schema constraint + automated compliance test COMP-02 confirming zero Flag='X' values or mixed archive blobs in `raw_ingestion_payloads`."
+    },
+    {
+      "location": "SQLite staging tables",
+      "existing_implemented_behavior": "No FAOSTAT staging table exists in production `agropulse_market.db`.",
+      "allowed_content": "Strictly Flag IN ('A','E','I','B','P') records whose dataset-level & record-level internal storage rights are explicitly approved; or non-value audit metadata.",
+      "prohibited_content": "Any Flag='X' numeric value, raw mixed CSV row, or unverified third-party dataset records.",
+      "retention_period": "RETENTION_POLICY_PENDING",
+      "deletion_behavior": "Atomic rollback on gate failure; clear temporary staging partition immediately on commit or abort.",
+      "verification_evidence": "SQL CHECK constraint + COMP-04 verification query confirming zero Flag='X' values."
+    },
+    {
+      "location": "Temporary directories",
+      "existing_implemented_behavior": "Phase 3D.3.1 discovery ZIPs exist only in untracked session scratch outside workspace; production code performs zero FAOSTAT downloads.",
+      "allowed_content": "Restricted ephemeral download/unzip working directory strictly during live transient execution only.",
+      "prohibited_content": "Persistent post-run retention of bulk ZIPs (`QCL.zip`, `PP.zip`, `RL.zip`, `RFN.zip`, `RP.zip`) or extracted unfiltered CSVs after run completes/fails.",
+      "retention_period": "RETENTION_POLICY_PENDING",
+      "deletion_behavior": "Mandatory `try/finally` deletion of entire ephemeral workspace immediately after transient split, plus post-delete existence assertion; cleanup failure logs COMPLIANCE_INCIDENT.",
+      "verification_evidence": "Post-run directory emptiness check + COMP-11 simulated cleanup-failure incident log."
+    },
+    {
+      "location": "Application logs",
+      "existing_implemented_behavior": "Standard FastAPI / ingestion run logs; no FAOSTAT logger exists.",
+      "allowed_content": "Run ID, dataset code, partition key, accepted/skipped/rejected counts, and redacted composite key metadata (area_code, item_code, element_code, year) without prohibited values.",
+      "prohibited_content": "Flag='X' numeric values, prices, production figures, raw CSV lines, serialized exception row dicts containing Value, or API keys.",
+      "retention_period": "RETENTION_POLICY_PENDING",
+      "deletion_behavior": "Log redaction/sanitization filter drops `Value`/`raw_row` before handler emission; rotate/purge per approved schedule.",
+      "verification_evidence": "COMP-03 log output scanner asserting zero Flag='X' numeric values in captured INFO/WARNING/ERROR logs."
+    },
+    {
+      "location": "Error traces",
+      "existing_implemented_behavior": "Python traceback handling across external ingestion services.",
+      "allowed_content": "Exception class, sanitized validation reason code (e.g. `FLAG_X_RIGHTS_UNVERIFIED`), and field schema location.",
+      "prohibited_content": "Local frame dumps or `str(row)` tracebacks containing `Flag='X'` numeric values or unverified third-party rows.",
+      "retention_period": "RETENTION_POLICY_PENDING",
+      "deletion_behavior": "Catch row-level parse/rights exceptions cleanly and strip `row['Value']` before formatting error strings.",
+      "verification_evidence": "COMP-03 & COMP-09 forced-error trace inspection."
+    },
+    {
+      "location": "CLI output",
+      "existing_implemented_behavior": "CLI tools print JSON/text summary counts for 3D.2 EC/WB/NASA runs only.",
+      "allowed_content": "Aggregate counts (`rows_seen`, `approved_inserted`, `flag_x_skipped`, `missing_skipped`), run status, watermark status.",
+      "prohibited_content": "Printing Flag='X' sample rows, third-party values, or API credentials to stdout/stderr.",
+      "retention_period": "RETENTION_POLICY_PENDING",
+      "deletion_behavior": "Suppress sample row dumps on stderr/stdout for Flag='X' records.",
+      "verification_evidence": "CLI stdout/stderr assertions in automated test suite."
+    },
+    {
+      "location": "Debugging artifacts",
+      "existing_implemented_behavior": "No FAOSTAT debug dumps in repository.",
+      "allowed_content": "Synthetic unit-test fixtures with invented dummy numbers only, or metadata-only schemas.",
+      "prohibited_content": "Saved real FAOSTAT Flag='X' sample JSON/CSV files, pickle snapshots, or HTTP response dumps containing Flag='X' rows.",
+      "retention_period": "RETENTION_POLICY_PENDING",
+      "deletion_behavior": "Prohibit writing debug dumps of raw downloaded FAOSTAT rows to disk.",
+      "verification_evidence": "Git ignore rules + COMP-04 workspace file scan."
+    },
+    {
+      "location": "Database backups",
+      "existing_implemented_behavior": "Verified existing backups (`agropulse_market.db` backups) predate FAOSTAT completely (`0` FAOSTAT tables or rows).",
+      "allowed_content": "Approved non-X FAOSTAT rows (only once internal storage approved) + non-value `faostat_third_party_rights_audit` metadata.",
+      "prohibited_content": "Any backup snapshot containing Flag='X' numerical values or unapproved bulk archives.",
+      "retention_period": "RETENTION_POLICY_PENDING",
+      "deletion_behavior": "If non-X contamination or Flag='X' persistence incident occurs, isolate/invalidate affected backup snapshots and re-backup clean state.",
+      "verification_evidence": "COMP-05 backup inspection check verifying zero Flag='X' values in SQLite backup tables."
+    },
+    {
+      "location": "CSV/JSON exports",
+      "existing_implemented_behavior": "No FAOSTAT export endpoint or script exists.",
+      "allowed_content": "Blocked (`ELIGIBLE_FOR_APPROVED_REDISTRIBUTION = BLOCKED`) until written FAO clearance & third-party verification; thereafter ONLY verified non-X rows with attribution.",
+      "prohibited_content": "Any Flag='X' value, RFN/RP third-party rows, or unapproved FAOSTAT dataset redistribution.",
+      "retention_period": "RETENTION_POLICY_PENDING",
+      "deletion_behavior": "Fail closed on export request while `redistribution_gate == BLOCKED`; purge stale export files immediately.",
+      "verification_evidence": "COMP-05 & COMP-06 export-endpoint rejection tests."
+    },
+    {
+      "location": "Developer workspaces",
+      "existing_implemented_behavior": "`C:\\AgroPulseAI\\AgroPulse-AI` contains zero FAOSTAT bulk ZIPs or CSVs.",
+      "allowed_content": "Documentation, schemas, policy JSONs, test plans, and mock synthetic test fixtures only.",
+      "prohibited_content": "Uncommitted bulk FAOSTAT ZIPs/CSVs (`*Normalized*.csv`, `*.zip`) or extracted Flag='X' rows in project tree.",
+      "retention_period": "RETENTION_POLICY_PENDING",
+      "deletion_behavior": "Enforce `.gitignore` exclusion + exclude raw data downloads from repository workspace.",
+      "verification_evidence": "`git status` & recursive workspace scan checking zero raw FAOSTAT downloads inside `C:\\AgroPulseAI\\AgroPulse-AI`."
+    },
+    {
+      "location": "CI test artifacts",
+      "existing_implemented_behavior": "Current tests use synthetic payloads/HTTP mocks.",
+      "allowed_content": "Small synthetic unit-test fixtures mimicking Flag='A'/'E'/'M'/'X' schema behavior without real third-party proprietary series.",
+      "prohibited_content": "Downloading live multi-megabyte FAOSTAT archives or publishing Flag='X' datasets inside CI job artifacts.",
+      "retention_period": "RETENTION_POLICY_PENDING",
+      "deletion_behavior": "Run unit tests offline with ephemeral `tmp_path` cleared after each test case.",
+      "verification_evidence": "COMP-01 through COMP-15 offline deterministic test suite."
+    },
+    {
+      "location": "Cloud storage",
+      "existing_implemented_behavior": "No cloud object storage bucket integrated for FAOSTAT.",
+      "allowed_content": "Blocked until organizational cloud governance & FAO license clarification authorize specific filtered artifacts.",
+      "prohibited_content": "Uploading raw unfiltered FAOSTAT ZIPs/CSVs containing Flag='X' or unverified external datasets (`RFN`, `RP`, `CP`, `TCL`).",
+      "retention_period": "RETENTION_POLICY_PENDING",
+      "deletion_behavior": "Lifecycle purge & pre-upload rights gate check blocking unapproved artifacts.",
+      "verification_evidence": "Architecture policy gate requiring explicit `ELIGIBLE_FOR_APPROVED_*` proof before upload."
+    },
+    {
+      "location": "Monitoring and observability systems",
+      "existing_implemented_behavior": "Standard health/run summary metrics only.",
+      "allowed_content": "Numeric counters (`flag_x_skipped_count`, `compliance_incident_count`, `cleanup_verified_bool`, latency, run status).",
+      "prohibited_content": "Metric tags, trace attributes, or APM spans containing Flag='X' record values or unverified external payload bodies.",
+      "retention_period": "RETENTION_POLICY_PENDING",
+      "deletion_behavior": "Structured metric allowlist emitting counts/booleans only.",
+      "verification_evidence": "Telemetry payload audit checklist & COMP-11 compliance incident metric check."
+    }
+  ],
+  "transient_processing_policy": {
+    "mode": "EPHEMERAL_SPLIT_AND_PURGE",
+    "mixed_archive_rule": "Process downloaded archive transiently in an isolated ephemeral workspace; separate approved non-X rows from Flag='X' records BEFORE persistence; persist ONLY verified-authorized rows (once dataset internal-use approval exists) and non-value audit metadata; verify deletion of ephemeral archive.",
+    "fail_closed_triggers": [
+      "Unknown or unverified dataset/source identity",
+      "Rights evaluation error or ambiguous rights state",
+      "CSV parse / checksum failure",
+      "Partial download",
+      "Failure to delete ephemeral payload/temp files (raises COMPLIANCE_INCIDENT)"
+    ]
+  },
+  "allowed_audit_metadata_fields": [
+    "audit_id",
+    "dataset_code",
+    "source_record_identifier (composite area|item|element|year|months_code — ZERO value!)",
+    "source_flag ('X')",
+    "source_organization (nullable; only if explicitly documented)",
+    "source_payload_hash (retained ONLY where metadata retention is permitted)",
+    "import_run_id",
+    "review_status",
+    "rights_verification_status",
+    "decision_rationale",
+    "recorded_at_utc"
+  ],
+  "prohibited_values_and_encodings": [
+    "Numeric value (`Value`)",
+    "Price (`LCU`, `SLC`, `USD`, `PPI`)",
+    "Production quantity / Harvested area / Yield",
+    "Raw CSV row or JSON dict containing numeric value",
+    "Any reversible encoding (base64, hex, gzip blob, encrypted copy) of prohibited values"
+  ],
+  "retention_and_deletion_requirements": {
+    "retention_period": "RETENTION_POLICY_PENDING",
+    "note": "Do not invent arbitrary retention days where legal/organizational policy approval is missing.",
+    "ephemeral_cleanup_requirement": "Must delete all ephemeral archive files & verify zero residual bytes immediately in `finally:` block."
+  },
+  "evidence_required_to_unlock_restricted_source": [
+    "Written FAO confirmation (`FAO-Q1`–`FAO-Q5`) clarifying Section 1 commercial/display/ML scope and `Flag='X'` third-party boundaries.",
+    "Explicit per-source third-party license clearance (e.g., Eurostat, UNSD, IFA, OECD, IMF) naming allowed use (`INTERNAL_USE`, `DISPLAY`, or `REDISTRIBUTION`).",
+    "Documented AgroPulse governance/legal sign-off moving dataset from `LICENSE_REVIEW_PENDING` / `MANUAL_REVIEW_REQUIRED` to an approved `ELIGIBLE_FOR_APPROVED_*` state."
+  ]
+}

@@ -21,18 +21,20 @@
     {
       "use_case_id": "1_internal_rnd",
       "use_case": "1. Internal research and development",
-      "gate_state": "ELIGIBLE_FOR_APPROVED_INTERNAL_USE",
+      "gate_state": "LICENSE_REVIEW_PENDING",
       "prerequisite_for_execution": "Internal engineering approval + Flag='X' excluded/non-value metadata only + attribution record stored.",
       "commercial_permission_implied": false,
-      "rationale": "Consistent with CC BY 4.0 and FAO General/Statistical Database Terms when non-promotional and internal."
+      "rationale": "Consistent with CC BY 4.0 and FAO General/Statistical Database Terms when non-promotional and internal.",
+      "previous_3d3_2_1_gate_state": "ELIGIBLE_FOR_APPROVED_INTERNAL_USE"
     },
     {
       "use_case_id": "2_private_storage",
       "use_case": "2. Private database storage (non-X isolated tables)",
-      "gate_state": "ELIGIBLE_FOR_APPROVED_INTERNAL_USE",
+      "gate_state": "LICENSE_REVIEW_PENDING",
       "prerequisite_for_execution": "Strict isolation from AGMARKNET/WorldBank/NASA tables + DateUpdate & SHA-256 provenance + ZERO Flag='X' values stored.",
       "commercial_permission_implied": false,
-      "rationale": "Downloading and storing FAO-owned rows for internal R&D allowed subject to Sec. 2/3 compliance."
+      "rationale": "Downloading and storing FAO-owned rows for internal R&D allowed subject to Sec. 2/3 compliance.",
+      "previous_3d3_2_1_gate_state": "ELIGIBLE_FOR_APPROVED_INTERNAL_USE"
     },
     {
       "use_case_id": "3_display",
@@ -93,37 +95,40 @@
       "dataset_code": "QCL",
       "dataset_name": "Production: Crops and livestock products",
       "technical_status": "TECHNICALLY_VERIFIED",
-      "internal_use_gate": "ELIGIBLE_FOR_APPROVED_INTERNAL_USE",
+      "internal_use_gate": "LICENSE_REVIEW_PENDING",
       "display_gate": "LICENSE_REVIEW_PENDING",
       "commercial_gate": "BLOCKED",
       "redistribution_gate": "BLOCKED",
       "legal_gate_summary": "WRITTEN_CLARIFICATION_REQUIRED",
       "flag_x_rows": 111118,
-      "notes": "Bulk CSV & schema verified (4,209,110 rows, 1961-2024). Internal/private non-X ingestion technically ready pending internal governance approval; commercial UI, AI recommendations, ML SaaS, and redistribution remain BLOCKED pending `FAO-Q1`–`FAO-Q5`."
+      "notes": "Bulk CSV & schema verified (4,209,110 rows, 1961-2024). Internal/private non-X ingestion technically ready pending internal governance approval; commercial UI, AI recommendations, ML SaaS, and redistribution remain BLOCKED pending `FAO-Q1`–`FAO-Q5`.",
+      "previous_3d3_2_1_internal_use_gate": "ELIGIBLE_FOR_APPROVED_INTERNAL_USE"
     },
     {
       "dataset_code": "PP",
       "dataset_name": "Prices: Producer Prices",
       "technical_status": "TECHNICALLY_VERIFIED",
-      "internal_use_gate": "ELIGIBLE_FOR_APPROVED_INTERNAL_USE",
+      "internal_use_gate": "LICENSE_REVIEW_PENDING",
       "display_gate": "LICENSE_REVIEW_PENDING",
       "commercial_gate": "BLOCKED",
       "redistribution_gate": "BLOCKED",
       "legal_gate_summary": "WRITTEN_CLARIFICATION_REQUIRED",
       "flag_x_rows": 4649,
-      "notes": "Bulk CSV verified (1,319,583 rows, 1991-2025; India 5,665 annual 7021 rows only; Note column absent). Internal non-X benchmark storage ready pending governance approval; commercial/display/redistribution BLOCKED until FAO clarification & price-stage/currency safeguards locked."
+      "notes": "Bulk CSV verified (1,319,583 rows, 1991-2025; India 5,665 annual 7021 rows only; Note column absent). Internal non-X benchmark storage ready pending governance approval; commercial/display/redistribution BLOCKED until FAO clarification & price-stage/currency safeguards locked.",
+      "previous_3d3_2_1_internal_use_gate": "ELIGIBLE_FOR_APPROVED_INTERNAL_USE"
     },
     {
       "dataset_code": "RL",
       "dataset_name": "Land, Inputs and Sustainability: Land Use",
       "technical_status": "TECHNICALLY_VERIFIED",
-      "internal_use_gate": "ELIGIBLE_FOR_APPROVED_INTERNAL_USE",
+      "internal_use_gate": "LICENSE_REVIEW_PENDING",
       "display_gate": "LICENSE_REVIEW_PENDING",
       "commercial_gate": "BLOCKED",
       "redistribution_gate": "BLOCKED",
       "legal_gate_summary": "WRITTEN_CLARIFICATION_REQUIRED",
       "flag_x_rows": 9289,
-      "notes": "Bulk CSV verified (421,850 rows). Secondary land-use context for internal non-X use; commercial & redistribution BLOCKED."
+      "notes": "Bulk CSV verified (421,850 rows). Secondary land-use context for internal non-X use; commercial & redistribution BLOCKED.",
+      "previous_3d3_2_1_internal_use_gate": "ELIGIBLE_FOR_APPROVED_INTERNAL_USE"
     },
     {
       "dataset_code": "RFN",
@@ -245,5 +250,7 @@
       "flag_x_rows": "UNMEASURED (HEAD-only)",
       "notes": "National/Food CPI compiled from IMF/UNSD/OECD/UNCTAD with zero individual crop price series."
     }
-  ]
+  ],
+  "superseded_by": "PHASE_3D_3_2_2_SOURCE_ELIGIBILITY_MATRIX.json",
+  "phase_3d3_2_2_sync_note": "Synchronized with Phase 3D.3.2.2: removed premature `ELIGIBLE_FOR_APPROVED_INTERNAL_USE` claims on QCL/PP/RL (now `LICENSE_REVIEW_PENDING` until documented internal legal approval & transient Flag='X' raw-payload stripping exist); commercial & redistribution remain strictly BLOCKED."
 }
