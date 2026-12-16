@@ -1,21 +1,23 @@
-# AgroPulse-AI — Phase 3D.3.2.2: Safe Transient FAOSTAT Ingestion & Rights Enforcement Architecture
+# AgroPulse-AI — Phase 3D.3.2.2 / 3D.3.2.3: Safe Transient FAOSTAT Ingestion & Rights Enforcement Architecture
 
 **Repository:** `C:\AgroPulseAI\AgroPulse-AI`  
 **Status:** **DESIGN SPECIFICATION ONLY** — Zero production adapter code implemented, zero FAOSTAT ingestion run, zero SQLite tables created.  
-**Normative JSON Policies:**
+**Normative Companion Policies:**
 - [`PHASE_3D_3_2_2_SOURCE_ELIGIBILITY_MATRIX.json`](./PHASE_3D_3_2_2_SOURCE_ELIGIBILITY_MATRIX.json)
 - [`PHASE_3D_3_2_2_THIRD_PARTY_RIGHTS_GATING.json`](./PHASE_3D_3_2_2_THIRD_PARTY_RIGHTS_GATING.json)
+- [`PHASE_3D_3_2_3_CLEANUP_TRANSACTION_SEQUENCE.md`](./PHASE_3D_3_2_3_CLEANUP_TRANSACTION_SEQUENCE.md)
+- [`PHASE_3D_3_2_3_COMPLIANCE_STATE_MATRIX.json`](./PHASE_3D_3_2_3_COMPLIANCE_STATE_MATRIX.json)
 
 ---
 
 ## 0. Reality Check: Existing Implemented State vs. Proposed Future Design
 
-| Layer | Existing Implemented Behavior | Proposed Phase 3D.3.2.2 Future Behavior |
+| Layer | Existing Implemented Behavior | Proposed Future Design (Unimplemented) |
 |---|---|---|
-| **FAOSTAT Ingestion** | **NONE.** Zero FAOSTAT tables, adapters, cron jobs, or API endpoints exist in `agropulse_market.db` or `backend/`. | Transient dual-gate pipeline checking Dataset + Record rights *before* any persistent write. |
+| **FAOSTAT Ingestion** | **NONE.** Zero FAOSTAT tables, adapters, cron jobs, or API endpoints exist in `agropulse_market.db` or `backend/`. | Transient dual-gate pipeline checking Dataset + Record rights *before* download and verifying cleanup *before* final commit. |
 | **`raw_ingestion_payloads`** | Used only by Phase 3D.2 (EC Agri-Food, World Bank Pink Sheet, NASA POWER) storing `raw_payload TEXT` + `payload_sha256`. | Prohibited from storing unfiltered FAOSTAT mixed CSV/ZIP archives containing unverified `Flag = 'X'` rows. |
-| **Raw Bulk ZIPs** | Zero FAOSTAT ZIPs stored inside `C:\AgroPulseAI\AgroPulse-AI`; Phase 3D.3.1 inspection ZIPs exist only in untracked external scratch. | Downloaded transiently to isolated ephemeral temp directory; **MUST** be purged and cleanup-verified before task exit. |
-| **Legal Permission** | **Unresolved.** `QCL`, `PP`, `RL` are `LICENSE_REVIEW_PENDING` (not assumed internal-approved); commercial/redistribution **`BLOCKED`**. | Ingestion stays disabled unless internal legal/governance sign-off + FAO clarifications (`FAO-Q1`–`FAO-Q5`) unlock specific rights. |
+| **Raw Bulk ZIPs** | Zero FAOSTAT ZIPs stored inside `C:\AgroPulseAI\AgroPulse-AI`; Phase 3D.3.1 inspection ZIPs exist only in untracked external scratch. | Downloaded transiently to isolated ephemeral temp directory; **MUST** be purged and cleanup-verified **BEFORE** final DB commit or watermark advance. |
+| **Legal Permission** | **Unresolved.** `QCL`, `PP`, `RL` are `LICENSE_REVIEW_PENDING` (not assumed internal-approved); commercial/ML/AI/redistribution **`BLOCKED`**. | Ingestion stays **BLOCKED** unless all 7 prerequisites (`QCL`/`PP`/`RL`) + documented approvals unlock specific rights. |
 
 ---
 
@@ -24,13 +26,14 @@
 Every future ingestion path evaluates **two independent, non-overridable gates** BEFORE persisting any data or archive:
 
 1. **Dataset-Level Gate (`9` states):** `TECHNICALLY_VERIFIED`, `LICENSE_REVIEW_PENDING`, `WRITTEN_CLARIFICATION_REQUIRED`, `ELIGIBLE_FOR_APPROVED_INTERNAL_USE`, `ELIGIBLE_FOR_APPROVED_DISPLAY`, `ELIGIBLE_FOR_APPROVED_COMMERCIAL_USE`, `ELIGIBLE_FOR_APPROVED_REDISTRIBUTION`, `BLOCKED`, `MANUAL_REVIEW_REQUIRED`.
-   - *Rule:* Public HTTP accessibility never grants approval. `RFN` (`22,699 X`) & `RP` (`7,333 X`) stay at **`MANUAL_REVIEW_REQUIRED`**; `CP` & `TCL` stay **`BLOCKED`**. Even `QCL`/`PP`/`RL` start at **`LICENSE_REVIEW_PENDING`** (not assumed internal-approved) and have **`commercial_gate = BLOCKED`**.
-2. **Record-Level Gate (`6` states):** Evaluated per row on `(flag, source_organization, note, dataset_rights, intended_use, retention_auth, redistribution_auth)`: `THIRD_PARTY_RIGHTS_UNVERIFIED`, `RIGHTS_VERIFIED_FOR_INTERNAL_USE`, `RIGHTS_VERIFIED_FOR_DISPLAY`, `RIGHTS_VERIFIED_FOR_REDISTRIBUTION`, `RIGHTS_DENIED`, `MANUAL_REVIEW_REQUIRED`.
+   - *Rule:* Public HTTP accessibility never grants approval. `RFN` (`22,699 X`) & `RP` (`7,333 X`) stay at **`MANUAL_REVIEW_REQUIRED`**; `CP` & `TCL` stay **`BLOCKED`**. Even `QCL`/`PP`/`RL` stay at **`LICENSE_REVIEW_PENDING`** and require all 7 prerequisites (`FULL_ARCHIVE_PROHIBITED_FILTERED_PERSISTENCE_ONLY_AFTER_DATASET_AND_RECORD_APPROVAL_AND_RETENTION_POLICY_SIGNOFF`).
+2. **Record-Level Gate (`6` states):** Evaluated independently per row on `(flag, source_organization, note, dataset_rights, intended_use, retention_auth, redistribution_auth)`: `THIRD_PARTY_RIGHTS_UNVERIFIED`, `RIGHTS_VERIFIED_FOR_INTERNAL_USE`, `RIGHTS_VERIFIED_FOR_DISPLAY`, `RIGHTS_VERIFIED_FOR_REDISTRIBUTION`, `RIGHTS_DENIED`, `MANUAL_REVIEW_REQUIRED`.
+   - *Non-Automatic Flag Rule:* A statistical flag such as **`Flag = 'A'` or `Flag = 'E'` NEVER automatically establishes permission**. Every record requires explicit verified authorization matching the `intended_use`.
    - *Invariant:* `effective_authorization = dataset_gate(use) AND record_gate(use)`. Neither gate may override the other.
 
 ---
 
-## 2. Transient Processing Sequence Diagram (`Mermaid`)
+## 2. Corrected Transient Processing Sequence (`Mermaid` — Cleanup Verification Strictly Precedes Commit)
 
 ```mermaid
 sequenceDiagram
@@ -39,78 +42,90 @@ sequenceDiagram
     participant DsGate as "Dataset Rights Gate"
     participant Ephem as "Restricted Ephemeral Workspace"
     participant RecGate as "Record Rights Gate"
+    participant Batch as "Bounded In-Memory Batch"
+    participant Inc as "Incident Store (Autocommit)"
     participant DB as "SQLite Isolated Tables (BEGIN IMMEDIATE)"
-    participant Audit as "Rights Audit & Compliance Log"
 
-    Sched->>DsGate: Evaluate dataset_code & intended_use
-    alt Dataset Gate is BLOCKED / LICENSE_REVIEW_PENDING / MANUAL_REVIEW_REQUIRED
+    Sched->>DsGate: A. Check dataset_code, intended_use & active halt lock
+    alt Dataset Gate != Approved or Active Compliance Halt
         DsGate-->>Sched: Fail-Closed Abort (0 downloads, watermark unchanged)
-    else Dataset Approved for Transient Strip + Internal Storage
-        DsGate-->>Sched: Authorized Dataset Policy + Release Spec
-        Sched->>Ephem: Download archive into isolated temp_dir
-        Sched->>Ephem: Verify HTTPS status, completeness & ZIP integrity
+    else Dataset Explicitly Approved for Intended Use
+        DsGate-->>Sched: Authorized Policy + Version Hash
+        Sched->>Ephem: B-C. Download archive into isolated temp_dir & verify completeness
         alt Partial Download or Source Identity Unknown
             Sched->>Ephem: Purge temp_dir immediately
-            Sched-->>Audit: Log FAILED run (watermark unchanged)
+            Sched-->>Inc: Log metadata-only FAILED/INCIDENT (watermark unchanged)
         else Complete Archive Verified
-            loop Stream-Parse Records Without Persisting Full Archive
-                Ephem->>RecGate: Inspect flag, note, source_org (no Value in logs)
-                alt flag == 'X' or Rights != VERIFIED_FOR_INTERNAL_USE
-                    RecGate-->>Audit: Stage non-value metadata ONLY (exclude Value/Price/Qty)
-                else flag IN ('A','E','I','B','P') and Authorized
-                    RecGate-->>DB: Stage validated record + compute filtered manifest
+            loop D-G. Stream-Parse & Validate Record-by-Record (Zero Disk Staging Table)
+                Ephem->>RecGate: Inspect flag, source_org, note, dataset & record rights (no auto-trust on Flag A/E)
+                alt Not Explicitly Authorized for Intended Use (e.g. Flag X or Unverified A/E)
+                    RecGate-->>Batch: Append ZERO-VALUE audit metadata pointer ONLY (drop Value/Price/Qty)
+                else Dual-Authorized (Dataset + Record Rights Verified for Intended Use)
+                    RecGate-->>Batch: Validate & append to bounded in-memory approved_batch
                 end
             end
-            DB->>DB: Atomic Transaction: target upsert + revision_log + non-value metadata + watermark
-            alt Transaction Fails
-                DB-->>Audit: ROLLBACK transaction (watermark unchanged)
+            Sched->>Ephem: H. Close ZIP/CSV handles, clear unverified buffers, delete archive/CSVs/temp_dir/WAL temp files
+            Sched->>Ephem: I. Verify 0 residual temporary artifacts exist
+            alt Cleanup Verification FAILS (Locked/Unlinked/Residual Files)
+                Sched->>Inc: Write metadata-only Compliance Incident (autocommit), halt subsequent partitions
+                Sched-->>Sched: Discard in-memory batch & return COMPLIANCE_FAILURE (0 DB commit, 0 watermark advance)
+            else Cleanup Verification SUCCEEDS
+                Sched->>DB: J. BEGIN IMMEDIATE -> manifest + approved upserts + revision_log + non-value audit + partition COMPLETED + advance watermark
+                alt Final DB Transaction Fails
+                    DB-->>DB: ROLLBACK (watermark unchanged)
+                    Sched->>Inc: Log sanitized metadata-only DB failure incident
+                else Final DB Transaction Succeeds
+                    DB-->>Sched: COMMIT OK (cleanly close & checkpoint WAL)
+                end
             end
-        end
-        Sched->>Ephem: Delete temp archive & extracted files (try/finally)
-        Sched->>Ephem: Verify 0 residual bytes in temp_dir
-        alt Cleanup Verification Fails
-            Ephem-->>Audit: Raise COMPLIANCE_INCIDENT (CRITICAL)
         end
     end
 ```
 
 ---
 
-## 3. Conceptual Transient Pipeline Pseudocode (Non-Production Design)
+## 3. Corrected Conceptual Transient Pipeline Pseudocode (Non-Production Design)
 
 ```python
-# CONCEPTUAL DESIGN ONLY — DO NOT IMPLEMENT IN PHASE 3D.3.2.2
+# CONCEPTUAL DESIGN ONLY — DO NOT IMPLEMENT IN PRODUCTION SOURCE
 
 def run_faostat_partition_safe(dataset_code: str, intended_use: str, partition_key: str):
-    # 1. Fail closed at Dataset Gate BEFORE any download
+    # A. Fail closed at Dataset Gate AND compliance-halt check BEFORE any download
+    if has_unresolved_compliance_halt(dataset_code):
+        return BlockedResult("COMPLIANCE_HALT_ACTIVE")
+
     ds_policy = evaluate_dataset_rights_gate(dataset_code, intended_use)
-    if not ds_policy.allows_temporary_processing or not ds_policy.allows_persistent_target(intended_use):
+    if not ds_policy.explicitly_approved_for(intended_use):
         record_blocked_run(dataset_code, partition_key, reason=ds_policy.gate_state)
         return BlockedResult(ds_policy.gate_state)  # Watermark NEVER advances
 
     ephemeral_dir = create_restricted_ephemeral_workspace(dataset_code, partition_key)
     run_id = start_ingestion_run(dataset_code, partition_key, watermark_lock=True)
 
+    approved_batch = []
+    blocked_audit_metadata = []
+    manifest_payload = None
+    cleanup_verified = False
+
     try:
-        # 2. Download into restricted ephemeral workspace (not workspace/DB/cloud)
+        # B-C. Download into restricted ephemeral workspace; abort if partial/unknown
         archive_path = download_with_content_length_check(dataset_code, ephemeral_dir)
         assert is_complete_archive(archive_path) and matches_expected_dataset(archive_path, dataset_code)
 
-        # 3. Verify source identity & duplicate filtered manifest (do NOT blindly trust hash for X retention)
         archive_sha256 = compute_sha256(archive_path)
         if ds_policy.metadata_hash_permitted and is_already_completed_manifest(dataset_code, partition_key, archive_sha256):
+            cleanup_verified = delete_and_verify_ephemeral_dir(ephemeral_dir)
+            if not cleanup_verified:
+                return _handle_cleanup_failure(dataset_code, run_id, partition_key, ds_policy.policy_version_hash)
             return IdempotentSkipResult(partition_key)
 
-        approved_rows = []
-        blocked_audit_metadata = []
+        # D-G. Stream-parse inside strict closed context managers (releases Windows locks before unlink!)
+        # NEVER persist restricted/unverified records to any SQLite staging table while waiting for commit.
+        for row in stream_parse_csv_closing_handles(archive_path):
+            rec_gate = evaluate_record_rights_gate(row, ds_policy, intended_use)  # Never auto-authorizes Flag A/E!
 
-        # 4 & 5. Stream-parse transiently without copying raw archive into SQLite
-        for row in stream_parse_csv_from_zip(archive_path):
-            # Sanitized exception/log handling guarantees row['Value'] is NEVER logged
-            rec_gate = evaluate_record_rights_gate(row, ds_policy, intended_use)
-
-            if not rec_gate.authorized_for_storage:
-                # NEVER copy numeric Value, price, quantity, raw CSV row, or reversible encoding!
+            if not (ds_policy.explicitly_approved_for(intended_use) and rec_gate.explicitly_authorized_for(intended_use)):
+                # ZERO-VALUE metadata pointer only (exclude Value, Price, Qty, raw CSV row, reversible encodings)
                 blocked_audit_metadata.append(build_non_value_audit_pointer(
                     dataset_code=dataset_code,
                     composite_id=f"{row['Area Code']}|{row['Item Code']}|{row['Element Code']}|{row['Year']}|{row.get('Months Code','NA')}",
@@ -121,49 +136,60 @@ def run_faostat_partition_safe(dataset_code: str, intended_use: str, partition_k
                     rights_state=rec_gate.rights_state,
                     rationale=rec_gate.rationale,
                 ))
+                clear_transient_row_references(row)
                 continue
 
-            # 6. Validate missing Flag M/L vs explicit 0.0, country/crop rules
-            validated = validate_approved_non_x_row(row, dataset_code)
+            validated = validate_approved_record(row, dataset_code)
+            clear_transient_row_references(row)
             if validated.is_accepted:
-                approved_rows.append(validated)
+                approved_batch.append(validated)
 
-        # 7 & 8. Persist atomically ONLY authorized rows + non-value audit metadata
-        with sqlite_begin_immediate() as tx:
-            manifest_payload = build_filtered_manifest_json(dataset_code, approved_count=len(approved_rows), skipped_x=len(blocked_audit_metadata))
-            payload_id = insert_raw_payload_manifest(tx, manifest_payload)  # NEVER unfiltered full CSV!
-            apply_revisions_and_upserts(tx, approved_rows, payload_id, run_id)
-            insert_non_value_audit_metadata(tx, blocked_audit_metadata)
-            record_partition_outcome(tx, run_id, partition_key, status="COMPLETED")
-            advance_watermark(tx, dataset_code, partition_key)
-            tx.commit()
+        manifest_payload = build_filtered_manifest_json(
+            dataset_code, approved_count=len(approved_batch), restricted_skipped=len(blocked_audit_metadata)
+        )
 
     except Exception as exc:
-        # Fail closed: sanitize exception string, never log Flag='X' Value, never advance watermark
-        log_sanitized_failure(run_id, dataset_code, sanitize_error(exc))
+        cleanup_verified = delete_and_verify_ephemeral_dir(ephemeral_dir)
+        log_sanitized_failure(run_id, dataset_code, sanitize_error(exc))  # Never exposes source values
+        if not cleanup_verified:
+            _handle_cleanup_failure(dataset_code, run_id, partition_key, ds_policy.policy_version_hash)
         raise
-    finally:
-        # 9 & 10. Mandatory ephemeral purge + cleanup verification
-        purged_ok = force_delete_directory_tree(ephemeral_dir)
-        if not purged_ok or directory_exists_or_nonempty(ephemeral_dir):
-            emit_compliance_incident(
-                severity="CRITICAL",
-                run_id=run_id,
-                dataset_code=dataset_code,
-                incident_type="EPHEMERAL_CLEANUP_FAILURE",
-                detail=f"Residual files detected after run in {ephemeral_dir}; watermark advancement frozen."
-            )
+
+    # H-I. DELETE TEMP ARTIFACTS & VERIFY CLEANUP **STRICTLY BEFORE** FINAL DB COMMIT!
+    cleanup_verified = delete_and_verify_ephemeral_dir(ephemeral_dir)
+    if not cleanup_verified:
+        approved_batch.clear()  # Discard uncommitted approved records
+        blocked_audit_metadata.clear()
+        return _handle_cleanup_failure(dataset_code, run_id, partition_key, ds_policy.policy_version_hash)
+
+    # J. FINAL ATOMIC DB COMMIT & WATERMARK ADVANCE ONLY AFTER CLEANUP VERIFICATION PASSED
+    with sqlite_begin_immediate() as tx:
+        payload_id = insert_raw_payload_manifest(tx, manifest_payload)  # Filtered manifest ONLY
+        apply_revisions_and_upserts(tx, approved_batch, payload_id, run_id)
+        insert_non_value_audit_metadata(tx, blocked_audit_metadata)
+        record_partition_outcome(tx, run_id, partition_key, status="COMPLETED")
+        advance_watermark(tx, dataset_code, partition_key)
+        tx.commit()
+
+    return CompletedResult(partition_key, cleanup_verified=True)
 ```
 
 ---
 
-## 4. Architectural Safeguards Summary (Items 5–12)
+## 4. Safe Metadata-Only Compliance Incident Mechanism (`Fix 3`)
 
-5. **Safe Raw-Payload Retention (`13` Locations):** Full policy in [`PHASE_3D_3_2_2_THIRD_PARTY_RIGHTS_GATING.json`](./PHASE_3D_3_2_2_THIRD_PARTY_RIGHTS_GATING.json). Mixed archives (`QCL`, `PP`, `RL`) are **prohibited** from unfiltered storage across `raw_ingestion_payloads`, SQLite staging, temp dirs, logs, error traces, CLI stdout/stderr, debug dumps, backups, exports, workspaces, CI artifacts, cloud storage, and monitoring tags. All unapproved retention durations are explicitly labeled **`RETENTION_POLICY_PENDING`**.
-6. **Atomic Partition Transactions:** Upserts, `faostat_revision_log` writes, non-value `faostat_third_party_rights_audit` rows, `ingestion_partition_outcomes`, and `source_watermarks` share one `BEGIN IMMEDIATE ... COMMIT` transaction. Any error triggers full `ROLLBACK`.
-7. **Watermark Protection:** `source_watermarks` may advance ONLY inside a committed, verified non-partial transaction where cleanup also succeeded (`partial` / `failed` / `blocked` / cleanup-incident partitions never advance watermarks).
-8. **Idempotency:** Filtered manifest digests + composite unique keys + unchanged-row `(value, unit, flag, note)` skipping ensure repeated imports produce zero duplicate rows or duplicate audit entries.
-9. **Cleanup Verification:** Every run verifies zero bytes remain under `ephemeral_dir` inside `finally:` before clearing active incident gates.
-10. **Compliance Incident Handling:** Residual files after run, unexpected `Flag = 'X'` value detected in SQLite/logs/backups, or bypassing rights gates emits a `CRITICAL` `COMPLIANCE_INCIDENT`, halts downstream ingestion for that dataset, and flags backups for sanitization.
-11. **Audit Metadata Minimization:** Zero numeric `value`, `price`, `quantity`, raw CSV row, or reversible encoding is stored for unresolved `Flag = 'X'` records. A metadata audit row or payload hash **never** authorizes archiving prohibited source data.
-12. **License Change Re-Evaluation:** Store `policy_version_hash` / `license_snapshot_date` alongside dataset rights decisions; if FAO terms (`db-terms-of-use/en/`), dataset metadata (`datasets_E.json`), or third-party approvals change, automatically transition affected datasets back to `LICENSE_REVIEW_PENDING` / `MANUAL_REVIEW_REQUIRED` until re-verified.
+Full schema/policy details live in [`PHASE_3D_3_2_2_THIRD_PARTY_RIGHTS_GATING.json`](./PHASE_3D_3_2_2_THIRD_PARTY_RIGHTS_GATING.json) (`compliance_incident_metadata_policy`) and [`PHASE_3D_3_2_3_CLEANUP_TRANSACTION_SEQUENCE.md`](./PHASE_3D_3_2_3_CLEANUP_TRANSACTION_SEQUENCE.md). **Conceptual specification only (no production DDL created):**
+
+1. **Where Incidents Are Stored:** Conceptual append-only `faostat_compliance_incidents` store written on a **standalone autocommit SQLite connection** (never sharing the roll-back-prone main ingestion transaction) + structured sanitized observability sink.
+2. **14 Permitted Metadata Fields ONLY:** `incident_id`, `incident_type`, `dataset_code`, `import_run_id`, `partition_identifier` (non-sensitive composite code only), `timestamp_utc`, `failure_category`, `error_code`, `cleanup_outcome`, `process_state`, `watermark_state`, `policy_version_hash`, `resolution_status` (`OPEN` / `INVESTIGATING` / `RESOLVED`), `operator_acknowledgement_status`.
+3. **Strictly Prohibited Contents:** Raw CSV lines, numeric source values, prices, production quantities, restricted third-party records, original archive bytes, base64/hex encodings, encrypted value blobs, and raw exception strings containing source row data.
+4. **Alerts, Halt & Operator Resolution:** Emitting any `CRITICAL` incident (`CLEANUP_VERIFICATION_FAILED`, `CRASH_RECOVERY_ORPHAN_ARTIFACT`, `RIGHTS_GATE_BYPASS_ATTEMPT`) automatically sets an unresolved halt lock on `dataset_code` (`has_unresolved_compliance_halt == True`), freezing watermark advancement and blocking all subsequent partitions until an operator inspects disk/state, resolves orphaned files, records acknowledgement, and clears the lock. Retention stays **`RETENTION_POLICY_PENDING`**.
+
+---
+
+## 5. Additional Architectural Safeguards (Items 5–12)
+
+5. **Safe Raw-Payload Retention (`13` Locations):** Mixed archives (`QCL`, `PP`, `RL`) follow `FULL_ARCHIVE_PROHIBITED_FILTERED_PERSISTENCE_ONLY_AFTER_DATASET_AND_RECORD_APPROVAL_AND_RETENTION_POLICY_SIGNOFF`; retention spans remain **`RETENTION_POLICY_PENDING`**.
+6. **Transaction & OS Edge-Case Guarantees:** Accounts for Windows `WinError 32` file locks (explicit stream `.close()` before unlink), ephemeral WAL/journal cleanup, crash recovery orphan sweep on startup, disk-full/permission errors, and honest limits of memory erasure (`del`/`gc.collect()`/`unlink` do not cryptographically wipe OS page caches or SSD flash wear-leveling blocks — see [`PHASE_3D_3_2_3_CLEANUP_TRANSACTION_SEQUENCE.md`](./PHASE_3D_3_2_3_CLEANUP_TRANSACTION_SEQUENCE.md)).
+7. **Watermark Protection:** `source_watermarks` can advance ONLY inside Step `J` *after* Step `I` confirms cleanup succeeded.
+8. **Idempotency & License Re-Evaluation:** Filtered manifest hashes + `policy_version_hash` re-evaluation reset datasets to `LICENSE_REVIEW_PENDING` if terms or permissions change.

@@ -9,7 +9,9 @@
     "A right to store data internally does not imply display, commercial use, ML monetization or redistribution.",
     "A dataset-level permission must not override a record-level restriction.",
     "A record-level permission must not override a dataset-level restriction.",
-    "Technical accessibility of an archive or endpoint NEVER implies legal permission."
+    "Technical accessibility of an archive or endpoint NEVER implies legal permission.",
+    "A statistical Flag value (`Flag='A'`, `Flag='E'`, `Flag='I'`, `Flag='B'`, `Flag='P'`) does NOT grant legal permission for storage, display, or redistribution.",
+    "Cleanup verification MUST precede final SQLite transaction COMMIT and watermark advancement."
   ],
   "dataset_level_rights_states": [
     "TECHNICALLY_VERIFIED",
@@ -43,22 +45,25 @@
       "dataset_level_gate": "LICENSE_REVIEW_PENDING",
       "flag_x_rows": 111118,
       "flag_x_handling": "Skip unverified Flag='X' numerical values completely; never persist full mixed archive",
-      "raw_payload_retention_eligibility": "PROHIBITED_FULL_ARCHIVE_ONLY_FILTERED_NON_X_METADATA_AND_APPROVED_ROWS",
-      "temporary_processing_eligibility": "TRANSIENT_EPHEMERAL_STRIP_ONLY_AFTER_DOCUMENTED_APPROVAL"
+      "raw_payload_retention_eligibility": "FULL_ARCHIVE_PROHIBITED_FILTERED_PERSISTENCE_ONLY_AFTER_DATASET_AND_RECORD_APPROVAL_AND_RETENTION_POLICY_SIGNOFF",
+      "temporary_processing_eligibility": "BLOCKED_UNTIL_ALL_7_CONDITIONS_MET_THEN_TRANSIENT_EPHEMERAL_STRIP_AND_CLEANUP_BEFORE_COMMIT",
+      "ingestion_currently_blocked": true
     },
     "PP": {
       "dataset_level_gate": "LICENSE_REVIEW_PENDING",
       "flag_x_rows": 4649,
       "flag_x_handling": "Skip unverified Flag='X' numerical values completely; never persist full mixed archive",
-      "raw_payload_retention_eligibility": "PROHIBITED_FULL_ARCHIVE_ONLY_FILTERED_NON_X_METADATA_AND_APPROVED_ROWS",
-      "temporary_processing_eligibility": "TRANSIENT_EPHEMERAL_STRIP_ONLY_AFTER_DOCUMENTED_APPROVAL"
+      "raw_payload_retention_eligibility": "FULL_ARCHIVE_PROHIBITED_FILTERED_PERSISTENCE_ONLY_AFTER_DATASET_AND_RECORD_APPROVAL_AND_RETENTION_POLICY_SIGNOFF",
+      "temporary_processing_eligibility": "BLOCKED_UNTIL_ALL_7_CONDITIONS_MET_THEN_TRANSIENT_EPHEMERAL_STRIP_AND_CLEANUP_BEFORE_COMMIT",
+      "ingestion_currently_blocked": true
     },
     "RL": {
       "dataset_level_gate": "LICENSE_REVIEW_PENDING",
       "flag_x_rows": 9289,
       "flag_x_handling": "Skip unverified Flag='X' numerical values completely; never persist full mixed archive",
-      "raw_payload_retention_eligibility": "PROHIBITED_FULL_ARCHIVE_ONLY_FILTERED_NON_X_METADATA_AND_APPROVED_ROWS",
-      "temporary_processing_eligibility": "TRANSIENT_EPHEMERAL_STRIP_ONLY_AFTER_DOCUMENTED_APPROVAL"
+      "raw_payload_retention_eligibility": "FULL_ARCHIVE_PROHIBITED_FILTERED_PERSISTENCE_ONLY_AFTER_DATASET_AND_RECORD_APPROVAL_AND_RETENTION_POLICY_SIGNOFF",
+      "temporary_processing_eligibility": "BLOCKED_UNTIL_ALL_7_CONDITIONS_MET_THEN_TRANSIENT_EPHEMERAL_STRIP_AND_CLEANUP_BEFORE_COMMIT",
+      "ingestion_currently_blocked": true
     },
     "RFN": {
       "dataset_level_gate": "MANUAL_REVIEW_REQUIRED",
@@ -156,7 +161,7 @@
       "allowed_content": "Restricted ephemeral download/unzip working directory strictly during live transient execution only.",
       "prohibited_content": "Persistent post-run retention of bulk ZIPs (`QCL.zip`, `PP.zip`, `RL.zip`, `RFN.zip`, `RP.zip`) or extracted unfiltered CSVs after run completes/fails.",
       "retention_period": "RETENTION_POLICY_PENDING",
-      "deletion_behavior": "Mandatory `try/finally` deletion of entire ephemeral workspace immediately after transient split, plus post-delete existence assertion; cleanup failure logs COMPLIANCE_INCIDENT.",
+      "deletion_behavior": "Mandatory cleanup & verification BEFORE final SQLite COMMIT or watermark advance (`PHASE_3D_3_2_3`); cleanup failure aborts commit, halts subsequent partitions, and writes metadata-only compliance incident.",
       "verification_evidence": "Post-run directory emptiness check + COMP-11 simulated cleanup-failure incident log."
     },
     {
@@ -166,7 +171,7 @@
       "prohibited_content": "Flag='X' numeric values, prices, production figures, raw CSV lines, serialized exception row dicts containing Value, or API keys.",
       "retention_period": "RETENTION_POLICY_PENDING",
       "deletion_behavior": "Log redaction/sanitization filter drops `Value`/`raw_row` before handler emission; rotate/purge per approved schedule.",
-      "verification_evidence": "COMP-03 log output scanner asserting zero Flag='X' numeric values in captured INFO/WARNING/ERROR logs."
+      "verification_evidence": "COMP-03 & COMP-11 log scanner asserting zero Flag='X' or prohibited values in logs or incident records."
     },
     {
       "location": "Error traces",
@@ -251,15 +256,21 @@
     }
   ],
   "transient_processing_policy": {
-    "mode": "EPHEMERAL_SPLIT_AND_PURGE",
-    "mixed_archive_rule": "Process downloaded archive transiently in an isolated ephemeral workspace; separate approved non-X rows from Flag='X' records BEFORE persistence; persist ONLY verified-authorized rows (once dataset internal-use approval exists) and non-value audit metadata; verify deletion of ephemeral archive.",
-    "fail_closed_triggers": [
-      "Unknown or unverified dataset/source identity",
-      "Rights evaluation error or ambiguous rights state",
-      "CSV parse / checksum failure",
-      "Partial download",
-      "Failure to delete ephemeral payload/temp files (raises COMPLIANCE_INCIDENT)"
-    ]
+    "mode": "EPHEMERAL_SPLIT_CLEANUP_VERIFIED_BEFORE_COMMIT",
+    "ordered_execution_sequence": [
+      "A. Evaluate dataset-level rights BEFORE download.",
+      "B. Download archive ONLY when dataset-level rights permit processing.",
+      "C. Process archive inside isolated ephemeral workspace.",
+      "D. Evaluate record-level rights independently per row (never auto-authorize Flag='A'/'E').",
+      "E. Stage ONLY dual-authorized records in bounded in-memory buffer (no staging table persistence of restricted values).",
+      "F. Never persist unfiltered mixed archives.",
+      "G. Complete parsing & validation.",
+      "H. Delete ephemeral archives, extracted CSVs, intermediate files, and drop unverified buffers.",
+      "I. Verify cleanup succeeded completely (including file-lock/WAL checks).",
+      "J. ONLY AFTER cleanup verification returns True, execute final atomic SQLite COMMIT (approved records + non-value audit metadata + partition outcome + advance watermark)."
+    ],
+    "cleanup_failure_action": "Abort BEFORE final COMMIT; watermark does NOT advance; partition/run marked FAILED/INCOMPLETE; write metadata-only compliance incident (`faostat_compliance_incidents` conceptual design); halt subsequent partitions; return explicit compliance failure status.",
+    "memory_erasure_limitation_note": "Ordinary unlink/del/gc operations remove application references and filesystem links but cannot guarantee cryptographic forensic erasure across SSD wear-leveling blocks or OS file/page caches."
   },
   "allowed_audit_metadata_fields": [
     "audit_id",
@@ -290,5 +301,39 @@
     "Written FAO confirmation (`FAO-Q1`–`FAO-Q5`) clarifying Section 1 commercial/display/ML scope and `Flag='X'` third-party boundaries.",
     "Explicit per-source third-party license clearance (e.g., Eurostat, UNSD, IFA, OECD, IMF) naming allowed use (`INTERNAL_USE`, `DISPLAY`, or `REDISTRIBUTION`).",
     "Documented AgroPulse governance/legal sign-off moving dataset from `LICENSE_REVIEW_PENDING` / `MANUAL_REVIEW_REQUIRED` to an approved `ELIGIBLE_FOR_APPROVED_*` state."
-  ]
+  ],
+  "phase_3d3_2_3_correction_applied_utc": "2026-12-16T05:50:00+00:00",
+  "companion_architecture_sequence": "PHASE_3D_3_2_3_CLEANUP_TRANSACTION_SEQUENCE.md",
+  "compliance_incident_metadata_policy": {
+    "conceptual_table_name": "faostat_compliance_incidents (DESIGN ONLY — NOT CREATED)",
+    "durability_mechanism": "Written via a separate, dedicated metadata-only autocommit SQLite transaction (and emitted to a structured sanitized alert sink) so incident records survive rollback of the main ingestion transaction.",
+    "allowed_fields": [
+      "incident_id",
+      "incident_type",
+      "dataset_code",
+      "import_run_id",
+      "partition_identifier (non-sensitive key only)",
+      "timestamp_utc",
+      "failure_category",
+      "error_code",
+      "cleanup_outcome",
+      "process_state",
+      "watermark_state",
+      "policy_version_hash",
+      "resolution_status",
+      "operator_acknowledgement_status"
+    ],
+    "strictly_prohibited_fields": [
+      "Raw CSV lines",
+      "Numeric source values",
+      "Prices",
+      "Production quantities",
+      "Restricted third-party records",
+      "Original archive contents",
+      "Base64 or hexadecimal encodings of source values",
+      "Encrypted source-value blobs",
+      "Raw exception messages exposing source record contents"
+    ],
+    "retention_period": "RETENTION_POLICY_PENDING"
+  }
 }

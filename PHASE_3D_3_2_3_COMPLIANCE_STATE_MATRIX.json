@@ -1,0 +1,100 @@
+{
+  "phase": "PHASE_3D_3_2_3",
+  "generated_at_utc": "2026-12-16T05:50:00+00:00",
+  "documentation_only_notice": "DOCUMENTATION CORRECTIONS ONLY. Zero production code, adapters, SQLite tables, or compliance tests have been implemented or executed. Marking an item `DOCUMENTATION_VERIFIED` reflects specification consistency ONLY, NOT runtime compliance.",
+  "global_ingestion_gate_status": "BLOCKED",
+  "blockers": [
+    {
+      "blocker_id": "BLK-01_CLEANUP_BEFORE_COMMIT",
+      "title": "Cleanup verification ordering before final DB commit & watermark advance",
+      "previous_state": "CLEANUP_IN_FINALLY_AFTER_DB_COMMIT (unsafe)",
+      "corrected_state": "CLEANUP_AND_VERIFICATION_STRICTLY_PREREQUISITE_BEFORE_FINAL_COMMIT",
+      "required_evidence": "Implementation of ordered A->J transient pipeline + COMP-11A..COMP-11J automated verification.",
+      "verification_classification": "DOCUMENTATION_VERIFIED_IMPLEMENTATION_UNVERIFIED",
+      "ingestion_remains_blocked": true,
+      "approval_status": "NOT_APPROVED_PENDING_IMPLEMENTATION_AND_TESTS"
+    },
+    {
+      "blocker_id": "BLK-02_DUAL_RIGHTS_GATE_NON_AUTO_FLAG",
+      "title": "Eliminate assumption that Flag='A' or Flag='E' auto-authorizes ingestion",
+      "previous_state": "COMP-08 phrased Flag='A'/'E' as authorized without explicit per-record/per-dataset fixture approval",
+      "corrected_state": "DUAL_EXPLICIT_DATASET_AND_RECORD_AUTHORIZATION_REQUIRED_PLUS_9_NEGATIVE_TESTS",
+      "required_evidence": "Dual-gate policy evaluator code + passing COMP-08 & COMP-08A..COMP-08I.",
+      "verification_classification": "DOCUMENTATION_VERIFIED_IMPLEMENTATION_UNVERIFIED",
+      "ingestion_remains_blocked": true,
+      "approval_status": "NOT_APPROVED_PENDING_IMPLEMENTATION"
+    },
+    {
+      "blocker_id": "BLK-03_METADATA_ONLY_INCIDENT_STORE",
+      "title": "Durable metadata-only compliance incident mechanism on cleanup/gate failure",
+      "previous_state": "COMP-11 referenced incident table without standalone durability & field constraints",
+      "corrected_state": "DEDICATED_AUTOCOMMIT_14_FIELD_METADATA_INCIDENT_DESIGN_WITH_HALT_LOCK",
+      "required_evidence": "Migration-approved incident table (when authorized) + COMP-11A..11J sanitization proof.",
+      "verification_classification": "DOCUMENTATION_VERIFIED_IMPLEMENTATION_UNVERIFIED",
+      "ingestion_remains_blocked": true,
+      "approval_status": "DESIGN_SPEC_ONLY_NO_DDL_CREATED"
+    },
+    {
+      "blocker_id": "BLK-04_RAW_PAYLOAD_RETENTION_WORDING",
+      "title": "Unambiguous QCL/PP/RL conditional raw-payload retention & 7-condition gate",
+      "previous_state": "PROHIBITED_FULL_ARCHIVE_ONLY_FILTERED_NON_X_METADATA_AND_APPROVED_ROWS",
+      "corrected_state": "FULL_ARCHIVE_PROHIBITED_FILTERED_PERSISTENCE_ONLY_AFTER_DATASET_AND_RECORD_APPROVAL_AND_RETENTION_POLICY_SIGNOFF",
+      "required_evidence": "All 7 prerequisites verified (dataset approval, record approval, legal sign-off, retention schedule, transient filter, cleanup-before-commit, domain isolation).",
+      "verification_classification": "DOCUMENTATION_VERIFIED_IMPLEMENTATION_UNVERIFIED",
+      "ingestion_remains_blocked": true,
+      "approval_status": "LICENSE_REVIEW_PENDING"
+    },
+    {
+      "blocker_id": "BLK-05_FAO_WRITTEN_CLARIFICATION",
+      "title": "Written FAO clarification on DB Terms Sec. 1 (commercial promotion / ML / display / Flag X / Item 406)",
+      "previous_state": "WRITTEN_CLARIFICATION_REQUIRED (FAO-Q1..FAO-Q5 drafted, not sent)",
+      "corrected_state": "WRITTEN_CLARIFICATION_REQUIRED (commercial, SaaS ML, AI advisory, display & redistribution remain BLOCKED)",
+      "required_evidence": "Written FAO legal/licensing clarification response + formal legal counsel approval.",
+      "verification_classification": "UNRESOLVED_LEGAL_INTERPRETATION",
+      "ingestion_remains_blocked": true,
+      "approval_status": "BLOCKED"
+    },
+    {
+      "blocker_id": "BLK-06_INTERNAL_GOVERNANCE_AND_RETENTION_SCHEDULE",
+      "title": "Documented internal organizational approval & concrete retention durations",
+      "previous_state": "LICENSE_REVIEW_PENDING / RETENTION_POLICY_PENDING",
+      "corrected_state": "LICENSE_REVIEW_PENDING / RETENTION_POLICY_PENDING (unchanged — never fabricate approvals or retention periods)",
+      "required_evidence": "Signed internal compliance approval + ratified retention schedule.",
+      "verification_classification": "UNRESOLVED_ORGANIZATIONAL_GOVERNANCE",
+      "ingestion_remains_blocked": true,
+      "approval_status": "PENDING_HUMAN_SIGNOFF"
+    },
+    {
+      "blocker_id": "BLK-07_THIRD_PARTY_DATASETS_RFN_RP_RFB_TCLI_CP_TCL",
+      "title": "Dataset-level third-party blocks & out-of-scope exclusions",
+      "previous_state": "RFN/RP/RFB/TCLI = MANUAL_REVIEW_REQUIRED; CP/TCL = BLOCKED; FBS/QI/QV/ESB = LICENSE_REVIEW_PENDING",
+      "corrected_state": "PRESERVED_INTACT_WITH_NON_BYPASSABLE_BLOCK",
+      "required_evidence": "Per-source rightsholder clearance (Eurostat, UNSD, IMF, OECD, IFA, etc.) + schema inspection for HEAD-only datasets.",
+      "verification_classification": "DOCUMENTATION_VERIFIED_IMPLEMENTATION_UNVERIFIED",
+      "ingestion_remains_blocked": true,
+      "approval_status": "MANUAL_REVIEW_REQUIRED_OR_BLOCKED"
+    }
+  ],
+  "preserved_verified_flag_x_counts": {
+    "QCL": 111118,
+    "PP": 4649,
+    "RL": 9289,
+    "RFN": 22699,
+    "RP": 7333
+  },
+  "preserved_dataset_classifications": {
+    "QCL": "LICENSE_REVIEW_PENDING",
+    "PP": "LICENSE_REVIEW_PENDING",
+    "RL": "LICENSE_REVIEW_PENDING",
+    "RFN": "MANUAL_REVIEW_REQUIRED",
+    "RP": "MANUAL_REVIEW_REQUIRED",
+    "RFB": "MANUAL_REVIEW_REQUIRED",
+    "TCLI": "MANUAL_REVIEW_REQUIRED",
+    "FBS": "LICENSE_REVIEW_PENDING",
+    "QI": "LICENSE_REVIEW_PENDING",
+    "QV": "LICENSE_REVIEW_PENDING",
+    "ESB": "LICENSE_REVIEW_PENDING",
+    "TCL": "BLOCKED",
+    "CP": "BLOCKED"
+  }
+}

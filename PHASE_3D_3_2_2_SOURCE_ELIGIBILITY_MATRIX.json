@@ -26,7 +26,10 @@
     "Internal-use permission is NEVER assumed without documented legal/organizational approval (`LICENSE_REVIEW_PENDING` until signed off).",
     "Dataset-level permission NEVER overrides a record-level restriction; record-level permission NEVER overrides a dataset-level restriction.",
     "Unfiltered mixed archives containing Flag='X' records MUST NOT be persisted into `raw_ingestion_payloads`, backups, exports, or staging.",
-    "Commercial deployment and redistribution remain strictly `BLOCKED` across ALL 13 datasets."
+    "Commercial deployment and redistribution remain strictly `BLOCKED` across ALL 13 datasets.",
+    "Cleanup-Before-Commit Lock: All ephemeral files and temporary buffers MUST be deleted and cleanup verified BEFORE final SQLite COMMIT or watermark advancement (`PHASE_3D_3_2_3`).",
+    "Flag='A' and Flag='E' values NEVER auto-grant storage/display permission; explicit dual Dataset + Record verification is mandatory.",
+    "Filtered non-X QCL/PP/RL records are NOT eligible for immediate persistence; ingestion stays BLOCKED until all 7 conditions are satisfied."
   ],
   "use_case_rights_gates": [
     {
@@ -111,11 +114,23 @@
         "non_x_record_gate_if_dataset_approved": "MANUAL_REVIEW_REQUIRED (pending organizational/legal sign-off before internal ingestion; Flag!='X' required)",
         "override_rule": "Dataset-level permission NEVER overrides record-level restriction; record-level permission NEVER overrides dataset-level restriction."
       },
-      "raw_payload_retention_eligibility": "PROHIBITED_FULL_ARCHIVE_ONLY_FILTERED_NON_X_METADATA_AND_APPROVED_ROWS",
-      "temporary_processing_eligibility": "TRANSIENT_EPHEMERAL_STRIP_ONLY_AFTER_DOCUMENTED_APPROVAL",
+      "raw_payload_retention_eligibility": "FULL_ARCHIVE_PROHIBITED_FILTERED_PERSISTENCE_ONLY_AFTER_DATASET_AND_RECORD_APPROVAL_AND_RETENTION_POLICY_SIGNOFF",
+      "temporary_processing_eligibility": "BLOCKED_UNTIL_ALL_7_CONDITIONS_MET_THEN_TRANSIENT_EPHEMERAL_STRIP_AND_CLEANUP_BEFORE_COMMIT",
       "retention_period": "RETENTION_POLICY_PENDING",
-      "deletion_policy": "Immediate fail-closed deletion of ephemeral downloads, parsed buffers, and intermediate files upon completion or failure; zero unfiltered raw-archive persistence.",
-      "notes": "4,209,110 rows (1961-2024) + 111,118 Flag='X' rows (83,290 'Unofficial figure'). Because archive is mixed, full QCL.zip MUST NOT enter persistent storage; internal use awaits documented sign-off."
+      "deletion_policy": "Mandatory deletion of ephemeral archives, extracted CSVs, temp dirs, and unverified buffers WITH cleanup verification BEFORE final SQLite COMMIT or watermark advancement.",
+      "notes": "4,209,110 rows (1961-2024) + 111,118 Flag='X' rows (83,290 'Unofficial figure'). Because archive is mixed, full QCL.zip MUST NOT enter persistent storage; internal use awaits documented sign-off.",
+      "previous_3d3_2_2_raw_retention_wording": "PROHIBITED_FULL_ARCHIVE_ONLY_FILTERED_NON_X_METADATA_AND_APPROVED_ROWS",
+      "filtered_non_x_currently_eligible_for_persistence": false,
+      "ingestion_currently_blocked": true,
+      "persistence_prerequisites_all_required": [
+        "1. Explicit dataset-level internal-use approval (`ELIGIBLE_FOR_APPROVED_INTERNAL_USE`).",
+        "2. Explicit record-level internal-use approval (`RIGHTS_VERIFIED_FOR_INTERNAL_USE`) per record (Flag!='A'/'E' auto-grant prohibited).",
+        "3. Documented organizational/legal governance approval.",
+        "4. Approved formal data retention schedule replacing `RETENTION_POLICY_PENDING`.",
+        "5. Verified transient ephemeral archive filtering & stripping of unverified Flag='X' values.",
+        "6. Verified cleanup-before-commit mechanism (cleanup verified BEFORE final SQLite COMMIT & watermark advance).",
+        "7. Verified domain isolation from unrelated AGMARKNET, World Bank, EC Agri-Food, and NASA POWER tables."
+      ]
     },
     {
       "dataset_code": "PP",
@@ -135,11 +150,23 @@
         "non_x_record_gate_if_dataset_approved": "MANUAL_REVIEW_REQUIRED (pending documented approval; India Item 406 nominal quotes include Flag='X')",
         "override_rule": "Dataset-level permission NEVER overrides record-level restriction; record-level permission NEVER overrides dataset-level restriction."
       },
-      "raw_payload_retention_eligibility": "PROHIBITED_FULL_ARCHIVE_ONLY_FILTERED_NON_X_METADATA_AND_APPROVED_ROWS",
-      "temporary_processing_eligibility": "TRANSIENT_EPHEMERAL_STRIP_ONLY_AFTER_DOCUMENTED_APPROVAL",
+      "raw_payload_retention_eligibility": "FULL_ARCHIVE_PROHIBITED_FILTERED_PERSISTENCE_ONLY_AFTER_DATASET_AND_RECORD_APPROVAL_AND_RETENTION_POLICY_SIGNOFF",
+      "temporary_processing_eligibility": "BLOCKED_UNTIL_ALL_7_CONDITIONS_MET_THEN_TRANSIENT_EPHEMERAL_STRIP_AND_CLEANUP_BEFORE_COMMIT",
       "retention_period": "RETENTION_POLICY_PENDING",
-      "deletion_policy": "Immediate fail-closed deletion of ephemeral downloads, parsed buffers, and intermediate files upon completion or failure; zero unfiltered raw-archive persistence.",
-      "notes": "1,319,583 rows (1991-2025) + 4,649 Flag='X' rows (no Note column). Unfiltered PP.zip prohibited from persistent raw storage."
+      "deletion_policy": "Mandatory deletion of ephemeral archives, extracted CSVs, temp dirs, and unverified buffers WITH cleanup verification BEFORE final SQLite COMMIT or watermark advancement.",
+      "notes": "1,319,583 rows (1991-2025) + 4,649 Flag='X' rows (no Note column). Unfiltered PP.zip prohibited from persistent raw storage.",
+      "previous_3d3_2_2_raw_retention_wording": "PROHIBITED_FULL_ARCHIVE_ONLY_FILTERED_NON_X_METADATA_AND_APPROVED_ROWS",
+      "filtered_non_x_currently_eligible_for_persistence": false,
+      "ingestion_currently_blocked": true,
+      "persistence_prerequisites_all_required": [
+        "1. Explicit dataset-level internal-use approval (`ELIGIBLE_FOR_APPROVED_INTERNAL_USE`).",
+        "2. Explicit record-level internal-use approval (`RIGHTS_VERIFIED_FOR_INTERNAL_USE`) per record (Flag!='A'/'E' auto-grant prohibited).",
+        "3. Documented organizational/legal governance approval.",
+        "4. Approved formal data retention schedule replacing `RETENTION_POLICY_PENDING`.",
+        "5. Verified transient ephemeral archive filtering & stripping of unverified Flag='X' values.",
+        "6. Verified cleanup-before-commit mechanism (cleanup verified BEFORE final SQLite COMMIT & watermark advance).",
+        "7. Verified domain isolation from unrelated AGMARKNET, World Bank, EC Agri-Food, and NASA POWER tables."
+      ]
     },
     {
       "dataset_code": "RL",
@@ -159,11 +186,23 @@
         "non_x_record_gate_if_dataset_approved": "MANUAL_REVIEW_REQUIRED (pending documented approval; exclude 9,289 Flag='X' forest/irrigation rows)",
         "override_rule": "Dataset-level permission NEVER overrides record-level restriction; record-level permission NEVER overrides dataset-level restriction."
       },
-      "raw_payload_retention_eligibility": "PROHIBITED_FULL_ARCHIVE_ONLY_FILTERED_NON_X_METADATA_AND_APPROVED_ROWS",
-      "temporary_processing_eligibility": "TRANSIENT_EPHEMERAL_STRIP_ONLY_AFTER_DOCUMENTED_APPROVAL",
+      "raw_payload_retention_eligibility": "FULL_ARCHIVE_PROHIBITED_FILTERED_PERSISTENCE_ONLY_AFTER_DATASET_AND_RECORD_APPROVAL_AND_RETENTION_POLICY_SIGNOFF",
+      "temporary_processing_eligibility": "BLOCKED_UNTIL_ALL_7_CONDITIONS_MET_THEN_TRANSIENT_EPHEMERAL_STRIP_AND_CLEANUP_BEFORE_COMMIT",
       "retention_period": "RETENTION_POLICY_PENDING",
-      "deletion_policy": "Immediate fail-closed deletion of ephemeral downloads, parsed buffers, and intermediate files upon completion or failure; zero unfiltered raw-archive persistence.",
-      "notes": "421,850 rows (1961-2025) + 9,289 Flag='X' rows. Full RL.zip prohibited from persistent raw storage."
+      "deletion_policy": "Mandatory deletion of ephemeral archives, extracted CSVs, temp dirs, and unverified buffers WITH cleanup verification BEFORE final SQLite COMMIT or watermark advancement.",
+      "notes": "421,850 rows (1961-2025) + 9,289 Flag='X' rows. Full RL.zip prohibited from persistent raw storage.",
+      "previous_3d3_2_2_raw_retention_wording": "PROHIBITED_FULL_ARCHIVE_ONLY_FILTERED_NON_X_METADATA_AND_APPROVED_ROWS",
+      "filtered_non_x_currently_eligible_for_persistence": false,
+      "ingestion_currently_blocked": true,
+      "persistence_prerequisites_all_required": [
+        "1. Explicit dataset-level internal-use approval (`ELIGIBLE_FOR_APPROVED_INTERNAL_USE`).",
+        "2. Explicit record-level internal-use approval (`RIGHTS_VERIFIED_FOR_INTERNAL_USE`) per record (Flag!='A'/'E' auto-grant prohibited).",
+        "3. Documented organizational/legal governance approval.",
+        "4. Approved formal data retention schedule replacing `RETENTION_POLICY_PENDING`.",
+        "5. Verified transient ephemeral archive filtering & stripping of unverified Flag='X' values.",
+        "6. Verified cleanup-before-commit mechanism (cleanup verified BEFORE final SQLite COMMIT & watermark advance).",
+        "7. Verified domain isolation from unrelated AGMARKNET, World Bank, EC Agri-Food, and NASA POWER tables."
+      ]
     },
     {
       "dataset_code": "RFN",
@@ -187,7 +226,9 @@
       "temporary_processing_eligibility": "BLOCKED_PENDING_DATASET_MANUAL_REVIEW",
       "retention_period": "RETENTION_POLICY_PENDING",
       "deletion_policy": "Immediate fail-closed deletion of ephemeral downloads, parsed buffers, and intermediate files upon completion or failure; zero unfiltered raw-archive persistence.",
-      "notes": "256,304 rows; 22,699 Flag='X' rows (21,462 'Data sourced from another international organization' + 107 Eurostat). Dataset-level MANUAL_REVIEW_REQUIRED gate cannot be bypassed."
+      "notes": "256,304 rows; 22,699 Flag='X' rows (21,462 'Data sourced from another international organization' + 107 Eurostat). Dataset-level MANUAL_REVIEW_REQUIRED gate cannot be bypassed.",
+      "filtered_non_x_currently_eligible_for_persistence": false,
+      "ingestion_currently_blocked": true
     },
     {
       "dataset_code": "RP",
@@ -211,7 +252,9 @@
       "temporary_processing_eligibility": "BLOCKED_PENDING_DATASET_MANUAL_REVIEW",
       "retention_period": "RETENTION_POLICY_PENDING",
       "deletion_policy": "Immediate fail-closed deletion of ephemeral downloads, parsed buffers, and intermediate files upon completion or failure; zero unfiltered raw-archive persistence.",
-      "notes": "104,650 rows; 7,333 Flag='X' rows (Eurostat pesticide sales database noted). Dataset-level MANUAL_REVIEW_REQUIRED gate cannot be bypassed."
+      "notes": "104,650 rows; 7,333 Flag='X' rows (Eurostat pesticide sales database noted). Dataset-level MANUAL_REVIEW_REQUIRED gate cannot be bypassed.",
+      "filtered_non_x_currently_eligible_for_persistence": false,
+      "ingestion_currently_blocked": true
     },
     {
       "dataset_code": "FBS",
@@ -235,7 +278,9 @@
       "temporary_processing_eligibility": "BLOCKED_PENDING_SCHEMA_AND_RIGHTS_INSPECTION",
       "retention_period": "RETENTION_POLICY_PENDING",
       "deletion_policy": "Immediate fail-closed deletion of ephemeral downloads, parsed buffers, and intermediate files upon completion or failure; zero unfiltered raw-archive persistence.",
-      "notes": "HEAD 200 checked only (64.8 MB ZIP); CSV schema and Flag='X' counts unverified."
+      "notes": "HEAD 200 checked only (64.8 MB ZIP); CSV schema and Flag='X' counts unverified.",
+      "filtered_non_x_currently_eligible_for_persistence": false,
+      "ingestion_currently_blocked": true
     },
     {
       "dataset_code": "QI",
@@ -259,7 +304,9 @@
       "temporary_processing_eligibility": "BLOCKED_PENDING_SCHEMA_AND_RIGHTS_INSPECTION",
       "retention_period": "RETENTION_POLICY_PENDING",
       "deletion_policy": "Immediate fail-closed deletion of ephemeral downloads, parsed buffers, and intermediate files upon completion or failure; zero unfiltered raw-archive persistence.",
-      "notes": "HEAD 200 checked only (16.2 MB ZIP); requires schema and Flag='X' inspection."
+      "notes": "HEAD 200 checked only (16.2 MB ZIP); requires schema and Flag='X' inspection.",
+      "filtered_non_x_currently_eligible_for_persistence": false,
+      "ingestion_currently_blocked": true
     },
     {
       "dataset_code": "QV",
@@ -283,7 +330,9 @@
       "temporary_processing_eligibility": "BLOCKED_PENDING_SCHEMA_AND_RIGHTS_INSPECTION",
       "retention_period": "RETENTION_POLICY_PENDING",
       "deletion_policy": "Immediate fail-closed deletion of ephemeral downloads, parsed buffers, and intermediate files upon completion or failure; zero unfiltered raw-archive persistence.",
-      "notes": "HEAD 200 checked only (30.3 MB ZIP); requires schema and Flag='X' inspection."
+      "notes": "HEAD 200 checked only (30.3 MB ZIP); requires schema and Flag='X' inspection.",
+      "filtered_non_x_currently_eligible_for_persistence": false,
+      "ingestion_currently_blocked": true
     },
     {
       "dataset_code": "RFB",
@@ -307,7 +356,9 @@
       "temporary_processing_eligibility": "BLOCKED_PENDING_SCHEMA_AND_THIRD_PARTY_REVIEW",
       "retention_period": "RETENTION_POLICY_PENDING",
       "deletion_policy": "Immediate fail-closed deletion of ephemeral downloads, parsed buffers, and intermediate files upon completion or failure; zero unfiltered raw-archive persistence.",
-      "notes": "HEAD 200 checked only (2.8 MB ZIP); shares RFN partner-org sourcing profile."
+      "notes": "HEAD 200 checked only (2.8 MB ZIP); shares RFN partner-org sourcing profile.",
+      "filtered_non_x_currently_eligible_for_persistence": false,
+      "ingestion_currently_blocked": true
     },
     {
       "dataset_code": "ESB",
@@ -331,7 +382,9 @@
       "temporary_processing_eligibility": "BLOCKED_PENDING_SCHEMA_AND_RIGHTS_INSPECTION",
       "retention_period": "RETENTION_POLICY_PENDING",
       "deletion_policy": "Immediate fail-closed deletion of ephemeral downloads, parsed buffers, and intermediate files upon completion or failure; zero unfiltered raw-archive persistence.",
-      "notes": "HEAD 200 checked only (8.0 MB ZIP); derives from mineral fertilizer inputs."
+      "notes": "HEAD 200 checked only (8.0 MB ZIP); derives from mineral fertilizer inputs.",
+      "filtered_non_x_currently_eligible_for_persistence": false,
+      "ingestion_currently_blocked": true
     },
     {
       "dataset_code": "TCLI",
@@ -355,7 +408,9 @@
       "temporary_processing_eligibility": "BLOCKED_PENDING_DATASET_MANUAL_REVIEW",
       "retention_period": "RETENTION_POLICY_PENDING",
       "deletion_policy": "Immediate fail-closed deletion of ephemeral downloads, parsed buffers, and intermediate files upon completion or failure; zero unfiltered raw-archive persistence.",
-      "notes": "Built from UNSD & Eurostat trade flows + QCL + MK GDP; dataset-level manual review mandatory."
+      "notes": "Built from UNSD & Eurostat trade flows + QCL + MK GDP; dataset-level manual review mandatory.",
+      "filtered_non_x_currently_eligible_for_persistence": false,
+      "ingestion_currently_blocked": true
     },
     {
       "dataset_code": "TCL",
@@ -379,7 +434,9 @@
       "temporary_processing_eligibility": "BLOCKED",
       "retention_period": "RETENTION_POLICY_PENDING",
       "deletion_policy": "Immediate fail-closed deletion of ephemeral downloads, parsed buffers, and intermediate files upon completion or failure; zero unfiltered raw-archive persistence.",
-      "notes": "273.5 MB / 17.14M rows disproportionate for SQLite + primary UNSD/Eurostat external trade origins. Excluded by scope & rights policy."
+      "notes": "273.5 MB / 17.14M rows disproportionate for SQLite + primary UNSD/Eurostat external trade origins. Excluded by scope & rights policy.",
+      "filtered_non_x_currently_eligible_for_persistence": false,
+      "ingestion_currently_blocked": true
     },
     {
       "dataset_code": "CP",
@@ -403,7 +460,11 @@
       "temporary_processing_eligibility": "BLOCKED",
       "retention_period": "RETENTION_POLICY_PENDING",
       "deletion_policy": "Immediate fail-closed deletion of ephemeral downloads, parsed buffers, and intermediate files upon completion or failure; zero unfiltered raw-archive persistence.",
-      "notes": "Aggregate national/Food CPI compiled from IMF, UNSD, OECD, BCEAO, ECCB, UNdata, UNCTAD, ILO; zero crop-specific value and excluded."
+      "notes": "Aggregate national/Food CPI compiled from IMF, UNSD, OECD, BCEAO, ECCB, UNdata, UNCTAD, ILO; zero crop-specific value and excluded.",
+      "filtered_non_x_currently_eligible_for_persistence": false,
+      "ingestion_currently_blocked": true
     }
-  ]
+  ],
+  "phase_3d3_2_3_correction_applied_utc": "2026-12-16T05:50:00+00:00",
+  "companion_state_matrix": "PHASE_3D_3_2_3_COMPLIANCE_STATE_MATRIX.json"
 }
