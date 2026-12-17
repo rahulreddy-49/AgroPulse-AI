@@ -258,19 +258,35 @@
   "transient_processing_policy": {
     "mode": "EPHEMERAL_SPLIT_CLEANUP_VERIFIED_BEFORE_COMMIT",
     "ordered_execution_sequence": [
-      "A. Evaluate dataset-level rights BEFORE download.",
-      "B. Download archive ONLY when dataset-level rights permit processing.",
+      "A. Evaluate dataset-level rights & compliance-halt locks BEFORE download.",
+      "B. Download archive ONLY when dataset-level rights authorize processing.",
       "C. Process archive inside isolated ephemeral workspace.",
       "D. Evaluate record-level rights independently per row (never auto-authorize Flag='A'/'E').",
-      "E. Stage ONLY dual-authorized records in bounded in-memory buffer (no staging table persistence of restricted values).",
+      "E. Hold ONLY dual-authorized records in bounded in-memory `approved_batch` (zero staging table persistence).",
       "F. Never persist unfiltered mixed archives.",
       "G. Complete parsing & validation.",
-      "H. Delete ephemeral archives, extracted CSVs, intermediate files, and drop unverified buffers.",
-      "I. Verify cleanup succeeded completely (including file-lock/WAL checks).",
-      "J. ONLY AFTER cleanup verification returns True, execute final atomic SQLite COMMIT (approved records + non-value audit metadata + partition outcome + advance watermark)."
+      "H. Close file handles, clear in-memory buffers/collections on exit, delete temporary archives, extracted CSVs, temp dir, and ephemeral WAL/journal artifacts.",
+      "I. Verify cleanup succeeded completely (`CLEANUP_VERIFIED` must precede SQLite `DB_BEGIN_IMMEDIATE`; cleanup failure aborts BEFORE `DB_BEGIN_IMMEDIATE` and clears in-memory references).",
+      "J. Execute single atomic SQLite transaction: `DB_BEGIN_IMMEDIATE -> APPROVED_DATA_UPSERTS -> REVISION_AND_AUDIT_METADATA -> PARTITION_OUTCOME_UPDATE -> WATERMARK_UPDATE -> DB_COMMIT` (rollback leaves BOTH data and watermark unchanged; cleanup & DB commit are ordered safeguards, NOT one atomic transaction)."
     ],
     "cleanup_failure_action": "Abort BEFORE final COMMIT; watermark does NOT advance; partition/run marked FAILED/INCOMPLETE; write metadata-only compliance incident (`faostat_compliance_incidents` conceptual design); halt subsequent partitions; return explicit compliance failure status.",
-    "memory_erasure_limitation_note": "Ordinary unlink/del/gc operations remove application references and filesystem links but cannot guarantee cryptographic forensic erasure across SSD wear-leveling blocks or OS file/page caches."
+    "memory_erasure_limitation_note": "Ordinary unlink/del/gc operations remove application references and filesystem links but cannot guarantee cryptographic forensic erasure across SSD wear-leveling blocks or OS file/page caches.",
+    "mandatory_transaction_ordering": [
+      "CLEANUP_VERIFIED",
+      "DB_BEGIN_IMMEDIATE",
+      "APPROVED_DATA_UPSERTS",
+      "REVISION_AND_AUDIT_METADATA",
+      "PARTITION_OUTCOME_UPDATE",
+      "WATERMARK_UPDATE",
+      "DB_COMMIT"
+    ],
+    "in_memory_reference_cleanup_policy": {
+      "normal_exit": "Close ZIP/CSV handles, verify ephemeral cleanup BEFORE `DB_BEGIN_IMMEDIATE`, commit atomically, then release local batch references.",
+      "parsing_or_rights_exception": "In `except`/`finally`: close all handles, clear `approved_batch`, clear `blocked_audit_metadata`, drop row/validated references, run ephemeral cleanup, log sanitized incident where possible, zero DB commit or watermark update.",
+      "cleanup_failure": "Clear both `approved_batch` and `blocked_audit_metadata`, drop remaining references, NEVER start `DB_BEGIN_IMMEDIATE`, halt subsequent partitions.",
+      "db_tx_failure": "Rollback SQLite tx, release local collection references, keep watermark unchanged and partition retryable.",
+      "honest_erasure_limit": "Python `del()`, `.clear()`, and `gc.collect()` release program references only and do NOT cryptographically erase immutable strings/bytes, heap pages, OS caches, swap, or SSD flash blocks."
+    }
   },
   "allowed_audit_metadata_fields": [
     "audit_id",
@@ -305,35 +321,50 @@
   "phase_3d3_2_3_correction_applied_utc": "2026-12-16T05:50:00+00:00",
   "companion_architecture_sequence": "PHASE_3D_3_2_3_CLEANUP_TRANSACTION_SEQUENCE.md",
   "compliance_incident_metadata_policy": {
-    "conceptual_table_name": "faostat_compliance_incidents (DESIGN ONLY — NOT CREATED)",
-    "durability_mechanism": "Written via a separate, dedicated metadata-only autocommit SQLite transaction (and emitted to a structured sanitized alert sink) so incident records survive rollback of the main ingestion transaction.",
-    "allowed_fields": [
-      "incident_id",
-      "incident_type",
-      "dataset_code",
-      "import_run_id",
-      "partition_identifier (non-sensitive key only)",
-      "timestamp_utc",
-      "failure_category",
-      "error_code",
-      "cleanup_outcome",
-      "process_state",
-      "watermark_state",
-      "policy_version_hash",
-      "resolution_status",
-      "operator_acknowledgement_status"
-    ],
+    "status": "DESIGN_SPECIFICATION_ONLY_NO_PRODUCTION_TABLE_CREATED",
+    "primary_sink": {
+      "name": "faostat_compliance_incidents (conceptual SQLite table)",
+      "isolation": "Independent autocommit connection; zero shared transaction with main ingestion tx.",
+      "allowed_fields_count": 14,
+      "allowed_fields": [
+        "incident_id",
+        "incident_type",
+        "dataset_code",
+        "import_run_id",
+        "partition_identifier (non-sensitive composite key only)",
+        "timestamp_utc",
+        "failure_category",
+        "error_code",
+        "cleanup_outcome",
+        "process_state",
+        "watermark_state",
+        "policy_version_hash",
+        "resolution_status",
+        "operator_acknowledgement_status"
+      ]
+    },
+    "secondary_fallback_sink": {
+      "name": "Independently configured durable metadata-only fallback sink (isolated structured JSONL incident file on separate storage path + sanitized alert sink)",
+      "trigger": "Primary SQLite incident sink locked, unavailable, or disk exhausted (`ENOSPC`).",
+      "enforces_identical_14_field_allowlist": true
+    },
+    "dual_sink_failure_rule": "If BOTH primary AND secondary incident sinks fail: do NOT claim an incident was recorded, do NOT resume ingestion, keep the dataset halted, return explicit `INCIDENT_PERSISTENCE_FAILURE`, do NOT advance the watermark, and require operator investigation before recovery. Do not claim absolute durability when underlying storage is unavailable.",
+    "deduplication_and_recovery": {
+      "duplicate_events": "Deterministic key `(dataset_code, import_run_id, partition_identifier, incident_type, error_code)` preserves history via `first_seen_utc`, `last_seen_utc`, `occurrence_count` without silently dropping alerts.",
+      "startup_halt_enforcement": "Startup preflight scans BOTH primary & secondary fallback sinks for OPEN/INVESTIGATING incidents or `INCIDENT_PERSISTENCE_FAILURE` lock markers and keeps dataset halted until operator reconciles fallback records into primary & resolves cleanly."
+    },
     "strictly_prohibited_fields": [
-      "Raw CSV lines",
+      "Raw CSV rows",
+      "Prices or production quantities",
       "Numeric source values",
-      "Prices",
-      "Production quantities",
-      "Restricted third-party records",
-      "Original archive contents",
-      "Base64 or hexadecimal encodings of source values",
+      "Original ZIP/CSV content",
+      "Base64 or hex encoded source values",
       "Encrypted source-value blobs",
-      "Raw exception messages exposing source record contents"
+      "Unredacted exception strings exposing source records",
+      "API credentials or access tokens"
     ],
     "retention_period": "RETENTION_POLICY_PENDING"
-  }
+  },
+  "phase_3d3_2_4_consistency_lock_utc": "2026-12-17T16:45:00+00:00",
+  "companion_consistency_spec": "PHASE_3D_3_2_4_FINAL_CONSISTENCY_CORRECTION_REPORT.md"
 }

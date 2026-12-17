@@ -8,8 +8,8 @@
       "blocker_id": "BLK-01_CLEANUP_BEFORE_COMMIT",
       "title": "Cleanup verification ordering before final DB commit & watermark advance",
       "previous_state": "CLEANUP_IN_FINALLY_AFTER_DB_COMMIT (unsafe)",
-      "corrected_state": "CLEANUP_AND_VERIFICATION_STRICTLY_PREREQUISITE_BEFORE_FINAL_COMMIT",
-      "required_evidence": "Implementation of ordered A->J transient pipeline + COMP-11A..COMP-11J automated verification.",
+      "corrected_state": "CLEANUP_VERIFIED < DB_BEGIN_IMMEDIATE < APPROVED_DATA_UPSERTS < REVISION_AND_AUDIT_METADATA < PARTITION_OUTCOME_UPDATE < WATERMARK_UPDATE < DB_COMMIT",
+      "required_evidence": "Implementation + COMP-11A..COMP-11J asserting atomic data+watermark commit & pre-commit cleanup.",
       "verification_classification": "DOCUMENTATION_VERIFIED_IMPLEMENTATION_UNVERIFIED",
       "ingestion_remains_blocked": true,
       "approval_status": "NOT_APPROVED_PENDING_IMPLEMENTATION_AND_TESTS"
@@ -28,8 +28,8 @@
       "blocker_id": "BLK-03_METADATA_ONLY_INCIDENT_STORE",
       "title": "Durable metadata-only compliance incident mechanism on cleanup/gate failure",
       "previous_state": "COMP-11 referenced incident table without standalone durability & field constraints",
-      "corrected_state": "DEDICATED_AUTOCOMMIT_14_FIELD_METADATA_INCIDENT_DESIGN_WITH_HALT_LOCK",
-      "required_evidence": "Migration-approved incident table (when authorized) + COMP-11A..11J sanitization proof.",
+      "corrected_state": "LAYERED_PRIMARY_SQLITE_AND_SECONDARY_FALLBACK_METADATA_INCIDENT_DESIGN_WITH_DUAL_FAILURE_LOCK",
+      "required_evidence": "INC-01..INC-06 automated compliance verification (NOT YET EXECUTED).",
       "verification_classification": "DOCUMENTATION_VERIFIED_IMPLEMENTATION_UNVERIFIED",
       "ingestion_remains_blocked": true,
       "approval_status": "DESIGN_SPEC_ONLY_NO_DDL_CREATED"
@@ -96,5 +96,7 @@
     "ESB": "LICENSE_REVIEW_PENDING",
     "TCL": "BLOCKED",
     "CP": "BLOCKED"
-  }
+  },
+  "superseded_by": "PHASE_3D_3_2_4_FINAL_STATE_MATRIX.json",
+  "phase_3d3_2_4_sync_note": "Phase 3D.3.2.4 locked atomic watermark+commit ordering (`WATERMARK_UPDATE` inside SQLite tx before `DB_COMMIT`), secondary incident fallback + `INCIDENT_PERSISTENCE_FAILURE`, full exception-path in-memory reference cleanup, and expanded COMP-02 encoded/compressed scanning."
 }

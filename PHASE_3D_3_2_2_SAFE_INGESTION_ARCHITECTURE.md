@@ -1,12 +1,15 @@
 # AgroPulse-AI — Phase 3D.3.2.2 / 3D.3.2.3: Safe Transient FAOSTAT Ingestion & Rights Enforcement Architecture
 
-**Repository:** `C:\AgroPulseAI\AgroPulse-AI`  
-**Status:** **DESIGN SPECIFICATION ONLY** — Zero production adapter code implemented, zero FAOSTAT ingestion run, zero SQLite tables created.  
+**Repository:** `C:\AgroPulseAI\AgroPulse-AI`
+
+**Status:** **DESIGN SPECIFICATION ONLY (Synchronized with Phase 3D.3.2.4)** — Zero production adapter code implemented, zero FAOSTAT ingestion run, zero SQLite tables created; `IMPLEMENTATION_STATUS = IMPLEMENTATION_UNVERIFIED`, `FAOSTAT_INGESTION_STATUS = BLOCKED`.
 **Normative Companion Policies:**
 - [`PHASE_3D_3_2_2_SOURCE_ELIGIBILITY_MATRIX.json`](./PHASE_3D_3_2_2_SOURCE_ELIGIBILITY_MATRIX.json)
 - [`PHASE_3D_3_2_2_THIRD_PARTY_RIGHTS_GATING.json`](./PHASE_3D_3_2_2_THIRD_PARTY_RIGHTS_GATING.json)
 - [`PHASE_3D_3_2_3_CLEANUP_TRANSACTION_SEQUENCE.md`](./PHASE_3D_3_2_3_CLEANUP_TRANSACTION_SEQUENCE.md)
 - [`PHASE_3D_3_2_3_COMPLIANCE_STATE_MATRIX.json`](./PHASE_3D_3_2_3_COMPLIANCE_STATE_MATRIX.json)
+- [`PHASE_3D_3_2_4_FINAL_STATE_MATRIX.json`](./PHASE_3D_3_2_4_FINAL_STATE_MATRIX.json)
+- [`PHASE_3D_3_2_4_FINAL_CONSISTENCY_CORRECTION_REPORT.md`](./PHASE_3D_3_2_4_FINAL_CONSISTENCY_CORRECTION_REPORT.md)
 
 ---
 
@@ -64,18 +67,20 @@ sequenceDiagram
                     RecGate-->>Batch: Validate & append to bounded in-memory approved_batch
                 end
             end
-            Sched->>Ephem: H. Close ZIP/CSV handles, clear unverified buffers, delete archive/CSVs/temp_dir/WAL temp files
-            Sched->>Ephem: I. Verify 0 residual temporary artifacts exist
+            Sched->>Ephem: H. Close handles, clear unverified buffers, delete archive/CSVs/temp_dir/WAL temp files
+            Sched->>Ephem: I. Verify 0 residual temporary artifacts exist (CLEANUP_VERIFIED)
             alt Cleanup Verification FAILS (Locked/Unlinked/Residual Files)
-                Sched->>Inc: Write metadata-only Compliance Incident (autocommit), halt subsequent partitions
-                Sched-->>Sched: Discard in-memory batch & return COMPLIANCE_FAILURE (0 DB commit, 0 watermark advance)
+                Sched->>Batch: Clear approved_batch & blocked_audit_metadata + drop refs
+                Sched->>Inc: Write metadata-only Incident (Primary SQLite -> Secondary Fallback -> INCIDENT_PERSISTENCE_FAILURE)
+                Sched-->>Sched: Halt subsequent partitions & return COMPLIANCE_FAILURE (0 DB_BEGIN_IMMEDIATE, 0 watermark update)
             else Cleanup Verification SUCCEEDS
-                Sched->>DB: J. BEGIN IMMEDIATE -> manifest + approved upserts + revision_log + non-value audit + partition COMPLETED + advance watermark
-                alt Final DB Transaction Fails
-                    DB-->>DB: ROLLBACK (watermark unchanged)
-                    Sched->>Inc: Log sanitized metadata-only DB failure incident
-                else Final DB Transaction Succeeds
-                    DB-->>Sched: COMMIT OK (cleanly close & checkpoint WAL)
+                Sched->>DB: J. DB_BEGIN_IMMEDIATE -> APPROVED_DATA_UPSERTS -> REVISION_AND_AUDIT_METADATA -> PARTITION_OUTCOME_UPDATE -> WATERMARK_UPDATE -> DB_COMMIT
+                alt Final DB Transaction Succeeds
+                    DB-->>DB: DB_COMMIT OK (data + watermark atomic; release Batch refs)
+                else Final DB Transaction Fails
+                    DB-->>DB: ROLLBACK (BOTH data & watermark unchanged; partition retryable)
+                    Sched->>Batch: Release/clear Batch refs in finally
+                    Sched->>Inc: Log sanitized DB_TX_FAILURE (Primary -> Secondary Fallback)
                 end
             end
         end
@@ -90,8 +95,8 @@ sequenceDiagram
 # CONCEPTUAL DESIGN ONLY — DO NOT IMPLEMENT IN PRODUCTION SOURCE
 
 def run_faostat_partition_safe(dataset_code: str, intended_use: str, partition_key: str):
-    # A. Fail closed at Dataset Gate AND compliance-halt check BEFORE any download
-    if has_unresolved_compliance_halt(dataset_code):
+    # A. Fail closed at Dataset Gate AND dual-sink unresolved incident check BEFORE any download
+    if has_unresolved_incident_in_primary_or_fallback(dataset_code):
         return BlockedResult("COMPLIANCE_HALT_ACTIVE")
 
     ds_policy = evaluate_dataset_rights_gate(dataset_code, intended_use)
@@ -105,7 +110,8 @@ def run_faostat_partition_safe(dataset_code: str, intended_use: str, partition_k
     approved_batch = []
     blocked_audit_metadata = []
     manifest_payload = None
-    cleanup_verified = False
+    row = None
+    validated = None
 
     try:
         # B-C. Download into restricted ephemeral workspace; abort if partial/unknown
@@ -114,9 +120,8 @@ def run_faostat_partition_safe(dataset_code: str, intended_use: str, partition_k
 
         archive_sha256 = compute_sha256(archive_path)
         if ds_policy.metadata_hash_permitted and is_already_completed_manifest(dataset_code, partition_key, archive_sha256):
-            cleanup_verified = delete_and_verify_ephemeral_dir(ephemeral_dir)
-            if not cleanup_verified:
-                return _handle_cleanup_failure(dataset_code, run_id, partition_key, ds_policy.policy_version_hash)
+            if not delete_and_verify_ephemeral_dir(ephemeral_dir):
+                return _record_incident_with_fallback(dataset_code, run_id, partition_key, "CLEANUP_FAILURE", ds_policy.policy_version_hash)
             return IdempotentSkipResult(partition_key)
 
         # D-G. Stream-parse inside strict closed context managers (releases Windows locks before unlink!)
@@ -136,60 +141,82 @@ def run_faostat_partition_safe(dataset_code: str, intended_use: str, partition_k
                     rights_state=rec_gate.rights_state,
                     rationale=rec_gate.rationale,
                 ))
-                clear_transient_row_references(row)
+                row = None
                 continue
 
             validated = validate_approved_record(row, dataset_code)
-            clear_transient_row_references(row)
+            row = None
             if validated.is_accepted:
                 approved_batch.append(validated)
+            validated = None
 
         manifest_payload = build_filtered_manifest_json(
             dataset_code, approved_count=len(approved_batch), restricted_skipped=len(blocked_audit_metadata)
         )
 
-    except Exception as exc:
+        # H-I. DELETE TEMP ARTIFACTS & VERIFY CLEANUP **STRICTLY BEFORE** FINAL DB TRANSACTION!
+        # Ordered safeguard: cleanup verification precedes DB_BEGIN_IMMEDIATE (not one atomic filesystem+DB tx).
         cleanup_verified = delete_and_verify_ephemeral_dir(ephemeral_dir)
-        log_sanitized_failure(run_id, dataset_code, sanitize_error(exc))  # Never exposes source values
         if not cleanup_verified:
-            _handle_cleanup_failure(dataset_code, run_id, partition_key, ds_policy.policy_version_hash)
+            return _record_incident_with_fallback(
+                dataset_code, run_id, partition_key, "CLEANUP_VERIFICATION_FAILED", ds_policy.policy_version_hash
+            )
+
+        # J. SINGLE ATOMIC SQLITE TRANSACTION: APPROVED DATA + METADATA + OUTCOME + WATERMARK COMMIT TOGETHER!
+        # Mandatory order: DB_BEGIN_IMMEDIATE -> APPROVED_DATA_UPSERTS -> REVISION_AND_AUDIT_METADATA -> PARTITION_OUTCOME_UPDATE -> WATERMARK_UPDATE -> DB_COMMIT
+        with sqlite_begin_immediate() as tx:
+            payload_id = insert_raw_payload_manifest(tx, manifest_payload)  # Filtered manifest ONLY
+            apply_approved_data_upserts(tx, approved_batch, payload_id, run_id)
+            insert_revision_and_non_value_audit_metadata(tx, approved_batch, blocked_audit_metadata, payload_id, run_id)
+            record_partition_outcome(tx, run_id, partition_key, status="COMPLETED")
+            update_watermark_inside_tx(tx, dataset_code, partition_key)
+            tx.commit()  # Data and watermark commit atomically here; rollback leaves BOTH unchanged!
+
+        return CompletedResult(partition_key, cleanup_verified=True)
+
+    except Exception as exc:
+        # Cases B, C, E: fail closed, record sanitized incident via Primary -> Secondary Fallback
+        log_sanitized_failure(run_id, dataset_code, sanitize_error(exc))
+        if not delete_and_verify_ephemeral_dir(ephemeral_dir):
+            return _record_incident_with_fallback(
+                dataset_code, run_id, partition_key, "EXCEPTION_AND_CLEANUP_FAILURE", ds_policy.policy_version_hash
+            )
+        inc_status = _record_incident_with_fallback(
+            dataset_code, run_id, partition_key, "PROCESSING_OR_DB_TX_FAILURE", ds_policy.policy_version_hash
+        )
+        if inc_status == "INCIDENT_PERSISTENCE_FAILURE":
+            return BlockedResult("INCIDENT_PERSISTENCE_FAILURE")
         raise
-
-    # H-I. DELETE TEMP ARTIFACTS & VERIFY CLEANUP **STRICTLY BEFORE** FINAL DB COMMIT!
-    cleanup_verified = delete_and_verify_ephemeral_dir(ephemeral_dir)
-    if not cleanup_verified:
-        approved_batch.clear()  # Discard uncommitted approved records
+    finally:
+        # Deterministic in-memory reference cleanup on EVERY exit path (normal, parse error, gate error, cleanup fail, DB fail).
+        # Honest disclosure: .clear()/del() release Python references ONLY; they do NOT cryptographically erase heap/OS cache/SSD flash!
+        close_any_open_handles(ephemeral_dir)
+        approved_batch.clear()
         blocked_audit_metadata.clear()
-        return _handle_cleanup_failure(dataset_code, run_id, partition_key, ds_policy.policy_version_hash)
-
-    # J. FINAL ATOMIC DB COMMIT & WATERMARK ADVANCE ONLY AFTER CLEANUP VERIFICATION PASSED
-    with sqlite_begin_immediate() as tx:
-        payload_id = insert_raw_payload_manifest(tx, manifest_payload)  # Filtered manifest ONLY
-        apply_revisions_and_upserts(tx, approved_batch, payload_id, run_id)
-        insert_non_value_audit_metadata(tx, blocked_audit_metadata)
-        record_partition_outcome(tx, run_id, partition_key, status="COMPLETED")
-        advance_watermark(tx, dataset_code, partition_key)
-        tx.commit()
-
-    return CompletedResult(partition_key, cleanup_verified=True)
+        manifest_payload = None
+        row = None
+        validated = None
+        del approved_batch, blocked_audit_metadata
 ```
 
 ---
 
-## 4. Safe Metadata-Only Compliance Incident Mechanism (`Fix 3`)
+## 4. Layered Metadata-Only Compliance Incident Mechanism (`Fix 2` — 3D.3.2.4)
 
-Full schema/policy details live in [`PHASE_3D_3_2_2_THIRD_PARTY_RIGHTS_GATING.json`](./PHASE_3D_3_2_2_THIRD_PARTY_RIGHTS_GATING.json) (`compliance_incident_metadata_policy`) and [`PHASE_3D_3_2_3_CLEANUP_TRANSACTION_SEQUENCE.md`](./PHASE_3D_3_2_3_CLEANUP_TRANSACTION_SEQUENCE.md). **Conceptual specification only (no production DDL created):**
+Full schema/policy details live in [`PHASE_3D_3_2_2_THIRD_PARTY_RIGHTS_GATING.json`](./PHASE_3D_3_2_2_THIRD_PARTY_RIGHTS_GATING.json) (`compliance_incident_metadata_policy`) and [`PHASE_3D_3_2_4_COMPLIANCE_TEST_ADDENDUM.md`](./PHASE_3D_3_2_4_COMPLIANCE_TEST_ADDENDUM.md). **Conceptual specification only (no production DDL created):**
 
-1. **Where Incidents Are Stored:** Conceptual append-only `faostat_compliance_incidents` store written on a **standalone autocommit SQLite connection** (never sharing the roll-back-prone main ingestion transaction) + structured sanitized observability sink.
-2. **14 Permitted Metadata Fields ONLY:** `incident_id`, `incident_type`, `dataset_code`, `import_run_id`, `partition_identifier` (non-sensitive composite code only), `timestamp_utc`, `failure_category`, `error_code`, `cleanup_outcome`, `process_state`, `watermark_state`, `policy_version_hash`, `resolution_status` (`OPEN` / `INVESTIGATING` / `RESOLVED`), `operator_acknowledgement_status`.
-3. **Strictly Prohibited Contents:** Raw CSV lines, numeric source values, prices, production quantities, restricted third-party records, original archive bytes, base64/hex encodings, encrypted value blobs, and raw exception strings containing source row data.
-4. **Alerts, Halt & Operator Resolution:** Emitting any `CRITICAL` incident (`CLEANUP_VERIFICATION_FAILED`, `CRASH_RECOVERY_ORPHAN_ARTIFACT`, `RIGHTS_GATE_BYPASS_ATTEMPT`) automatically sets an unresolved halt lock on `dataset_code` (`has_unresolved_compliance_halt == True`), freezing watermark advancement and blocking all subsequent partitions until an operator inspects disk/state, resolves orphaned files, records acknowledgement, and clears the lock. Retention stays **`RETENTION_POLICY_PENDING`**.
+1. **Primary Sink:** Dedicated `faostat_compliance_incidents` conceptual SQLite store written via an independent autocommit connection (zero shared transaction with main ingestion).
+2. **Secondary Fallback Sink:** Independently configured durable metadata-only sink (isolated structured JSONL file on separate storage mount + sanitized alert channel) used automatically whenever the SQLite primary sink is locked, unavailable, or disk exhausted (`ENOSPC`).
+3. **14 Permitted Metadata Fields ONLY:** `incident_id`, `incident_type`, `dataset_code`, `import_run_id`, `partition_identifier` (non-sensitive composite code only), `timestamp_utc`, `failure_category`, `error_code`, `cleanup_outcome`, `process_state`, `watermark_state`, `policy_version_hash`, `resolution_status` (`OPEN` / `INVESTIGATING` / `RESOLVED`), `operator_acknowledgement_status` (plus optional deduplication timestamps `first_seen_utc` / `last_seen_utc` / `occurrence_count`).
+4. **Strictly Prohibited Contents:** Raw CSV rows, prices, production quantities, numeric source values, original ZIP/CSV content, base64/hex encoded source values, encrypted source-value blobs, unredacted exception strings exposing source records, and API credentials/access tokens.
+5. **Dual-Sink Failure Lock (`INCIDENT_PERSISTENCE_FAILURE`):** If **BOTH** primary and secondary sinks fail, do **NOT** claim an incident was recorded, do **NOT** resume ingestion, keep the dataset halted, never advance the watermark, return explicit **`INCIDENT_PERSISTENCE_FAILURE`**, and require operator investigation before recovery (never claim absolute durability when underlying storage fails).
+6. **Duplicate Events & Operator Recovery:** Deduplicate cleanly on `(dataset_code, import_run_id, partition_identifier, incident_type, error_code)` preserving history; startup scans both primary & fallback sinks; operator reconciles secondary records back into primary and sets `operator_acknowledgement_status` + `RESOLVED` before clearing halt. Retention stays **`RETENTION_POLICY_PENDING`**.
 
 ---
 
 ## 5. Additional Architectural Safeguards (Items 5–12)
 
 5. **Safe Raw-Payload Retention (`13` Locations):** Mixed archives (`QCL`, `PP`, `RL`) follow `FULL_ARCHIVE_PROHIBITED_FILTERED_PERSISTENCE_ONLY_AFTER_DATASET_AND_RECORD_APPROVAL_AND_RETENTION_POLICY_SIGNOFF`; retention spans remain **`RETENTION_POLICY_PENDING`**.
-6. **Transaction & OS Edge-Case Guarantees:** Accounts for Windows `WinError 32` file locks (explicit stream `.close()` before unlink), ephemeral WAL/journal cleanup, crash recovery orphan sweep on startup, disk-full/permission errors, and honest limits of memory erasure (`del`/`gc.collect()`/`unlink` do not cryptographically wipe OS page caches or SSD flash wear-leveling blocks — see [`PHASE_3D_3_2_3_CLEANUP_TRANSACTION_SEQUENCE.md`](./PHASE_3D_3_2_3_CLEANUP_TRANSACTION_SEQUENCE.md)).
-7. **Watermark Protection:** `source_watermarks` can advance ONLY inside Step `J` *after* Step `I` confirms cleanup succeeded.
+6. **Transaction & OS Edge-Case Guarantees:** Accounts for Windows `WinError 32` file locks (explicit stream `.close()` before unlink), ephemeral WAL/journal cleanup, crash recovery orphan sweep on startup, disk-full/permission errors, and honest limits of memory erasure (`del`/`clear`/`gc` do not cryptographically erase heap/OS caches/SSD flash blocks — see [`PHASE_3D_3_2_3_CLEANUP_TRANSACTION_SEQUENCE.md`](./PHASE_3D_3_2_3_CLEANUP_TRANSACTION_SEQUENCE.md)).
+7. **Atomic Watermark & Commit Ordering:** Exact locked sequence `CLEANUP_VERIFIED -> DB_BEGIN_IMMEDIATE -> APPROVED_DATA_UPSERTS -> REVISION_AND_AUDIT_METADATA -> PARTITION_OUTCOME_UPDATE -> WATERMARK_UPDATE -> DB_COMMIT` (`WATERMARK_UPDATE` commits atomically with data; rollback leaves BOTH unchanged).
 8. **Idempotency & License Re-Evaluation:** Filtered manifest hashes + `policy_version_hash` re-evaluation reset datasets to `LICENSE_REVIEW_PENDING` if terms or permissions change.

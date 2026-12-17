@@ -29,4 +29,16 @@
 ## 3. Approval & Readiness Posture
 
 - **Documentation Consistency:** All self-audit checks, cross-document reconciliations, and negative phrase scans are tracked cleanly in [`PHASE_3D_3_2_3_COMPLIANCE_STATE_MATRIX.json`](./PHASE_3D_3_2_3_COMPLIANCE_STATE_MATRIX.json).
-- **Production Status:** **NO FAOSTAT ingestion code exists; NO tests executed; NO legal sign-off obtained; FAOSTAT ingestion remains strictly BLOCKED** pending legal clarifications (`FAO-Q1`–`FAO-Q5`), organizational approval & retention schedule sign-off, and future Phase implementation + automated compliance verification.
+**Production Status:** **NO FAOSTAT ingestion code exists; NO tests executed; NO legal sign-off obtained; FAOSTAT ingestion remains strictly BLOCKED** pending legal clarifications (`FAO-Q1`–`FAO-Q5`), organizational approval & retention schedule sign-off, and future Phase implementation + automated compliance verification.
+
+---
+
+## 4. Phase 3D.3.2.4 Consistency Lock Notice
+
+Subsequent final consistency review (**Phase 3D.3.2.4**) synchronized four remaining specification details without altering the preserved dataset counts (`13` datasets), `Flag = 'X'` counts (`111,118` / `4,649` / `9,289` / `22,699` / `7,333`), or `BLOCKED` commercial/ingestion gates:
+1. Locked `CLEANUP_VERIFIED < DB_BEGIN_IMMEDIATE < APPROVED_DATA_UPSERTS < WATERMARK_UPDATE < DB_COMMIT` (`WATERMARK_UPDATE` inside the same SQLite tx before `DB_COMMIT`, aligning `COMP-11I` with architecture pseudocode).
+2. Added durable **Secondary Fallback** incident sink + explicit dual-failure `INCIDENT_PERSISTENCE_FAILURE` behavior (`INC-01`–`INC-06`).
+3. Standardized deterministic `try/except/finally` in-memory collection/handle cleanup across Cases `A`–`F` (`MEM-01`–`MEM-05`).
+4. Expanded `COMP-02` into multi-representation defense-in-depth scanning (`COMP-02A`–`COMP-02H`).
+
+Authoritative locked specification: [`PHASE_3D_3_2_4_FINAL_CONSISTENCY_CORRECTION_REPORT.md`](./PHASE_3D_3_2_4_FINAL_CONSISTENCY_CORRECTION_REPORT.md), [`PHASE_3D_3_2_4_COMPLIANCE_TEST_ADDENDUM.md`](./PHASE_3D_3_2_4_COMPLIANCE_TEST_ADDENDUM.md), and [`PHASE_3D_3_2_4_FINAL_STATE_MATRIX.json`](./PHASE_3D_3_2_4_FINAL_STATE_MATRIX.json).
