@@ -281,16 +281,32 @@
       "DB_COMMIT"
     ],
     "in_memory_reference_cleanup_policy": {
+      "design_requirement_only_not_implemented": true,
+      "normative_13_stage_sequence": [
+        "GENERATOR_CLOSE",
+        "ZIP_CSV_HANDLES_CLOSE",
+        "TEMPORARY_REFERENCES_RELEASE",
+        "EXCEPTION_METADATA_SANITIZE",
+        "TRACEBACK_FRAME_CLEANUP_WHERE_SAFE",
+        "TEMP_DIRECTORY_CLEANUP",
+        "CLEANUP_VERIFIED",
+        "DB_BEGIN_IMMEDIATE",
+        "APPROVED_DATA_UPSERTS",
+        "REVISION_AND_AUDIT_METADATA",
+        "PARTITION_OUTCOME_UPDATE",
+        "WATERMARK_UPDATE",
+        "DB_COMMIT"
+      ],
       "ordered_cleanup_steps": [
-        "1. Explicitly bind CSV iterator (`contextlib.closing(stream_parse_csv_closing_handles(...))`).",
+        "1. GENERATOR_CLOSE: Explicitly bind CSV iterator via `contextlib.closing(stream_parse_csv_closing_handles(...))`.",
         "2. Deterministically close interrupted or exhausted iterator BEFORE filesystem cleanup.",
-        "3. Close all ZIP and CSV file handles deterministically BEFORE Windows unlink/rmtree.",
-        "4. Release `row` and `validated` references.",
-        "5. Sanitize exception string (zero source values/raw CSV/credentials).",
-        "6. Clear exception traceback frame references (`traceback.clear_frames(exc.__traceback__)` where safe, noting RuntimeError if active frame).",
-        "7. Clear `approved_batch` and `blocked_audit_metadata` collections and release manifest/local references.",
-        "8. Verify temporary-directory cleanup succeeded (`0` residual artifacts).",
-        "9. ONLY THEN allow `DB_BEGIN_IMMEDIATE -> ... -> WATERMARK_UPDATE -> DB_COMMIT`."
+        "3. ZIP_CSV_HANDLES_CLOSE: Close all ZIP and CSV file handles deterministically BEFORE Windows unlink/rmtree.",
+        "4. TEMPORARY_REFERENCES_RELEASE: Release `row`, `validated`, and manifest references cleanly.",
+        "5. EXCEPTION_METADATA_SANITIZE: Sanitize exception metadata (zero source values/raw CSV/credentials).",
+        "6. TRACEBACK_FRAME_CLEANUP_WHERE_SAFE: Clear inactive traceback frames (`traceback.clear_frames(exc.__traceback__)`, catching RuntimeError on executing frames).",
+        "7. Clear `approved_batch` and `blocked_audit_metadata` collections cleanly in `finally:`.",
+        "8. TEMP_DIRECTORY_CLEANUP -> CLEANUP_VERIFIED: Delete temp dir & confirm `0` residual artifacts.",
+        "9. ONLY THEN execute `DB_BEGIN_IMMEDIATE -> APPROVED_DATA_UPSERTS -> REVISION_AND_AUDIT_METADATA -> PARTITION_OUTCOME_UPDATE -> WATERMARK_UPDATE -> DB_COMMIT`."
       ],
       "dual_error_non_masking": "Preserve BOTH sanitized original processing error AND cleanup verification failure metadata; NEVER advance watermark if cleanup fails.",
       "honest_erasure_limit": "Python `.close()`, `.clear()`, `del`, `traceback.clear_frames()`, and `gc.collect()` release references only and do NOT guarantee forensic physical erasure of immutable objects, heap pages, OS caches, swap, or SSD flash blocks."
@@ -353,32 +369,42 @@
       "isolation": "Independent autocommit connection; zero shared transaction with main ingestion tx; verifies actual execute/commit status."
     },
     "secondary_fallback_sink": {
-      "format": "UTF-8 JSONL (strictly one complete serialized JSON object per newline-terminated line)",
-      "file_open_and_append_semantics": "Open/create via O_WRONLY | O_CREAT | O_APPEND with exclusive advisory file lock / serialized single-writer queue; NEVER silently overwrite prior history.",
+      "format": "UTF-8 JSONL (strictly one complete serialized 14-field JSON object per newline-terminated line; separate `faostat_incident_dedup_state` index)",
+      "max_record_bytes": 4096,
+      "file_open_and_append_semantics": "Open/create via O_WRONLY | O_CREAT | O_APPEND under exclusive cross-process file lock (LOCK_TIMEOUT_SECONDS = 10.0) using partial-write suffix continuation loop (`n == 0` or `OSError` aborts immediately); neither write(), O_APPEND, nor lock independently guarantees atomicity/durability.",
       "durability_steps": [
-        "1. Acquire single-writer or cross-process file lock.",
-        "2. Open/create fallback JSONL using append semantics.",
-        "3. Write exactly one complete newline-terminated UTF-8 canonical 14-field JSON line.",
-        "4. Flush Python user-space buffer (`f.flush()`).",
-        "5. Call `os.fsync(f.fileno())` on the file descriptor.",
-        "6. Synchronize parent directory entry where supported by OS/filesystem (note Windows directory-sync limitation below).",
-        "7. Verify bytes written and error-free syscalls BEFORE reporting fallback persistence succeeded."
+        "1. Acquire exclusive cross-process file lock (timeout aborts without unlocked write).",
+        "2. Validate sanitized 14-field schema, uniqueness, and MAX_INCIDENT_RECORD_BYTES <= 4096.",
+        "3. Encode complete newline-terminated frame as UTF-8 bytes.",
+        "4. Open/create target via O_WRONLY | O_CREAT | O_APPEND.",
+        "5. Loop appending unwritten byte slice (`0 < n < len(remaining)`) only while stream valid.",
+        "6. Abort immediately on zero-byte write (`n == 0`) or I/O error (`ENOSPC`, `EACCES`, `EIO`).",
+        "7. Flush Python user-space buffer (`f.flush()`).",
+        "8. Call `os.fsync(f.fileno())` on the file descriptor.",
+        "9. Synchronize parent directory entry where supported by OS (`os.fsync(dir_fd)` on POSIX).",
+        "10. Verify error-free return across write, flush & sync milestones before reporting persisted.",
+        "11. Release cross-process lock unconditionally in `finally:`.",
+        "12. Distinguish application write, buffer flush, OS sync request & startup reconciliation milestones."
       ],
-      "hardware_and_os_caveats": "`fsync()` reduces crash data-loss risk but provides NO absolute guarantee against storage controller volatile write caches, filesystem metadata corruption, or hardware failure. On Windows NTFS/SMB, `os.fsync()` on a directory handle is generally unsupported (`os.O_RDONLY` dir fd fails with `PermissionError`/`EBADF`), and two paths on the same drive (`C:`) are NOT independent failure domains on `ENOSPC`.",
-      "storage_independence_preference": [
-        "Preferred Option 1: Separate physical volume or independent network/cloud mount.",
-        "Preferred Option 2: Independently managed remote sanitized metadata alert/incident endpoint (transmitting ONLY canonical 14-field metadata — NEVER source values or credentials)."
+      "hardware_and_os_caveats": "`fsync()` reduces crash data-loss risk but provides NO absolute guarantee against storage controller volatile write caches, filesystem metadata corruption, or hardware failure. On Windows NTFS/SMB, `os.fsync()` on a directory handle is generally unsupported (`PermissionError`/`EBADF`), and two files/directories on the same disk (`C:`) are NEVER independent failure domains.",
+      "storage_domain_hierarchy": [
+        "Tier 1: Separate file (same dir/volume) — NOT independent.",
+        "Tier 2: Separate directory (same volume) — NOT independent.",
+        "Tier 3: Separate volume — quota-separated only if sharing hardware.",
+        "Tier 4: Separate physical device / independent SAN mount — Approved Local Independent Domain.",
+        "Tier 5: Independent remote sanitized endpoint (strictly 14-field JSON, zero values/keys) — Approved Remote Independent Domain."
       ],
       "partial_jsonl_startup_recovery": {
-        "valid_newline_terminated_record": "Parse and reconcile normally.",
+        "valid_newline_terminated_record": "Parse, verify 14-field schema, and reconcile duplicate counts via dedup_key cleanly.",
         "final_record_missing_newline": "Detect incomplete trailing write -> CORRUPT_FALLBACK_RECORD_DETECTED + COMPLIANCE_HALT_ACTIVE (fail closed).",
         "invalid_json_in_final_record": "Detect trailing corruption -> CORRUPT_FALLBACK_RECORD_DETECTED + COMPLIANCE_HALT_ACTIVE (fail closed).",
-        "corruption_in_middle_record": "Preserve all intact prior/subsequent valid records, quarantine corrupted line length/offset metadata ONLY (zero values copied), do NOT silently skip -> CORRUPT_FALLBACK_RECORD_DETECTED + COMPLIANCE_HALT_ACTIVE.",
-        "empty_file": "Treat as empty incident journal ONLY when startup state is independently verified (e.g., matching clean run state; otherwise halt if unresolved crash artifacts exist).",
-        "file_unavailable_or_unreadable": "Never infer 'zero incidents exist' -> COMPLIANCE_HALT_ACTIVE until reconciled.",
-        "fragment_quarantine_rule": "Quarantine byte offset / line number / checksum of unreadable fragment ONLY; NEVER copy potentially sensitive raw payload substrings into quarantine."
+        "corruption_in_middle_record": "Preserve all intact prior/subsequent valid records, quarantine corrupted line structural metadata ONLY (zero values copied), do NOT silently skip -> CORRUPT_FALLBACK_RECORD_DETECTED + COMPLIANCE_HALT_ACTIVE.",
+        "conflicting_primary_and_secondary_records": "Preserve BOTH records without overwrite -> INCIDENT_RECONCILIATION_CONFLICT + COMPLIANCE_HALT_ACTIVE until operator resolution.",
+        "empty_file": "Treat as empty incident journal ONLY when startup state is independently verified clean; otherwise halt if unresolved crash artifacts exist.",
+        "file_unavailable_or_unreadable": "Never infer 'zero incidents exist' -> COMPLIANCE_HALT_ACTIVE (startup-default fail-closed denial) until reconciled.",
+        "fragment_quarantine_rule": "Quarantine byte offset / line number / length / checksum of unreadable fragment ONLY; NEVER copy potentially sensitive raw payload substrings into quarantine."
       },
-      "dual_sink_failure_rule": "If BOTH primary SQLite AND secondary JSONL/remote fallback fail -> return explicit INCIDENT_PERSISTENCE_FAILURE, halt dataset, do NOT resume, do NOT advance watermark, do NOT claim incident recorded."
+      "dual_sink_failure_rule": "If BOTH primary SQLite AND secondary JSONL/remote fallback fail -> return explicit INCIDENT_PERSISTENCE_FAILURE, halt dataset, do NOT resume, do NOT advance watermark, do NOT claim incident or halt marker was durably saved; startup enforces default fail-closed denial."
     },
     "separate_deduplication_metadata": {
       "conceptual_structure_name": "faostat_incident_dedup_state",
@@ -429,5 +455,8 @@
   "phase_3d3_2_6_correction_utc": "2026-12-18T18:15:00+00:00",
   "companion_metadata_schema_spec": "PHASE_3D_3_2_6_METADATA_SCHEMA_SPECIFICATION.json",
   "companion_durability_spec": "PHASE_3D_3_2_6_INCIDENT_DURABILITY_SPECIFICATION.md",
-  "companion_python_cleanup_spec": "PHASE_3D_3_2_6_PYTHON_CLEANUP_SPECIFICATION.md"
+  "companion_python_cleanup_spec": "PHASE_3D_3_2_6_PYTHON_CLEANUP_SPECIFICATION.md",
+  "phase_3d3_2_7_correction_utc": "2026-12-18T18:20:00+00:00",
+  "companion_phase_3d3_2_7_jsonl_recovery_spec": "PHASE_3D_3_2_7_JSONL_FAILURE_AND_RECOVERY_SPECIFICATION.md",
+  "companion_phase_3d3_2_7_consistency_matrix": "PHASE_3D_3_2_7_FINAL_CONSISTENCY_MATRIX.json"
 }

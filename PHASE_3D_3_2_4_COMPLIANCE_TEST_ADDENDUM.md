@@ -1,7 +1,7 @@
 # AgroPulse-AI — Phase 3D.3.2.4: Compliance Verification Test Addendum
 
 **Repository:** `C:\AgroPulseAI\AgroPulse-AI`  
-**Execution Status:** **NOT_YET_EXECUTED (`DESIGN SPECIFICATION ONLY`)** *(Synchronized with Phase 3D.3.2.6; extended cases `INC-07`–`INC-10` and `MEM-06`–`MEM-10` live in [`PHASE_3D_3_2_6_COMPLIANCE_TEST_ADDENDUM.md`](./PHASE_3D_3_2_6_COMPLIANCE_TEST_ADDENDUM.md)).*
+**Execution Status:** **NOT_YET_EXECUTED (`DESIGN SPECIFICATION ONLY`)** *(Synchronized with Phases 3D.3.2.6 & 3D.3.2.7; extended cases `INC-07`–`INC-17` and `MEM-06`–`MEM-10` live in [`PHASE_3D_3_2_6_COMPLIANCE_TEST_ADDENDUM.md`](./PHASE_3D_3_2_6_COMPLIANCE_TEST_ADDENDUM.md)).*
 **Test Data Policy:** All fixtures described below use **SYNTHETIC dummy values only** (zero live FAOSTAT downloads or real third-party proprietary series).
 
 ---

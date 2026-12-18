@@ -2,7 +2,7 @@
 
 **Repository:** `C:\AgroPulseAI\AgroPulse-AI`
 
-**Status:** **DESIGN SPECIFICATION ONLY (Synchronized with Phase 3D.3.2.4)** — Zero production adapter code implemented, zero FAOSTAT ingestion run, zero SQLite tables created; `IMPLEMENTATION_STATUS = IMPLEMENTATION_UNVERIFIED`, `FAOSTAT_INGESTION_STATUS = BLOCKED`.
+**Status:** **DESIGN SPECIFICATION ONLY (Synchronized with Phases 3D.3.2.4, 3D.3.2.6 & 3D.3.2.7)** — Zero production adapter code implemented, zero FAOSTAT ingestion run, zero SQLite tables created; the sequences below are design requirements ONLY, not evidence of production implementation (`IMPLEMENTATION_STATUS = IMPLEMENTATION_UNVERIFIED`, `FAOSTAT_INGESTION_STATUS = BLOCKED`).
 **Normative Companion Policies:**
 - [`PHASE_3D_3_2_2_SOURCE_ELIGIBILITY_MATRIX.json`](./PHASE_3D_3_2_2_SOURCE_ELIGIBILITY_MATRIX.json)
 - [`PHASE_3D_3_2_2_THIRD_PARTY_RIGHTS_GATING.json`](./PHASE_3D_3_2_2_THIRD_PARTY_RIGHTS_GATING.json)
@@ -14,6 +14,8 @@
 - [`PHASE_3D_3_2_6_METADATA_SCHEMA_SPECIFICATION.json`](./PHASE_3D_3_2_6_METADATA_SCHEMA_SPECIFICATION.json)
 - [`PHASE_3D_3_2_6_INCIDENT_DURABILITY_SPECIFICATION.md`](./PHASE_3D_3_2_6_INCIDENT_DURABILITY_SPECIFICATION.md)
 - [`PHASE_3D_3_2_6_PYTHON_CLEANUP_SPECIFICATION.md`](./PHASE_3D_3_2_6_PYTHON_CLEANUP_SPECIFICATION.md)
+- [`PHASE_3D_3_2_7_JSONL_FAILURE_AND_RECOVERY_SPECIFICATION.md`](./PHASE_3D_3_2_7_JSONL_FAILURE_AND_RECOVERY_SPECIFICATION.md)
+- [`PHASE_3D_3_2_7_FINAL_CONSISTENCY_MATRIX.json`](./PHASE_3D_3_2_7_FINAL_CONSISTENCY_MATRIX.json)
 
 ---
 
@@ -214,22 +216,22 @@ def run_faostat_partition_safe(dataset_code: str, intended_use: str, partition_k
 
 ---
 
-## 4. Layered Metadata-Only Compliance Incident Mechanism (`Fix 2` & `Phase 3D.3.2.6` Corrections)
+## 4. Layered Metadata-Only Compliance Incident Mechanism (`Fix 2`, `Phase 3D.3.2.6` & `Phase 3D.3.2.7` Corrections)
 
-Full schema/durability specifications live in [`PHASE_3D_3_2_6_METADATA_SCHEMA_SPECIFICATION.json`](./PHASE_3D_3_2_6_METADATA_SCHEMA_SPECIFICATION.json) and [`PHASE_3D_3_2_6_INCIDENT_DURABILITY_SPECIFICATION.md`](./PHASE_3D_3_2_6_INCIDENT_DURABILITY_SPECIFICATION.md). **Conceptual specification only (no production DDL created):**
+Full schema, partial-write, and failure-recovery specifications live in [`PHASE_3D_3_2_6_METADATA_SCHEMA_SPECIFICATION.json`](./PHASE_3D_3_2_6_METADATA_SCHEMA_SPECIFICATION.json), [`PHASE_3D_3_2_6_INCIDENT_DURABILITY_SPECIFICATION.md`](./PHASE_3D_3_2_6_INCIDENT_DURABILITY_SPECIFICATION.md), and [`PHASE_3D_3_2_7_JSONL_FAILURE_AND_RECOVERY_SPECIFICATION.md`](./PHASE_3D_3_2_7_JSONL_FAILURE_AND_RECOVERY_SPECIFICATION.md). **Conceptual specification only (no production DDL created):**
 
 1. **Primary Sink:** Dedicated `faostat_compliance_incidents` conceptual SQLite store written via an independent autocommit connection (zero shared transaction with main ingestion).
-2. **Secondary Fallback Sink:** Independently configured durable metadata-only sink using UTF-8 JSONL (`O_WRONLY | O_CREAT | O_APPEND`, serialized/locked single-writer, `flush() + os.fsync()` + OS dir-sync caveat, preferring separate physical mount or remote sanitized endpoint) whenever primary SQLite is locked, unavailable, or disk exhausted (`ENOSPC`). Torn/incomplete JSONL on startup enforces `CORRUPT_FALLBACK_RECORD_DETECTED` + `COMPLIANCE_HALT_ACTIVE`.
+2. **Secondary Fallback Sink:** Independently managed durable metadata-only sink (5-tier failure-domain hierarchy: two files on one disk are **never** independent failure domains; prefer separate physical device or sanitized remote endpoint) using UTF-8 JSONL (`O_WRONLY | O_CREAT | O_APPEND`, bounded cross-process lock wait, `MAX_INCIDENT_RECORD_BYTES = 4096` pre-write validation, explicit partial-write continuation loop vs. zero-byte write fail, `flush() + os.fsync()` + OS dir-sync caveat). Neither `write()`, `O_APPEND`, nor locking independently guarantees atomicity/durability. Torn/corrupt/conflicting JSONL or unavailable journals on startup enforce `CORRUPT_FALLBACK_RECORD_DETECTED` / `INCIDENT_RECONCILIATION_CONFLICT` + `COMPLIANCE_HALT_ACTIVE`.
 3. **Canonical 14 Permitted Metadata Fields ONLY (No Additional Fields Permitted):** `incident_id`, `incident_type`, `dataset_code`, `import_run_id`, `partition_identifier`, `timestamp_utc`, `failure_category`, `error_code`, `cleanup_outcome`, `process_state`, `watermark_state`, `policy_version_hash`, `resolution_status`, `operator_acknowledgement_status`.
 4. **Separate Deduplication Metadata Structure (`faostat_incident_dedup_state`):** Deduplication counters (`dedup_key = (dataset_code, import_run_id, partition_identifier, incident_type, error_code)`, `first_seen_utc`, `last_seen_utc`, `occurrence_count`) live **strictly outside** the canonical 14-field payload under identical zero-source-value restrictions (`RETENTION_POLICY_PENDING`, conceptual only).
 5. **Strictly Prohibited Contents:** Raw CSV rows, prices, production quantities, numeric source values, original ZIP/CSV content, base64/hex encoded source values, encrypted source-value blobs, unredacted exception strings exposing source records, and API credentials/access tokens.
-6. **Dual-Sink Failure Lock (`INCIDENT_PERSISTENCE_FAILURE`):** If **BOTH** primary and secondary sinks fail, do **NOT** claim an incident was recorded, do **NOT** resume ingestion, keep the dataset halted, never advance the watermark, return explicit **`INCIDENT_PERSISTENCE_FAILURE`**, and require operator reconciliation. Retention stays **`RETENTION_POLICY_PENDING`**.
+6. **Dual-Sink Failure & Startup-Default Fail-Closed Lock (`INCIDENT_PERSISTENCE_FAILURE`):** If **BOTH** primary and secondary sinks fail, do **NOT** claim an incident or halt marker was durably recorded, return explicit **`INCIDENT_PERSISTENCE_FAILURE`**, keep dataset halted, never resume or advance watermark, and enforce startup-default fail-closed denial whenever previous state cannot be reconciled. Retention stays **`RETENTION_POLICY_PENDING`**.
 
 ---
 
-## 5. Additional Architectural Safeguards (Items 5–12)
+## 5. Additional Architectural Safeguards (`Items 5–8`)
 
 5. **Safe Raw-Payload Retention (`13` Locations):** Mixed archives (`QCL`, `PP`, `RL`) follow `FULL_ARCHIVE_PROHIBITED_FILTERED_PERSISTENCE_ONLY_AFTER_DATASET_AND_RECORD_APPROVAL_AND_RETENTION_POLICY_SIGNOFF`; retention spans remain **`RETENTION_POLICY_PENDING`**.
-6. **Transaction & OS Edge-Case Guarantees:** Accounts for Windows `WinError 32` file locks (explicit stream `.close()` before unlink), ephemeral WAL/journal cleanup, crash recovery orphan sweep on startup, disk-full/permission errors, and honest limits of memory erasure (`del`/`clear`/`gc` do not cryptographically erase heap/OS caches/SSD flash blocks — see [`PHASE_3D_3_2_3_CLEANUP_TRANSACTION_SEQUENCE.md`](./PHASE_3D_3_2_3_CLEANUP_TRANSACTION_SEQUENCE.md)).
-7. **Atomic Watermark & Commit Ordering:** Exact locked sequence `CLEANUP_VERIFIED -> DB_BEGIN_IMMEDIATE -> APPROVED_DATA_UPSERTS -> REVISION_AND_AUDIT_METADATA -> PARTITION_OUTCOME_UPDATE -> WATERMARK_UPDATE -> DB_COMMIT` (`WATERMARK_UPDATE` commits atomically with data; rollback leaves BOTH unchanged).
+6. **Transaction & OS Edge-Case Guarantees:** Accounts for Windows `WinError 32` file locks (explicit stream `.close()` before unlink), ephemeral WAL/journal cleanup, crash recovery orphan sweep on startup, disk-full/permission errors, and honest limits of memory erasure (`del`/`clear`/`gc` do not cryptographically erase heap/OS caches/SSD flash blocks — see [`PHASE_3D_3_2_3_CLEANUP_TRANSACTION_SEQUENCE.md`](./PHASE_3D_3_2_3_CLEANUP_TRANSACTION_SEQUENCE.md) and [`PHASE_3D_3_2_6_PYTHON_CLEANUP_SPECIFICATION.md`](./PHASE_3D_3_2_6_PYTHON_CLEANUP_SPECIFICATION.md)).
+7. **Locked 13-Stage Cleanup & Atomic Commit Ordering (Design Requirement Only):** `GENERATOR_CLOSE -> ZIP_CSV_HANDLES_CLOSE -> TEMPORARY_REFERENCES_RELEASE -> EXCEPTION_METADATA_SANITIZE -> TRACEBACK_FRAME_CLEANUP_WHERE_SAFE -> TEMP_DIRECTORY_CLEANUP -> CLEANUP_VERIFIED -> DB_BEGIN_IMMEDIATE -> APPROVED_DATA_UPSERTS -> REVISION_AND_AUDIT_METADATA -> PARTITION_OUTCOME_UPDATE -> WATERMARK_UPDATE -> DB_COMMIT` (`WATERMARK_UPDATE` commits atomically with data; rollback leaves BOTH unchanged).
 8. **Idempotency & License Re-Evaluation:** Filtered manifest hashes + `policy_version_hash` re-evaluation reset datasets to `LICENSE_REVIEW_PENDING` if terms or permissions change.

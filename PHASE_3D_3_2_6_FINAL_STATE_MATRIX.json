@@ -132,5 +132,7 @@
     "qcl_pp_rl_internal_use": "LICENSE_REVIEW_PENDING",
     "rfn_rp_rfb_tcli": "MANUAL_REVIEW_REQUIRED",
     "cp_tcl": "BLOCKED"
-  }
+  },
+  "superseded_by": "PHASE_3D_3_2_7_FINAL_CONSISTENCY_MATRIX.json",
+  "phase_3d3_2_7_sync_note": "Tightened in Phase 3D.3.2.7: 12-step serialized JSONL append protocol, partial/zero-byte write & lock-timeout rules, 4096-byte record cap, 5-tier storage domain classification, Cases A-I failure/reconciliation matrix, startup-default fail-closed halt rule, 13-stage symbolic Python cleanup sequence (design requirement only), and INC-11..INC-17 (NOT_YET_EXECUTED)."
 }

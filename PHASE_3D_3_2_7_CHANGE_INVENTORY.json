@@ -1,0 +1,116 @@
+{
+  "phase": "PHASE_3D_3_2_7",
+  "branch": "main",
+  "head_commit_hash": "cb604a97cc9e600128732d6c75cc3da6f4b76f5e",
+  "staged_files_count": 0,
+  "modified_files_count": 10,
+  "untracked_files_count": 4,
+  "total_changed_or_new_files": 14,
+  "commit_or_push_executed": false,
+  "unrelated_files_modified": false,
+  "historical_reports_preserved_unmodified": [
+    "PHASE_3D_3_2_3_FINAL_COMPLIANCE_CORRECTION_REPORT.md",
+    "PHASE_3D_3_2_4_FINAL_CONSISTENCY_CORRECTION_REPORT.md",
+    "PHASE_3D_3_2_6_FINAL_CORRECTION_REPORT.md"
+  ],
+  "files": [
+    {
+      "file_path": "PHASE_3D_3_2_2_COMPLIANCE_TEST_PLAN.md",
+      "origin_status": "existing_tracked",
+      "initial_git_state": "tracked_clean_at_cb604a9",
+      "intended_phase_3d3_2_7_change": "Updated status banner to include extended test IDs INC-07..INC-17 and MEM-06..MEM-10 (all NOT_YET_EXECUTED).",
+      "final_git_state": "modified_unstaged ( M)"
+    },
+    {
+      "file_path": "PHASE_3D_3_2_2_SAFE_INGESTION_ARCHITECTURE.md",
+      "origin_status": "existing_tracked",
+      "initial_git_state": "tracked_clean_at_cb604a9",
+      "intended_phase_3d3_2_7_change": "Synchronized Phase 3D.3.2.7 companion links, 13-stage design sequence disclaimer, MAX_INCIDENT_RECORD_BYTES=4096, partial-write vs zero-byte rule, 5-tier domain distinction, and Items 5-8 numbering.",
+      "final_git_state": "modified_unstaged ( M)"
+    },
+    {
+      "file_path": "PHASE_3D_3_2_2_SOURCE_ELIGIBILITY_MATRIX.json",
+      "origin_status": "existing_tracked",
+      "initial_git_state": "tracked_clean_at_cb604a9",
+      "intended_phase_3d3_2_7_change": "Updated incident_durability_summary and added Phase 3D.3.2.7 companion matrix and recovery specification references while preserving all 13 dataset classifications and Flag X counts.",
+      "final_git_state": "modified_unstaged ( M)"
+    },
+    {
+      "file_path": "PHASE_3D_3_2_2_THIRD_PARTY_RIGHTS_GATING.json",
+      "origin_status": "existing_tracked",
+      "initial_git_state": "tracked_clean_at_cb604a9",
+      "intended_phase_3d3_2_7_change": "Synchronized 13-stage sequence (`in_memory_reference_cleanup_policy`), 12-step serialized JSONL append protocol, MAX_INCIDENT_RECORD_BYTES=4096, 5-tier storage domains, conflict/failed-halt startup-default rules, and Phase 3D.3.2.7 pointers.",
+      "final_git_state": "modified_unstaged ( M)"
+    },
+    {
+      "file_path": "PHASE_3D_3_2_3_CLEANUP_TRANSACTION_SEQUENCE.md",
+      "origin_status": "existing_tracked",
+      "initial_git_state": "tracked_clean_at_cb604a9",
+      "intended_phase_3d3_2_7_change": "Added explicit 13-stage symbolic sequence and design-requirement disclaimer plus Phase 3D.3.2.7 recovery spec pointer.",
+      "final_git_state": "modified_unstaged ( M)"
+    },
+    {
+      "file_path": "PHASE_3D_3_2_4_COMPLIANCE_TEST_ADDENDUM.md",
+      "origin_status": "existing_tracked",
+      "initial_git_state": "tracked_clean_at_cb604a9",
+      "intended_phase_3d3_2_7_change": "Updated extended case pointer in banner from INC-07..INC-10 to INC-07..INC-17.",
+      "final_git_state": "modified_unstaged ( M)"
+    },
+    {
+      "file_path": "PHASE_3D_3_2_6_COMPLIANCE_TEST_ADDENDUM.md",
+      "origin_status": "existing_tracked",
+      "initial_git_state": "tracked_clean_at_cb604a9",
+      "intended_phase_3d3_2_7_change": "Added INC-11..INC-17 (`NOT_YET_EXECUTED`) covering short/partial write, zero-byte write, dir_fd sync fail, lock timeout, conflicting reconciliation records, failed halt-state persistence, and 4096B/14-field pre-write guard.",
+      "final_git_state": "modified_unstaged ( M)"
+    },
+    {
+      "file_path": "PHASE_3D_3_2_6_FINAL_STATE_MATRIX.json",
+      "origin_status": "existing_tracked",
+      "initial_git_state": "tracked_clean_at_cb604a9",
+      "intended_phase_3d3_2_7_change": "Added `superseded_by: PHASE_3D_3_2_7_FINAL_CONSISTENCY_MATRIX.json` and Phase 3D.3.2.7 synchronization note.",
+      "final_git_state": "modified_unstaged ( M)"
+    },
+    {
+      "file_path": "PHASE_3D_3_2_6_INCIDENT_DURABILITY_SPECIFICATION.md",
+      "origin_status": "existing_tracked",
+      "initial_git_state": "tracked_clean_at_cb604a9",
+      "intended_phase_3d3_2_7_change": "Resolved dedup inline note ambiguity cleanly into separate dedup index/table, added MAX_INCIDENT_RECORD_BYTES=4096, 12-step partial-write continuation protocol, lock timeout, zero-byte write fail rule, and 4 durability milestones.",
+      "final_git_state": "modified_unstaged ( M)"
+    },
+    {
+      "file_path": "PHASE_3D_3_2_6_PYTHON_CLEANUP_SPECIFICATION.md",
+      "origin_status": "existing_tracked",
+      "initial_git_state": "tracked_clean_at_cb604a9",
+      "intended_phase_3d3_2_7_change": "Aligned steps explicitly to the 13-stage symbolic cleanup-before-commit sequence (`GENERATOR_CLOSE -> ... -> DB_COMMIT`) and marked strictly as design requirement only.",
+      "final_git_state": "modified_unstaged ( M)"
+    },
+    {
+      "file_path": "PHASE_3D_3_2_7_CHANGE_INVENTORY.json",
+      "origin_status": "newly_created",
+      "initial_git_state": "untracked_absent",
+      "intended_phase_3d3_2_7_change": "Created machine-readable file accountability and Git state inventory.",
+      "final_git_state": "untracked (??)"
+    },
+    {
+      "file_path": "PHASE_3D_3_2_7_FINAL_CONSISTENCY_MATRIX.json",
+      "origin_status": "newly_created",
+      "initial_git_state": "untracked_absent",
+      "intended_phase_3d3_2_7_change": "Created consolidated Phase 3D.3.2.7 consistency matrix locking status flags, COMP-01..15 / INC-01..17 / MEM-01..10 (`NOT_YET_EXECUTED`), 13-stage sequence, 14-field schema, dedup separation, 13 datasets, and Flag X counts.",
+      "final_git_state": "untracked (??)"
+    },
+    {
+      "file_path": "PHASE_3D_3_2_7_FINAL_CORRECTION_REPORT.md",
+      "origin_status": "newly_created",
+      "initial_git_state": "untracked_absent",
+      "intended_phase_3d3_2_7_change": "Created final Phase 3D.3.2.7 execution and verification report ready for independent audit.",
+      "final_git_state": "untracked (??)"
+    },
+    {
+      "file_path": "PHASE_3D_3_2_7_JSONL_FAILURE_AND_RECOVERY_SPECIFICATION.md",
+      "origin_status": "newly_created",
+      "initial_git_state": "untracked_absent",
+      "intended_phase_3d3_2_7_change": "Created complete specification for JSONL framing, 4096B cap, 12-step serialized append, partial-write & I/O errors, 4 durability milestones, 5-tier storage domains, Cases A-I, startup dedup reconciliation, and failed halt-state default fail-closed rule.",
+      "final_git_state": "untracked (??)"
+    }
+  ]
+}
