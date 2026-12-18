@@ -281,11 +281,19 @@
       "DB_COMMIT"
     ],
     "in_memory_reference_cleanup_policy": {
-      "normal_exit": "Close ZIP/CSV handles, verify ephemeral cleanup BEFORE `DB_BEGIN_IMMEDIATE`, commit atomically, then release local batch references.",
-      "parsing_or_rights_exception": "In `except`/`finally`: close all handles, clear `approved_batch`, clear `blocked_audit_metadata`, drop row/validated references, run ephemeral cleanup, log sanitized incident where possible, zero DB commit or watermark update.",
-      "cleanup_failure": "Clear both `approved_batch` and `blocked_audit_metadata`, drop remaining references, NEVER start `DB_BEGIN_IMMEDIATE`, halt subsequent partitions.",
-      "db_tx_failure": "Rollback SQLite tx, release local collection references, keep watermark unchanged and partition retryable.",
-      "honest_erasure_limit": "Python `del()`, `.clear()`, and `gc.collect()` release program references only and do NOT cryptographically erase immutable strings/bytes, heap pages, OS caches, swap, or SSD flash blocks."
+      "ordered_cleanup_steps": [
+        "1. Explicitly bind CSV iterator (`contextlib.closing(stream_parse_csv_closing_handles(...))`).",
+        "2. Deterministically close interrupted or exhausted iterator BEFORE filesystem cleanup.",
+        "3. Close all ZIP and CSV file handles deterministically BEFORE Windows unlink/rmtree.",
+        "4. Release `row` and `validated` references.",
+        "5. Sanitize exception string (zero source values/raw CSV/credentials).",
+        "6. Clear exception traceback frame references (`traceback.clear_frames(exc.__traceback__)` where safe, noting RuntimeError if active frame).",
+        "7. Clear `approved_batch` and `blocked_audit_metadata` collections and release manifest/local references.",
+        "8. Verify temporary-directory cleanup succeeded (`0` residual artifacts).",
+        "9. ONLY THEN allow `DB_BEGIN_IMMEDIATE -> ... -> WATERMARK_UPDATE -> DB_COMMIT`."
+      ],
+      "dual_error_non_masking": "Preserve BOTH sanitized original processing error AND cleanup verification failure metadata; NEVER advance watermark if cleanup fails.",
+      "honest_erasure_limit": "Python `.close()`, `.clear()`, `del`, `traceback.clear_frames()`, and `gc.collect()` release references only and do NOT guarantee forensic physical erasure of immutable objects, heap pages, OS caches, swap, or SSD flash blocks."
     }
   },
   "allowed_audit_metadata_fields": [
@@ -321,38 +329,89 @@
   "phase_3d3_2_3_correction_applied_utc": "2026-12-16T05:50:00+00:00",
   "companion_architecture_sequence": "PHASE_3D_3_2_3_CLEANUP_TRANSACTION_SEQUENCE.md",
   "compliance_incident_metadata_policy": {
-    "status": "DESIGN_SPECIFICATION_ONLY_NO_PRODUCTION_TABLE_CREATED",
+    "status": "CONCEPTUAL_SPECIFICATION_ONLY_NO_PRODUCTION_TABLE_CREATED",
+    "canonical_incident_payload_fields_count": 14,
+    "canonical_incident_payload_fields": [
+      "incident_id",
+      "incident_type",
+      "dataset_code",
+      "import_run_id",
+      "partition_identifier",
+      "timestamp_utc",
+      "failure_category",
+      "error_code",
+      "cleanup_outcome",
+      "process_state",
+      "watermark_state",
+      "policy_version_hash",
+      "resolution_status",
+      "operator_acknowledgement_status"
+    ],
+    "additional_fields_permitted_in_canonical_payload": false,
     "primary_sink": {
       "name": "faostat_compliance_incidents (conceptual SQLite table)",
-      "isolation": "Independent autocommit connection; zero shared transaction with main ingestion tx.",
-      "allowed_fields_count": 14,
-      "allowed_fields": [
-        "incident_id",
-        "incident_type",
-        "dataset_code",
-        "import_run_id",
-        "partition_identifier (non-sensitive composite key only)",
-        "timestamp_utc",
-        "failure_category",
-        "error_code",
-        "cleanup_outcome",
-        "process_state",
-        "watermark_state",
-        "policy_version_hash",
-        "resolution_status",
-        "operator_acknowledgement_status"
-      ]
+      "isolation": "Independent autocommit connection; zero shared transaction with main ingestion tx; verifies actual execute/commit status."
     },
     "secondary_fallback_sink": {
-      "name": "Independently configured durable metadata-only fallback sink (isolated structured JSONL incident file on separate storage path + sanitized alert sink)",
-      "trigger": "Primary SQLite incident sink locked, unavailable, or disk exhausted (`ENOSPC`).",
-      "enforces_identical_14_field_allowlist": true
+      "format": "UTF-8 JSONL (strictly one complete serialized JSON object per newline-terminated line)",
+      "file_open_and_append_semantics": "Open/create via O_WRONLY | O_CREAT | O_APPEND with exclusive advisory file lock / serialized single-writer queue; NEVER silently overwrite prior history.",
+      "durability_steps": [
+        "1. Acquire single-writer or cross-process file lock.",
+        "2. Open/create fallback JSONL using append semantics.",
+        "3. Write exactly one complete newline-terminated UTF-8 canonical 14-field JSON line.",
+        "4. Flush Python user-space buffer (`f.flush()`).",
+        "5. Call `os.fsync(f.fileno())` on the file descriptor.",
+        "6. Synchronize parent directory entry where supported by OS/filesystem (note Windows directory-sync limitation below).",
+        "7. Verify bytes written and error-free syscalls BEFORE reporting fallback persistence succeeded."
+      ],
+      "hardware_and_os_caveats": "`fsync()` reduces crash data-loss risk but provides NO absolute guarantee against storage controller volatile write caches, filesystem metadata corruption, or hardware failure. On Windows NTFS/SMB, `os.fsync()` on a directory handle is generally unsupported (`os.O_RDONLY` dir fd fails with `PermissionError`/`EBADF`), and two paths on the same drive (`C:`) are NOT independent failure domains on `ENOSPC`.",
+      "storage_independence_preference": [
+        "Preferred Option 1: Separate physical volume or independent network/cloud mount.",
+        "Preferred Option 2: Independently managed remote sanitized metadata alert/incident endpoint (transmitting ONLY canonical 14-field metadata — NEVER source values or credentials)."
+      ],
+      "partial_jsonl_startup_recovery": {
+        "valid_newline_terminated_record": "Parse and reconcile normally.",
+        "final_record_missing_newline": "Detect incomplete trailing write -> CORRUPT_FALLBACK_RECORD_DETECTED + COMPLIANCE_HALT_ACTIVE (fail closed).",
+        "invalid_json_in_final_record": "Detect trailing corruption -> CORRUPT_FALLBACK_RECORD_DETECTED + COMPLIANCE_HALT_ACTIVE (fail closed).",
+        "corruption_in_middle_record": "Preserve all intact prior/subsequent valid records, quarantine corrupted line length/offset metadata ONLY (zero values copied), do NOT silently skip -> CORRUPT_FALLBACK_RECORD_DETECTED + COMPLIANCE_HALT_ACTIVE.",
+        "empty_file": "Treat as empty incident journal ONLY when startup state is independently verified (e.g., matching clean run state; otherwise halt if unresolved crash artifacts exist).",
+        "file_unavailable_or_unreadable": "Never infer 'zero incidents exist' -> COMPLIANCE_HALT_ACTIVE until reconciled.",
+        "fragment_quarantine_rule": "Quarantine byte offset / line number / checksum of unreadable fragment ONLY; NEVER copy potentially sensitive raw payload substrings into quarantine."
+      },
+      "dual_sink_failure_rule": "If BOTH primary SQLite AND secondary JSONL/remote fallback fail -> return explicit INCIDENT_PERSISTENCE_FAILURE, halt dataset, do NOT resume, do NOT advance watermark, do NOT claim incident recorded."
     },
-    "dual_sink_failure_rule": "If BOTH primary AND secondary incident sinks fail: do NOT claim an incident was recorded, do NOT resume ingestion, keep the dataset halted, return explicit `INCIDENT_PERSISTENCE_FAILURE`, do NOT advance the watermark, and require operator investigation before recovery. Do not claim absolute durability when underlying storage is unavailable.",
-    "deduplication_and_recovery": {
-      "duplicate_events": "Deterministic key `(dataset_code, import_run_id, partition_identifier, incident_type, error_code)` preserves history via `first_seen_utc`, `last_seen_utc`, `occurrence_count` without silently dropping alerts.",
-      "startup_halt_enforcement": "Startup preflight scans BOTH primary & secondary fallback sinks for OPEN/INVESTIGATING incidents or `INCIDENT_PERSISTENCE_FAILURE` lock markers and keeps dataset halted until operator reconciles fallback records into primary & resolves cleanly."
+    "separate_deduplication_metadata": {
+      "conceptual_structure_name": "faostat_incident_dedup_state",
+      "status": "CONCEPTUAL_SPECIFICATION_ONLY_NO_PRODUCTION_TABLE_CREATED",
+      "separation_rule": "Strictly separate from the canonical 14-field incident payload; stored in its own conceptual table or JSONL dedup side-index.",
+      "dedup_key_definition": [
+        "dataset_code",
+        "import_run_id",
+        "partition_identifier",
+        "incident_type",
+        "error_code"
+      ],
+      "fields": [
+        "dedup_key",
+        "first_seen_utc",
+        "last_seen_utc",
+        "occurrence_count"
+      ],
+      "zero_source_value_restrictions": true,
+      "prohibited_contents": [
+        "Raw CSV rows",
+        "Prices or production quantities",
+        "Numeric source values",
+        "Original ZIP/CSV content",
+        "Base64 or hex encoded source values",
+        "Encrypted source-value blobs",
+        "Unredacted exception strings exposing source records",
+        "API credentials or access tokens"
+      ],
+      "retention_period": "RETENTION_POLICY_PENDING"
     },
+    "dual_sink_failure_rule": "If BOTH primary SQLite AND secondary JSONL/remote fallback fail -> return explicit INCIDENT_PERSISTENCE_FAILURE, halt dataset, do NOT resume, do NOT advance watermark, do NOT claim incident recorded.",
+    "startup_halt_enforcement": "Startup preflight inspects BOTH primary SQLite AND secondary JSONL fallback (applying strict torn/corrupt JSONL rules CORRUPT_FALLBACK_RECORD_DETECTED / COMPLIANCE_HALT_ACTIVE) before any ingestion may proceed.",
     "strictly_prohibited_fields": [
       "Raw CSV rows",
       "Prices or production quantities",
@@ -366,5 +425,9 @@
     "retention_period": "RETENTION_POLICY_PENDING"
   },
   "phase_3d3_2_4_consistency_lock_utc": "2026-12-17T16:45:00+00:00",
-  "companion_consistency_spec": "PHASE_3D_3_2_4_FINAL_CONSISTENCY_CORRECTION_REPORT.md"
+  "companion_consistency_spec": "PHASE_3D_3_2_4_FINAL_CONSISTENCY_CORRECTION_REPORT.md",
+  "phase_3d3_2_6_correction_utc": "2026-12-18T18:15:00+00:00",
+  "companion_metadata_schema_spec": "PHASE_3D_3_2_6_METADATA_SCHEMA_SPECIFICATION.json",
+  "companion_durability_spec": "PHASE_3D_3_2_6_INCIDENT_DURABILITY_SPECIFICATION.md",
+  "companion_python_cleanup_spec": "PHASE_3D_3_2_6_PYTHON_CLEANUP_SPECIFICATION.md"
 }

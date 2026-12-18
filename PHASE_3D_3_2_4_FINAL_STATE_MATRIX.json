@@ -87,5 +87,7 @@
     "qcl_pp_rl_internal_use": "LICENSE_REVIEW_PENDING",
     "rfn_rp_rfb_tcli": "MANUAL_REVIEW_REQUIRED",
     "cp_tcl": "BLOCKED"
-  }
+  },
+  "superseded_by": "PHASE_3D_3_2_6_FINAL_STATE_MATRIX.json",
+  "phase_3d3_2_6_sync_note": "Phase 3D.3.2.6 resolved audit warnings AUD-A2/A3 (JSONL fsync + torn-line recovery), AUD-B1 (strict 14-field payload vs separate faostat_incident_dedup_state), and AUD-C1/C2 (explicit generator closing before Windows unlink + traceback frame clearing + weakref sentinel MEM tests)."
 }

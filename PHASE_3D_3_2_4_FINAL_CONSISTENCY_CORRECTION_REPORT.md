@@ -35,3 +35,14 @@ FAOSTAT_INGESTION_STATUS = BLOCKED
 
 - **Modified (`7`):** `PHASE_3D_3_2_2_COMPLIANCE_TEST_PLAN.md`, `PHASE_3D_3_2_2_SAFE_INGESTION_ARCHITECTURE.md`, `PHASE_3D_3_2_2_THIRD_PARTY_RIGHTS_GATING.json`, `PHASE_3D_3_2_2_SOURCE_ELIGIBILITY_MATRIX.json`, `PHASE_3D_3_2_3_CLEANUP_TRANSACTION_SEQUENCE.md`, `PHASE_3D_3_2_3_COMPLIANCE_STATE_MATRIX.json`, `PHASE_3D_3_2_3_FINAL_COMPLIANCE_CORRECTION_REPORT.md`.
 - **Created (`3`):** [`PHASE_3D_3_2_4_FINAL_CONSISTENCY_CORRECTION_REPORT.md`](./PHASE_3D_3_2_4_FINAL_CONSISTENCY_CORRECTION_REPORT.md), [`PHASE_3D_3_2_4_COMPLIANCE_TEST_ADDENDUM.md`](./PHASE_3D_3_2_4_COMPLIANCE_TEST_ADDENDUM.md), [`PHASE_3D_3_2_4_FINAL_STATE_MATRIX.json`](./PHASE_3D_3_2_4_FINAL_STATE_MATRIX.json).
+
+---
+
+## 4. Phase 3D.3.2.6 Resolution Notice (`AUD-A2`, `AUD-A3`, `AUD-B1`, `AUD-C1`, `AUD-C2`)
+
+Following the independent Phase 3D.3.2.5 audit, Phase 3D.3.2.6 locked explicit specifications for:
+- JSONL fallback append flags, lock serialization, `flush() + os.fsync()` + OS/Windows limitations, and partial/torn JSONL recovery (`INC-07`–`INC-10` [`NOT_YET_EXECUTED`]);
+- Strict isolation of the canonical 14-field incident payload from separate `faostat_incident_dedup_state` (`dedup_key`, `first_seen_utc`, `last_seen_utc`, `occurrence_count`);
+- Explicit `contextlib.closing` CSV iterator & FD closure prior to Windows unlink, `traceback.clear_frames()` limits, non-masking dual errors, and weak-referenceable sentinel objects (`MEM-05` + `MEM-06`–`MEM-10` [`NOT_YET_EXECUTED`]).
+
+Authoritative locked files: [`PHASE_3D_3_2_6_FINAL_CORRECTION_REPORT.md`](./PHASE_3D_3_2_6_FINAL_CORRECTION_REPORT.md), [`PHASE_3D_3_2_6_METADATA_SCHEMA_SPECIFICATION.json`](./PHASE_3D_3_2_6_METADATA_SCHEMA_SPECIFICATION.json), [`PHASE_3D_3_2_6_INCIDENT_DURABILITY_SPECIFICATION.md`](./PHASE_3D_3_2_6_INCIDENT_DURABILITY_SPECIFICATION.md), [`PHASE_3D_3_2_6_PYTHON_CLEANUP_SPECIFICATION.md`](./PHASE_3D_3_2_6_PYTHON_CLEANUP_SPECIFICATION.md), [`PHASE_3D_3_2_6_COMPLIANCE_TEST_ADDENDUM.md`](./PHASE_3D_3_2_6_COMPLIANCE_TEST_ADDENDUM.md), and [`PHASE_3D_3_2_6_FINAL_STATE_MATRIX.json`](./PHASE_3D_3_2_6_FINAL_STATE_MATRIX.json).

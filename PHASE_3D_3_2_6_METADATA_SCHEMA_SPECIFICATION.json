@@ -1,0 +1,89 @@
+{
+  "phase": "PHASE_3D_3_2_6",
+  "generated_at_utc": "2026-12-18T18:15:00+00:00",
+  "audit_finding_resolved": "AUD-B1 (Eliminate 14-field vs 17-field contradiction across all Phase 3D.3.2.4 deliverables)",
+  "status": "CONCEPTUAL_DESIGN_SPECIFICATION_ONLY_NO_PRODUCTION_TABLE_CREATED",
+  "canonical_incident_payload": {
+    "structure_name": "faostat_compliance_incidents (conceptual SQLite table & secondary JSONL line schema)",
+    "exact_field_count": 14,
+    "additional_fields_permitted_in_canonical_payload": false,
+    "canonical_fields": [
+      "incident_id",
+      "incident_type",
+      "dataset_code",
+      "import_run_id",
+      "partition_identifier",
+      "timestamp_utc",
+      "failure_category",
+      "error_code",
+      "cleanup_outcome",
+      "process_state",
+      "watermark_state",
+      "policy_version_hash",
+      "resolution_status",
+      "operator_acknowledgement_status"
+    ],
+    "prohibited_fields": [
+      "Raw CSV rows",
+      "Prices or production quantities",
+      "Numeric source values",
+      "Original ZIP/CSV content",
+      "Base64 or hex encoded source values",
+      "Encrypted source-value blobs",
+      "Unredacted exception strings exposing source records",
+      "API credentials or access tokens"
+    ],
+    "retention_period": "RETENTION_POLICY_PENDING",
+    "example_canonical_14_field_record": {
+      "incident_id": "INC-20261218-0001",
+      "incident_type": "EPHEMERAL_CLEANUP_FAILURE",
+      "dataset_code": "QCL",
+      "import_run_id": 42,
+      "partition_identifier": "QCL|2020_2024",
+      "timestamp_utc": "2026-12-18T18:00:00+00:00",
+      "failure_category": "CLEANUP_VERIFICATION_FAILED",
+      "error_code": "WINERR_32_TEMP_CSV_LOCKED",
+      "cleanup_outcome": "FAILED",
+      "process_state": "HALTED_BEFORE_DB_COMMIT",
+      "watermark_state": "UNCHANGED",
+      "policy_version_hash": "POLICY_HASH_SYNTHETIC_EXAMPLE",
+      "resolution_status": "OPEN",
+      "operator_acknowledgement_status": "UNACKNOWLEDGED"
+    }
+  },
+  "separate_deduplication_metadata": {
+    "conceptual_structure_name": "faostat_incident_dedup_state",
+    "status": "CONCEPTUAL_SPECIFICATION_ONLY_NO_PRODUCTION_TABLE_CREATED",
+    "separation_rule": "Strictly separate from the canonical 14-field incident payload; stored in its own conceptual table or JSONL dedup side-index.",
+    "dedup_key_definition": [
+      "dataset_code",
+      "import_run_id",
+      "partition_identifier",
+      "incident_type",
+      "error_code"
+    ],
+    "fields": [
+      "dedup_key",
+      "first_seen_utc",
+      "last_seen_utc",
+      "occurrence_count"
+    ],
+    "zero_source_value_restrictions": true,
+    "prohibited_contents": [
+      "Raw CSV rows",
+      "Prices or production quantities",
+      "Numeric source values",
+      "Original ZIP/CSV content",
+      "Base64 or hex encoded source values",
+      "Encrypted source-value blobs",
+      "Unredacted exception strings exposing source records",
+      "API credentials or access tokens"
+    ],
+    "retention_period": "RETENTION_POLICY_PENDING"
+  },
+  "jsonl_recovery_status_enums": [
+    "CORRUPT_FALLBACK_RECORD_DETECTED",
+    "COMPLIANCE_HALT_ACTIVE",
+    "INCIDENT_PERSISTENCE_FAILURE"
+  ]
+}

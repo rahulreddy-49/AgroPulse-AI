@@ -97,6 +97,7 @@
     "TCL": "BLOCKED",
     "CP": "BLOCKED"
   },
-  "superseded_by": "PHASE_3D_3_2_4_FINAL_STATE_MATRIX.json",
-  "phase_3d3_2_4_sync_note": "Phase 3D.3.2.4 locked atomic watermark+commit ordering (`WATERMARK_UPDATE` inside SQLite tx before `DB_COMMIT`), secondary incident fallback + `INCIDENT_PERSISTENCE_FAILURE`, full exception-path in-memory reference cleanup, and expanded COMP-02 encoded/compressed scanning."
+  "superseded_by": "PHASE_3D_3_2_6_FINAL_STATE_MATRIX.json",
+  "phase_3d3_2_4_sync_note": "Phase 3D.3.2.4 locked atomic watermark+commit ordering (`WATERMARK_UPDATE` inside SQLite tx before `DB_COMMIT`), secondary incident fallback + `INCIDENT_PERSISTENCE_FAILURE`, full exception-path in-memory reference cleanup, and expanded COMP-02 encoded/compressed scanning.",
+  "phase_3d3_2_6_sync_note": "Synchronized with Phase 3D.3.2.6 resolving AUD-A2, AUD-A3, AUD-B1, AUD-C1, AUD-C2; all dataset classifications, Flag X counts, and BLOCKED gates preserved."
 }

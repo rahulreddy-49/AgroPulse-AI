@@ -478,5 +478,7 @@
     "WATERMARK_UPDATE",
     "DB_COMMIT"
   ],
-  "incident_durability_summary": "Layered metadata-only incident persistence (independent SQLite primary sink + secondary isolated fallback sink); dual-sink failure halts dataset with explicit `INCIDENT_PERSISTENCE_FAILURE` and zero watermark advancement."
+  "incident_durability_summary": "Canonical 14-field incident payload in independent autocommit SQLite primary sink + UTF-8 fsync-backed JSONL/remote secondary fallback (separate `faostat_incident_dedup_state` for dedup counters); partial/corrupt JSONL triggers CORRUPT_FALLBACK_RECORD_DETECTED + COMPLIANCE_HALT_ACTIVE; dual-sink failure halts dataset with INCIDENT_PERSISTENCE_FAILURE and zero watermark advancement.",
+  "phase_3d3_2_6_correction_utc": "2026-12-18T18:15:00+00:00",
+  "companion_phase_3d3_2_6_state_matrix": "PHASE_3D_3_2_6_FINAL_STATE_MATRIX.json"
 }
