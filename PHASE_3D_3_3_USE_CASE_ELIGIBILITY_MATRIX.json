@@ -1,0 +1,112 @@
+{
+  "phase": "PHASE_3D_3_3",
+  "generated_at_utc": "2026-12-19T00:05:00+05:30",
+  "operational_status_notice": "ZERO activities are currently authorized for production execution in AgroPulse-AI (`FAOSTAT_INGESTION_STATUS = BLOCKED_PENDING_CLEARANCE`). Classifications below reflect legal-readiness posture under existing documentation without upgrading any activity to approved production execution.",
+  "activities": [
+    {
+      "activity_code": "A",
+      "activity_name": "Downloading official archives",
+      "classification": "POTENTIALLY_PERMITTED",
+      "currently_authorized_in_production": false,
+      "evidence_and_uncertainty": "CC BY 4.0 + DB Terms preamble allow downloading FAO-owned archives (`QCL`, `PP`, `RL`) once internal dataset gate unlocks; remains currently blocked at project level (`LICENSE_REVIEW_PENDING` / `MANUAL_REVIEW_REQUIRED` / `BLOCKED` for `CP`, `TCL`)."
+    },
+    {
+      "activity_code": "B",
+      "activity_name": "Temporary in-memory parsing",
+      "classification": "POTENTIALLY_PERMITTED",
+      "currently_authorized_in_production": false,
+      "evidence_and_uncertainty": "Transient in-memory stream inspection/filtering for authorized internal R&D non-X series is compatible once dataset & record gates approve; memory cleanup spec (`traceback.clear_frames`, `.clear()`, `contextlib.closing`) cannot guarantee physical RAM erasure."
+    },
+    {
+      "activity_code": "C",
+      "activity_name": "Temporary local storage",
+      "classification": "PERMITTED_SUBJECT_TO_CONDITIONS",
+      "currently_authorized_in_production": false,
+      "evidence_and_uncertainty": "Allowed strictly as an isolated ephemeral workspace purged and cleanup-verified BEFORE any DB commit/watermark update, and ONLY when dataset-level review authorizes run execution (`0` persistent retention of mixed ZIPs containing Flag='X')."
+    },
+    {
+      "activity_code": "D",
+      "activity_name": "Long-term SQLite storage",
+      "classification": "WRITTEN_CLARIFICATION_REQUIRED",
+      "currently_authorized_in_production": false,
+      "evidence_and_uncertainty": "Private internal R&D archiving of non-X FAO-owned series is contemplated by CC BY 4.0 download/copy, BUT long-term storage inside AgroPulse-AI's platform database currently stays blocked pending (1) governance sign-off, (2) approved retention schedule (`RETENTION_POLICY_PENDING`), (3) verified non-X isolation, and (4) `FAO-Q1`/`FAO-Q3` clarity where the database backs commercial services."
+    },
+    {
+      "activity_code": "E",
+      "activity_name": "Raw payload retention",
+      "classification": "PROHIBITED_UNDER_IDENTIFIED_TERMS",
+      "currently_authorized_in_production": false,
+      "evidence_and_uncertainty": "Persisting full unfiltered mixed FAOSTAT CSV/ZIP archives containing unverified `Flag='X'` / third-party rows violates FAO DB Terms Section 2 precaution and Phase 3D.3.2.2\u20133.2.7 policy (`FULL_ARCHIVE_PROHIBITED_FILTERED_PERSISTENCE_ONLY_AFTER_...`). Even filtered manifests require verified retention sign-off."
+    },
+    {
+      "activity_code": "F",
+      "activity_name": "Storing normalized observations",
+      "classification": "WRITTEN_CLARIFICATION_REQUIRED",
+      "currently_authorized_in_production": false,
+      "evidence_and_uncertainty": "Storing verified non-X observations in isolated SQLite tables requires all 7 prerequisites (`ELIGIBLE_FOR_APPROVED_INTERNAL_USE`, `RIGHTS_VERIFIED_FOR_INTERNAL_USE`, governance approval, formal retention schedule, transient filter verification, cleanup-before-commit, and domain isolation), plus written clarity if backing commercial tiers."
+    },
+    {
+      "activity_code": "G",
+      "activity_name": "Internal research and analysis",
+      "classification": "POTENTIALLY_PERMITTED",
+      "currently_authorized_in_production": false,
+      "evidence_and_uncertainty": "Non-commercial internal R&D on FAO-owned non-X series (`QCL`, `PP`, `RL`) aligns with DB Terms CC BY 4.0 and General Terms ('private study, research'), subject to internal governance approval, zero third-party `Flag='X'` mixing, and complete provenance logging."
+    },
+    {
+      "activity_code": "H",
+      "activity_name": "Displaying statistical values to farmers",
+      "classification": "WRITTEN_CLARIFICATION_REQUIRED",
+      "currently_authorized_in_production": false,
+      "evidence_and_uncertainty": "Subject to DB Terms Section 1 (prohibiting enterprise promotion/endorsement), Section 3 (exact attribution string), Section 4 (no implied endorsement), and General Terms (no FAO logo). Requires written confirmation (`FAO-Q1`, `FAO-Q4`) for farmer-facing platform UI."
+    },
+    {
+      "activity_code": "I",
+      "activity_name": "Displaying derived charts and visualizations",
+      "classification": "WRITTEN_CLARIFICATION_REQUIRED",
+      "currently_authorized_in_production": false,
+      "evidence_and_uncertainty": "CC BY 4.0 adaptation allows derived charts subject to non-falsification (Sec. 1) & modification disclosure (Sec. 3); commercial platform UI charts require `FAO-Q1` / `FAO-Q4` clarification and strict exclusion of `Flag='X'` series."
+    },
+    {
+      "activity_code": "J",
+      "activity_name": "Using FAOSTAT data as additional ML training data",
+      "classification": "WRITTEN_CLARIFICATION_REQUIRED",
+      "currently_authorized_in_production": false,
+      "evidence_and_uncertainty": "Neither FAO DB Terms nor Annex 1 explicitly addresses ML/AI training (`NOT EXPLICIT`). Extracting statistical features may fit CC BY 4.0 adaptations for pure R&D, but training features for a commercial SaaS product requires written FAO confirmation (`FAO-Q2`)."
+    },
+    {
+      "activity_code": "K",
+      "activity_name": "Using FAOSTAT data for commercial ML predictions",
+      "classification": "WRITTEN_CLARIFICATION_REQUIRED",
+      "currently_authorized_in_production": false,
+      "evidence_and_uncertainty": "Deploying trained models whose outputs serve commercial forecasting/advisory products triggers both Section 1 (commercial-enterprise promotion/endorsement boundary) and Section 5 (liability/warranty risk). Remains `BLOCKED` pending `FAO-Q1`, `FAO-Q2`, and legal counsel sign-off."
+    },
+    {
+      "activity_code": "L",
+      "activity_name": "Offering paid AgroPulse-AI subscriptions",
+      "classification": "WRITTEN_CLARIFICATION_REQUIRED",
+      "currently_authorized_in_production": false,
+      "evidence_and_uncertainty": "If subscriptions promote or market FAOSTAT access or imply FAO backing, strictly prohibited by Section 1; non-promotional paid SaaS UI display creates direct tension between CC BY 4.0 commercial allowance and DB Terms Section 1 (`FAO-Q1` mandatory before paid SaaS launch)."
+    },
+    {
+      "activity_code": "M",
+      "activity_name": "Redistributing downloaded or transformed datasets",
+      "classification": "PROHIBITED_UNDER_IDENTIFIED_TERMS",
+      "currently_authorized_in_production": false,
+      "evidence_and_uncertainty": "Redistributing raw/transformed datasets containing unverified `Flag='X'` / third-party records (`QCL`, `PP`, `RL`, `RFN`, `RP`, `RFB`, `TCLI`, `TCL`, `CP`) is prohibited without direct third-party authorization (Sec. 2) and FAO Section 1/3 compliance; bulk redistribution gate remains `BLOCKED` globally."
+    },
+    {
+      "activity_code": "N",
+      "activity_name": "Providing public APIs using FAOSTAT-derived data",
+      "classification": "WRITTEN_CLARIFICATION_REQUIRED",
+      "currently_authorized_in_production": false,
+      "evidence_and_uncertainty": "Public API exposure constitutes redistribution/publication (`Section 1, 2, 3`): strictly prohibited for `Flag='X'` subsets and blocked for FAO-owned non-X derived series until `FAO-Q1`, `FAO-Q3`, `FAO-Q4`, mandatory attribution headers/payloads, and API downstream CC BY 4.0 notice compliance are cleared."
+    },
+    {
+      "activity_code": "O",
+      "activity_name": "Producing aggregated statistics and reports",
+      "classification": "WRITTEN_CLARIFICATION_REQUIRED",
+      "currently_authorized_in_production": false,
+      "evidence_and_uncertainty": "Internal non-commercial research reports on verified non-X rows may align with CC BY 4.0 + Sec. 3, whereas externally published or commercial AgroPulse-AI reports require Sec. 1 promotional boundary clarity (`FAO-Q1`), modification notice, Sec. 4 disclaimer, and zero `Flag='X'` third-party contamination."
+    }
+  ]
+}
