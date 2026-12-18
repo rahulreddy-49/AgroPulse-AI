@@ -84,6 +84,23 @@
       "MEM-09",
       "MEM-10"
     ],
+    "reconciled_counts": {
+      "total_unique_identifiers_in_matrix": 69,
+      "parent_grouping_identifiers": [
+        "COMP-02",
+        "COMP-11"
+      ],
+      "parent_grouping_identifiers_count": 2,
+      "standalone_positive_case_with_subcases": [
+        "COMP-08"
+      ],
+      "subcase_identifiers_count": 27,
+      "independently_executable_test_cases": 67,
+      "markdown_table_row_identifiers_count": 68,
+      "reconciliation_explanation": "COMP-01..COMP-15 (15) minus 2 parent-only grouping headings (COMP-02 -> COMP-02A..H; COMP-11 -> COMP-11A..J) gives 13 standalone COMP cases (including positive COMP-08), plus 8 COMP-02A..H, 9 COMP-08A..I, 10 COMP-11A..J, 17 INC-01..17, and 10 MEM-01..10 = 67 independently executable test cases (68 when counting the COMP-02 Markdown table heading row, 69 when also counting COMP-11 in this matrix).",
+      "executed_count": 0,
+      "not_yet_executed_count": 69
+    },
     "all_tests_status": "NOT_YET_EXECUTED"
   },
   "mandatory_13_stage_cleanup_and_commit_sequence": {

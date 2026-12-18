@@ -436,7 +436,7 @@
       ],
       "retention_period": "RETENTION_POLICY_PENDING"
     },
-    "dual_sink_failure_rule": "If BOTH primary SQLite AND secondary JSONL/remote fallback fail -> return explicit INCIDENT_PERSISTENCE_FAILURE, halt dataset, do NOT resume, do NOT advance watermark, do NOT claim incident recorded.",
+    "dual_sink_failure_rule": "If BOTH primary SQLite AND secondary JSONL/remote fallback fail -> return explicit INCIDENT_PERSISTENCE_FAILURE, halt dataset, do NOT resume, do NOT advance watermark, do NOT claim incident or halt marker was durably saved; startup enforces default fail-closed denial.",
     "startup_halt_enforcement": "Startup preflight inspects BOTH primary SQLite AND secondary JSONL fallback (applying strict torn/corrupt JSONL rules CORRUPT_FALLBACK_RECORD_DETECTED / COMPLIANCE_HALT_ACTIVE) before any ingestion may proceed.",
     "strictly_prohibited_fields": [
       "Raw CSV rows",

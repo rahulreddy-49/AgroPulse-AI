@@ -29,9 +29,9 @@ Every secondary JSONL write MUST follow this exact 12-step serialized sequence:
 1. **Acquire cross-process exclusive lock** (bounded wait up to `LOCK_TIMEOUT_SECONDS = 10.0`; timeout raises explicit lock failure and NEVER writes unlocked).
 2. **Serialize complete sanitized 14-field record** cleanly in memory and validate keys + `<= 4096`-byte bound (`\n`-terminated).
 3. **Encode complete payload as UTF-8 bytes** (`frame_bytes`).
-4. **Open/create target via `O_WRONLY | O_CREAT | O_APPEND`** and write inside a bounded byte-offset loop (`written_total = 0`).
+4. **Open/create target via `O_WRONLY | O_CREAT | O_APPEND`** and write inside a bounded byte-offset loop (`written_total = 0`, at most `len(frame_bytes) <= 4096` write calls because each valid step advances `n >= 1` byte).
 5. **Handle partial writes explicitly:** If a write call writes `0 < n < len(remaining)` bytes, slice `remaining = remaining[n:]` and continue writing ONLY the unwritten suffix while the stream/operation remains valid and `n > 0`.
-6. **Continue only while valid:** Re-verify total cumulative bytes written never exceeds `len(frame_bytes)`.
+6. **Continue only while valid:** Re-verify total cumulative bytes written never exceeds `len(frame_bytes)` (`<= 4096` bytes).
 7. **Treat zero-byte writes and I/O errors as failures:** If `write()` returns `0` (`short-circuit zero-byte stall`) or raises `OSError` (`ENOSPC`, `EACCES`, `EIO`), abort immediately and treat the record as **not durably persisted** (requiring startup torn-tail scan).
 8. **Flush user-space buffers** if any buffered wrapper (`io.BufferedWriter` / `f.flush()`) is used.
 9. **Request device synchronization (`os.fsync(fd)`)** on the open file descriptor.

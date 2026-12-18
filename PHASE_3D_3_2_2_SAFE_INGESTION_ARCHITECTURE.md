@@ -110,9 +110,8 @@ def run_faostat_partition_safe(dataset_code: str, intended_use: str, partition_k
         record_blocked_run(dataset_code, partition_key, reason=ds_policy.gate_state)
         return BlockedResult(ds_policy.gate_state)  # Watermark NEVER advances
 
-    ephemeral_dir = create_restricted_ephemeral_workspace(dataset_code, partition_key)
-    run_id = start_ingestion_run(dataset_code, partition_key, watermark_lock=True)
-
+    ephemeral_dir = None
+    run_id = None
     approved_batch = []
     blocked_audit_metadata = []
     manifest_payload = None
@@ -121,6 +120,8 @@ def run_faostat_partition_safe(dataset_code: str, intended_use: str, partition_k
     sanitized_original_error_code = None
 
     try:
+        ephemeral_dir = create_restricted_ephemeral_workspace(dataset_code, partition_key)
+        run_id = start_ingestion_run(dataset_code, partition_key, watermark_lock=True)
         # B-C. Download into restricted ephemeral workspace; abort if partial/unknown
         archive_path = download_with_content_length_check(dataset_code, ephemeral_dir)
         assert is_complete_archive(archive_path) and matches_expected_dataset(archive_path, dataset_code)
@@ -129,7 +130,8 @@ def run_faostat_partition_safe(dataset_code: str, intended_use: str, partition_k
         if ds_policy.metadata_hash_permitted and is_already_completed_manifest(dataset_code, partition_key, archive_sha256):
             close_any_open_handles(ephemeral_dir)
             if not delete_and_verify_ephemeral_dir(ephemeral_dir):
-                return _record_incident_with_fallback(dataset_code, run_id, partition_key, "CLEANUP_FAILURE", ds_policy.policy_version_hash)
+                inc_status = _record_incident_with_fallback(dataset_code, run_id, partition_key, "CLEANUP_FAILURE", ds_policy.policy_version_hash)
+                return BlockedResult("INCIDENT_PERSISTENCE_FAILURE" if inc_status == "INCIDENT_PERSISTENCE_FAILURE" else "COMPLIANCE_FAILURE")
             return IdempotentSkipResult(partition_key)
 
         # D-G. EXPLICITLY bind CSV iterator via contextlib.closing so interrupted loops close FDs deterministically!
@@ -167,9 +169,10 @@ def run_faostat_partition_safe(dataset_code: str, intended_use: str, partition_k
         close_any_open_handles(ephemeral_dir)
         cleanup_verified = delete_and_verify_ephemeral_dir(ephemeral_dir)
         if not cleanup_verified:
-            return _record_incident_with_fallback(
+            inc_status = _record_incident_with_fallback(
                 dataset_code, run_id, partition_key, "CLEANUP_VERIFICATION_FAILED", ds_policy.policy_version_hash
             )
+            return BlockedResult("INCIDENT_PERSISTENCE_FAILURE" if inc_status == "INCIDENT_PERSISTENCE_FAILURE" else "COMPLIANCE_FAILURE")
 
         # J. SINGLE ATOMIC SQLITE TRANSACTION: APPROVED DATA + METADATA + OUTCOME + WATERMARK COMMIT TOGETHER!
         with sqlite_begin_immediate() as tx:
@@ -183,12 +186,15 @@ def run_faostat_partition_safe(dataset_code: str, intended_use: str, partition_k
         return CompletedResult(partition_key, cleanup_verified=True)
 
     except Exception as exc:
-        # Step 1-6: Close open FDs & generator BEFORE Windows unlink; sanitize error; clear inactive traceback frames; NEVER mask dual failures!
+        # Step 1-6: Release row/validated refs immediately; close open FDs BEFORE Windows unlink; sanitize error; clear inactive traceback frames; NEVER mask dual failures!
+        row = None
+        validated = None
         sanitized_original_error_code = map_sanitized_error_code(exc)
         log_sanitized_failure(run_id, dataset_code, sanitized_original_error_code)
-        close_any_open_handles(ephemeral_dir)
+        if ephemeral_dir is not None:
+            close_any_open_handles(ephemeral_dir)
         clear_inactive_traceback_frames(exc.__traceback__)  # Safely handles RuntimeError on running frames
-        cleanup_verified = delete_and_verify_ephemeral_dir(ephemeral_dir)
+        cleanup_verified = True if ephemeral_dir is None else delete_and_verify_ephemeral_dir(ephemeral_dir)
         if not cleanup_verified:
             inc_status = _record_incident_with_fallback(
                 dataset_code, run_id, partition_key,
@@ -205,7 +211,8 @@ def run_faostat_partition_safe(dataset_code: str, intended_use: str, partition_k
     finally:
         # Step 7: Deterministic in-memory reference cleanup on EVERY exit path.
         # Honest limits: .close()/.clear()/del/traceback.clear_frames() release Python references ONLY; they do NOT erase OS caches/swap/SSD flash!
-        close_any_open_handles(ephemeral_dir)
+        if ephemeral_dir is not None:
+            close_any_open_handles(ephemeral_dir)
         approved_batch.clear()
         blocked_audit_metadata.clear()
         manifest_payload = None
