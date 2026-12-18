@@ -1,112 +1,172 @@
 {
-  "phase": "PHASE_3D_3_3",
-  "generated_at_utc": "2026-12-19T00:05:00+05:30",
-  "operational_status_notice": "ZERO activities are currently authorized for production execution in AgroPulse-AI (`FAOSTAT_INGESTION_STATUS = BLOCKED_PENDING_CLEARANCE`). Classifications below reflect legal-readiness posture under existing documentation without upgrading any activity to approved production execution.",
+  "phase": "PHASE_3D_3_3_REFINED",
+  "generated_at_utc": "2026-12-19T00:12:00+05:30",
+  "operational_status_notice": "ZERO activities (A-O) are currently authorized for production execution (`FAOSTAT_INGESTION_STATUS = BLOCKED_PENDING_CLEARANCE`). No activity is classified permitted without documented authorization.",
   "activities": [
     {
       "activity_code": "A",
       "activity_name": "Downloading official archives",
       "classification": "POTENTIALLY_PERMITTED",
       "currently_authorized_in_production": false,
-      "evidence_and_uncertainty": "CC BY 4.0 + DB Terms preamble allow downloading FAO-owned archives (`QCL`, `PP`, `RL`) once internal dataset gate unlocks; remains currently blocked at project level (`LICENSE_REVIEW_PENDING` / `MANUAL_REVIEW_REQUIRED` / `BLOCKED` for `CP`, `TCL`)."
+      "dataset_level_restrictions": "Blocked globally at dataset gate until QCL/PP/RL leave LICENSE_REVIEW_PENDING (`RFN/RP/RFB/TCLI` = MANUAL_REVIEW_REQUIRED; `CP/TCL` = BLOCKED).",
+      "record_level_restrictions": "Row flags cannot authorize a download; Flag='X' / unresolved rows cannot be retained from mixed ZIPs.",
+      "intended_use_restrictions": "CC BY 4.0 + DB Terms allow R&D downloads only once internal governance signs off.",
+      "technical_retention_requirements": "Ephemeral download inside isolated temp directory only, bounded archive integrity checks.",
+      "commercial_use_uncertainty": "Downloading for commercial platform ingestion triggers Sec. 1 promotional/endorsement review (`FAO-Q1`)."
     },
     {
       "activity_code": "B",
       "activity_name": "Temporary in-memory parsing",
       "classification": "POTENTIALLY_PERMITTED",
       "currently_authorized_in_production": false,
-      "evidence_and_uncertainty": "Transient in-memory stream inspection/filtering for authorized internal R&D non-X series is compatible once dataset & record gates approve; memory cleanup spec (`traceback.clear_frames`, `.clear()`, `contextlib.closing`) cannot guarantee physical RAM erasure."
+      "dataset_level_restrictions": "Same dataset-gate precondition: zero parsing runs until dataset explicitly enters ELIGIBLE_FOR_APPROVED_INTERNAL_USE or approved R&D review.",
+      "record_level_restrictions": "Evaluates record rights record-by-record (`DATASET_GATE AND RECORD_GATE`); never persists Flag='X' values or auto-trusts Flag='A'/'E'.",
+      "intended_use_restrictions": "Non-commercial research stream filtering only; production backend remains blocked.",
+      "technical_retention_requirements": "13-stage sequence (`contextlib.closing`, close handles, `.clear()`, `traceback.clear_frames()`, physical RAM non-zeroization caveat).",
+      "commercial_use_uncertainty": "Parsing inside commercial ingestion workflow awaits `FAO-Q1` & `FAO-Q2`."
     },
     {
       "activity_code": "C",
       "activity_name": "Temporary local storage",
-      "classification": "PERMITTED_SUBJECT_TO_CONDITIONS",
+      "classification": "POTENTIALLY_PERMITTED",
       "currently_authorized_in_production": false,
-      "evidence_and_uncertainty": "Allowed strictly as an isolated ephemeral workspace purged and cleanup-verified BEFORE any DB commit/watermark update, and ONLY when dataset-level review authorizes run execution (`0` persistent retention of mixed ZIPs containing Flag='X')."
+      "dataset_level_restrictions": "Zero local temp storage allowed while dataset gate is blocked/pending (`0` current permission granted).",
+      "record_level_restrictions": "Mixed ZIPs may enter transient restricted workspace ONLY for streaming non-X extraction when future review unlocks; NEVER retain unresolved Flag='X' files after exit.",
+      "intended_use_restrictions": "Ephemeral workspace ONLY, never persistent file cache.",
+      "technical_retention_requirements": "Must pass `TEMP_DIRECTORY_CLEANUP -> CLEANUP_VERIFIED` strictly BEFORE `DB_BEGIN_IMMEDIATE`; crash orphans force `COMPLIANCE_HALT`.",
+      "commercial_use_uncertainty": "Not independently commercial, but feeds gated downstream platform databases."
     },
     {
       "activity_code": "D",
       "activity_name": "Long-term SQLite storage",
       "classification": "WRITTEN_CLARIFICATION_REQUIRED",
       "currently_authorized_in_production": false,
-      "evidence_and_uncertainty": "Private internal R&D archiving of non-X FAO-owned series is contemplated by CC BY 4.0 download/copy, BUT long-term storage inside AgroPulse-AI's platform database currently stays blocked pending (1) governance sign-off, (2) approved retention schedule (`RETENTION_POLICY_PENDING`), (3) verified non-X isolation, and (4) `FAO-Q1`/`FAO-Q3` clarity where the database backs commercial services."
+      "dataset_level_restrictions": "Blocked (`LICENSE_REVIEW_PENDING` for QCL/PP/RL/FBS/QI/QV/ESB; `MANUAL_REVIEW_REQUIRED` for RFN/RP/RFB/TCLI; `BLOCKED` for CP/TCL).",
+      "record_level_restrictions": "Only dual-authorized records (`RIGHTS_VERIFIED_FOR_INTERNAL_USE`); Flag='X' numerical values excluded unless third-party ownership & clearance proven.",
+      "intended_use_restrictions": "Pure R&D archiving vs platform application DB must be separated; `RETENTION_POLICY_PENDING` blocks execution.",
+      "technical_retention_requirements": "Requires isolated FAOSTAT tables, approved retention duration, primary+fallback incident logs.",
+      "commercial_use_uncertainty": "If stored in a commercial product database, triggers `FAO-Q1` and third-party review."
     },
     {
       "activity_code": "E",
       "activity_name": "Raw payload retention",
       "classification": "PROHIBITED_UNDER_IDENTIFIED_TERMS",
       "currently_authorized_in_production": false,
-      "evidence_and_uncertainty": "Persisting full unfiltered mixed FAOSTAT CSV/ZIP archives containing unverified `Flag='X'` / third-party rows violates FAO DB Terms Section 2 precaution and Phase 3D.3.2.2\u20133.2.7 policy (`FULL_ARCHIVE_PROHIBITED_FILTERED_PERSISTENCE_ONLY_AFTER_...`). Even filtered manifests require verified retention sign-off."
+      "dataset_level_restrictions": "Full unfiltered bulk archives containing unverified third-party/unknown-ownership rows MUST NOT enter `raw_ingestion_payloads`, staging, logs, or backups under Sec. 2 precautions & Phase 3D.3.2 policy.",
+      "record_level_restrictions": "Any mixed payload containing Flag='X' without verified row-level clearance is stripped transiently; filtered manifests require retention policy sign-off.",
+      "intended_use_restrictions": "Prohibited for unfiltered archives; non-X filtered metadata requires formal governance & retention schedule.",
+      "technical_retention_requirements": "Zero full CSV/ZIP blobs inside SQLite `TEXT` columns or backups.",
+      "commercial_use_uncertainty": "Redistributing raw archives containing external content exposes re-user to third-party liability under DB Terms Sec. 2."
     },
     {
       "activity_code": "F",
-      "activity_name": "Storing normalized observations",
+      "activity_name": "Normalized observation storage",
       "classification": "WRITTEN_CLARIFICATION_REQUIRED",
       "currently_authorized_in_production": false,
-      "evidence_and_uncertainty": "Storing verified non-X observations in isolated SQLite tables requires all 7 prerequisites (`ELIGIBLE_FOR_APPROVED_INTERNAL_USE`, `RIGHTS_VERIFIED_FOR_INTERNAL_USE`, governance approval, formal retention schedule, transient filter verification, cleanup-before-commit, and domain isolation), plus written clarity if backing commercial tiers."
+      "dataset_level_restrictions": "Requires `ELIGIBLE_FOR_APPROVED_INTERNAL_USE` (all 7 prerequisites).",
+      "record_level_restrictions": "Requires verified per-record rights; no Flag='A'/'E' automatic grant; zero Flag='X' numeric storage while unresolved.",
+      "intended_use_restrictions": "Restricted to internal analytical/R&D use initially; display/commercial uses require separate clearance.",
+      "technical_retention_requirements": "Unit/currency/entity semantics preserved verbatim (`area_code`, `element_code`, `flag`) in isolated tables.",
+      "commercial_use_uncertainty": "Commercial SaaS backend storage requires `FAO-Q1`\u2013`FAO-Q4` confirmation."
     },
     {
       "activity_code": "G",
       "activity_name": "Internal research and analysis",
       "classification": "POTENTIALLY_PERMITTED",
       "currently_authorized_in_production": false,
-      "evidence_and_uncertainty": "Non-commercial internal R&D on FAO-owned non-X series (`QCL`, `PP`, `RL`) aligns with DB Terms CC BY 4.0 and General Terms ('private study, research'), subject to internal governance approval, zero third-party `Flag='X'` mixing, and complete provenance logging."
+      "dataset_level_restrictions": "Compatible with CC BY 4.0 & FAO General Terms for non-commercial internal study once QCL/PP/RL internal governance unlocks (`0` current production authorization).",
+      "record_level_restrictions": "Strictly non-X or rights-verified series with exact provenance tags; no Flag='A'/'E' auto-promotion.",
+      "intended_use_restrictions": "Must not convert internal R&D outputs directly into promotional or commercial SaaS features without clarification.",
+      "technical_retention_requirements": "Audit logs capture archive SHA-256, `DateUpdate`, attribution strings, and access date.",
+      "commercial_use_uncertainty": "Separating R&D from monetized product outputs is mandatory under Sec. 1."
     },
     {
       "activity_code": "H",
       "activity_name": "Displaying statistical values to farmers",
       "classification": "WRITTEN_CLARIFICATION_REQUIRED",
       "currently_authorized_in_production": false,
-      "evidence_and_uncertainty": "Subject to DB Terms Section 1 (prohibiting enterprise promotion/endorsement), Section 3 (exact attribution string), Section 4 (no implied endorsement), and General Terms (no FAO logo). Requires written confirmation (`FAO-Q1`, `FAO-Q4`) for farmer-facing platform UI."
+      "dataset_level_restrictions": "Dataset display gate locked `WRITTEN_CLARIFICATION_REQUIRED` / `BLOCKED`.",
+      "record_level_restrictions": "Only dual-authorized non-X or cleared records may ever display; unresolved Flag='X' rows excluded.",
+      "intended_use_restrictions": "Requires exact Sec. 3 citation (`Licence: CC-BY-4.0`), Sec. 4 no-endorsement statement, and no FAO logo.",
+      "technical_retention_requirements": "UI provenance badges & historical-observation lag disclosure.",
+      "commercial_use_uncertainty": "Displaying data inside free/paid farmer SaaS tiers triggers `FAO-Q1` (Sec. 1 promotional boundary)."
     },
     {
       "activity_code": "I",
       "activity_name": "Displaying derived charts and visualizations",
       "classification": "WRITTEN_CLARIFICATION_REQUIRED",
       "currently_authorized_in_production": false,
-      "evidence_and_uncertainty": "CC BY 4.0 adaptation allows derived charts subject to non-falsification (Sec. 1) & modification disclosure (Sec. 3); commercial platform UI charts require `FAO-Q1` / `FAO-Q4` clarification and strict exclusion of `Flag='X'` series."
+      "dataset_level_restrictions": "Same dataset gate locks.",
+      "record_level_restrictions": "Charts must never blend unresolved Flag='X' series silently or misrepresent `Flag='E'/'I'` estimates as censuses.",
+      "intended_use_restrictions": "Must disclose AgroPulse-AI calculations & modifications cleanly per CC BY 4.0 Sec. 3(a) & DB Terms Sec. 1.",
+      "technical_retention_requirements": "Preserve methodology/provenance tags across derived chart APIs.",
+      "commercial_use_uncertainty": "Commercial dashboard visualization awaits `FAO-Q1` & `FAO-Q4` confirmation."
     },
     {
       "activity_code": "J",
-      "activity_name": "Using FAOSTAT data as additional ML training data",
+      "activity_name": "ML training",
       "classification": "WRITTEN_CLARIFICATION_REQUIRED",
       "currently_authorized_in_production": false,
-      "evidence_and_uncertainty": "Neither FAO DB Terms nor Annex 1 explicitly addresses ML/AI training (`NOT EXPLICIT`). Extracting statistical features may fit CC BY 4.0 adaptations for pure R&D, but training features for a commercial SaaS product requires written FAO confirmation (`FAO-Q2`)."
+      "dataset_level_restrictions": "No dataset is currently unlocked (`0` FAOSTAT training permitted; existing RF models use zero FAOSTAT data).",
+      "record_level_restrictions": "Requires dual authorization; Flag='X' external series excluded while unverified; distinguish quality flags (`A` vs `E`/`I`) in features.",
+      "intended_use_restrictions": "FAO DB Terms do not explicitly mention AI/ML training (`NOT EXPLICIT`).",
+      "technical_retention_requirements": "Reproducible dataset versioning & feature lineage outside AGMARKNET/Pink Sheet tables.",
+      "commercial_use_uncertainty": "Training features for commercial models requires `FAO-Q2` written confirmation."
     },
     {
       "activity_code": "K",
-      "activity_name": "Using FAOSTAT data for commercial ML predictions",
+      "activity_name": "Commercial ML predictions",
       "classification": "WRITTEN_CLARIFICATION_REQUIRED",
       "currently_authorized_in_production": false,
-      "evidence_and_uncertainty": "Deploying trained models whose outputs serve commercial forecasting/advisory products triggers both Section 1 (commercial-enterprise promotion/endorsement boundary) and Section 5 (liability/warranty risk). Remains `BLOCKED` pending `FAO-Q1`, `FAO-Q2`, and legal counsel sign-off."
+      "dataset_level_restrictions": "Locked `BLOCKED` / `WRITTEN_CLARIFICATION_REQUIRED`.",
+      "record_level_restrictions": "Prohibited if predictions depend on unauthorized Flag='X' / third-party series.",
+      "intended_use_restrictions": "High risk under DB Terms Sec. 1 (enterprise promotion/endorsement) and Sec. 4/5 (no warranty/endorsement).",
+      "technical_retention_requirements": "Model outputs must never imply FAO backing or predictive endorsement.",
+      "commercial_use_uncertainty": "Cannot launch commercially without written FAO reply (`FAO-Q1`, `FAO-Q2`) and legal sign-off."
     },
     {
       "activity_code": "L",
-      "activity_name": "Offering paid AgroPulse-AI subscriptions",
+      "activity_name": "Paid subscriptions",
       "classification": "WRITTEN_CLARIFICATION_REQUIRED",
       "currently_authorized_in_production": false,
-      "evidence_and_uncertainty": "If subscriptions promote or market FAOSTAT access or imply FAO backing, strictly prohibited by Section 1; non-promotional paid SaaS UI display creates direct tension between CC BY 4.0 commercial allowance and DB Terms Section 1 (`FAO-Q1` mandatory before paid SaaS launch)."
+      "dataset_level_restrictions": "Blocked globally (`commercial_deployment = BLOCKED`).",
+      "record_level_restrictions": "Zero unresolved third-party series permitted in paid tiers.",
+      "intended_use_restrictions": "Using FAOSTAT in conjunction with commercial enterprise promotion is explicitly prohibited by Sec. 1.",
+      "technical_retention_requirements": "Strict separation between marketing pages (zero FAO promotional claims/logos) and in-app attribution.",
+      "commercial_use_uncertainty": "Unresolved tension between CC BY 4.0 commercial allowance & Sec. 1 requires `FAO-Q1` before monetization."
     },
     {
       "activity_code": "M",
-      "activity_name": "Redistributing downloaded or transformed datasets",
+      "activity_name": "Dataset redistribution",
       "classification": "PROHIBITED_UNDER_IDENTIFIED_TERMS",
       "currently_authorized_in_production": false,
-      "evidence_and_uncertainty": "Redistributing raw/transformed datasets containing unverified `Flag='X'` / third-party records (`QCL`, `PP`, `RL`, `RFN`, `RP`, `RFB`, `TCLI`, `TCL`, `CP`) is prohibited without direct third-party authorization (Sec. 2) and FAO Section 1/3 compliance; bulk redistribution gate remains `BLOCKED` globally."
+      "dataset_level_restrictions": "Bulk redistribution gate locked `BLOCKED`; third-party series in `RFN`/`RP`/`RFB`/`TCLI`/`TCL`/`CP` lack sublicenses under Sec. 2.",
+      "record_level_restrictions": "Flag='X' / unresolved third-party records are barred from redistribution; downstream terms differ per owner.",
+      "intended_use_restrictions": "Prohibited under identified Sec. 2 third-party exceptions unless explicit source clearance obtained, and blocked under Sec. 1 pending `FAO-Q1`/`FAO-Q3`.",
+      "technical_retention_requirements": "Export endpoints must fail closed (`HTTP 403 / POLICY_BLOCKED`).",
+      "commercial_use_uncertainty": "High third-party infringement & Sec. 1 legal exposure."
     },
     {
       "activity_code": "N",
-      "activity_name": "Providing public APIs using FAOSTAT-derived data",
+      "activity_name": "Public APIs",
       "classification": "WRITTEN_CLARIFICATION_REQUIRED",
       "currently_authorized_in_production": false,
-      "evidence_and_uncertainty": "Public API exposure constitutes redistribution/publication (`Section 1, 2, 3`): strictly prohibited for `Flag='X'` subsets and blocked for FAO-owned non-X derived series until `FAO-Q1`, `FAO-Q3`, `FAO-Q4`, mandatory attribution headers/payloads, and API downstream CC BY 4.0 notice compliance are cleared."
+      "dataset_level_restrictions": "Blocked until dataset & redistribution/display gates resolve.",
+      "record_level_restrictions": "Must enforce zero Flag='X' leakage and propagate CC BY 4.0 attribution/modification metadata in payloads.",
+      "intended_use_restrictions": "Constitutes external dissemination subject to Sec. 1, 2, 3, and 4.",
+      "technical_retention_requirements": "Rate-limited, provenance-tagged response schemas preserving `Licence: CC-BY-4.0` notice.",
+      "commercial_use_uncertainty": "Public commercial API tiers require `FAO-Q1`, `FAO-Q3`, `FAO-Q4`, and `FAO-Q6` confirmation."
     },
     {
       "activity_code": "O",
-      "activity_name": "Producing aggregated statistics and reports",
+      "activity_name": "Aggregated reports",
       "classification": "WRITTEN_CLARIFICATION_REQUIRED",
       "currently_authorized_in_production": false,
-      "evidence_and_uncertainty": "Internal non-commercial research reports on verified non-X rows may align with CC BY 4.0 + Sec. 3, whereas externally published or commercial AgroPulse-AI reports require Sec. 1 promotional boundary clarity (`FAO-Q1`), modification notice, Sec. 4 disclaimer, and zero `Flag='X'` third-party contamination."
+      "dataset_level_restrictions": "Blocked for commercial/external publishing (`LICENSE_REVIEW_PENDING` / `WRITTEN_CLARIFICATION_REQUIRED`).",
+      "record_level_restrictions": "Only dual-authorized records may enter aggregations (`Flag='X'` excluded unless verified).",
+      "intended_use_restrictions": "Must clearly distinguish AgroPulse-AI aggregations from official FAO totals (`Sec. 1` no misrepresentation & `Sec. 3` modification note).",
+      "technical_retention_requirements": "Embed dataset `DateUpdate`, access date, and CC-BY-4.0 attribution.",
+      "commercial_use_uncertainty": "Commercial/public publication awaits `FAO-Q1` & `FAO-Q4` clarification."
     }
   ]
 }

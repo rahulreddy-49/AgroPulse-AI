@@ -1,50 +1,61 @@
 # AgroPulse-AI — Phase 3D.3: Dual-Gate Eligibility Framework & Final Decision
 
 **Repository:** `C:\AgroPulseAI\AgroPulse-AI`
-**Base Commit:** `76e4fb801ca473addf160f400884bd122cc2c6e2` (`main`)
+**Base Commit:** `f7b273b786c4b18cbf025cb0f80e07129f16c37e` (`main`)
 
 ```text
-LEGAL_REVIEW_STATUS      = PRELIMINARY_REVIEW_COMPLETE
-FAOSTAT_LEGAL_APPROVAL   = NOT_GRANTED
-FAOSTAT_INGESTION_STATUS = BLOCKED_PENDING_CLEARANCE
+RIGHTS_CLASSIFICATION_REVIEW = PRELIMINARY_REFINEMENT_COMPLETE
+FAOSTAT_LEGAL_APPROVAL       = NOT_GRANTED
+FAOSTAT_INGESTION_STATUS     = BLOCKED_PENDING_CLEARANCE
 ```
 
 ---
 
-## 1. Non-Overridable Dual-Gate Decision Model
+## 1. Independent Dual-Gate Decision Model & 12-Attribute Record Evaluation
 
-Every future FAOSTAT dataset ingestion, internal retention, UI display, ML feature extraction, or export MUST satisfy **both independent gates simultaneously**:
+Every FAOSTAT operation requires satisfying **two independent, non-overridable gates**:
 
-`effective_authorization = dataset_gate(dataset_code, intended_use) AND record_gate(flag, source_org, note, record_rights, intended_use)`
+`APPROVED_EXECUTION = DATASET_GATE(dataset_code, intended_use) AND RECORD_GATE(record_evidence_12, intended_use)`
 
-### Core Non-Inference Invariants
-1. **No Dataset Promotion from Record Flags:** A dataset MUST NEVER enter `ELIGIBLE_FOR_APPROVED_INTERNAL_USE` merely because individual records carry `Flag = 'A'` or `Flag = 'E'`.
-2. **No Record Promotion from Dataset License:** A record carrying `Flag = 'X'` (or missing documented clearance) MUST NEVER become eligible merely because the parent dataset carries CC BY 4.0 wording.
-3. **No Auto-Authorization of Statistical Quality Flags:** `Flag = 'A'` (*Official figure*), `'E'` (*Estimated*), `'I'` (*Imputed*), `'B'`, or `'P'` denote **statistical provenance ONLY** — NEVER legal permission grants.
-4. **No Inferred Rights from Distribution Format or URL Accessibility:** Identical `.zip` / Normalized CSV bulk formatting across `69` `datasets_E.json` datasets (`0` dataset-level license override keys) confers ZERO license equivalence.
+### Mandatory 12-Attribute Evidence-Based Record Model
+Each record MUST be evaluated on documented evidence across all `12` attributes (`never fabricating missing values`):
+1. `dataset_code` | 2. `item_and_element_identifiers` | 3. `statistical_flag` | 4. `source_organization` | 5. `source_provenance` | 6. `dataset_license` | 7. `third_party_license` | 8. `attribution_requirements` | 9. `redistribution_permissions` | 10. `intended_use` | 11. `evidence_url` | 12. `verification_date`.
+
+Outputs MUST keep **five status axes strictly distinct**: `STATISTICAL_FLAG_STATUS`, `PROVENANCE_STATUS`, `OWNERSHIP_STATUS`, `LICENSING_STATUS`, and `USE_ELIGIBILITY_STATUS`.
 
 ---
 
-## 2. Canonical Seven-State Eligibility Outcomes & Transition Rules
+## 2. STATISTICAL FLAGS ARE NOT LEGAL RIGHTS DETERMINATIONS
 
-| Outcome State | Meaning & Scope | Required Preconditions Before Entering / Leaving State | Permitted Operations Currently |
+1. **Statistical provenance (`A`, `E`, `I`, `M`, `L`, `X`, `B`, `P`) is NEVER a copyright determination or license grant.**
+2. **`Flag = 'X'` Rule:** `Flag = 'X'` alone NEVER triggers `RIGHTS_DENIED` and NEVER proves third-party copyright where `source_organization` is absent (`OWNERSHIP_STATUS = UNKNOWN_OWNERSHIP`, `USE_ELIGIBILITY_STATUS = LICENSE_REVIEW_PENDING`). Only where external provenance is identified without resolved terms (`RFN`, `RP`, `TCLI`) does `THIRD_PARTY_RIGHTS_UNVERIFIED` apply.
+3. **Non-Promotion & Non-Uniformity:** `Flag = 'A'` or `'E'` NEVER overrides an unresolved dataset gate, and one record's verified license never automatically extends to other rows in the same dataset.
+
+### Illustrative Scenarios *(Synthetic Examples — Not Real Observations)*
+- **`Flag X` with unknown ownership:** Blank `Note` / `'Unofficial figure'` with zero named owner -> `OWNERSHIP_STATUS = UNKNOWN_OWNERSHIP`, `USE_ELIGIBILITY_STATUS = LICENSE_REVIEW_PENDING` (not `RIGHTS_DENIED`, still blocked from ingestion).
+- **`Flag X` with confirmed third-party ownership:** Explicit named external organization (`Eurostat`, etc.) -> `OWNERSHIP_STATUS = CONFIRMED_THIRD_PARTY_OWNER`; governed by documented third-party license terms or held at `THIRD_PARTY_RIGHTS_UNVERIFIED` / `MANUAL_REVIEW_REQUIRED` until verified.
+- **`Flag A` with unresolved dataset licensing:** Official flag `'A'` inside a `LICENSE_REVIEW_PENDING` dataset -> `USE_ELIGIBILITY_STATUS = LICENSE_REVIEW_PENDING` (`DATASET_GATE` vetoes ingestion).
+- **`Flag E` with confirmed dataset and record authorization (hypothetical future unlocked run):** Dataset in `ELIGIBLE_FOR_APPROVED_INTERNAL_USE` AND record explicitly `RIGHTS_VERIFIED_FOR_INTERNAL_USE` -> approved ONLY for isolated non-commercial internal storage (never commercial/public use).
+- **Missing provenance:** Missing `source_organization` or `evidence_url` -> kept strictly unresolved (`UNKNOWN_OWNERSHIP`, `LICENSE_REVIEW_PENDING`); never fabricated.
+- **Expired or revoked authorization:** Policy hash change (`COMP-13`) or rightsholder revocation -> immediate transition to `RIGHTS_EXPIRED_OR_REVOKED` + `COMPLIANCE_HALT`.
+
+---
+
+## 3. Canonical Seven-State Outcomes & Transition Requirements
+
+| Outcome State | Assignment Trigger | Required Transition Preconditions | Current Production Posture |
 |---|---|---|---|
-| **`ELIGIBLE_FOR_REVIEW`** | Dataset/metadata has passed initial URL/catalogue identification and awaits structured legal/technical provenance review. | Requires HTTP 200 verification, schema audit (`datasets_E.json` + CSV inspection if authorized), and zero active compliance halts. | Read-only discovery/audit ONLY; **zero** production ingestion. |
-| **`ELIGIBLE_FOR_APPROVED_INTERNAL_USE`** | **Locked future target state** allowing isolated, non-`X` internal R&D / private backend storage ONLY (never grants commercial, public display, ML monetization, or redistribution rights). | **ALL 7 prerequisites required:** (1) written legal/governance approval; (2) verified commercial-boundary decision (`FAO-Q1`/`FAO-Q2` where platform is commercial); (3) formal retention schedule replacing `RETENTION_POLICY_PENDING`; (4) verified transient `Flag = 'X'` stripping; (5) verified 13-stage cleanup-before-commit mechanism; (6) primary+fallback incident stores operational; (7) domain isolation from `market_observations`/external feeds. | Currently held by **`0` datasets** (`NOT_GRANTED`). |
-| **`LICENSE_REVIEW_PENDING`** | Baseline unresolved governance/legal clarification state (`QCL`, `PP`, `RL`, `FBS`, `QI`, `QV`, `ESB`). | Transitions to `ELIGIBLE_FOR_APPROVED_INTERNAL_USE` ONLY upon satisfying all 7 prerequisites above; transitions to `RIGHTS_DENIED` or `COMPLIANCE_HALT` on adverse legal response or policy violation. | **Zero** production ingestion; fail closed. |
-| **`THIRD_PARTY_RIGHTS_UNVERIFIED`** | Applies globally to every `Flag = 'X'` record across all datasets AND datasets heavily compiled from third-party institutions (`RFN`, `RP`, `RFB`, `TCLI` carry `MANUAL_REVIEW_REQUIRED` at dataset level; `CP`, `TCL` remain `BLOCKED`). | May leave ONLY if original third-party owner issues explicit written verification covering the exact `intended_use`; otherwise transitions permanently to `RIGHTS_DENIED`. | **Zero** value storage, **zero** display, **zero** ML use, **zero** export. |
-| **`RIGHTS_DENIED`** | Explicit legal/contractual exclusion or out-of-scope rejection (`CP`, `TCL` blocked at dataset level; unconsented `Flag = 'X'` values; denied external series). | Cannot be overridden by CLI `--force` flags or dataset-level permissions. | Permanently blocked. |
-| **`RIGHTS_EXPIRED_OR_REVOKED`** | Triggered automatically if a previously granted FAO/third-party authorization expires, terms change (`policy_version_hash` drift per `COMP-13`), or FAO modifies/discontinues terms under DB Terms Sec. 5. | Immediately blocks new downloads & invalidates downstream caches until full re-review returns dataset to an approved state or `RIGHTS_DENIED`. | Fails closed (`0` downloads, watermarks frozen). |
-| **`COMPLIANCE_HALT`** | Emergency fail-closed lock activated on ephemeral cleanup failure, torn/corrupt/conflicting JSONL (`CORRUPT_FALLBACK_RECORD_DETECTED`, `INCIDENT_RECONCILIATION_CONFLICT`), `INCIDENT_PERSISTENCE_FAILURE`, or startup-default ambiguous crash recovery (`PHASE_3D_3_2_7`). | Requires full startup reconciliation, verified orphan purge, and documented operator resolution + acknowledgement (`resolution_status = RESOLVED`). | Fails closed globally for affected dataset (`0` downloads, `0` DB writes, `0` watermarks). |
+| **`ELIGIBLE_FOR_REVIEW`** | Official dataset metadata (`datasets_E.json`) verified (`HTTP 200`), zero compliance halts. | Moves onward ONLY after full CSV/schema & rights audit classifies third-party dependencies. | Read-only audit ONLY. |
+| **`ELIGIBLE_FOR_APPROVED_INTERNAL_USE`** | **Future locked internal target** (`DATASET_GATE AND RECORD_GATE` pass for internal non-`X` R&D). | Requires ALL 7 prerequisites: documented legal/governance approval, Section 1 boundary resolution (`FAO-Q1`/`Q2` where applicable), formal retention schedule, transient `Flag = 'X'` filtering, verified 13-stage cleanup-before-commit, primary+fallback incident stores, and table isolation. | Held by **`0` datasets** today. |
+| **`LICENSE_REVIEW_PENDING`** | Default baseline for `QCL`, `PP`, `RL`, `FBS`, `QI`, `QV`, `ESB` AND for unknown-ownership `Flag = 'X'` records. | Requires documented governance + legal/FAO clarification (plus CSV inspection for unparsed domains) to unlock or move to `RIGHTS_DENIED`. | Fail closed (`0` ingestion). |
+| **`THIRD_PARTY_RIGHTS_UNVERIFIED`** | Records/datasets where external provenance is identified (`RFN`, `RP`, `RFB`, `TCLI`) or suspected (`RFB`) without cleared downstream terms. | Clears ONLY upon written owner verification covering exact `intended_use`; otherwise transitions permanently to `RIGHTS_DENIED`. | Fail closed (`MANUAL_REVIEW_REQUIRED`). |
+| **`RIGHTS_DENIED`** | Verified prohibition/exclusion (`CP`, `TCL` dataset blocks; confirmed rightsholder refusal; Section 1/2 violations). | Permanent exclusion (`BLOCKED`); cannot be overridden by `--force` flags or quality flags. | Permanently blocked. |
+| **`RIGHTS_EXPIRED_OR_REVOKED`** | License terms drift (`policy_version_hash` change), term expiration, or FAO Sec. 5 withdrawal/modification notice. | Immediately freezes affected dataset & purges ephemeral tasks; requires complete re-clearance from `LICENSE_REVIEW_PENDING`. | Fail closed (`0` downloads). |
+| **`COMPLIANCE_HALT`** | Ephemeral cleanup failure, torn/corrupt/conflicting JSONL (`CORRUPT_FALLBACK_RECORD_DETECTED`, `INCIDENT_RECONCILIATION_CONFLICT`), `INCIDENT_PERSISTENCE_FAILURE`, or crash-recovery ambiguity. | Requires orphan sweep verification, primary+fallback incident reconciliation, and explicit operator resolution/acknowledgement. | Globally frozen until resolved. |
 
 ---
 
-## 3. Final Phase 3D.3 Clearance Decision Summary
-
-1. **Zero Current Legal Approval:** **No FAOSTAT dataset is cleared for production ingestion, database persistence, UI display, ML training, paid SaaS integration, or redistribution at this time.**
-2. **Baseline Classifications Preserved (`13` Datasets):**
-   - `QCL`, `PP`, `RL`, `FBS`, `QI`, `QV`, `ESB` -> **`LICENSE_REVIEW_PENDING`** (all commercial/redistribution gates **`BLOCKED`**)
-   - `RFN`, `RP`, `RFB`, `TCLI` -> **`MANUAL_REVIEW_REQUIRED`** (external org/Eurostat/UNSD third-party risk)
-   - `CP`, `TCL` -> **`BLOCKED`** (prohibited out-of-scope & multi-agency third-party terms)
-3. **Preserved `Flag = 'X'` Record Ban:** Verified `Flag = 'X'` subsets (`QCL: 111,118`, `PP: 4,649`, `RL: 9,289`, `RFN: 22,699`, `RP: 7,333`) remain permanently classified **`THIRD_PARTY_RIGHTS_UNVERIFIED`** / **`RIGHTS_DENIED`** for numerical storage, display, or redistribution.
-4. **Immediate Next Prerequisite Before Any Code or Ingestion:** Rahul / legal counsel should dispatch [PHASE_3D_3_3_LEGAL_CLARIFICATION_QUESTIONS.md](./PHASE_3D_3_3_LEGAL_CLARIFICATION_QUESTIONS.md) (`FAO-Q1`–`FAO-Q7`), ratify a formal retention policy replacing `RETENTION_POLICY_PENDING`, and implement the hardened Phase 3D.3.2.6/3.2.7 compliance controls (`COMP-01`–`15`, `INC-01`–`17`, `MEM-01`–`10`) **before** any FAOSTAT ingestion is enabled.
+## 4. Baseline Classifications Preserved (`13` Datasets, `0` Ingestion Permitted)
+- **`QCL`, `PP`, `RL`, `FBS`, `QI`, `QV`, `ESB`:** `LICENSE_REVIEW_PENDING` (`commercial/redistribution = BLOCKED`; `QCL: 111,118`, `PP: 4,649`, `RL: 9,289` `Flag='X'` held unresolved without fabricating denial or ownership).
+- **`RFN`, `RP`, `RFB`, `TCLI`:** `MANUAL_REVIEW_REQUIRED` (`RFN: 22,699`, `RP: 7,333` `Flag='X'` with identified Eurostat/external organization provenance awaiting clearance).
+- **`CP`, `TCL`:** `BLOCKED` (out-of-scope multi-agency / `17.14M`-row trade restrictions).
