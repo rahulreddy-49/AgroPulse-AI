@@ -37,6 +37,7 @@ const DiseaseScanner = lazy(() => import('../components/DiseaseScanner'));
 const ArbitragePanel = lazy(() => import('../components/ArbitragePanel'));
 const ProfitSimulator = lazy(() => import('../components/ProfitSimulator'));
 const GlobalExplorerPage = lazy(() => import('../pages/GlobalExplorerPage'));
+const StatisticalForecastPage = lazy(() => import('../pages/StatisticalForecastPage'));
 
 import { getModelInfo, getSpecificMarketPrice } from '../api/service';
 import { getDemoMarketData } from '../services/demoService';
@@ -186,6 +187,7 @@ const Dashboard: React.FC<DashboardProps> = ({ toggleDarkMode, isDarkMode }) => 
   const menuItems = [
     { id: 'overview', icon: LayoutDashboard, label: 'Enterprise Overview', sub: 'Market & Weather' },
     { id: 'global-explorer', icon: Globe, label: 'Global Explorer', sub: 'Geo, LGD & 198 Crops' },
+    { id: 'statistical-forecast', icon: TrendingUp, label: 'Statistical Forecasts', sub: 'Verified Baselines' },
     { id: 'ai-health', icon: Sparkles, label: 'AI Crop Health', sub: 'Leaf Scanner' },
     { id: 'arbitrage', icon: TrendingUp, label: 'Market Arbitrage', sub: 'Simulated Spreads' },
     { id: 'prediction', icon: Zap, label: 'ML Price Engine', sub: 'Forecast & Simulator' },
@@ -701,6 +703,12 @@ const Dashboard: React.FC<DashboardProps> = ({ toggleDarkMode, isDarkMode }) => 
               {activeTab === 'global-explorer' && (
                 <Suspense fallback={<div className="h-64 flex items-center justify-center text-amber-600 font-bold">Loading Global Explorer...</div>}>
                   <GlobalExplorerPage embedded={true} />
+                </Suspense>
+              )}
+
+              {activeTab === 'statistical-forecast' && (
+                <Suspense fallback={<div className="h-64 flex items-center justify-center text-indigo-700 font-bold">Loading Statistical Forecasts...</div>}>
+                  <StatisticalForecastPage embedded={true} />
                 </Suspense>
               )}
             </motion.div>

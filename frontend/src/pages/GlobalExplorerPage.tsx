@@ -134,13 +134,22 @@ export const GlobalExplorerPage: React.FC<GlobalExplorerPageProps> = ({ embedded
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2">
             {!embedded && (
-              <button
-                type="button"
-                onClick={() => navigate('/dashboard')}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-stone-100 hover:bg-stone-200 text-xs font-semibold text-slate-800 cursor-pointer"
-              >
-                <ArrowLeft size={13} /> Dashboard
-              </button>
+              <>
+                <button
+                  type="button"
+                  onClick={() => navigate('/dashboard')}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-stone-100 hover:bg-stone-200 text-xs font-semibold text-slate-800 cursor-pointer"
+                >
+                  <ArrowLeft size={13} /> Dashboard
+                </button>
+                <button
+                  type="button"
+                  onClick={() => navigate('/forecasts')}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-xs font-bold text-indigo-800 border border-indigo-200 cursor-pointer"
+                >
+                  <BarChart3 size={13} /> Statistical Forecasts
+                </button>
+              </>
             )}
             <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-100 text-amber-900 border border-amber-300 text-[11px] font-bold">
               <Globe size={12} /> Unified Live Geographic &amp; Market Backend

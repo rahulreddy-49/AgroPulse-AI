@@ -4,6 +4,7 @@ import LandingPage from './pages/LandingPage';
 import Dashboard from './pages/Dashboard';
 
 const GlobalExplorerPage = lazy(() => import('./pages/GlobalExplorerPage'));
+const StatisticalForecastPage = lazy(() => import('./pages/StatisticalForecastPage'));
 
 function App() {
   const [isDarkMode, setIsDarkMode] = useState(true);
@@ -31,6 +32,14 @@ function App() {
             element={
               <Suspense fallback={<div className="min-h-screen bg-[#FAF9F6] flex items-center justify-center text-sm font-semibold text-slate-700">Loading Global Agricultural Explorer...</div>}>
                 <GlobalExplorerPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/forecasts"
+            element={
+              <Suspense fallback={<div className="min-h-screen bg-[#FAF9F6] flex items-center justify-center text-sm font-semibold text-slate-700">Loading Statistical Forecasting Dashboard...</div>}>
+                <StatisticalForecastPage />
               </Suspense>
             }
           />
