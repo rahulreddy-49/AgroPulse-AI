@@ -1,0 +1,248 @@
+{
+  "phase": "PHASE_3E_2_TARGETED_DATA_DENSIFICATION",
+  "resource_id": "35985678-0d79-46b4-9ed6-6f13308a1d24",
+  "daily_resource_probe_9ef84268": {
+    "total_for_abohar_nawanshahr_nizamabad": 0,
+    "note": "Live daily snapshot empty for target markets on 2026-12-19"
+  },
+  "dry_run_plan": [
+    {
+      "series": "A. Wheat / Punjab / Fazilka / Abohar APMC (Other, FAQ)",
+      "date_from": "2024-01-01",
+      "date_to": "2026-12-18",
+      "estimated_api_total": 95,
+      "estimated_requests": 1
+    },
+    {
+      "series": "B. Wheat / Punjab / Nawanshahr / Nawanshahar APMC (Medium, FAQ)",
+      "date_from": "2024-01-01",
+      "date_to": "2026-12-18",
+      "estimated_api_total": 73,
+      "estimated_requests": 1
+    },
+    {
+      "series": "C. Turmeric / Telangana / Nizamabad / Nizamabad APMC (Finger & Bulb, Local)",
+      "date_from": "2024-01-01",
+      "date_to": "2026-12-18",
+      "estimated_api_total": 431,
+      "estimated_requests": 5
+    }
+  ],
+  "requested_window": "2024-01-01..2026-12-18",
+  "source_coverage_limitation": "Historical resource 35985678 returned records starting Nov 2025 (Abohar earliest 2025-11-19 total=95, Nawanshahar earliest 2025-11-07 total=73, Nizamabad earliest 2025-11-04 total=431); earlier 2024-01..2025-10 dates were absent at the official API for these markets.",
+  "live_acquisition_runs": [
+    {
+      "target": "Punjab/Fazilka/Abohar APMC/Wheat",
+      "status": "success",
+      "resource_id": "35985678-0d79-46b4-9ed6-6f13308a1d24",
+      "source_name": "data.gov.in AGMARKNET Historical (35985678-0d79-46b4-9ed6-6f13308a1d24)",
+      "message": "Synchronization completed.",
+      "started_at": "2026-12-19T04:24:10.964921+00:00",
+      "date_from": "2024-01-01",
+      "date_to": "2026-12-18",
+      "fetched": 95,
+      "accepted": 95,
+      "inserted": 64,
+      "updated": 0,
+      "rejected": 0,
+      "duplicates": 31,
+      "quarantined": 0,
+      "out_of_range_skipped": 0,
+      "pages_fetched": 1,
+      "window_complete": true,
+      "incomplete_dates_count": 0,
+      "failed_dates_count": 0,
+      "skipped_completed_partitions": 0,
+      "resumed_from_offset": 0,
+      "subdivision_recommended": false,
+      "ordering_mode": "sorted_arrival_date_desc",
+      "date_windows": [
+        {
+          "partition_key": "35985678-0d79-46b4-9ed6-6f13308a1d24|range=2024-01-01..2026-12-18|state=Punjab|district=Fazilka|market=Abohar APMC|commodity=Wheat|sort=desc",
+          "date_from": "2024-01-01",
+          "date_to": "2026-12-18",
+          "state_filter": "Punjab",
+          "commodity_filter": "Wheat",
+          "fetched": 95,
+          "cumulative_fetched": 95,
+          "api_total": 95,
+          "next_offset": 95,
+          "status": "complete",
+          "subdivision_suggested": false,
+          "reason": "Sorted date sweep reached boundary cleanly."
+        }
+      ],
+      "earliest_arrival_date": "2025-11-19",
+      "latest_arrival_date": "2026-10-06",
+      "rejected_sample_reasons": [],
+      "warnings_count": 0,
+      "warnings_sample": []
+    },
+    {
+      "target": "Punjab/Nawanshahr/Nawanshahar APMC/Wheat",
+      "status": "success",
+      "resource_id": "35985678-0d79-46b4-9ed6-6f13308a1d24",
+      "source_name": "data.gov.in AGMARKNET Historical (35985678-0d79-46b4-9ed6-6f13308a1d24)",
+      "message": "Synchronization completed.",
+      "started_at": "2026-12-19T04:24:12.689482+00:00",
+      "date_from": "2024-01-01",
+      "date_to": "2026-12-18",
+      "fetched": 73,
+      "accepted": 73,
+      "inserted": 44,
+      "updated": 0,
+      "rejected": 0,
+      "duplicates": 29,
+      "quarantined": 0,
+      "out_of_range_skipped": 0,
+      "pages_fetched": 1,
+      "window_complete": true,
+      "incomplete_dates_count": 0,
+      "failed_dates_count": 0,
+      "skipped_completed_partitions": 0,
+      "resumed_from_offset": 0,
+      "subdivision_recommended": false,
+      "ordering_mode": "sorted_arrival_date_desc",
+      "date_windows": [
+        {
+          "partition_key": "35985678-0d79-46b4-9ed6-6f13308a1d24|range=2024-01-01..2026-12-18|state=Punjab|district=Nawanshahr|market=Nawanshahar APMC|commodity=Wheat|sort=desc",
+          "date_from": "2024-01-01",
+          "date_to": "2026-12-18",
+          "state_filter": "Punjab",
+          "commodity_filter": "Wheat",
+          "fetched": 73,
+          "cumulative_fetched": 73,
+          "api_total": 73,
+          "next_offset": 73,
+          "status": "complete",
+          "subdivision_suggested": false,
+          "reason": "Sorted date sweep reached boundary cleanly."
+        }
+      ],
+      "earliest_arrival_date": "2025-11-07",
+      "latest_arrival_date": "2026-12-18",
+      "rejected_sample_reasons": [],
+      "warnings_count": 0,
+      "warnings_sample": []
+    },
+    {
+      "target": "Telangana/Nizamabad/Nizamabad APMC/Turmeric",
+      "status": "success",
+      "resource_id": "35985678-0d79-46b4-9ed6-6f13308a1d24",
+      "source_name": "data.gov.in AGMARKNET Historical (35985678-0d79-46b4-9ed6-6f13308a1d24)",
+      "message": "Synchronization completed.",
+      "started_at": "2026-12-19T04:24:14.579077+00:00",
+      "date_from": "2024-01-01",
+      "date_to": "2026-12-18",
+      "fetched": 431,
+      "accepted": 431,
+      "inserted": 402,
+      "updated": 0,
+      "rejected": 0,
+      "duplicates": 29,
+      "quarantined": 0,
+      "out_of_range_skipped": 0,
+      "pages_fetched": 5,
+      "window_complete": true,
+      "incomplete_dates_count": 0,
+      "failed_dates_count": 0,
+      "skipped_completed_partitions": 0,
+      "resumed_from_offset": 0,
+      "subdivision_recommended": false,
+      "ordering_mode": "sorted_arrival_date_desc",
+      "date_windows": [
+        {
+          "partition_key": "35985678-0d79-46b4-9ed6-6f13308a1d24|range=2024-01-01..2026-12-18|state=Telangana|district=Nizamabad|market=Nizamabad APMC|commodity=Turmeric|sort=desc",
+          "date_from": "2024-01-01",
+          "date_to": "2026-12-18",
+          "state_filter": "Telangana",
+          "commodity_filter": "Turmeric",
+          "fetched": 431,
+          "cumulative_fetched": 431,
+          "api_total": 431,
+          "next_offset": 431,
+          "status": "complete",
+          "subdivision_suggested": false,
+          "reason": "Sorted date sweep reached boundary cleanly."
+        }
+      ],
+      "earliest_arrival_date": "2025-11-04",
+      "latest_arrival_date": "2026-12-18",
+      "rejected_sample_reasons": [],
+      "warnings_count": 1,
+      "warnings_sample": [
+        {
+          "arrival_date": "2026-07-07",
+          "market": "Nizamabad APMC",
+          "commodity": "Turmeric",
+          "warnings": [
+            "wide_intraday_spread: ratio=17.04x (10079.0..171735.0)"
+          ]
+        }
+      ]
+    }
+  ],
+  "live_idempotency_rerun_abohar": {
+    "status": "success",
+    "resource_id": "35985678-0d79-46b4-9ed6-6f13308a1d24",
+    "source_name": "data.gov.in AGMARKNET Historical (35985678-0d79-46b4-9ed6-6f13308a1d24)",
+    "message": "Synchronization completed.",
+    "started_at": "2026-12-19T04:24:20.376754+00:00",
+    "date_from": "2024-01-01",
+    "date_to": "2026-12-18",
+    "fetched": 95,
+    "accepted": 95,
+    "inserted": 0,
+    "updated": 0,
+    "rejected": 0,
+    "duplicates": 95,
+    "quarantined": 0,
+    "out_of_range_skipped": 0,
+    "pages_fetched": 1,
+    "window_complete": true,
+    "incomplete_dates_count": 0,
+    "failed_dates_count": 0,
+    "skipped_completed_partitions": 0,
+    "resumed_from_offset": 0,
+    "subdivision_recommended": false,
+    "ordering_mode": "sorted_arrival_date_desc",
+    "date_windows": [
+      {
+        "partition_key": "35985678-0d79-46b4-9ed6-6f13308a1d24|range=2024-01-01..2026-12-18|state=Punjab|district=Fazilka|market=Abohar APMC|commodity=Wheat|sort=desc",
+        "date_from": "2024-01-01",
+        "date_to": "2026-12-18",
+        "state_filter": "Punjab",
+        "commodity_filter": "Wheat",
+        "fetched": 95,
+        "cumulative_fetched": 95,
+        "api_total": 95,
+        "next_offset": 95,
+        "status": "complete",
+        "subdivision_suggested": false,
+        "reason": "Sorted date sweep reached boundary cleanly."
+      }
+    ],
+    "earliest_arrival_date": "2025-11-19",
+    "latest_arrival_date": "2026-10-06",
+    "rejected_sample_reasons": [],
+    "warnings_count": 0,
+    "warnings_sample": []
+  },
+  "totals_across_initial_live_runs": {
+    "fetched": 599,
+    "accepted": 599,
+    "inserted": 510,
+    "duplicates_skipped": 89,
+    "rejected": 0,
+    "quarantined": 0,
+    "idempotency_rerun_inserted": 0,
+    "idempotency_rerun_duplicates": 95
+  },
+  "secondary_mp_up_wheat_opportunity_probe_read_only": {
+    "note": "Probed limit=2 read-only without expanding initial live ingestion scope",
+    "badnawar_mp_dhar_wheat_api_total": 554,
+    "banthara_up_lucknow_wheat_api_total": 708,
+    "bijawar_mp_chhatarpur_wheat_api_total": 627,
+    "begamganj_mp_raisen_wheat_api_total": 829
+  }
+}

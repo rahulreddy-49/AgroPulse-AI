@@ -1733,3 +1733,136 @@ class MarketRepository:
             "items": items,
         }
 
+    def link_verified_agricultural_markets(self, specs: Sequence[dict]) -> dict:
+        """
+        Deterministically link exact (state, district, market) AGMARKNET records to existing
+        agmarknet_verified=1 rows in agricultural_markets and verified LGD/boundary centroids.
+        Never uses fuzzy matching and never overwrites unrelated existing links or coordinates.
+        """
+        now_iso = datetime.now(timezone.utc).isoformat()
+        linked_markets = []
+        total_obs_updated = 0
+        total_unmapped_cleared = 0
+
+        with self._write_lock, self._connect() as conn:
+            for spec in specs:
+                target_market_id = str(spec["target_market_id"]).strip()
+                state = str(spec["state"]).strip()
+                district = str(spec["district"]).strip()
+                market_name = str(spec["market_name"]).strip()
+                admin_area_id = spec.get("admin_area_id")
+
+                mkt_row = conn.execute(
+                    """
+                    SELECT market_id, country_iso2, admin_level_1, admin_level_2, market_name,
+                           lat, lng, coordinate_granularity, admin_area_id, agmarknet_verified
+                    FROM agricultural_markets
+                    WHERE market_id = ?
+                      AND country_iso2 = 'IN'
+                      AND agmarknet_verified = 1
+                      AND LOWER(admin_level_1) = LOWER(?)
+                      AND LOWER(admin_level_2) = LOWER(?)
+                      AND LOWER(market_name) = LOWER(?)
+                    """,
+                    (target_market_id, state, district, market_name),
+                ).fetchone()
+                if not mkt_row:
+                    raise ValueError(
+                        f"Verified agricultural_markets row not found for {target_market_id} "
+                        f"({state}, {district}, {market_name})"
+                    )
+
+                coords_updated = False
+                resolved_lat = mkt_row["lat"]
+                resolved_lng = mkt_row["lng"]
+                resolved_gran = mkt_row["coordinate_granularity"]
+                resolved_area_id = mkt_row["admin_area_id"]
+
+                if admin_area_id and (resolved_lat is None or resolved_lng is None or resolved_gran == "none"):
+                    geom = conn.execute(
+                        """
+                        SELECT a.area_id, a.official_name, b.centroid_lat, b.centroid_lng, b.source_id, b.is_valid
+                        FROM admin_areas a
+                        JOIN boundary_geometries b ON b.area_id = a.area_id
+                        WHERE a.area_id = ? AND a.country_iso2 = 'IN' AND b.is_valid = 1
+                          AND b.centroid_lat IS NOT NULL AND b.centroid_lng IS NOT NULL
+                        """,
+                        (admin_area_id,),
+                    ).fetchone()
+                    if not geom:
+                        raise ValueError(f"Verified valid boundary centroid missing for admin_area_id={admin_area_id}")
+                    resolved_lat = float(geom["centroid_lat"])
+                    resolved_lng = float(geom["centroid_lng"])
+                    resolved_gran = "district_centroid"
+                    resolved_area_id = geom["area_id"]
+                    conn.execute(
+                        """
+                        UPDATE agricultural_markets
+                        SET admin_area_id = ?, lat = ?, lng = ?, coordinate_granularity = ?, updated_at = ?
+                        WHERE market_id = ? AND (lat IS NULL OR lng IS NULL OR coordinate_granularity = 'none')
+                        """,
+                        (resolved_area_id, resolved_lat, resolved_lng, resolved_gran, now_iso, target_market_id),
+                    )
+                    coords_updated = True
+
+                cur_obs = conn.execute(
+                    """
+                    UPDATE market_observations
+                    SET canonical_market_id = ?
+                    WHERE canonical_market_id IS NULL
+                      AND LOWER(state) = LOWER(?)
+                      AND LOWER(district) = LOWER(?)
+                      AND LOWER(market) = LOWER(?)
+                    """,
+                    (target_market_id, state, district, market_name),
+                )
+                obs_updated = int(cur_obs.rowcount or 0)
+                total_obs_updated += obs_updated
+
+                cur_um = conn.execute(
+                    """
+                    DELETE FROM unmapped_markets
+                    WHERE LOWER(country) = 'india'
+                      AND LOWER(state) = LOWER(?)
+                      AND LOWER(district) = LOWER(?)
+                      AND LOWER(market) = LOWER(?)
+                    """,
+                    (state, district, market_name),
+                )
+                um_cleared = int(cur_um.rowcount or 0)
+                total_unmapped_cleared += um_cleared
+
+                # Keep observation_count accurate for linked markets
+                obs_total = conn.execute(
+                    "SELECT COUNT(*) FROM market_observations WHERE canonical_market_id = ?",
+                    (target_market_id,),
+                ).fetchone()[0]
+                conn.execute(
+                    "UPDATE agricultural_markets SET observation_count = ?, updated_at = ? WHERE market_id = ?",
+                    (int(obs_total), now_iso, target_market_id),
+                )
+
+                linked_markets.append(
+                    {
+                        "target_market_id": target_market_id,
+                        "state": state,
+                        "district": district,
+                        "market_name": market_name,
+                        "admin_area_id": resolved_area_id,
+                        "lat": resolved_lat,
+                        "lng": resolved_lng,
+                        "coordinate_granularity": resolved_gran,
+                        "coords_updated": coords_updated,
+                        "observations_backfilled": obs_updated,
+                        "total_linked_observations": int(obs_total),
+                        "unmapped_entries_cleared": um_cleared,
+                    }
+                )
+
+        return {
+            "markets_processed": len(linked_markets),
+            "observations_backfilled": total_obs_updated,
+            "unmapped_entries_cleared": total_unmapped_cleared,
+            "details": linked_markets,
+        }
+

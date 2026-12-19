@@ -1,0 +1,231 @@
+{
+  "phase": "PHASE_3E_2_TARGETED_DATA_DENSIFICATION",
+  "source_id": "climate_nasa_power_agroclimatology",
+  "measurement_type": "GRIDDED_SATELLITE_AND_REANALYSIS_MODEL",
+  "data_representation": "Gridded satellite and reanalysis model agroclimatology interpolated at market coordinates (not a physical mandi ground weather station)",
+  "is_direct_station_measurement": false,
+  "chunk_policy": "<= 31 days per request across 14 chronological windows (2025-11-01..2026-12-18)",
+  "parameters_queried": [
+    "T2M",
+    "T2M_MAX",
+    "T2M_MIN",
+    "PRECTOTCORR",
+    "ALLSKY_SFC_SW_DWN",
+    "RH2M",
+    "WS10M",
+    "GWETROOT"
+  ],
+  "before_weather_rows": 560,
+  "after_weather_rows": 10285,
+  "net_weather_rows_inserted": 9725,
+  "chunk_runs": [
+    {
+      "start_date": "2025-11-01",
+      "end_date": "2025-11-30",
+      "run_id": 25,
+      "status": "completed",
+      "fetched": 720,
+      "validated": 720,
+      "inserted": 720,
+      "duplicates": 0,
+      "rejected": 0,
+      "errors": []
+    },
+    {
+      "start_date": "2025-12-01",
+      "end_date": "2025-12-31",
+      "run_id": 26,
+      "status": "completed",
+      "fetched": 744,
+      "validated": 744,
+      "inserted": 744,
+      "duplicates": 0,
+      "rejected": 0,
+      "errors": []
+    },
+    {
+      "start_date": "2026-01-01",
+      "end_date": "2026-01-31",
+      "run_id": 27,
+      "status": "completed",
+      "fetched": 744,
+      "validated": 744,
+      "inserted": 744,
+      "duplicates": 0,
+      "rejected": 0,
+      "errors": []
+    },
+    {
+      "start_date": "2026-02-01",
+      "end_date": "2026-02-28",
+      "run_id": 28,
+      "status": "completed",
+      "fetched": 672,
+      "validated": 672,
+      "inserted": 672,
+      "duplicates": 0,
+      "rejected": 0,
+      "errors": []
+    },
+    {
+      "start_date": "2026-03-01",
+      "end_date": "2026-03-31",
+      "run_id": 29,
+      "status": "completed",
+      "fetched": 744,
+      "validated": 744,
+      "inserted": 744,
+      "duplicates": 0,
+      "rejected": 0,
+      "errors": []
+    },
+    {
+      "start_date": "2026-04-01",
+      "end_date": "2026-04-30",
+      "run_id": 30,
+      "status": "completed",
+      "fetched": 720,
+      "validated": 720,
+      "inserted": 720,
+      "duplicates": 0,
+      "rejected": 0,
+      "errors": []
+    },
+    {
+      "start_date": "2026-05-01",
+      "end_date": "2026-05-31",
+      "run_id": 31,
+      "status": "completed",
+      "fetched": 744,
+      "validated": 744,
+      "inserted": 744,
+      "duplicates": 0,
+      "rejected": 0,
+      "errors": []
+    },
+    {
+      "start_date": "2026-06-01",
+      "end_date": "2026-06-30",
+      "run_id": 32,
+      "status": "completed",
+      "fetched": 720,
+      "validated": 720,
+      "inserted": 720,
+      "duplicates": 0,
+      "rejected": 0,
+      "errors": []
+    },
+    {
+      "start_date": "2026-07-01",
+      "end_date": "2026-07-31",
+      "run_id": 33,
+      "status": "completed",
+      "fetched": 744,
+      "validated": 744,
+      "inserted": 744,
+      "duplicates": 0,
+      "rejected": 0,
+      "errors": []
+    },
+    {
+      "start_date": "2026-08-01",
+      "end_date": "2026-08-31",
+      "run_id": 34,
+      "status": "completed",
+      "fetched": 744,
+      "validated": 744,
+      "inserted": 744,
+      "duplicates": 0,
+      "rejected": 0,
+      "errors": []
+    },
+    {
+      "start_date": "2026-09-01",
+      "end_date": "2026-09-30",
+      "run_id": 35,
+      "status": "completed",
+      "fetched": 720,
+      "validated": 720,
+      "inserted": 720,
+      "duplicates": 0,
+      "rejected": 0,
+      "errors": []
+    },
+    {
+      "start_date": "2026-10-01",
+      "end_date": "2026-10-31",
+      "run_id": 36,
+      "status": "completed",
+      "fetched": 744,
+      "validated": 744,
+      "inserted": 744,
+      "duplicates": 0,
+      "rejected": 0,
+      "errors": []
+    },
+    {
+      "start_date": "2026-11-01",
+      "end_date": "2026-11-30",
+      "run_id": 37,
+      "status": "completed",
+      "fetched": 720,
+      "validated": 720,
+      "inserted": 608,
+      "duplicates": 112,
+      "rejected": 0,
+      "errors": []
+    },
+    {
+      "start_date": "2026-12-01",
+      "end_date": "2026-12-18",
+      "run_id": 38,
+      "status": "completed",
+      "fetched": 432,
+      "validated": 357,
+      "inserted": 357,
+      "duplicates": 0,
+      "rejected": 75,
+      "errors": []
+    }
+  ],
+  "rejected_records_note": "75 fill-sentinel (-999.0) parameter cells across unreleased tail dates 2026-12-16..2026-12-18 were rejected cleanly into external_rejected_records without synthetic gap-filling.",
+  "per_series_weather_alignment": {
+    "wheat_abohar_other_faq": {
+      "market_id": "IN_AGMARKNET_punjab_fazilka_abohar_apmc",
+      "wx_rows_for_market": 3279,
+      "wx_distinct_dates": 410,
+      "wx_date_range": "2025-11-01..2026-12-15",
+      "series_obs_dates": 95,
+      "exact_same_day_wx_overlap_dates": 95,
+      "eligible_h1_transitions_with_prior_wx": 92
+    },
+    "wheat_nawanshahr_medium_faq": {
+      "market_id": "IN_AGMARKNET_punjab_nawanshahr_nawanshahar_apmc",
+      "wx_rows_for_market": 3279,
+      "wx_distinct_dates": 410,
+      "wx_date_range": "2025-11-01..2026-12-15",
+      "series_obs_dates": 73,
+      "exact_same_day_wx_overlap_dates": 71,
+      "eligible_h1_transitions_with_prior_wx": 66
+    },
+    "turmeric_nizamabad_finger_local": {
+      "market_id": "india_telangana_nizamabad_nizamabad-turmeric-yard",
+      "wx_rows_for_market": 3279,
+      "wx_distinct_dates": 410,
+      "wx_date_range": "2025-11-01..2026-12-15",
+      "series_obs_dates": 219,
+      "exact_same_day_wx_overlap_dates": 217,
+      "eligible_h1_transitions_with_prior_wx": 217
+    },
+    "turmeric_nizamabad_bulb_local": {
+      "market_id": "india_telangana_nizamabad_nizamabad-turmeric-yard",
+      "wx_rows_for_market": 3279,
+      "wx_distinct_dates": 410,
+      "wx_date_range": "2025-11-01..2026-12-15",
+      "series_obs_dates": 210,
+      "exact_same_day_wx_overlap_dates": 208,
+      "eligible_h1_transitions_with_prior_wx": 208
+    }
+  },
+  "exact_same_day_market_weather_overlap_total": 593
+}

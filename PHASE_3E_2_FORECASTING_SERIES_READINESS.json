@@ -1,0 +1,246 @@
+{
+  "phase": "PHASE_3E_2_TARGETED_DATA_DENSIFICATION",
+  "target_definition": "Next observed market-day modal_price (INR/quintal) at h=1 with max_gap <= 14 days for homogeneous (canonical_crop_id, canonical_market_id, variety, grade) series.",
+  "before_crop_readiness_buckets": {
+    "STRONGER_CANDIDATE": 0,
+    "MODERATE": 1,
+    "LIMITED": 1,
+    "EXPLORATORY": 59,
+    "ZERO_OBSERVATIONS": 137
+  },
+  "after_crop_readiness_buckets": {
+    "STRONGER_CANDIDATE": 2,
+    "MODERATE": 0,
+    "LIMITED": 0,
+    "EXPLORATORY": 59,
+    "ZERO_OBSERVATIONS": 137
+  },
+  "nizamabad_all_varieties_after": [
+    {
+      "variety": "Bulb",
+      "grade": "FAQ",
+      "n": 1,
+      "d": 1,
+      "d0": "2025-11-04",
+      "d1": "2025-11-04"
+    },
+    {
+      "variety": "Bulb",
+      "grade": "Local",
+      "n": 210,
+      "d": 210,
+      "d0": "2025-11-06",
+      "d1": "2026-12-18"
+    },
+    {
+      "variety": "Finger",
+      "grade": "FAQ",
+      "n": 1,
+      "d": 1,
+      "d0": "2025-11-04",
+      "d1": "2025-11-04"
+    },
+    {
+      "variety": "Finger",
+      "grade": "Local",
+      "n": 219,
+      "d": 219,
+      "d0": "2025-11-06",
+      "d1": "2026-12-18"
+    }
+  ],
+  "series_before_vs_after": {
+    "wheat_abohar_other_faq": {
+      "before": {
+        "observation_count": 31,
+        "distinct_dates": 31,
+        "first_date": "2026-05-04",
+        "last_date": "2026-10-06",
+        "max_gap_days": 51,
+        "median_gap_days": 2.5,
+        "eligible_h1_transitions_gap_le_14d": 28,
+        "eligible_h1_transitions_gap_le_7d": 27,
+        "consecutive_1d_transitions": 8,
+        "linked_canonical_market_rows": 0,
+        "units": {
+          "INR/quintal": 31
+        },
+        "canonical_market_ids": []
+      },
+      "after": {
+        "observation_count": 95,
+        "distinct_dates": 95,
+        "first_date": "2025-11-19",
+        "last_date": "2026-10-06",
+        "max_gap_days": 29,
+        "median_gap_days": 1.0,
+        "eligible_h1_transitions_gap_le_14d": 92,
+        "eligible_h1_transitions_gap_le_7d": 83,
+        "consecutive_1d_transitions": 49,
+        "linked_canonical_market_rows": 95,
+        "units": {
+          "INR/quintal": 95
+        },
+        "canonical_market_ids": [
+          "IN_AGMARKNET_punjab_fazilka_abohar_apmc"
+        ]
+      },
+      "weather_alignment": {
+        "market_id": "IN_AGMARKNET_punjab_fazilka_abohar_apmc",
+        "wx_rows_for_market": 3279,
+        "wx_distinct_dates": 410,
+        "wx_date_range": "2025-11-01..2026-12-15",
+        "series_obs_dates": 95,
+        "exact_same_day_wx_overlap_dates": 95,
+        "eligible_h1_transitions_with_prior_wx": 92
+      },
+      "preliminary_screening_bucket_after": "MODERATE",
+      "walk_forward_eligible": true
+    },
+    "wheat_nawanshahr_medium_faq": {
+      "before": {
+        "observation_count": 29,
+        "distinct_dates": 29,
+        "first_date": "2026-05-04",
+        "last_date": "2026-12-10",
+        "max_gap_days": 87,
+        "median_gap_days": 3.0,
+        "eligible_h1_transitions_gap_le_14d": 26,
+        "eligible_h1_transitions_gap_le_7d": 25,
+        "consecutive_1d_transitions": 8,
+        "linked_canonical_market_rows": 0,
+        "units": {
+          "INR/quintal": 29
+        },
+        "canonical_market_ids": []
+      },
+      "after": {
+        "observation_count": 73,
+        "distinct_dates": 73,
+        "first_date": "2025-11-07",
+        "last_date": "2026-12-18",
+        "max_gap_days": 67,
+        "median_gap_days": 1.0,
+        "eligible_h1_transitions_gap_le_14d": 67,
+        "eligible_h1_transitions_gap_le_7d": 63,
+        "consecutive_1d_transitions": 37,
+        "linked_canonical_market_rows": 73,
+        "units": {
+          "INR/quintal": 73
+        },
+        "canonical_market_ids": [
+          "IN_AGMARKNET_punjab_nawanshahr_nawanshahar_apmc"
+        ]
+      },
+      "weather_alignment": {
+        "market_id": "IN_AGMARKNET_punjab_nawanshahr_nawanshahar_apmc",
+        "wx_rows_for_market": 3279,
+        "wx_distinct_dates": 410,
+        "wx_date_range": "2025-11-01..2026-12-15",
+        "series_obs_dates": 73,
+        "exact_same_day_wx_overlap_dates": 71,
+        "eligible_h1_transitions_with_prior_wx": 66
+      },
+      "preliminary_screening_bucket_after": "MODERATE",
+      "walk_forward_eligible": true
+    },
+    "turmeric_nizamabad_finger_local": {
+      "before": {
+        "observation_count": 17,
+        "distinct_dates": 17,
+        "first_date": "2026-11-18",
+        "last_date": "2026-12-10",
+        "max_gap_days": 3,
+        "median_gap_days": 1.0,
+        "eligible_h1_transitions_gap_le_14d": 16,
+        "eligible_h1_transitions_gap_le_7d": 16,
+        "consecutive_1d_transitions": 12,
+        "linked_canonical_market_rows": 17,
+        "units": {
+          "INR/quintal": 17
+        },
+        "canonical_market_ids": [
+          "india_telangana_nizamabad_nizamabad-turmeric-yard"
+        ]
+      },
+      "after": {
+        "observation_count": 219,
+        "distinct_dates": 219,
+        "first_date": "2025-11-06",
+        "last_date": "2026-12-18",
+        "max_gap_days": 11,
+        "median_gap_days": 1.0,
+        "eligible_h1_transitions_gap_le_14d": 218,
+        "eligible_h1_transitions_gap_le_7d": 216,
+        "consecutive_1d_transitions": 144,
+        "linked_canonical_market_rows": 219,
+        "units": {
+          "INR/quintal": 219
+        },
+        "canonical_market_ids": [
+          "india_telangana_nizamabad_nizamabad-turmeric-yard"
+        ]
+      },
+      "weather_alignment": {
+        "market_id": "india_telangana_nizamabad_nizamabad-turmeric-yard",
+        "wx_rows_for_market": 3279,
+        "wx_distinct_dates": 410,
+        "wx_date_range": "2025-11-01..2026-12-15",
+        "series_obs_dates": 219,
+        "exact_same_day_wx_overlap_dates": 217,
+        "eligible_h1_transitions_with_prior_wx": 217
+      },
+      "preliminary_screening_bucket_after": "STRONGER_CANDIDATE",
+      "walk_forward_eligible": true
+    },
+    "turmeric_nizamabad_bulb_local": {
+      "before": {
+        "observation_count": 12,
+        "distinct_dates": 12,
+        "first_date": "2026-11-19",
+        "last_date": "2026-12-10",
+        "max_gap_days": 4,
+        "median_gap_days": 2.0,
+        "eligible_h1_transitions_gap_le_14d": 11,
+        "eligible_h1_transitions_gap_le_7d": 11,
+        "consecutive_1d_transitions": 5,
+        "linked_canonical_market_rows": 12,
+        "units": {
+          "INR/quintal": 12
+        },
+        "canonical_market_ids": [
+          "india_telangana_nizamabad_nizamabad-turmeric-yard"
+        ]
+      },
+      "after": {
+        "observation_count": 210,
+        "distinct_dates": 210,
+        "first_date": "2025-11-06",
+        "last_date": "2026-12-18",
+        "max_gap_days": 11,
+        "median_gap_days": 1.0,
+        "eligible_h1_transitions_gap_le_14d": 209,
+        "eligible_h1_transitions_gap_le_7d": 207,
+        "consecutive_1d_transitions": 135,
+        "linked_canonical_market_rows": 210,
+        "units": {
+          "INR/quintal": 210
+        },
+        "canonical_market_ids": [
+          "india_telangana_nizamabad_nizamabad-turmeric-yard"
+        ]
+      },
+      "weather_alignment": {
+        "market_id": "india_telangana_nizamabad_nizamabad-turmeric-yard",
+        "wx_rows_for_market": 3279,
+        "wx_distinct_dates": 410,
+        "wx_date_range": "2025-11-01..2026-12-15",
+        "series_obs_dates": 210,
+        "exact_same_day_wx_overlap_dates": 208,
+        "eligible_h1_transitions_with_prior_wx": 208
+      },
+      "preliminary_screening_bucket_after": "STRONGER_CANDIDATE",
+      "walk_forward_eligible": true
+    }
+  }
+}

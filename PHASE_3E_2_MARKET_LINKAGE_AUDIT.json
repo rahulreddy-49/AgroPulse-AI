@@ -1,0 +1,130 @@
+{
+  "phase": "PHASE_3E_2_TARGETED_DATA_DENSIFICATION",
+  "policy": "Exact match only against agmarknet_verified=1 agricultural_markets rows and valid LGD geoboundaries_gbopen district polygons; zero fuzzy guessing; unresolved markets kept NULL.",
+  "initial_linkage_summary": {
+    "markets_processed": 2,
+    "observations_backfilled": 60,
+    "unmapped_entries_cleared": 2,
+    "details": [
+      {
+        "target_market_id": "IN_AGMARKNET_punjab_fazilka_abohar_apmc",
+        "state": "Punjab",
+        "district": "Fazilka",
+        "market_name": "Abohar APMC",
+        "admin_area_id": "IN_LGD_DT_651",
+        "lat": 30.375615,
+        "lng": 74.19189,
+        "coordinate_granularity": "district_centroid",
+        "coords_updated": true,
+        "observations_backfilled": 31,
+        "total_linked_observations": 31,
+        "unmapped_entries_cleared": 1
+      },
+      {
+        "target_market_id": "IN_AGMARKNET_punjab_nawanshahr_nawanshahar_apmc",
+        "state": "Punjab",
+        "district": "Nawanshahr",
+        "market_name": "Nawanshahar APMC",
+        "admin_area_id": "IN_LGD_DT_40",
+        "lat": 31.126875,
+        "lng": 76.15331,
+        "coordinate_granularity": "district_centroid",
+        "coords_updated": true,
+        "observations_backfilled": 29,
+        "total_linked_observations": 29,
+        "unmapped_entries_cleared": 1
+      }
+    ]
+  },
+  "post_ingest_linkage_summary": {
+    "markets_processed": 2,
+    "observations_backfilled": 108,
+    "unmapped_entries_cleared": 2,
+    "details": [
+      {
+        "target_market_id": "IN_AGMARKNET_punjab_fazilka_abohar_apmc",
+        "state": "Punjab",
+        "district": "Fazilka",
+        "market_name": "Abohar APMC",
+        "admin_area_id": "IN_LGD_DT_651",
+        "lat": 30.375615,
+        "lng": 74.19189,
+        "coordinate_granularity": "district_centroid",
+        "coords_updated": false,
+        "observations_backfilled": 64,
+        "total_linked_observations": 95,
+        "unmapped_entries_cleared": 1
+      },
+      {
+        "target_market_id": "IN_AGMARKNET_punjab_nawanshahr_nawanshahar_apmc",
+        "state": "Punjab",
+        "district": "Nawanshahr",
+        "market_name": "Nawanshahar APMC",
+        "admin_area_id": "IN_LGD_DT_40",
+        "lat": 31.126875,
+        "lng": 76.15331,
+        "coordinate_granularity": "district_centroid",
+        "coords_updated": false,
+        "observations_backfilled": 44,
+        "total_linked_observations": 73,
+        "unmapped_entries_cleared": 1
+      }
+    ]
+  },
+  "verified_target_mappings": [
+    {
+      "source_tuple": {
+        "country": "India",
+        "state": "Punjab",
+        "district": "Fazilka",
+        "market": "Abohar APMC"
+      },
+      "canonical_market_id": "IN_AGMARKNET_punjab_fazilka_abohar_apmc",
+      "evidence": {
+        "agricultural_markets_match": "Exact (state='Punjab', district='Fazilka', market_name='Abohar APMC', agmarknet_verified=1)",
+        "lgd_area_id": "IN_LGD_DT_651 (Fazilka district, parent Punjab IN_LGD_ST_3; Abohar subdistrict IN_LGD_SD_238 parent IN_LGD_DT_651)",
+        "geometry_source": "geoboundaries_gbopen valid Polygon (shape_id=76128533B7291413308870)",
+        "lat": 30.375615,
+        "lng": 74.19189,
+        "coordinate_granularity": "district_centroid"
+      },
+      "total_linked_observations_after": 95
+    },
+    {
+      "source_tuple": {
+        "country": "India",
+        "state": "Punjab",
+        "district": "Nawanshahr",
+        "market": "Nawanshahar APMC"
+      },
+      "canonical_market_id": "IN_AGMARKNET_punjab_nawanshahr_nawanshahar_apmc",
+      "evidence": {
+        "agricultural_markets_match": "Exact (state='Punjab', district='Nawanshahr', market_name='Nawanshahar APMC', agmarknet_verified=1)",
+        "lgd_area_id": "IN_LGD_DT_40 (Shahid Bhagat Singh Nagar, parent Punjab IN_LGD_ST_3; Nawanshahr subdistrict IN_LGD_SD_218 parent IN_LGD_DT_40)",
+        "geometry_source": "geoboundaries_gbopen valid Polygon (shape_id=76128533B14984770113274)",
+        "lat": 31.126875,
+        "lng": 76.15331,
+        "coordinate_granularity": "district_centroid"
+      },
+      "total_linked_observations_after": 73
+    },
+    {
+      "source_tuple": {
+        "country": "India",
+        "state": "Telangana",
+        "district": "Nizamabad",
+        "market": "Nizamabad APMC"
+      },
+      "canonical_market_id": "india_telangana_nizamabad_nizamabad-turmeric-yard",
+      "evidence": {
+        "agricultural_markets_match": "Existing verified Phase 3C institutional mapping (VERIFIED_MARKET_ALIASES + worldLocations.json)",
+        "lgd_area_id": "IN_LGD_DT_516 (Nizamabad district, parent Telangana IN_LGD_ST_36)",
+        "lat": 18.6725,
+        "lng": 78.0941,
+        "coordinate_granularity": "district_centroid"
+      },
+      "total_linked_observations_after": 431
+    }
+  ],
+  "unresolved_secondary_and_remaining_markets_note": "All 2,237 remaining non-target AGMARKNET source market tuples remain explicitly unlinked (NULL) without fuzzy assumptions."
+}

@@ -54,14 +54,23 @@ def build_partition_key(
     date_from: Optional[str] = None,
     date_to: Optional[str] = None,
     state: str = "",
+    district: str = "",
+    market: str = "",
     commodity: str = "",
     sort_order: str = "asc",
 ) -> str:
     st_norm = normalize_text(state)
+    dist_norm = normalize_text(district)
+    mkt_norm = normalize_text(market)
     cm_norm = normalize_text(commodity)
+    extra = ""
+    if dist_norm:
+        extra += f"|district={dist_norm}"
+    if mkt_norm:
+        extra += f"|market={mkt_norm}"
     if date_str:
-        return f"{resource_id}|date={date_str}|state={st_norm}|commodity={cm_norm}"
-    return f"{resource_id}|range={date_from or ''}..{date_to or ''}|state={st_norm}|commodity={cm_norm}|sort={sort_order}"
+        return f"{resource_id}|date={date_str}|state={st_norm}{extra}|commodity={cm_norm}"
+    return f"{resource_id}|range={date_from or ''}..{date_to or ''}|state={st_norm}{extra}|commodity={cm_norm}|sort={sort_order}"
 
 
 class MarketIngestService:
@@ -148,11 +157,8 @@ class MarketIngestService:
             return ("ok", payload, None)
 
     def _build_default_client(self, *, timeout_seconds: Optional[float] = None, user_agent: str = "AgroPulseAI-Ingest/1.0") -> httpx.AsyncClient:
-        # Force IPv4 transport to prevent Windows IPv6 stall against data.gov.in / NIC endpoints
-        transport = httpx.AsyncHTTPTransport(local_address="0.0.0.0")
         return httpx.AsyncClient(
             timeout=timeout_seconds or self.timeout_seconds,
-            transport=transport,
             headers={"User-Agent": user_agent, "Accept": "application/json"},
         )
 
@@ -308,6 +314,8 @@ class MarketIngestService:
         per_date_limit: Optional[int] = None,
         max_pages: int = DEFAULT_MAX_HISTORICAL_PAGES,
         state: Optional[str] = None,
+        district: Optional[str] = None,
+        market: Optional[str] = None,
         commodity: Optional[str] = None,
         sort_order: str = "desc",
         deterministic_sort: bool = True,
@@ -415,6 +423,10 @@ class MarketIngestService:
         base_filters: Dict[str, str] = {}
         if state and normalize_text(state):
             base_filters["State"] = normalize_text(state)
+        if district and normalize_text(district):
+            base_filters["District"] = normalize_text(district)
+        if market and normalize_text(market):
+            base_filters["Market"] = normalize_text(market)
         if commodity and normalize_text(commodity):
             base_filters["Commodity"] = normalize_text(commodity)
 
@@ -452,6 +464,8 @@ class MarketIngestService:
         try:
             if exact_date_queue:
                 state_f = base_filters.get("State", "")
+                dist_f = base_filters.get("District", "")
+                mkt_f = base_filters.get("Market", "")
                 comm_f = base_filters.get("Commodity", "")
                 for target_d in exact_date_queue:
                     iso_d = target_d.isoformat()
@@ -459,6 +473,8 @@ class MarketIngestService:
                         resource_id,
                         date_str=iso_d,
                         state=state_f,
+                        district=dist_f,
+                        market=mkt_f,
                         commodity=comm_f,
                     )
                     existing_part = self.repository.get_partition(pkey)
@@ -658,12 +674,16 @@ class MarketIngestService:
                     )
             else:
                 state_f = base_filters.get("State", "")
+                dist_f = base_filters.get("District", "")
+                mkt_f = base_filters.get("Market", "")
                 comm_f = base_filters.get("Commodity", "")
                 pkey = build_partition_key(
                     resource_id,
                     date_from=from_iso,
                     date_to=to_iso,
                     state=state_f,
+                    district=dist_f,
+                    market=mkt_f,
                     commodity=comm_f,
                     sort_order=normalized_sort,
                 )
