@@ -6,6 +6,7 @@ import os
 import random
 import tempfile
 import time
+from typing import Optional
 from fastapi import Depends, FastAPI, File, HTTPException, Query, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import PlainTextResponse
@@ -25,6 +26,11 @@ from schemas.prediction import (
     UploadResponse,
     WeatherData,
 )
+from schemas.statistical_forecast import (
+    StatisticalCoverageResponse,
+    StatisticalMultiHorizonResponse,
+    StatisticalSeriesListResponse,
+)
 from services.ai_service import router as ai_router
 from services.crop_discovery_service import CropDiscoveryService
 from services.crop_registry import crop_registry
@@ -41,11 +47,13 @@ from services.market_ingest_service import (
 )
 from services.market_price_service import MarketPriceService
 from services.ml_service import TRAINING_SOURCE_SYNTHETIC, crop_model, get_crop_baseline
+from services.statistical_forecast_service import SUPPORTED_HORIZONS, StatisticalForecastService
 from services.universal_crop_coverage import UniversalCropCoverageService
 from services.weather_service import fetch_weather_data, get_farming_advice
 
 market_price_service = MarketPriceService()
 market_ingest_service = MarketIngestService(repository=market_price_service.repository)
+statistical_forecast_service = StatisticalForecastService(db_path=market_price_service.repository.db_path)
 geo_and_crop_store = GeoAndCropStore(db_path=market_price_service.repository.db_path)
 universal_crop_coverage_service = UniversalCropCoverageService(repository=market_price_service.repository)
 global_geo_registry = GlobalGeographyRegistry(repository=market_price_service.repository, store=geo_and_crop_store)
@@ -881,6 +889,81 @@ def create_app() -> FastAPI:
             limit=limit,
             offset=offset,
         )
+
+    @application.get("/forecast/statistical/series", response_model=StatisticalSeriesListResponse)
+    def list_statistical_forecast_series(
+        crop_id: Optional[str] = Query(None, description="Optional exact canonical_crop_id filter"),
+        market_id: Optional[str] = Query(None, description="Optional exact canonical_market_id filter"),
+        variety: Optional[str] = Query(None, description="Optional exact variety filter"),
+        grade: Optional[str] = Query(None, description="Optional exact grade filter"),
+        eligible_only: bool = Query(False, description="Return only series with >=1 eligible forecast horizon"),
+        limit: int = Query(50, ge=1, le=200),
+        offset: int = Query(0, ge=0),
+    ):
+        """List verified historical series and their h=1, 3, 7 statistical forecast eligibility."""
+        try:
+            return statistical_forecast_service.list_series_eligibility(
+                crop_id=crop_id.strip() if crop_id is not None and crop_id.strip() else None,
+                market_id=market_id.strip() if market_id is not None and market_id.strip() else None,
+                variety=variety.strip() if variety is not None else None,
+                grade=grade.strip() if grade is not None else None,
+                eligible_only=eligible_only,
+                limit=limit,
+                offset=offset,
+            )
+        except FileNotFoundError:
+            raise HTTPException(status_code=503, detail="Verified market observation database is unavailable.")
+
+    @application.get("/forecast/statistical/coverage", response_model=StatisticalCoverageResponse)
+    def get_statistical_forecast_coverage():
+        """Report verified series counts vs horizon-specific statistical forecast availability."""
+        try:
+            return statistical_forecast_service.get_coverage_summary()
+        except FileNotFoundError:
+            raise HTTPException(status_code=503, detail="Verified market observation database is unavailable.")
+
+    @application.get("/forecast/statistical/{market_id}/{crop_id}", response_model=StatisticalMultiHorizonResponse)
+    def get_statistical_market_crop_forecast(
+        market_id: str,
+        crop_id: str,
+        variety: Optional[str] = Query(None, description="Exact crop variety (required when multiple exist)"),
+        grade: Optional[str] = Query(None, description="Exact crop grade (required when multiple exist)"),
+        h: Optional[str] = Query(
+            None,
+            description="Comma-separated observation-step horizons from {1, 3, 7}; defaults to 1,3,7",
+        ),
+    ):
+        """Serve causal statistical baseline forecasts (h=1, 3, 7) from verified AGMARKNET history."""
+        if h is not None and h.strip():
+            raw_parts = [p.strip() for p in h.split(",") if p.strip()]
+            if not raw_parts:
+                raise HTTPException(status_code=400, detail="Parameter 'h' must contain valid horizons from {1, 3, 7}.")
+            parsed_horizons = []
+            for p in raw_parts:
+                if not p.isdigit():
+                    raise HTTPException(status_code=400, detail=f"Invalid horizon value {p!r}; supported horizons are 1, 3, 7.")
+                val = int(p)
+                if val not in SUPPORTED_HORIZONS:
+                    raise HTTPException(status_code=400, detail=f"Unsupported horizon h={val}; supported horizons are 1, 3, 7.")
+                if val not in parsed_horizons:
+                    parsed_horizons.append(val)
+        else:
+            parsed_horizons = list(SUPPORTED_HORIZONS)
+
+        try:
+            return statistical_forecast_service.get_series_forecasts(
+                market_id=market_id.strip(),
+                crop_id=crop_id.strip(),
+                variety=variety.strip() if variety is not None else None,
+                grade=grade.strip() if grade is not None else None,
+                horizons=parsed_horizons,
+            )
+        except FileNotFoundError:
+            raise HTTPException(status_code=503, detail="Verified market observation database is unavailable.")
+        except LookupError as exc:
+            raise HTTPException(status_code=404, detail=str(exc))
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc))
 
     return application
 

@@ -1,0 +1,148 @@
+{
+  "phase": "3E.6",
+  "generated_at": "2026-12-19T11:40:29.345871+00:00",
+  "policy_locks": {
+    "REAL_MARKET_DATA_ONLY": true,
+    "FAOSTAT_INGESTION_STATUS": "BLOCKED_PENDING_CLEARANCE",
+    "LEGACY_SYNTHETIC_ML_INFERENCE_MODIFIED": false,
+    "FRONTEND_MODIFIED": false
+  },
+  "sqlite_integrity": {
+    "integrity_check": [
+      "ok"
+    ],
+    "foreign_key_check": [],
+    "obs_total": 12427,
+    "obs_linked": 3120,
+    "table_counts": {
+      "admin_area_relationships": 62355,
+      "admin_areas": 243716,
+      "admin_level_definitions": 22,
+      "agricultural_markets": 2361,
+      "agro_climatic_zones": 15,
+      "boundary_geometries": 5714,
+      "collection_partitions": 262,
+      "country_coverage_stages": 252,
+      "crop_discovery_queue": 72,
+      "crop_registry_catalog": 198,
+      "electoral_admin_mapping": 0,
+      "electoral_constituencies": 4659,
+      "external_rejected_records": 76,
+      "geo_geometries": 199,
+      "geo_import_runs": 13,
+      "geo_sources": 9,
+      "ingestion_partition_outcomes": 42,
+      "ingestion_runs": 48,
+      "international_commodity_benchmarks": 5105,
+      "market_observations": 12427,
+      "quarantined_records": 110,
+      "raw_ingestion_payloads": 54,
+      "rejected_records": 88,
+      "source_watermarks": 13,
+      "spatial_relationships": 3027,
+      "sqlite_sequence": 12,
+      "unmapped_markets": 2272,
+      "weather_daily_observations": 10285,
+      "weather_stations_geo": 2361,
+      "world_countries": 252
+    }
+  },
+  "protected_file_hashes_sha256": {
+    "db": {
+      "expected": "3229E35C17EA8D921ECE54992414384B636B049D71085E3B45E2C67E6C5117C6",
+      "actual": "3229E35C17EA8D921ECE54992414384B636B049D71085E3B45E2C67E6C5117C6",
+      "unchanged": true
+    },
+    "crop_price_v2": {
+      "expected": "704A301DFE0BAFE13B9B9B63A7578440E6892B500CBC7CF99AB05139AD3E67B5",
+      "actual": "704A301DFE0BAFE13B9B9B63A7578440E6892B500CBC7CF99AB05139AD3E67B5",
+      "unchanged": true
+    },
+    "metadata_v2": {
+      "expected": "9230C51D162E138ACE40CA576FC15834C64F2FEB2200C33B10392615D5D70EEC",
+      "actual": "9230C51D162E138ACE40CA576FC15834C64F2FEB2200C33B10392615D5D70EEC",
+      "unchanged": true
+    },
+    "scaler_v2": {
+      "expected": "9787A81B58CE48C555DC97D9FD723A6EB6949B57A939497AF5ADC2EEE296F3E9",
+      "actual": "9787A81B58CE48C555DC97D9FD723A6EB6949B57A939497AF5ADC2EEE296F3E9",
+      "unchanged": true
+    },
+    "env": {
+      "expected": "DFCB601BFE4B8C85E81F328796283E04613FBB255F8380D98182C824F0BDBFFC",
+      "actual": "DFCB601BFE4B8C85E81F328796283E04613FBB255F8380D98182C824F0BDBFFC",
+      "unchanged": true
+    }
+  },
+  "prior_phase_experiment_directories_preserved": {
+    "phase_3e_3": [
+      "aggregated_metrics.json",
+      "config.json",
+      "experiment_metadata.json",
+      "fold_predictions.json",
+      "series_eligibility.json"
+    ],
+    "phase_3e_4": [
+      "baseline_reproduction.json",
+      "experiment_config.json",
+      "experiment_metadata.json",
+      "fold_predictions.json",
+      "outlier_sensitivity.json",
+      "residual_model_metrics.json",
+      "weather_ablation_results.json"
+    ],
+    "phase_3e_5": [
+      "config.json",
+      "cross_market_comparison.json",
+      "experiment_metadata.json",
+      "market_linkage_results.json",
+      "market_source_coverage.json",
+      "multi_horizon_fold_predictions.json",
+      "multi_horizon_metrics.json",
+      "series_eligibility.json"
+    ]
+  },
+  "api_smoke_checks": {
+    "coverage_200": 200,
+    "series_eligible_200": 200,
+    "series_eligible_count": 12,
+    "bad_horizon_400": {
+      "status_code": 400,
+      "detail": {
+        "detail": "Unsupported horizon h=2; supported horizons are 1, 3, 7."
+      }
+    },
+    "ambiguous_series_400": {
+      "status_code": 400,
+      "detail": {
+        "detail": "AMBIGUOUS_SERIES: Multiple variety/grade series exist for (IN_AGMARKNET_madhya_pradesh_dhar_badnawar_apmc, wheat). Specify explicit variety and grade. Available: [{'variety': 'Wheat', 'grade': 'FAQ', 'observations': 330}, {'variety': 'Lokwan', 'grade': 'FAQ', 'observations': 84}, {'variety': 'Wheat', 'grade': 'Non-FAQ', 'observations': 60}, {'variety': 'Wheat-Organic', 'grade': 'FAQ', 'observations': 17}, {'variety': 'Mill Quality', 'grade': 'FAQ', 'observations': 16}, {'variety': 'Wheat Mix', 'grade': 'FAQ', 'observations': 8}, {'variety': 'Local', 'grade': 'FAQ', 'observations': 4}, {'variety': 'Mill Quality', 'grade': 'Non-FAQ', 'observations': 4}, {'variety': 'Lokwan', 'grade': 'Non-FAQ', 'observations': 3}]"
+      }
+    },
+    "not_found_404": {
+      "status_code": 404,
+      "detail": {
+        "detail": "SERIES_NOT_FOUND: No verified series for market_id='nonexistent_market', crop_id='nonexistent_crop'."
+      }
+    },
+    "sample_endpoints": {
+      "wheat_ok_IN_AGMARKNET_uttar_pradesh_lucknow_banthara_apmc_Dara": {
+        "status_code": 200
+      },
+      "wheat_ok_IN_AGMARKNET_madhya_pradesh_dhar_badnawar_apmc_Wheat": {
+        "status_code": 200
+      },
+      "wheat_ok_IN_AGMARKNET_madhya_pradesh_raisen_begamganj_apmc_Wheat": {
+        "status_code": 200
+      },
+      "turmeric_ok": {
+        "status_code": 200
+      },
+      "gap_example": {
+        "status_code": 200
+      },
+      "insuff_example": {
+        "status_code": 200
+      }
+    }
+  }
+}

@@ -1,0 +1,457 @@
+{
+  "phase": "3E.6",
+  "generated_at": "2026-12-19T11:40:29.345871+00:00",
+  "coverage_summary": {
+    "total_verified_linked_observations": 3120,
+    "total_verified_linked_series": 153,
+    "series_meeting_min_50_observations": 15,
+    "series_below_min_50_observations": 138,
+    "horizon_status_breakdown": {
+      "h=1": {
+        "FORECAST_AVAILABLE": 12,
+        "GAP_EXCLUSION": 3,
+        "INSUFFICIENT_DATA": 138
+      },
+      "h=3": {
+        "FORECAST_AVAILABLE": 12,
+        "GAP_EXCLUSION": 3,
+        "INSUFFICIENT_DATA": 138
+      },
+      "h=7": {
+        "FORECAST_AVAILABLE": 11,
+        "GAP_EXCLUSION": 3,
+        "INSUFFICIENT_VALIDATION_EVIDENCE": 1,
+        "INSUFFICIENT_DATA": 138
+      }
+    },
+    "source_dataset_ids": [
+      "35985678-0d79-46b4-9ed6-6f13308a1d24"
+    ],
+    "earliest_observation_date": "2024-06-06",
+    "latest_observation_date": "2026-12-18",
+    "forecast_availability_note": "Observed historical coverage does NOT automatically guarantee forecast eligibility; forecast availability requires >=50 valid observations, no >14-day step gaps at origin, and >=20 comparable past-only walk-forward validation origins.",
+    "source_provenance": {
+      "data_classification": "HISTORICAL_OBSERVATION",
+      "provenance_type": "REAL_VERIFIED_AGMARKNET_STATISTICAL_BASELINE",
+      "is_synthetic": false,
+      "is_production_ml_model": false,
+      "quarantined_ml_model_used": false,
+      "source_dataset_ids": [
+        "35985678-0d79-46b4-9ed6-6f13308a1d24"
+      ],
+      "source_names": [
+        "data.gov.in AGMARKNET Historical (35985678-0d79-46b4-9ed6-6f13308a1d24)"
+      ],
+      "verification_status": "verified_official",
+      "note": "Forecast derived exclusively from verified historical AGMARKNET market observations using strictly past-only walk-forward statistical baseline selection."
+    },
+    "generated_at": "2026-12-19T11:40:29.345871+00:00"
+  },
+  "series_meeting_min_50_observations": [
+    {
+      "series_id": "wheat_in_agmarknet_uttar_pradesh_lucknow_banthara_apmc_dara_faq",
+      "canonical_crop_id": "wheat",
+      "crop_name": "Wheat",
+      "market_id": "IN_AGMARKNET_uttar_pradesh_lucknow_banthara_apmc",
+      "market_name": "Banthara APMC",
+      "state": "Uttar Pradesh",
+      "district": "Lucknow",
+      "variety": "Dara",
+      "grade": "FAQ",
+      "valid_observation_count": 376,
+      "first_observation_date": "2025-11-01",
+      "last_observation_date": "2026-12-17",
+      "price_unit": "INR/quintal",
+      "maximum_historical_step_gap_days": 27,
+      "overall_eligible": true,
+      "horizon_statuses": {
+        "h=1": "FORECAST_AVAILABLE",
+        "h=3": "FORECAST_AVAILABLE",
+        "h=7": "FORECAST_AVAILABLE"
+      },
+      "horizon_selected_methods": {
+        "h=1": "rolling_mean_3",
+        "h=3": "rolling_mean_3",
+        "h=7": "rolling_mean_3"
+      }
+    },
+    {
+      "series_id": "wheat_in_agmarknet_madhya_pradesh_dhar_badnawar_apmc_wheat_faq",
+      "canonical_crop_id": "wheat",
+      "crop_name": "Wheat",
+      "market_id": "IN_AGMARKNET_madhya_pradesh_dhar_badnawar_apmc",
+      "market_name": "Badnawar APMC",
+      "state": "Madhya Pradesh",
+      "district": "Dhar",
+      "variety": "Wheat",
+      "grade": "FAQ",
+      "valid_observation_count": 330,
+      "first_observation_date": "2025-11-01",
+      "last_observation_date": "2026-12-18",
+      "price_unit": "INR/quintal",
+      "maximum_historical_step_gap_days": 6,
+      "overall_eligible": true,
+      "horizon_statuses": {
+        "h=1": "FORECAST_AVAILABLE",
+        "h=3": "FORECAST_AVAILABLE",
+        "h=7": "FORECAST_AVAILABLE"
+      },
+      "horizon_selected_methods": {
+        "h=1": "rolling_mean_3",
+        "h=3": "rolling_mean_3",
+        "h=7": "rolling_mean_3"
+      }
+    },
+    {
+      "series_id": "wheat_in_agmarknet_madhya_pradesh_raisen_begamganj_apmc_wheat_non_faq",
+      "canonical_crop_id": "wheat",
+      "crop_name": "Wheat",
+      "market_id": "IN_AGMARKNET_madhya_pradesh_raisen_begamganj_apmc",
+      "market_name": "Begamganj APMC",
+      "state": "Madhya Pradesh",
+      "district": "Raisen",
+      "variety": "Wheat",
+      "grade": "Non-FAQ",
+      "valid_observation_count": 289,
+      "first_observation_date": "2025-11-01",
+      "last_observation_date": "2026-12-18",
+      "price_unit": "INR/quintal",
+      "maximum_historical_step_gap_days": 6,
+      "overall_eligible": true,
+      "horizon_statuses": {
+        "h=1": "FORECAST_AVAILABLE",
+        "h=3": "FORECAST_AVAILABLE",
+        "h=7": "FORECAST_AVAILABLE"
+      },
+      "horizon_selected_methods": {
+        "h=1": "rolling_mean_3",
+        "h=3": "rolling_mean_3",
+        "h=7": "rolling_mean_3"
+      }
+    },
+    {
+      "series_id": "wheat_in_agmarknet_madhya_pradesh_chhatarpur_bijawar_apmc_mill_quality_non_faq",
+      "canonical_crop_id": "wheat",
+      "crop_name": "Wheat",
+      "market_id": "IN_AGMARKNET_madhya_pradesh_chhatarpur_bijawar_apmc",
+      "market_name": "Bijawar APMC",
+      "state": "Madhya Pradesh",
+      "district": "Chhatarpur",
+      "variety": "Mill Quality",
+      "grade": "Non-FAQ",
+      "valid_observation_count": 287,
+      "first_observation_date": "2025-11-02",
+      "last_observation_date": "2026-12-18",
+      "price_unit": "INR/quintal",
+      "maximum_historical_step_gap_days": 7,
+      "overall_eligible": true,
+      "horizon_statuses": {
+        "h=1": "FORECAST_AVAILABLE",
+        "h=3": "FORECAST_AVAILABLE",
+        "h=7": "FORECAST_AVAILABLE"
+      },
+      "horizon_selected_methods": {
+        "h=1": "naive_last",
+        "h=3": "naive_last",
+        "h=7": "rolling_mean_3"
+      }
+    },
+    {
+      "series_id": "wheat_in_agmarknet_madhya_pradesh_raisen_begamganj_apmc_wheat_faq",
+      "canonical_crop_id": "wheat",
+      "crop_name": "Wheat",
+      "market_id": "IN_AGMARKNET_madhya_pradesh_raisen_begamganj_apmc",
+      "market_name": "Begamganj APMC",
+      "state": "Madhya Pradesh",
+      "district": "Raisen",
+      "variety": "Wheat",
+      "grade": "FAQ",
+      "valid_observation_count": 277,
+      "first_observation_date": "2025-11-06",
+      "last_observation_date": "2026-12-18",
+      "price_unit": "INR/quintal",
+      "maximum_historical_step_gap_days": 6,
+      "overall_eligible": true,
+      "horizon_statuses": {
+        "h=1": "FORECAST_AVAILABLE",
+        "h=3": "FORECAST_AVAILABLE",
+        "h=7": "FORECAST_AVAILABLE"
+      },
+      "horizon_selected_methods": {
+        "h=1": "rolling_mean_3",
+        "h=3": "rolling_mean_3",
+        "h=7": "rolling_mean_3"
+      }
+    },
+    {
+      "series_id": "turmeric_india_telangana_nizamabad_nizamabad_turmeric_yard_finger_local",
+      "canonical_crop_id": "turmeric",
+      "crop_name": "Turmeric",
+      "market_id": "india_telangana_nizamabad_nizamabad-turmeric-yard",
+      "market_name": "Nizamabad APMC",
+      "state": "Telangana",
+      "district": "Nizamabad",
+      "variety": "Finger",
+      "grade": "Local",
+      "valid_observation_count": 219,
+      "first_observation_date": "2025-11-06",
+      "last_observation_date": "2026-12-18",
+      "price_unit": "INR/quintal",
+      "maximum_historical_step_gap_days": 11,
+      "overall_eligible": true,
+      "horizon_statuses": {
+        "h=1": "FORECAST_AVAILABLE",
+        "h=3": "FORECAST_AVAILABLE",
+        "h=7": "FORECAST_AVAILABLE"
+      },
+      "horizon_selected_methods": {
+        "h=1": "naive_last",
+        "h=3": "naive_last",
+        "h=7": "rolling_mean_3"
+      }
+    },
+    {
+      "series_id": "turmeric_india_telangana_nizamabad_nizamabad_turmeric_yard_bulb_local",
+      "canonical_crop_id": "turmeric",
+      "crop_name": "Turmeric",
+      "market_id": "india_telangana_nizamabad_nizamabad-turmeric-yard",
+      "market_name": "Nizamabad APMC",
+      "state": "Telangana",
+      "district": "Nizamabad",
+      "variety": "Bulb",
+      "grade": "Local",
+      "valid_observation_count": 210,
+      "first_observation_date": "2025-11-06",
+      "last_observation_date": "2026-12-18",
+      "price_unit": "INR/quintal",
+      "maximum_historical_step_gap_days": 11,
+      "overall_eligible": true,
+      "horizon_statuses": {
+        "h=1": "FORECAST_AVAILABLE",
+        "h=3": "FORECAST_AVAILABLE",
+        "h=7": "FORECAST_AVAILABLE"
+      },
+      "horizon_selected_methods": {
+        "h=1": "rolling_mean_3",
+        "h=3": "rolling_mean_3",
+        "h=7": "rolling_mean_3"
+      }
+    },
+    {
+      "series_id": "wheat_in_agmarknet_madhya_pradesh_chhatarpur_bijawar_apmc_mill_quality_faq",
+      "canonical_crop_id": "wheat",
+      "crop_name": "Wheat",
+      "market_id": "IN_AGMARKNET_madhya_pradesh_chhatarpur_bijawar_apmc",
+      "market_name": "Bijawar APMC",
+      "state": "Madhya Pradesh",
+      "district": "Chhatarpur",
+      "variety": "Mill Quality",
+      "grade": "FAQ",
+      "valid_observation_count": 164,
+      "first_observation_date": "2025-11-01",
+      "last_observation_date": "2026-12-17",
+      "price_unit": "INR/quintal",
+      "maximum_historical_step_gap_days": 61,
+      "overall_eligible": true,
+      "horizon_statuses": {
+        "h=1": "FORECAST_AVAILABLE",
+        "h=3": "FORECAST_AVAILABLE",
+        "h=7": "FORECAST_AVAILABLE"
+      },
+      "horizon_selected_methods": {
+        "h=1": "rolling_mean_3",
+        "h=3": "rolling_mean_3",
+        "h=7": "rolling_mean_3"
+      }
+    },
+    {
+      "series_id": "wheat_in_agmarknet_uttar_pradesh_lucknow_banthara_apmc_other_faq",
+      "canonical_crop_id": "wheat",
+      "crop_name": "Wheat",
+      "market_id": "IN_AGMARKNET_uttar_pradesh_lucknow_banthara_apmc",
+      "market_name": "Banthara APMC",
+      "state": "Uttar Pradesh",
+      "district": "Lucknow",
+      "variety": "Other",
+      "grade": "FAQ",
+      "valid_observation_count": 152,
+      "first_observation_date": "2025-12-23",
+      "last_observation_date": "2026-12-17",
+      "price_unit": "INR/quintal",
+      "maximum_historical_step_gap_days": 60,
+      "overall_eligible": true,
+      "horizon_statuses": {
+        "h=1": "FORECAST_AVAILABLE",
+        "h=3": "FORECAST_AVAILABLE",
+        "h=7": "FORECAST_AVAILABLE"
+      },
+      "horizon_selected_methods": {
+        "h=1": "naive_last",
+        "h=3": "naive_last",
+        "h=7": "rolling_mean_3"
+      }
+    },
+    {
+      "series_id": "wheat_in_agmarknet_madhya_pradesh_chhatarpur_bijawar_apmc_wheat_non_faq",
+      "canonical_crop_id": "wheat",
+      "crop_name": "Wheat",
+      "market_id": "IN_AGMARKNET_madhya_pradesh_chhatarpur_bijawar_apmc",
+      "market_name": "Bijawar APMC",
+      "state": "Madhya Pradesh",
+      "district": "Chhatarpur",
+      "variety": "Wheat",
+      "grade": "Non-FAQ",
+      "valid_observation_count": 105,
+      "first_observation_date": "2025-11-01",
+      "last_observation_date": "2026-11-29",
+      "price_unit": "INR/quintal",
+      "maximum_historical_step_gap_days": 42,
+      "overall_eligible": false,
+      "horizon_statuses": {
+        "h=1": "GAP_EXCLUSION",
+        "h=3": "GAP_EXCLUSION",
+        "h=7": "GAP_EXCLUSION"
+      },
+      "horizon_selected_methods": {
+        "h=1": null,
+        "h=3": null,
+        "h=7": null
+      }
+    },
+    {
+      "series_id": "wheat_in_agmarknet_punjab_fazilka_abohar_apmc_other_faq",
+      "canonical_crop_id": "wheat",
+      "crop_name": "Wheat",
+      "market_id": "IN_AGMARKNET_punjab_fazilka_abohar_apmc",
+      "market_name": "Abohar APMC",
+      "state": "Punjab",
+      "district": "Fazilka",
+      "variety": "Other",
+      "grade": "FAQ",
+      "valid_observation_count": 95,
+      "first_observation_date": "2025-11-19",
+      "last_observation_date": "2026-10-06",
+      "price_unit": "INR/quintal",
+      "maximum_historical_step_gap_days": 29,
+      "overall_eligible": true,
+      "horizon_statuses": {
+        "h=1": "FORECAST_AVAILABLE",
+        "h=3": "FORECAST_AVAILABLE",
+        "h=7": "FORECAST_AVAILABLE"
+      },
+      "horizon_selected_methods": {
+        "h=1": "naive_last",
+        "h=3": "rolling_mean_3",
+        "h=7": "rolling_mean_3"
+      }
+    },
+    {
+      "series_id": "wheat_in_agmarknet_madhya_pradesh_dhar_badnawar_apmc_lokwan_faq",
+      "canonical_crop_id": "wheat",
+      "crop_name": "Wheat",
+      "market_id": "IN_AGMARKNET_madhya_pradesh_dhar_badnawar_apmc",
+      "market_name": "Badnawar APMC",
+      "state": "Madhya Pradesh",
+      "district": "Dhar",
+      "variety": "Lokwan",
+      "grade": "FAQ",
+      "valid_observation_count": 84,
+      "first_observation_date": "2025-11-15",
+      "last_observation_date": "2026-12-16",
+      "price_unit": "INR/quintal",
+      "maximum_historical_step_gap_days": 44,
+      "overall_eligible": false,
+      "horizon_statuses": {
+        "h=1": "GAP_EXCLUSION",
+        "h=3": "GAP_EXCLUSION",
+        "h=7": "GAP_EXCLUSION"
+      },
+      "horizon_selected_methods": {
+        "h=1": null,
+        "h=3": null,
+        "h=7": null
+      }
+    },
+    {
+      "series_id": "wheat_in_agmarknet_punjab_nawanshahr_nawanshahar_apmc_medium_faq",
+      "canonical_crop_id": "wheat",
+      "crop_name": "Wheat",
+      "market_id": "IN_AGMARKNET_punjab_nawanshahr_nawanshahar_apmc",
+      "market_name": "Nawanshahar APMC",
+      "state": "Punjab",
+      "district": "Nawanshahr",
+      "variety": "Medium",
+      "grade": "FAQ",
+      "valid_observation_count": 73,
+      "first_observation_date": "2025-11-07",
+      "last_observation_date": "2026-12-18",
+      "price_unit": "INR/quintal",
+      "maximum_historical_step_gap_days": 67,
+      "overall_eligible": true,
+      "horizon_statuses": {
+        "h=1": "FORECAST_AVAILABLE",
+        "h=3": "FORECAST_AVAILABLE",
+        "h=7": "INSUFFICIENT_VALIDATION_EVIDENCE"
+      },
+      "horizon_selected_methods": {
+        "h=1": "rolling_mean_3",
+        "h=3": "rolling_mean_3",
+        "h=7": null
+      }
+    },
+    {
+      "series_id": "wheat_in_agmarknet_uttar_pradesh_lucknow_banthara_apmc_medium_faq",
+      "canonical_crop_id": "wheat",
+      "crop_name": "Wheat",
+      "market_id": "IN_AGMARKNET_uttar_pradesh_lucknow_banthara_apmc",
+      "market_name": "Banthara APMC",
+      "state": "Uttar Pradesh",
+      "district": "Lucknow",
+      "variety": "Medium",
+      "grade": "FAQ",
+      "valid_observation_count": 70,
+      "first_observation_date": "2026-02-25",
+      "last_observation_date": "2026-12-11",
+      "price_unit": "INR/quintal",
+      "maximum_historical_step_gap_days": 24,
+      "overall_eligible": true,
+      "horizon_statuses": {
+        "h=1": "FORECAST_AVAILABLE",
+        "h=3": "FORECAST_AVAILABLE",
+        "h=7": "FORECAST_AVAILABLE"
+      },
+      "horizon_selected_methods": {
+        "h=1": "naive_last",
+        "h=3": "naive_last",
+        "h=7": "naive_last"
+      }
+    },
+    {
+      "series_id": "wheat_in_agmarknet_madhya_pradesh_dhar_badnawar_apmc_wheat_non_faq",
+      "canonical_crop_id": "wheat",
+      "crop_name": "Wheat",
+      "market_id": "IN_AGMARKNET_madhya_pradesh_dhar_badnawar_apmc",
+      "market_name": "Badnawar APMC",
+      "state": "Madhya Pradesh",
+      "district": "Dhar",
+      "variety": "Wheat",
+      "grade": "Non-FAQ",
+      "valid_observation_count": 60,
+      "first_observation_date": "2025-11-20",
+      "last_observation_date": "2026-09-15",
+      "price_unit": "INR/quintal",
+      "maximum_historical_step_gap_days": 32,
+      "overall_eligible": false,
+      "horizon_statuses": {
+        "h=1": "GAP_EXCLUSION",
+        "h=3": "GAP_EXCLUSION",
+        "h=7": "GAP_EXCLUSION"
+      },
+      "horizon_selected_methods": {
+        "h=1": null,
+        "h=3": null,
+        "h=7": null
+      }
+    }
+  ]
+}
