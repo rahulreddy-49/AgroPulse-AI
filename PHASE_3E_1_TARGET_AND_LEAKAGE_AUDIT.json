@@ -1,0 +1,144 @@
+{
+  "phase": "PHASE_3E_1_ML_READINESS_AUDIT",
+  "source_schema_fields": {
+    "price_fields": [
+      "min_price",
+      "max_price",
+      "modal_price"
+    ],
+    "unit": "INR/quintal (100% of 9,642 rows)",
+    "ordering_violations_min_le_modal_le_max": 0,
+    "raw_payload_keys_by_source": {
+      "35985678-0d79-46b4-9ed6-6f13308a1d24": {
+        "Arrival_Date": 9592,
+        "Commodity": 9592,
+        "Commodity_Code": 9592,
+        "District": 9592,
+        "Grade": 9592,
+        "Market": 9592,
+        "Max_Price": 9592,
+        "Min_Price": 9592,
+        "Modal_Price": 9592,
+        "State": 9592,
+        "Variety": 9592
+      },
+      "9ef84268-d588-465a-a308-a864a43d0070": {
+        "state": 50,
+        "district": 50,
+        "market": 50,
+        "commodity": 50,
+        "variety": 50,
+        "grade": 50,
+        "arrival_date": 50,
+        "min_price": 50,
+        "max_price": 50,
+        "modal_price": 50
+      }
+    },
+    "sample_raw_payload_keys_observed": {
+      "35985678-0d79-46b4-9ed6-6f13308a1d24": [
+        "Arrival_Date",
+        "Commodity",
+        "Commodity_Code",
+        "District",
+        "Grade",
+        "Market",
+        "Max_Price",
+        "Min_Price",
+        "Modal_Price",
+        "State",
+        "Variety"
+      ],
+      "9ef84268-d588-465a-a308-a864a43d0070": [
+        "arrival_date",
+        "commodity",
+        "district",
+        "grade",
+        "market",
+        "max_price",
+        "min_price",
+        "modal_price",
+        "state",
+        "variety"
+      ]
+    },
+    "arrival_quantity_available_in_db": false
+  },
+  "target_evaluation": {
+    "recommended_target": "modal_price (INR/quintal)",
+    "recommended_definition": "Forecast next observed market-day modal_price (INR/quintal) at horizon h (specifically h=1 next available market event within bounded max_gap <= 14 days initially) for a homogeneous series key (canonical_crop_id, market_key, variety, grade) with all features computed strictly from observations with timestamp <= prediction_cutoff_date.",
+    "why_modal_price_over_min_max": "Modal price represents the most frequent/representative transaction price at the APMC mandi on that arrival_date; min_price and max_price reflect intraday tail quotes for the same trading event and MUST NEVER be used as contemporaneous input features for predicting same-day modal_price (target leakage).",
+    "multi_variety_grade_leakage_finding": {
+      "same_crop_market_date_groups_with_multiple_rows": 971,
+      "extra_rows_from_multiple_varieties_or_grades": 1348,
+      "mitigation": "Never aggregate distinct varieties or grades blindly, and never mix rows on date t into features predicting row t."
+    }
+  },
+  "existing_random_forest_v2_audit": {
+    "version": "2.0.0",
+    "training_source_inferred": "synthetic_baseline",
+    "samples": 1200,
+    "features": [
+      "rainfall",
+      "temperature",
+      "demand",
+      "region_id"
+    ],
+    "reported_r2_on_synthetic_split": 0.9582,
+    "reported_mae_inr": 139.3,
+    "reported_rmse_inr": 178.67,
+    "real_world_forecasting_capable": false,
+    "critical_findings": [
+      "Trained purely on 1,200 rows generated from np.random.default_rng(42) and a deterministic quadratic formula + Gaussian noise.",
+      "Predicts crop price by multiplying synthetic base output by a hardcoded 29-crop lookup table (CROP_BENCHMARKS_INR) or ASCII ord-sum hash multiplier (crop_base / 3300.0).",
+      "Zero crop-specific learned parameters, zero time-series lag structure, zero real AGMARKNET training rows, and random 80/20 split R2=0.9582 reflects synthetic formula fit ONLY."
+    ]
+  },
+  "feature_readiness_classification": [
+    {
+      "feature_family": "Lagged target modal_price (t-1, t-2, t-7, t-14 days where present)",
+      "classification": "AVAILABLE_WITH_LIMITATIONS",
+      "availability_at_prediction_time": "Known strictly from prior arrival_date < target_date; limited because max single (crop, market, variety, grade) series has only 31 distinct dates with multi-day gaps."
+    },
+    {
+      "feature_family": "Rolling historical modal_price & intraday (max-min) spread statistics (strictly shifted t-1)",
+      "classification": "AVAILABLE_WITH_LIMITATIONS",
+      "availability_at_prediction_time": "Safe only when computed strictly on arrival_date <= cutoff_t; sparse series limit window size."
+    },
+    {
+      "feature_family": "Crop, variety, grade, state, district, and market identifiers",
+      "classification": "AVAILABLE_AND_VERIFIED",
+      "availability_at_prediction_time": "Known statically at query time; must preserve variety/grade separation and point-in-time target encoding inside train folds."
+    },
+    {
+      "feature_family": "Calendar & seasonal encodings (month, day-of-year, day-of-week, harvest season)",
+      "classification": "AVAILABLE_WITH_LIMITATIONS",
+      "availability_at_prediction_time": "Known deterministically at forecast date, but AGMARKNET history spans irregular dates across 2002-2026 requiring denser year-round sampling for robust seasonality."
+    },
+    {
+      "feature_family": "Arrival quantity / mandi arrivals tonnage",
+      "classification": "REQUIRES_NEW_DATA",
+      "availability_at_prediction_time": "Absent from market_observations table and raw_payload_json schema for both AGMARKNET resources."
+    },
+    {
+      "feature_family": "Historical NASA POWER weather (temperature, rainfall, humidity, radiation, root wetness)",
+      "classification": "AVAILABLE_WITH_LIMITATIONS",
+      "availability_at_prediction_time": "Verified gridded satellite/reanalysis model only (not direct sensor); currently only 5 markets x 14 days (13 matching obs). Requires historical backfill aligned with verified market coords and lagged <= forecast cutoff."
+    },
+    {
+      "feature_family": "World Bank Pink Sheet & EC Agri-Food international benchmarks",
+      "classification": "AVAILABLE_WITH_LIMITATIONS",
+      "availability_at_prediction_time": "Available strictly as lagged exogenous macro features (prior published month / prior closed ISO week) without USD/EUR->INR conversion; requires release-lag alignment to avoid look-ahead."
+    },
+    {
+      "feature_family": "Contemporaneous min_price, max_price, or future arrival_date market rows",
+      "classification": "NOT_SAFE_FOR_FORECASTING",
+      "availability_at_prediction_time": "Post-event outcomes realized on target day; zero legitimacy as forecast inputs (causes direct target leakage)."
+    },
+    {
+      "feature_family": "Synthetic RandomForest demand feature / CROP_BENCHMARKS_INR hash fallback",
+      "classification": "NOT_SAFE_FOR_FORECASTING",
+      "availability_at_prediction_time": "Arbitrary non-empirical heuristic and synthetic variable; must never be used in real-world forecasting pipelines."
+    }
+  ]
+}
