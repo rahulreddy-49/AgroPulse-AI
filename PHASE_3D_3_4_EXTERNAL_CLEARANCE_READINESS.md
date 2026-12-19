@@ -1,4 +1,4 @@
-# External Clearance Readiness Assessment & Unblock Sequence (Phase 3D.3.4)
+# External Clearance Readiness Assessment & Unblock Sequence (Phase 3D.3.4 / Refined 3D.4.1)
 
 **Document Status:** `READY_FOR_MANUAL_REVIEW`
 **Current System Gate:** `FAOSTAT_LEGAL_APPROVAL = NOT_GRANTED` | `FAOSTAT_INGESTION_STATUS = BLOCKED_PENDING_CLEARANCE`
@@ -12,22 +12,22 @@ All 13 Phase 3D.3 dataset classifications and verified `Flag = 'X'` baselines re
 
 | Priority Tier | Datasets | Existing Classification | Verified `Flag = 'X'` Count | Required External Clearances | Contact Readiness Status | Remaining Technical / Legal Blockers |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| **Tier 1 (Core Crop/Price/Land)** | `QCL`, `PP`, `RL` | `LICENSE_REVIEW_PENDING` | `QCL: 111,118`; `PP: 4,649`; `RL: 9,289` | FAO (`copyright@fao.org`, `faostat@fao.org`) covering `FAO-Q1`–`FAO-Q7` (+ `FAO-TECH-1`) | `VERIFIED_OFFICIAL_CONTACT` | Written FAO reply required on commercial SaaS/ML scope (`FAO-Q1`/`Q2`), Section 2 third-party mapping (`FAO-Q3`), storage/API boundaries (`FAO-Q5`–`Q7`). |
-| **Tier 2 (Macro Agricultural Context)** | `FBS`, `QI`, `QV`, `ESB` | `LICENSE_REVIEW_PENDING` | `UNMEASURED_METADATA_ONLY` | FAO (`copyright@fao.org`, `faostat@fao.org`) covering `FAO-Q1`–`FAO-Q7` + per-dataset `HEAD`/schema verification | `VERIFIED_OFFICIAL_CONTACT` | Same FAO written answers + post-clearance authorized inspection of third-party contributor coverage inside each bulk archive. |
-| **Tier 3A (Agri-Input External Mix)** | `RP`, `RFN`, `RFB` | `MANUAL_REVIEW_REQUIRED` | `RFN: 22,699`; `RP: 7,333`; `RFB: UNMEASURED_METADATA_ONLY` | FAO (`FAO-Q3` contributor breakdown) + **Eurostat** (`RP`/`RFN`) + **IFA** (`RFN`/`RFB`) + any national bodies identified after `FAO-Q3` | `VERIFIED_OFFICIAL_CONTACT` (FAO, Eurostat, IFA); `CONTACT_DETAILS_UNVERIFIED` (non-IFA national contributors) | Written IFA Data Licence authorization (`statistics@fertilizer.org`), Eurostat third-party exception clarity (`op-copyright@publications.europa.eu`), and identification of non-IFA sources. |
-| **Tier 3B (Trade Indicators)** | `TCLI` | `MANUAL_REVIEW_REQUIRED` | `UNMEASURED_METADATA_ONLY` | FAO (`FAO-Q3`) + **UNSD / UN Comtrade** + **Eurostat** (if EU series present) | `CONTACT_DETAILS_UNVERIFIED (DIRECT_EMAIL)` for UNSD/Comtrade (web portals verified `HTTP 200`); `VERIFIED_OFFICIAL_CONTACT` for FAO & Eurostat | Obtain direct UNSD/UN Comtrade licensing contact via `comtrade.un.org/en/license-agreement` / `un.org/en/contact-us-0`, then request commercial/ML clearance. |
+| **Tier 1 (Core Crop/Price/Land)** | `QCL`, `PP`, `RL` | `LICENSE_REVIEW_PENDING` | `QCL: 111,118`; `PP: 4,649`; `RL: 9,289` | FAO Legal/Copyright (`copyright@fao.org` / Licence Request Form; `faostat@fao.org` secondary technical only for `FAO-TECH-1`) covering `FAO-Q1`–`FAO-Q7` | `VERIFIED_OFFICIAL_CONTACT` | Written FAO reply required on DB Terms Section 1 (`"for or in conjunction with the promotion of a commercial enterprise and/or its product(s) or services(s)"`) vs `CC BY 4.0` / Web Terms (`FAO-Q1`/`Q2`), Section 2 third-party mapping (`FAO-Q3`), storage/API boundaries (`FAO-Q5`–`Q7`). |
+| **Tier 2 (Macro Agricultural Context)** | `FBS`, `QI`, `QV`, `ESB` | `LICENSE_REVIEW_PENDING` | `UNMEASURED_METADATA_ONLY` | FAO Legal/Copyright (`copyright@fao.org` / Licence Request Form) covering `FAO-Q1`–`FAO-Q7` + per-dataset `HEAD`/schema verification | `VERIFIED_OFFICIAL_CONTACT` | Same FAO written answers + post-clearance authorized inspection of third-party contributor coverage inside each bulk archive. |
+| **Tier 3A (Agri-Input External Mix)** | `RP`, `RFN`, `RFB` | `MANUAL_REVIEW_REQUIRED` | `RFN: 22,699`; `RP: 7,333`; `RFB: UNMEASURED_METADATA_ONLY` | FAO (`FAO-Q3` contributor breakdown) + **Eurostat** (scoped strictly to Eurostat-owned series after country-origin/trade filters) + **IFA** (only for IFA-origin data; Clauses `1.1`, `3.6`, `4.1`, `5.1`, `9.4`) + non-IFA national contributors | `VERIFIED_OFFICIAL_CONTACT` (FAO, Eurostat, IFA); `CONTACT_DETAILS_UNVERIFIED` (non-IFA national contributors) | Must verify IFA Membership/written authorization prerequisite & Clauses `3.6`/`4.1`/`5.1` (`statistics@fertilizer.org`, `ifa@fertilizer.org`); enforce Eurostat non-EU/EFTA & LI/CH/AT exclusions (`op-copyright@publications.europa.eu`); identify non-IFA sources via `FAO-Q3`. |
+| **Tier 3B (Trade Indicators)** | `TCLI` | `MANUAL_REVIEW_REQUIRED` | `UNMEASURED_METADATA_ONLY` | FAO (`FAO-Q3`) + **UNSD / UN Comtrade** + **Eurostat** (only for Eurostat-derived EU series) | `CONTACT_DETAILS_UNVERIFIED (DIRECT_EMAIL)` for UNSD/Comtrade (web portals verified `HTTP 200`); `VERIFIED_OFFICIAL_CONTACT` for FAO & Eurostat | Obtain direct UNSD/UN Comtrade licensing contact via `comtrade.un.org/en/license-agreement` / `un.org/en/contact-us-0`, then request commercial/ML clearance. |
 | **Tier 4 (Blocked / Deferred)** | `CP`, `TCL` | `BLOCKED` | `UNMEASURED_METADATA_ONLY` | `CP`: FAO + **IMF** + **OECD**; `TCL`: FAO + **UNSD / UN Comtrade** | `CONTACT_DETAILS_UNVERIFIED` (IMF `HTTP 403`; OECD `HTTP 403`; UNSD direct email unverified) | **Explicitly deferred & excluded** from initial ingestion roadmap; remain `BLOCKED` permanently unless scope later expands and full rights are obtained. |
 
 ---
 
 ## 2. Step-by-Step External Unblock Sequence
 
-1. **Manual Review of Outreach Package (Human Gate):**
-   Rahul reviews `PHASE_3D_3_4_FAO_CLARIFICATION_EMAIL.md`, `PHASE_3D_3_4_THIRD_PARTY_EMAIL_DRAFTS.md`, and `PHASE_3D_3_4_AUTHORIZATION_TRACKER.json`, fills personal contact footer details, and confirms scope.
-2. **Primary Outreach — Dispatch FAO Inquiry First:**
-   Send the finalized FAO email to `copyright@fao.org` (cc `faostat@fao.org`) and optionally submit via `https://www.fao.org/contact-us/licence-request/en/`. Update `sent_status` and send date in `PHASE_3D_3_4_AUTHORIZATION_TRACKER.json`.
-3. **Parallel or Follow-Up Secondary Outreach (Eurostat & IFA):**
-   Send `Draft A` to Eurostat (`op-copyright@publications.europa.eu`, cc `estat-user-support@ec.europa.eu`) and `Draft B` to IFA (`statistics@fertilizer.org`, `ifa@fertilizer.org`) if `RP`/`RFN`/`RFB` inputs are targeted for future integration.
+1. **Manual Review of Polished Outreach Package (Human Gate):**
+   Rahul reviews `PHASE_3D_3_4_FAO_CLARIFICATION_EMAIL.md`, `PHASE_3D_3_4_THIRD_PARTY_EMAIL_DRAFTS.md`, `PHASE_3D_3_4_PERMISSION_EVIDENCE_REQUIREMENTS.md`, and `PHASE_3D_3_4_AUTHORIZATION_TRACKER.json`, replaces `[INSERT PUBLIC REPLY EMAIL / CONTACT SIGNATURE BEFORE SENDING]`, and confirms scope.
+2. **Primary Outreach — Dispatch FAO Legal Inquiry First:**
+   Send the finalized FAO legal email strictly to `copyright@fao.org` and/or submit via `https://www.fao.org/contact-us/licence-request/en/` (send `FAO-TECH-1` to `faostat@fao.org` separately only if needed). Update `sent_status` and send date in `PHASE_3D_3_4_AUTHORIZATION_TRACKER.json` only after dispatch.
+3. **Scoped Secondary Outreach (Eurostat & IFA — If In Scope):**
+   Send `Draft A` to Eurostat (`op-copyright@publications.europa.eu`, cc `estat-user-support@ec.europa.eu`) strictly for confirmed Eurostat-origin agricultural series (enforcing non-EU/EFTA/candidate and LI/CH/AT filters + DOI/datacode citation rules). Send `Draft B` to the IFA Secretariat (`statistics@fertilizer.org`, `ifa@fertilizer.org`) **only if** IFA-origin fertilizer series are needed in scope, and do **not** use IFA-derived data in commercial features without express written authorization covering Clauses `1.1`, `3.6`, `4.1`, `5.1`, and `9.4`.
 4. **Hold UNSD / Defer IMF & OECD:**
    Hold `Draft C` (UNSD / UN Comtrade) until an official email or support ticket link inside `comtrade.un.org/en/license-agreement` or `un.org/en/contact-us-0` is verified by browser inspection. Keep IMF and OECD (`CP`) and `TCL` deferred (`BLOCKED`).
 5. **Receive Written Replies & Archive Documentary Evidence (`EV-1`–`EV-8`):**
@@ -45,13 +45,13 @@ All 13 Phase 3D.3 dataset classifications and verified `Flag = 'X'` baselines re
 | :--- | :--- | :--- | :--- |
 | **A** | No actual emails/messages sent externally (`EXTERNAL_MESSAGES_SENT = 0`) | **MET** | `PHASE_3D_3_4_AUTHORIZATION_TRACKER.json` (all 13 entries `NOT_SENT`), report lock |
 | **B** | Zero FAOSTAT data ingested, zero bulk archives downloaded, zero DB/code/ML changes | **MET** | Baseline SHA-256 & SQLite read-only verification (`9642` rows, `198` crops, `ok`) |
-| **C** | Official contact sources verified via live HTTP checks; unverified marked `CONTACT_DETAILS_UNVERIFIED` | **MET** | `inspect_3d3_4_contacts*.py` HTTP 200 verification (`copyright@fao.org`, `faostat@fao.org`, `op-copyright@publications.europa.eu`, `estat-user-support@ec.europa.eu`, `statistics@fertilizer.org`, `ifa@fertilizer.org`); UNSD direct email & IMF/OECD `HTTP 403` flagged `CONTACT_DETAILS_UNVERIFIED` |
-| **D** | Formal send-ready FAO email covering `FAO-Q1`–`FAO-Q7` & DB Terms/CC BY 4.0 | **MET** | `PHASE_3D_3_4_FAO_CLARIFICATION_EMAIL.md` |
-| **E** | Third-party justification & targeted drafts covering Eurostat, IFA, UNSD/Comtrade, IMF, OECD (`EXT-Q1`–`EXT-Q4`) | **MET** | `PHASE_3D_3_4_THIRD_PARTY_EMAIL_DRAFTS.md` |
-| **F** | `PHASE_3D_3_4_AUTHORIZATION_TRACKER.json` has all 18 fields & `NOT_SENT`/`NO_RESPONSE`/`NOT_AUTHORIZED` | **MET** | Validated JSON with 13 rows covering all FAO & external rights holders |
+| **C** | Official contact sources verified via live HTTP checks; unverified marked `CONTACT_DETAILS_UNVERIFIED` | **MET** | `copyright@fao.org` + Licence Form primary legal; `faostat@fao.org` secondary technical only; Eurostat & IFA verified `HTTP 200`; UNSD direct email & IMF/OECD `HTTP 403` flagged `CONTACT_DETAILS_UNVERIFIED` |
+| **D** | Formal send-ready FAO email covering `FAO-Q1`–`FAO-Q7`, verbatim Sec. 1 promotion wording & DB Terms/Web Terms/CC BY 4.0 separation | **MET** | `PHASE_3D_3_4_FAO_CLARIFICATION_EMAIL.md` |
+| **E** | Third-party justification & narrowly scoped drafts covering Eurostat exceptions/citations & IFA Clauses `1.1`–`18` (`EXT-Q1`–`EXT-Q4`) | **MET** | `PHASE_3D_3_4_THIRD_PARTY_EMAIL_DRAFTS.md` |
+| **F** | `PHASE_3D_3_4_AUTHORIZATION_TRACKER.json` has all 18 fields & `NOT_SENT`/`NO_RESPONSE`/`NOT_AUTHORIZED` | **MET** | Validated JSON with 13 untouched rows covering all FAO & external rights holders |
 | **G** | Explicit objective permission-evidence & governance rules (`EV-1`–`EV-8`, non-transferability, independent review) | **MET** | `PHASE_3D_3_4_PERMISSION_EVIDENCE_REQUIREMENTS.md` |
 | **H** | External clearance readiness & unblock workflow across all 13 datasets (`Tier 1–4`) | **MET** | `PHASE_3D_3_4_EXTERNAL_CLEARANCE_READINESS.md` (this file) |
-| **I** | All 13 Phase 3D.3 classifications, 5 `Flag = 'X'` counts, and `PHASE_3D_3_3_*` deliverables preserved unchanged | **MET** | Verified by `verify_3d3_4.py` |
+| **I** | All 13 Phase 3D.3 classifications, 5 `Flag = 'X'` counts, 15 unauthorized use cases & `PHASE_3D_3_3_*` deliverables preserved unchanged | **MET** | Verified by read-only validation scripts |
 | **J** | Exact 4 mandatory final lock values reported truthfully without fabrication | **MET** | `PHASE_3D_3_4_RIGHTS_HOLDER_OUTREACH_REPORT.md` |
 
 ---

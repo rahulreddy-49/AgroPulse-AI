@@ -8,21 +8,21 @@
 
 ## 1. Verified Official Contact Channels
 
-| Channel | Value | Verification Evidence | Role |
+| Channel | Value | Verification Evidence | Documented Role |
 | :--- | :--- | :--- | :--- |
-| Primary Rights & Licensing Email | `copyright@fao.org` | Verified (`HTTP 200`, Cloudflare-encoded `data-cfemail`) on `https://www.fao.org/contact-us/terms/en/` ("All queries on rights and licenses should be addressed to `copyright@fao.org`") | Primary recipient for `FAO-Q1` through `FAO-Q7` commercial/licensing/Section 1 & Section 2 queries |
-| Online Licensing Submission Form | `https://www.fao.org/contact-us/licence-request/en/` | Verified (`HTTP 200`, title `Licence request`), linked directly from `https://www.fao.org/contact-us/terms/en/` | Optional parallel form submission if email directs to online intake |
-| FAOSTAT Statistics Division Team | `faostat@fao.org` | Verified (`HTTP 200`) across all 13 scoped datasets in `https://bulks-faostat.fao.org/production/datasets_E.json` (`Statistics Division (ESS)`) | CC / dataset metadata & statistical provenance queries (`FAO-Q3`, `FAO-TECH-1`) |
+| **Primary Legal & Licensing Recipient** | `copyright@fao.org` | Verified (`HTTP 200`, Cloudflare-encoded `data-cfemail`) on `https://www.fao.org/contact-us/terms/en/` ("All queries on rights and licenses should be addressed to `copyright@fao.org`") | Primary legal recipient for all `FAO-Q1` through `FAO-Q7` licensing, commercial-use, Section 1, and Section 2 inquiries |
+| **Primary Online Intake Alternative** | `https://www.fao.org/contact-us/licence-request/en/` | Verified (`HTTP 200`, title `Licence request`), linked directly from `https://www.fao.org/contact-us/terms/en/` | Official online Licence Request Form (primary alternative or parallel submission channel alongside `copyright@fao.org`) |
+| **Optional Secondary Technical Contact** | `faostat@fao.org` | Verified (`HTTP 200`) in `https://bulks-faostat.fao.org/production/datasets_E.json` (`Statistics Division (ESS)` team metadata) | **Technical dataset metadata contact only** (not documented as legal-licensing authority; use separately or strictly as optional technical query for `FAO-TECH-1` only) |
 
 ---
 
-## 2. Draft Email (Ready for Human Review Before Sending)
+## 2. Draft Legal Clarification Email (Ready for Human Review Before Sending)
 
-**To:** `copyright@fao.org`
-**Cc:** `faostat@fao.org`
-**Subject:** Licensing and Statistical Database Terms Clarification Request — FAOSTAT Datasets in AgroPulse-AI Software Platform
+**To:** `copyright@fao.org` *(also submit or cross-reference via `https://www.fao.org/contact-us/licence-request/en/` if instructed)*
+**Optional Secondary Technical Note (`FAO-TECH-1` only, separate or as directed):** `faostat@fao.org` *(do not treat ESS as legal licensing authority)*
+**Subject:** Written Licensing & Statistical Database Terms Clarification Request — FAOSTAT Datasets in AgroPulse-AI Software Platform
 
-Dear FAO Copyright and Licensing Team (cc: FAO Statistics Division — FAOSTAT),
+Dear FAO Copyright and Licensing Team,
 
 I am writing to request written clarification regarding the licensing terms, intended-use boundaries, and third-party rights identification for selected FAOSTAT statistical datasets prior to any integration into **AgroPulse-AI**, an agricultural market-intelligence software project currently under development (no FAOSTAT records have been ingested or deployed in production).
 
@@ -30,14 +30,14 @@ I am writing to request written clarification regarding the licensing terms, int
 - **Project Name:** AgroPulse-AI (independent software development project; no corporate affiliation, partnership, or institutional endorsement by FAO is claimed or implied).
 - **Intended Role of FAOSTAT Data:**
   - Normalized internal analytics storage inside a private relational database (no public bulk-CSV or raw dataset mirror).
-  - Attributed visual analytics and macro context charts alongside other public agricultural data sources (strictly respecting FAO attribution, `No Endorsement`, and non-misrepresentation clauses).
+  - Attributed visual analytics and macro context charts alongside other public agricultural data sources (strictly respecting FAO DB Terms Section 3 Attribution, Section 4 No Endorsement, and non-misrepresentation rules).
   - Derived indicators and crop benchmarks (for example, national production context, annual producer price trends, yield, and harvested area comparisons).
   - Potential future supervised machine-learning feature engineering and model training (if explicitly confirmed permissible).
-  - Potential future commercial operation of the AgroPulse-AI web platform and/or read-only application APIs serving derived insights and attributed statistics.
+  - Potential future commercial operation of the AgroPulse-AI web platform and/or read-only application APIs serving derived insights and attributed statistics (strictly without promotional claims or implied FAO endorsement).
 - **No Raw Dataset Redistribution:** AgroPulse-AI does not intend to redistribute, resell, mirror, or publish standalone downloadable exports of raw FAOSTAT bulk archives.
 
 ### 2. Specific FAOSTAT Datasets Under Review
-Primary analytical interest (currently gated pending your clarification):
+Primary analytical interest (currently gated pending your written clarification):
 1. `QCL` — Production: Crops and livestock products
 2. `PP` — Prices: Producer Prices
 3. `RL` — Land, Inputs and Sustainability: Land Use
@@ -53,68 +53,69 @@ Secondary provenance-scoped datasets (held strictly separate until third-party p
 
 ### 3. Explicit Written Clarification Questions (`FAO-Q1` to `FAO-Q7`)
 
-Our legal review relies on:
-- FAO Statistical Database Terms of Use (`https://www.fao.org/contact-us/terms/db-terms-of-use/en/`, Sections 1–5 and Annex 1)
-- FAO Website Terms and Conditions (`https://www.fao.org/contact-us/terms/en/`)
-- Creative Commons Attribution 4.0 International (`https://creativecommons.org/licenses/by/4.0/legalcode.en`)
+Our compliance review distinguishes each governing provision separately:
+- **FAO Statistical Database Terms of Use (`https://www.fao.org/contact-us/terms/db-terms-of-use/en/`):**
+  - *Section 1 (Prohibited uses):* prohibits use `"for or in conjunction with the promotion of a commercial enterprise and/or its product(s) or services(s)"`, implied FAO endorsement, de-anonymization, or falsification/misrepresentation.
+  - *Section 2 (Third party exceptions):* excludes datasets or parts of datasets belonging to third parties unless original provider consent or compatible terms are verified.
+  - *Section 3 (Attribution):* specifies mandatory citation wording alongside `CC BY 4.0`.
+  - *Section 4 (No endorsement):* prohibits representing that FAO participated in, sponsored, approved, or endorsed the user's use or reproduction.
+  - *Annex 1:* explicitly identifies **FAOSTAT** among covered corporate statistical databases.
+- **Incorporated FAO Web Content Terms (`https://www.fao.org/contact-us/terms/en/`):** incorporated verbatim via Section 7 of the Database Terms; separately states that requests for translation/adaptation rights and `"for resale and other commercial use rights"` should be addressed to `copyright@fao.org` or the Licence Request Form.
+- **Creative Commons Attribution 4.0 International (`https://creativecommons.org/licenses/by/4.0/legalcode.en`).**
 
 Could you please provide written clarification on the following specific points?
 
-1. **`FAO-Q1` (Internal Commercial Analytics & Derived ML Models):**
-   Under the FAO Statistical Database Terms of Use (`db-terms-of-use/en/`, Section 1) and Website Terms (`terms/en/`), does "commercial use" or "for resale and other commercial use rights" restrict:
-   - (a) using FAOSTAT `CC BY 4.0` datasets internally within a commercial SaaS analytics platform to compute derived indicators, benchmarks, and visualizations displayed with full attribution; and
-   - (b) using FAOSTAT data as historical training features for machine-learning models whose learned weights generate commercial crop-price/yield forecasts without exposing raw FAOSTAT records?
+1. **`FAO-Q1` (Internal Commercial Analytics, Commercial SaaS Separation from Enterprise Promotion & Derived ML Models):**
+   Under FAO Statistical Database Terms of Use **Section 1** (`"for or in conjunction with the promotion of a commercial enterprise and/or its product(s) or services(s)"`) and the incorporated **Website Terms** (`"for resale and other commercial use rights"`):
+   - (a) Does displaying attributed FAOSTAT statistics and derived benchmarks inside an interactive commercial SaaS analytics platform constitute prohibited `"promotion of a commercial enterprise and/or its product(s) or services(s)"` under Database Terms Section 1, even where no promotional claims or FAO endorsement are made?
+   - (b) Does using FAOSTAT Annex 1 datasets internally to train machine-learning forecasting models whose learned parameters support commercial crop-price/yield insights (without exposing raw FAOSTAT archives) require a separate commercial licence from `copyright@fao.org`?
    If a separate commercial licence or fee applies, could you clarify the applicable process and threshold?
 
-2. **`FAO-Q2` (Precedence Between DB Terms and CC BY 4.0):**
-   Where FAO Statistical Database Terms of Use (`db-terms-of-use/en/`) incorporate Website Terms (`terms/en/`) by reference, do Section 1 restrictions (against resale, misleading presentation, or unauthorized commercial exploitation) override the general commercial-reuse grant of `CC BY 4.0` for FAOSTAT datasets listed in Annex 1 (`QCL`, `PP`, `RL`, `FBS`, `QI`, `QV`, `ESB`)?
+2. **`FAO-Q2` (Precedence Between DB Terms Section 1, Incorporated Web Terms & CC BY 4.0):**
+   Where the FAO Statistical Database Terms of Use license Annex 1 datasets (including `QCL`, `PP`, `RL`, `FBS`, `QI`, `QV`, `ESB`) under `CC BY 4.0` as complemented by Database Terms **Section 1** (prohibiting use `"for or in conjunction with the promotion of a commercial enterprise and/or its product(s) or services(s)"` and implied endorsement) and **Section 7** (incorporating the Website Terms regarding resale and other commercial use rights), do Section 1 and the incorporated Website Terms restrict commercial SaaS operation or ML feature use that `CC BY 4.0` alone would otherwise permit?
 
 3. **`FAO-Q3` (Definitive Identification of Third-Party Data — Section 2):**
-   Section 2 states that `CC BY 4.0` does not extend to datasets or parts of datasets belonging to third parties, and asks users to verify source metadata before reuse. Statistical flags in FAOSTAT (such as `Flag = 'X'`, *Figure from external organization*) identify source compilation provenance rather than legal copyright ownership. How can a programmatic user reliably distinguish which specific datasets, series, or records in `QCL`, `PP`, `RL`, `FBS`, `QI`, `QV`, `ESB`, `RFN`, `RP`, `RFB`, and `TCLI` contain third-party copyright-restricted material versus material covered by FAO's `CC BY 4.0` grant? Specifically:
+   Database Terms **Section 2** states that `CC BY 4.0` does not extend to third-party-owned datasets or parts of datasets, placing verification responsibility on the user. Statistical flags in FAOSTAT (such as `Flag = 'X'`, *Figure from external organization*) identify source compilation provenance rather than legal copyright ownership. How can an automated user reliably determine which specific datasets, series, or records in `QCL`, `PP`, `RL`, `FBS`, `QI`, `QV`, `ESB`, `RFN`, `RP`, `RFB`, and `TCLI` fall under Section 2 third-party restrictions versus FAO's `CC BY 4.0` grant? Specifically:
    - Is a machine-readable third-party rights metadata table or element/country attribution list available?
-   - Does FAO maintain an authoritative list showing when `Flag = 'X'` records remain `CC BY 4.0`-usable (e.g., UNSD/Eurostat) versus when separate third-party permission is required?
+   - Does FAO maintain an authoritative mapping indicating when external-source series (whether flagged `X` or otherwise) remain usable under compatible terms versus requiring direct third-party clearance?
 
 4. **`FAO-Q4` (Mandatory Attribution Format Across UI Cards, Charts, and Derived Summaries):**
-   What exact attribution text, URL citation, modification notice (where AgroPulse-AI aligns crop names or converts units), and disclaimer of FAO endorsement satisfy both `CC BY 4.0` Section 3 and the FAO Statistical Database Terms of Use (`Section 3 — Attribution` and `Section 4 — No Endorsement`) inside space-constrained dashboard charts, summary tooltips, and ML forecast provenance panels?
+   Database Terms **Section 3** specifies `"FAO. [YYYY (year of last update)]. [Name of database: Name of dataset OR Name of database]. [Accessed on [DD Month YYYY]]. [URL] Licence: CC-BY-4.0."` and **Section 4** requires `No endorsement`. What shortened attribution presentation (plus full citation link/modal, modification notice where AgroPulse-AI aligns crop names or converts units, and no-endorsement notice) satisfies Sections 3–4 and `CC BY 4.0` Section 3 inside space-constrained UI cards, charts, and ML forecast provenance panels?
 
 5. **`FAO-Q5` (Temporary Archive Parsing, Quarantine Isolation, and Normalized Database Storage):**
-   Does downloading official FAOSTAT bulk ZIP files (`datasets_E.json`) into a private backend solely to:
-   - parse CSVs transiently in memory,
-   - isolate or exclude unverified / third-party-restricted series before persistent storage, and
-   - store authorized normalized records and derived aggregates in a private application database
-   comply with the FAO Statistical Database Terms of Use, provided raw bulk archives are not cached indefinitely or mirrored publicly?
+   Does downloading official FAOSTAT bulk ZIP files (`datasets_E.json`) into a private backend solely to parse CSVs transiently in memory, isolate or exclude unverified / Section 2 third-party-restricted series before persistent storage, and store authorized normalized records and derived aggregates in a private relational database comply with the Database Terms (assuming prior clearance under `FAO-Q1`–`FAO-Q3` and zero public archive mirroring)?
 
-6. **`FAO-Q6` (Public-Facing Authenticated Application APIs Returning Derived or Attributed Statistics):**
-   If AgroPulse-AI serves authenticated frontend/API endpoints returning:
-   - (a) aggregated or derived analytical statistics computed from authorized FAOSTAT records, or
-   - (b) individual historical country/crop statistical observations alongside source attribution and disclaimers,
-   does either case constitute impermissible database redistribution/re-dissemination under the FAO Terms, or is it permitted under `CC BY 4.0` with proper attribution?
+6. **`FAO-Q6` (Authenticated Application APIs Returning Derived or Attributed Statistics):**
+   If AgroPulse-AI serves authenticated frontend/API endpoints returning either aggregated/derived analytical benchmarks or limited historical country/crop statistical observations alongside Section 3 attribution and Section 4 no-endorsement disclaimers, does either case constitute impermissible database redistribution under the Database Terms or Website Terms, or is it permitted under `CC BY 4.0` with proper attribution?
 
 7. **`FAO-Q7` (Raw Archive Retention, Deletion, and Derived Artifact Rules):**
-   Are there any mandatory retention limits, deletion obligations for temporarily downloaded bulk archives (`*.zip`), or restrictions on keeping derived statistics/trained model parameters if FAO later updates, corrects, or revokes access to a historical release (and how should dataset release versions/revisions be tracked for compliance)?
+   Under Database Terms **Section 5** (FAO's right to modify or discontinue datasets without prior notice) and **Section 7** (amendments), are there mandatory retention limits, deletion rules for temporarily downloaded bulk archives (`*.zip`), or obligations regarding previously computed derived statistics or trained ML model weights if FAO updates, corrects, or withdraws a dataset release?
 
-### 4. Optional Technical Dataset Clarification (`FAO-TECH-1` — for FAOSTAT ESS Team)
-- **`FAO-TECH-1` (`QCL` Item Code Mapping Verification):** During our offline schema inspection of `QCL`, commodity item code `406` (`Green garlic`) appeared in bulk data/codelists; could the FAOSTAT Statistics Division confirm the current authoritative `QCL` Item Code mapping and active status for green garlic and related Allium items so canonical taxonomy crosswalks remain exact?
+---
+
+### 4. Optional Separate Technical Inquiry (`FAO-TECH-1` — Secondary Technical Contact Only)
+*Note: Send separately to `faostat@fao.org` (FAO Statistics Division — ESS) as a technical metadata inquiry only, NOT as a legal-licensing authority:*
+- **`FAO-TECH-1` (`QCL` Item Code Mapping Verification):** During offline schema inspection of `QCL`, commodity item code `406` (`Green garlic`) appeared in bulk codelists; could the FAOSTAT Statistics Division confirm the current authoritative `QCL` Item Code mapping and active status for green garlic and related Allium items?
 
 ---
 
 ## 3. Requested Written Confirmation Format
-To help us maintain an auditable compliance record, a brief reply addressing each question (`FAO-Q1` to `FAO-Q7`) or pointing us to the governing FAO licence agreement/schedule would be greatly appreciated, explicitly noting:
-- Any scope restrictions (`research-only` vs `commercial SaaS`),
+To help maintain an auditable compliance record, a brief reply from `copyright@fao.org` (or via the Licence Request Form) addressing `FAO-Q1` through `FAO-Q7` would be greatly appreciated, explicitly confirming:
+- Any scope restrictions (`research/non-commercial` vs `commercial SaaS`),
 - Whether separate written authorization is needed per dataset (`QCL`, `PP`, `RL`, `FBS`, `QI`, `QV`, `ESB`), and
-- Exact required copyright/attribution wording.
+- Exact required copyright, attribution, and no-endorsement wording.
 
 Thank you very much for your time and guidance.
 
 Sincerely,
 Rahul Reddy
 AgroPulse-AI Project
-`C:\AgroPulseAI\AgroPulse-AI` *(local project reference — omit or replace with public contact details prior to sending)*
+`[INSERT PUBLIC REPLY EMAIL / CONTACT SIGNATURE BEFORE SENDING — REMOVE ANY LOCAL WORKSPACE PATH]`
 
 ---
 
 ## 4. Pre-Send Manual Review Checklist
-- [ ] Replace local workspace path footer with Rahul's preferred public email/contact signature.
-- [ ] Confirm whether to submit in parallel via `https://www.fao.org/contact-us/licence-request/en/`.
-- [ ] Do not alter legal framing (`Flag = 'X'` provenance != ownership; no raw archive redistribution claimed).
+- [ ] Replace `[INSERT PUBLIC REPLY EMAIL / CONTACT SIGNATURE BEFORE SENDING]` with Rahul's public contact email.
+- [ ] Send legal request strictly to `copyright@fao.org` (and/or submit via `https://www.fao.org/contact-us/licence-request/en/`). Keep `faostat@fao.org` separate as an optional technical inquiry (`FAO-TECH-1` only).
+- [ ] Do not alter legal framing (`Flag = 'X'` provenance != ownership; exact Section 1 `"promotion of a commercial enterprise..."` text preserved).
 - [ ] Record actual send date and update `PHASE_3D_3_4_AUTHORIZATION_TRACKER.json` only after human dispatch.
