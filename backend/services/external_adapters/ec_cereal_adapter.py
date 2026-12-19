@@ -176,6 +176,10 @@ class EcAgriFoodCerealAdapter:
         """
         if not member_state_codes:
             raise ValueError("member_state_codes must contain at least one EU country code.")
+        if isinstance(max_records_per_country, bool) or not isinstance(max_records_per_country, int) or max_records_per_country <= 0:
+            raise ValueError(
+                f"max_records_per_country must be a positive integer (got {max_records_per_country!r})."
+            )
 
         ec_begin = _to_ec_query_date(begin_date)
         ec_end = _to_ec_query_date(end_date)
@@ -198,6 +202,7 @@ class EcAgriFoodCerealAdapter:
         total_rejected_duplicates = 0
         total_unmapped = 0
         succeeded_countries = 0
+        any_truncated = False
         country_results: List[Dict[str, Any]] = []
         failed_countries: List[str] = []
 
@@ -313,7 +318,7 @@ class EcAgriFoodCerealAdapter:
                     continue
 
                 available_in_response = len(parsed_json)
-                bounded_rows = parsed_json[: max(1, int(max_records_per_country))]
+                bounded_rows = parsed_json[: int(max_records_per_country)]
                 is_truncated = available_in_response > len(bounded_rows)
 
                 valid_records: List[Dict[str, Any]] = []
@@ -458,6 +463,7 @@ class EcAgriFoodCerealAdapter:
                     continue
 
                 succeeded_countries += 1
+                any_truncated = any_truncated or is_truncated
                 total_fetched += len(bounded_rows)
                 total_accepted += len(valid_records)
                 total_inserted += commit_res["inserted"]
@@ -470,6 +476,7 @@ class EcAgriFoodCerealAdapter:
                     {
                         "country_code": code_clean,
                         "status": partition_status,
+                        "is_truncated": is_truncated,
                         "available_in_response": available_in_response,
                         "fetched": len(bounded_rows),
                         "validated": len(valid_records),
@@ -486,7 +493,7 @@ class EcAgriFoodCerealAdapter:
 
             final_status = (
                 "completed"
-                if not failed_countries and succeeded_countries > 0
+                if not failed_countries and not any_truncated and succeeded_countries > 0
                 else ("partial" if succeeded_countries > 0 else "failed")
             )
             outcome_classification = "success" if final_status == "completed" else final_status

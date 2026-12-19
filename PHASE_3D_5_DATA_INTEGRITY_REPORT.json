@@ -1,0 +1,56 @@
+{
+  "phase": "PHASE_3D_5_EXTERNAL_PIPELINE_RELIABILITY_AND_OFFLINE_TEST_CLOSURE",
+  "database_path": "backend/data/agropulse_market.db",
+  "sqlite_pragma_integrity_check": "ok",
+  "production_db_mutated": false,
+  "protected_files_sha256": {
+    "backend/data/agropulse_market.db": {
+      "before": "50FE42DF984E875515C896579016ACA3834A8C8EC5D8C4D4415DFC093F7C86E3",
+      "after": "50FE42DF984E875515C896579016ACA3834A8C8EC5D8C4D4415DFC093F7C86E3",
+      "unchanged": true
+    },
+    "backend/models/crop_price_v2.joblib": {
+      "before": "704A301DFE0BAFE13B9B9B63A7578440E6892B500CBC7CF99AB05139AD3E67B5",
+      "after": "704A301DFE0BAFE13B9B9B63A7578440E6892B500CBC7CF99AB05139AD3E67B5",
+      "unchanged": true
+    },
+    "backend/models/metadata_v2.joblib": {
+      "before": "9230C51D162E138ACE40CA576FC15834C64F2FEB2200C33B10392615D5D70EEC",
+      "after": "9230C51D162E138ACE40CA576FC15834C64F2FEB2200C33B10392615D5D70EEC",
+      "unchanged": true
+    },
+    "backend/models/scaler_v2.joblib": {
+      "before": "9787A81B58CE48C555DC97D9FD723A6EB6949B57A939497AF5ADC2EEE296F3E9",
+      "after": "9787A81B58CE48C555DC97D9FD723A6EB6949B57A939497AF5ADC2EEE296F3E9",
+      "unchanged": true
+    },
+    "backend/.env": {
+      "before": "DFCB601BFE4B8C85E81F328796283E04613FBB255F8380D98182C824F0BDBFFC",
+      "after": "DFCB601BFE4B8C85E81F328796283E04613FBB255F8380D98182C824F0BDBFFC",
+      "unchanged": true
+    }
+  },
+  "production_table_counts_before_and_after": {
+    "market_observations": 9642,
+    "crop_registry_catalog": 198,
+    "agricultural_markets": 2361,
+    "international_commodity_benchmarks": 5105,
+    "weather_daily_observations": 560,
+    "external_rejected_records": 1,
+    "raw_ingestion_payloads": 12,
+    "source_watermarks": 11,
+    "ingestion_runs": 20,
+    "ingestion_partition_outcomes": 0,
+    "quarantined_records": 109,
+    "rejected_records": 88,
+    "collection_partitions": 255,
+    "world_countries": 252,
+    "admin_areas": 243716,
+    "boundary_geometries": 5714
+  },
+  "safety_assertions": {
+    "agmarknet_isolated_from_ec_and_wb": true,
+    "canonical_crops_unchanged": true,
+    "secrets_exposed_in_logs_or_tests": false
+  }
+}

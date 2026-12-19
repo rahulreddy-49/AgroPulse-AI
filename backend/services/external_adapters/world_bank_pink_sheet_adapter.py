@@ -276,6 +276,9 @@ class WorldBankPinkSheetAdapter:
         """
         Ingest World Bank Pink Sheet agricultural series for a bounded YYYY-MM range.
         """
+        if max_rows is not None and (isinstance(max_rows, bool) or not isinstance(max_rows, int) or max_rows <= 0):
+            raise ValueError(f"max_rows must be a positive integer when provided (got {max_rows!r}).")
+
         source_url = url or self.default_url
         run_id = self.repository.start_import_run(
             source_id=self.source_id,
@@ -393,6 +396,7 @@ class WorldBankPinkSheetAdapter:
             workbook_earliest_period: Optional[str] = None
             workbook_latest_period: Optional[str] = None
             unmapped_obs_count = 0
+            is_truncated = False
 
             for row in parsed["data_rows"]:
                 parsed_period = row["parsed_period"]
@@ -420,20 +424,16 @@ class WorldBankPinkSheetAdapter:
                     months_outside_window += 1
                     continue
 
-                months_matched += 1
-                if earliest_period is None or ref_ym < earliest_period:
-                    earliest_period = ref_ym
-                if latest_period is None or ref_ym > latest_period:
-                    latest_period = ref_ym
-
+                row_matched_any = False
                 row_cells = row["cells"]
                 for col in active_cols:
-                    if max_rows is not None and len(valid_records) >= max_rows:
-                        break
                     raw_val = row_cells.get(col["col_idx"], "").strip()
                     if raw_val.lower() in MISSING_SENTINELS:
                         missing_cells_skipped += 1
                         continue
+                    if max_rows is not None and len(valid_records) >= max_rows:
+                        is_truncated = True
+                        break
                     try:
                         price_val = float(raw_val)
                     except ValueError:
@@ -460,6 +460,12 @@ class WorldBankPinkSheetAdapter:
                     if col["mapping_status"] != "EXACT_VERIFIED_MAPPING":
                         unmapped_obs_count += 1
 
+                    row_matched_any = True
+                    if earliest_period is None or ref_ym < earliest_period:
+                        earliest_period = ref_ym
+                    if latest_period is None or ref_ym > latest_period:
+                        latest_period = ref_ym
+
                     valid_records.append(
                         {
                             "source_id": self.source_id,
@@ -481,15 +487,18 @@ class WorldBankPinkSheetAdapter:
                             "data_classification": "HISTORICAL_OBSERVATION",
                             "payload_sha256": payload_sha256,
                             "fetch_timestamp": fetch_ts,
-                            "source_url": source_url,
+                            "source_url": redact_sensitive_text(source_url),
                             "validation_status": "VALIDATED",
                         }
                     )
-                if max_rows is not None and len(valid_records) >= max_rows:
+                if row_matched_any:
+                    months_matched += 1
+                if is_truncated:
                     break
 
-            is_truncated = max_rows is not None and len(valid_records) >= max_rows
             partition_status = "partial_truncated" if is_truncated else "completed"
+            final_status = "partial" if is_truncated else "completed"
+            outcome_classification = "partial" if is_truncated else "success"
             fetched_cells = len(valid_records) + missing_cells_skipped + len(rejected_rows)
 
             commit_res = self.repository.commit_benchmark_partition_atomic(
@@ -515,8 +524,10 @@ class WorldBankPinkSheetAdapter:
             summary = {
                 "source_id": self.source_id,
                 "run_id": run_id,
-                "status": "completed",
-                "outcome_classification": "success",
+                "status": final_status,
+                "outcome_classification": outcome_classification,
+                "is_truncated": is_truncated,
+                "max_rows": max_rows,
                 "workbook_sha256": payload_sha256,
                 "workbook_period_span": f"{workbook_earliest_period}..{workbook_latest_period}",
                 "ingested_period_span": f"{earliest_period}..{latest_period}" if earliest_period else None,
@@ -537,7 +548,7 @@ class WorldBankPinkSheetAdapter:
             }
             self.repository.finish_import_run(
                 run_id=run_id,
-                status="completed",
+                status=final_status,
                 fetched_count=fetched_cells,
                 accepted_count=len(valid_records),
                 inserted_count=commit_res["inserted"],

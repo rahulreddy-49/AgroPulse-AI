@@ -62,6 +62,9 @@ def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
 
+    if args.limit is not None and args.limit <= 0:
+        parser.error(f"--limit ({args.limit}) must be a positive integer.")
+
     if args.source == "nasa":
         mids = [m.strip() for m in args.market_ids.split(",") if m.strip()] if args.market_ids is not None else None
         if args.market_ids is not None and not mids:
@@ -94,6 +97,7 @@ def main(argv: list[str] | None = None) -> int:
             local_xlsx_path=args.wb_local_xlsx,
             date_from=args.date_from or "2020-01",
             date_to=args.date_to,
+            max_rows=args.limit,
         )
     else:
         adapter = NasaPowerClimateAdapter(repository=repo)

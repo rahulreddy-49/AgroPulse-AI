@@ -236,8 +236,8 @@ class NasaPowerClimateAdapter:
                 lat = float(mkt["lat"])
                 lng = float(mkt["lng"])
                 coord_prov = (
-                    f"{mkt.get('coordinate_granularity', 'verified')}|"
-                    f"country={mkt.get('country_iso2', 'unknown')}|lat={lat:.4f},lng={lng:.4f}"
+                    f"{mkt.get('coordinate_granularity') or 'UNAVAILABLE'}|"
+                    f"country={mkt.get('country_iso2') or 'UNAVAILABLE'}|lat={lat:.4f},lng={lng:.4f}"
                 )
 
                 params = {

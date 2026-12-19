@@ -1,0 +1,47 @@
+{
+  "phase": "PHASE_3D_5_EXTERNAL_PIPELINE_RELIABILITY_AND_OFFLINE_TEST_CLOSURE",
+  "mode": "OFFLINE_DETERMINISTIC_VERIFICATION",
+  "live_external_requests": 0,
+  "defects_identified_and_fixed": [
+    {
+      "component": "world_bank_pink_sheet_adapter.py",
+      "defect": "max_rows truncation set partition_status='partial_truncated' and advance_watermark=False, yet returned run status='completed' / outcome_classification='success', advanced latest_period across uningested rows, allowed max_rows<=0, and false-triggered truncation when exact cell count matched max_rows.",
+      "fix": "Validate max_rows > 0 loudly; detect is_truncated only when remaining non-sentinel cells exist beyond max_rows; track ingested_period_span solely from accepted cells; set run status='partial', outcome_classification='partial', and is_truncated=True on truncation; wire CLI --limit to max_rows.",
+      "verified_by": [
+        "tests.test_external_ingestion_3d5.Phase3D5ReliabilityTests.test_world_bank_truncation_resume_unmapped_and_failure_recovery",
+        "tests.test_external_ingestion_3d5.Phase3D5ReliabilityTests.test_world_bank_failure_during_import_and_recovery"
+      ]
+    },
+    {
+      "component": "ec_cereal_adapter.py",
+      "defect": "Silently clamped max_records_per_country <= 0 via max(1, ...) and returned run status='completed' when a country partition was partial_truncated.",
+      "fix": "Validate max_records_per_country > 0 loudly without clamping; return run status='partial' and outcome_classification='partial' whenever any country partition sets is_truncated=True.",
+      "verified_by": [
+        "tests.test_external_ingestion_3d5.Phase3D5ReliabilityTests.test_ec_regression_decimal_comma_eur_tonne_mapping_stages_and_bounds"
+      ]
+    },
+    {
+      "component": "external_data_repository.py & nasa_power_adapter.py",
+      "defect": "query_weather_daily_observations fell back to NASA_OBSERVATION_METHOD / NASA_MEASUREMENT_TYPE on empty provenance strings even for non-NASA rows; nasa_power_adapter coordinate_provenance used 'verified'/'unknown' defaults on missing granularity/country fields.",
+      "fix": "Enforce 'UNAVAILABLE' fallback when source_id != 'climate_nasa_power_agroclimatology' or missing granularity/country provenance metadata; preserve NASA POWER gridded satellite/reanalysis provenance strictly without fabricating station identifiers.",
+      "verified_by": [
+        "tests.test_external_ingestion_3d5.Phase3D5ReliabilityTests.test_nasa_gridded_vs_unavailable_measurement_provenance",
+        "tests.test_external_ingestion_3d2_1.Phase3D21HardeningTests.test_nasa_provenance_migration_and_api_exposure"
+      ]
+    }
+  ],
+  "retry_and_failure_scenarios_verified": {
+    "http_200_success_single_attempt": "PASS",
+    "transient_5xx_retry_to_200": "PASS",
+    "read_timeout_retry_to_200": "PASS",
+    "exhausted_retries_503": "PASS",
+    "non_retryable_fail_fast_400_401_403_404_422_429": "PASS",
+    "secret_redaction_in_error_logs": "PASS",
+    "malformed_json_and_unexpected_schema": "PASS",
+    "multi_partition_partial_status_and_selective_watermark": "PASS",
+    "all_partitions_failed_status_and_no_watermark": "PASS",
+    "atomic_sqlite_rollback_on_mid_partition_crash": "PASS",
+    "wb_corrupt_xlsx_and_clean_recovery": "PASS",
+    "wb_truncation_no_watermark_then_full_resume": "PASS"
+  }
+}

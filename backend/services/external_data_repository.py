@@ -968,10 +968,17 @@ class ExternalDataRepository:
         items = []
         for r in rows:
             item = dict(r)
-            item["measurement_type"] = item.get("measurement_type") or NASA_MEASUREMENT_TYPE
-            item["data_representation"] = item.get("data_representation") or NASA_DATA_REPRESENTATION
-            item["observation_method"] = item.get("observation_method") or NASA_OBSERVATION_METHOD
-            item["is_direct_station_measurement"] = bool(item.get("is_direct_station_measurement", 0))
+            is_nasa = item.get("source_id") == "climate_nasa_power_agroclimatology"
+            if is_nasa:
+                item["measurement_type"] = item.get("measurement_type") or NASA_MEASUREMENT_TYPE
+                item["data_representation"] = item.get("data_representation") or NASA_DATA_REPRESENTATION
+                item["observation_method"] = item.get("observation_method") or NASA_OBSERVATION_METHOD
+            else:
+                item["measurement_type"] = item.get("measurement_type") or "UNAVAILABLE"
+                item["data_representation"] = item.get("data_representation") or "UNAVAILABLE"
+                item["observation_method"] = item.get("observation_method") or "UNAVAILABLE"
+            raw_direct = item.get("is_direct_station_measurement")
+            item["is_direct_station_measurement"] = bool(raw_direct) if raw_direct is not None else False
             items.append(item)
         return {
             "total": int(total),
