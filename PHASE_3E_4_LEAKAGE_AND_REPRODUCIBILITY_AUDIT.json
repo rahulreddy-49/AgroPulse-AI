@@ -1,0 +1,69 @@
+{
+  "phase": "PHASE_3E_4_RESIDUAL_FORECASTING_AND_WEATHER_ABLATION",
+  "generated_at_utc": "2026-12-19T06:45:58.397302+00:00",
+  "leakage_checks": {
+    "phase_3e3_baselines_reproduced_bit_for_bit": true,
+    "zero_residual_reproduces_naive_and_rm3_exact": true,
+    "causal_price_features_only": [
+      "lag_1_price",
+      "lag_2_price",
+      "lag_3_price",
+      "rolling_mean_3",
+      "rolling_mean_5",
+      "rolling_std_5",
+      "days_since_prev_obs",
+      "origin_month"
+    ],
+    "prohibited_min_max_future_features_excluded": true,
+    "preprocessing_fit_strictly_inside_outer_fold": true,
+    "no_outer_fold_hyperparameter_tuning": true,
+    "nasa_sentinel_minus999_rejected_zero_interpolation": true,
+    "w0_only_operationally_admissible": true,
+    "w1_w4_marked_exploratory_unverified_publication_timestamp": true
+  },
+  "protected_hashes": {
+    "backend/data/agropulse_market.db": {
+      "before": "EEC5920A76E70B7F1ECD0D278027303E5E7C85DC11085AC907858411EF2EB18C",
+      "after": "EEC5920A76E70B7F1ECD0D278027303E5E7C85DC11085AC907858411EF2EB18C",
+      "unchanged": true
+    },
+    "backend/models/crop_price_v2.joblib": {
+      "before": "704A301DFE0BAFE13B9B9B63A7578440E6892B500CBC7CF99AB05139AD3E67B5",
+      "after": "704A301DFE0BAFE13B9B9B63A7578440E6892B500CBC7CF99AB05139AD3E67B5",
+      "unchanged": true
+    },
+    "backend/models/metadata_v2.joblib": {
+      "before": "9230C51D162E138ACE40CA576FC15834C64F2FEB2200C33B10392615D5D70EEC",
+      "after": "9230C51D162E138ACE40CA576FC15834C64F2FEB2200C33B10392615D5D70EEC",
+      "unchanged": true
+    },
+    "backend/models/scaler_v2.joblib": {
+      "before": "9787A81B58CE48C555DC97D9FD723A6EB6949B57A939497AF5ADC2EEE296F3E9",
+      "after": "9787A81B58CE48C555DC97D9FD723A6EB6949B57A939497AF5ADC2EEE296F3E9",
+      "unchanged": true
+    },
+    "backend/.env": {
+      "before": "DFCB601BFE4B8C85E81F328796283E04613FBB255F8380D98182C824F0BDBFFC",
+      "after": "DFCB601BFE4B8C85E81F328796283E04613FBB255F8380D98182C824F0BDBFFC",
+      "unchanged": true
+    }
+  },
+  "final_status": {
+    "REAL_WORLD_OBSERVATIONS_ONLY": true,
+    "SYNTHETIC_PRODUCTION_DATA": "PROHIBITED",
+    "TEMPORAL_LEAKAGE": "PROHIBITED",
+    "PRODUCTION_DATABASE_MODIFIED": false,
+    "PRODUCTION_MODEL_MODIFIED": false,
+    "PRODUCTION_INFERENCE_MODIFIED": false,
+    "FAOSTAT_LEGAL_APPROVAL": "NOT_GRANTED",
+    "FAOSTAT_INGESTION_STATUS": "BLOCKED_PENDING_CLEARANCE"
+  },
+  "experiment_artifact_sha256": {
+    "experiment_config.json": "838D2B91BE3963D68A579E6045E666FDC0C1C1F5DD838D583D435E236FB48698",
+    "baseline_reproduction.json": "21A849BEDA8E25CF0058E6623BED0385DD859186ECD51FEFDE1D4E5E3C97B4CD",
+    "residual_model_metrics.json": "896B07321805AB220091E3AC359BB184C855BA23A138AEB24026BEAA7745BD3A",
+    "fold_predictions.json": "C82A04096D72258415491A77966A55E9BF1A12ECC7A5E288C7D223923E1ECD07",
+    "weather_ablation_results.json": "80D640E0765827445ED113E7DBE02BB4F93F27CD173EB73FB93C9F21384054D2",
+    "outlier_sensitivity.json": "A49E66D652C1DEBA7A4910D8F9A2CC19940D2D5B8D6EE0AE0DF99B457AC1AA7F"
+  }
+}

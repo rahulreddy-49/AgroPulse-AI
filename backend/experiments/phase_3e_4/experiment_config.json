@@ -1,0 +1,96 @@
+{
+  "phase": "PHASE_3E_4_RESIDUAL_FORECASTING_AND_WEATHER_ABLATION",
+  "generated_at_utc": "2026-12-19T06:45:58.397302+00:00",
+  "benchmark_config": {
+    "min_training_observations": 30,
+    "default_initial_training_window": 60,
+    "expanding_step": 1,
+    "max_target_gap_days": 14,
+    "min_eval_predictions": 20,
+    "min_tree_training_samples": 40,
+    "min_feature_history_index": 4,
+    "seasonal_min_calendar_days": 730,
+    "near_zero_price_threshold": 1.0,
+    "rf_n_estimators": 50,
+    "rf_max_depth": 4,
+    "rf_min_samples_leaf": 5,
+    "rf_random_state": 42
+  },
+  "residual_config": {
+    "ridge_alphas": [
+      1.0,
+      10.0,
+      100.0
+    ],
+    "rf_n_estimators": 30,
+    "rf_max_depth": 3,
+    "rf_min_samples_leaf": 8,
+    "rf_random_state": 42,
+    "weather_lag_days": 4,
+    "weather_window_days": 7,
+    "block_bootstrap_block_size": 7,
+    "block_bootstrap_samples": 2000,
+    "bootstrap_seed": 42
+  },
+  "weather_ablation_configs": {
+    "W0": {
+      "label": "Price-history only (operational baseline candidate)",
+      "admissibility": "OPERATIONALLY_ADMISSIBLE_PRICE_ONLY",
+      "wx_features": []
+    },
+    "W1": {
+      "label": "W0 + 4-day lagged 7d mean T2M (C)",
+      "admissibility": "EXPLORATORY_UNVERIFIED_PUBLICATION_TIMESTAMP",
+      "wx_features": [
+        "wx_t2m_lag4_mean7d"
+      ]
+    },
+    "W2": {
+      "label": "W0 + 4-day lagged 7d cumulative PRECTOTCORR (mm)",
+      "admissibility": "EXPLORATORY_UNVERIFIED_PUBLICATION_TIMESTAMP",
+      "wx_features": [
+        "wx_prectotcorr_lag4_sum7d"
+      ]
+    },
+    "W3": {
+      "label": "W0 + 4-day lagged 7d mean RH2M (%)",
+      "admissibility": "EXPLORATORY_UNVERIFIED_PUBLICATION_TIMESTAMP",
+      "wx_features": [
+        "wx_rh2m_lag4_mean7d"
+      ]
+    },
+    "W4": {
+      "label": "W0 + combined 4-day lagged weather (T2M, PRECTOTCORR, RH2M)",
+      "admissibility": "EXPLORATORY_UNVERIFIED_PUBLICATION_TIMESTAMP",
+      "wx_features": [
+        "wx_t2m_lag4_mean7d",
+        "wx_prectotcorr_lag4_sum7d",
+        "wx_rh2m_lag4_mean7d"
+      ]
+    }
+  },
+  "series_specs": [
+    {
+      "series_id": "turmeric_nizamabad_finger_local",
+      "tier": "PRIMARY_BENCHMARK",
+      "canonical_crop_id": "turmeric",
+      "canonical_market_id": "india_telangana_nizamabad_nizamabad-turmeric-yard",
+      "market_display": "Nizamabad APMC",
+      "variety": "Finger",
+      "grade": "Local",
+      "expected_unit": "INR/quintal",
+      "initial_training_window": 60
+    },
+    {
+      "series_id": "turmeric_nizamabad_bulb_local",
+      "tier": "PRIMARY_BENCHMARK",
+      "canonical_crop_id": "turmeric",
+      "canonical_market_id": "india_telangana_nizamabad_nizamabad-turmeric-yard",
+      "market_display": "Nizamabad APMC",
+      "variety": "Bulb",
+      "grade": "Local",
+      "expected_unit": "INR/quintal",
+      "initial_training_window": 60
+    }
+  ]
+}

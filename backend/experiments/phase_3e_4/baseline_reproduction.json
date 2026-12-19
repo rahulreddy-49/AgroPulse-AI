@@ -1,0 +1,20 @@
+[
+  {
+    "series_id": "turmeric_nizamabad_finger_local",
+    "reproduced_exact_folds": true,
+    "reproduced_exact_metrics": true,
+    "n_folds": 159,
+    "naive_last_mae": 740.4214,
+    "rolling_mean_3_mae": 723.3857,
+    "direct_rf_mae": 872.379
+  },
+  {
+    "series_id": "turmeric_nizamabad_bulb_local",
+    "reproduced_exact_folds": true,
+    "reproduced_exact_metrics": true,
+    "n_folds": 150,
+    "naive_last_mae": 1033.9333,
+    "rolling_mean_3_mae": 929.0311,
+    "direct_rf_mae": 1055.0813
+  }
+]
