@@ -1,0 +1,101 @@
+{
+  "phase": "PHASE_3E_3_WALK_FORWARD_BENCHMARK",
+  "generated_at_utc": "2026-12-19T04:36:00.170535+00:00",
+  "target_definition": "Next observed market-observation modal_price (INR/quintal) within max_target_gap_days=14",
+  "series_isolation_key": [
+    "canonical_crop_id",
+    "canonical_market_id",
+    "variety",
+    "grade"
+  ],
+  "hyperparameters_and_thresholds": {
+    "min_training_observations": 30,
+    "default_initial_training_window": 60,
+    "expanding_step": 1,
+    "max_target_gap_days": 14,
+    "min_eval_predictions": 20,
+    "min_tree_training_samples": 40,
+    "min_feature_history_index": 4,
+    "seasonal_min_calendar_days": 730,
+    "near_zero_price_threshold": 1.0,
+    "rf_n_estimators": 50,
+    "rf_max_depth": 4,
+    "rf_min_samples_leaf": 5,
+    "rf_random_state": 42
+  },
+  "causal_rf_features": [
+    "lag_1_price",
+    "lag_2_price",
+    "lag_3_price",
+    "rolling_mean_3",
+    "rolling_mean_5",
+    "rolling_std_5",
+    "days_since_prev_obs",
+    "origin_month"
+  ],
+  "prohibited_features": [
+    "min_price",
+    "max_price",
+    "arrival_quantity",
+    "same_day_other_market_price",
+    "future_modal_price",
+    "target_date_month",
+    "canonical_crop_id",
+    "canonical_market_id"
+  ],
+  "rf_estimator": {
+    "class": "sklearn.pipeline.Pipeline([SimpleImputer(median), StandardScaler(), RandomForestRegressor])",
+    "fit_scope": "strictly_inside_each_chronological_training_fold",
+    "n_estimators": 50,
+    "max_depth": 4,
+    "min_samples_leaf": 5,
+    "random_state": 42,
+    "n_jobs": 1
+  },
+  "series_specs": [
+    {
+      "series_id": "turmeric_nizamabad_finger_local",
+      "tier": "PRIMARY_BENCHMARK",
+      "canonical_crop_id": "turmeric",
+      "canonical_market_id": "india_telangana_nizamabad_nizamabad-turmeric-yard",
+      "market_display": "Nizamabad APMC",
+      "variety": "Finger",
+      "grade": "Local",
+      "expected_unit": "INR/quintal",
+      "initial_training_window": 60
+    },
+    {
+      "series_id": "turmeric_nizamabad_bulb_local",
+      "tier": "PRIMARY_BENCHMARK",
+      "canonical_crop_id": "turmeric",
+      "canonical_market_id": "india_telangana_nizamabad_nizamabad-turmeric-yard",
+      "market_display": "Nizamabad APMC",
+      "variety": "Bulb",
+      "grade": "Local",
+      "expected_unit": "INR/quintal",
+      "initial_training_window": 60
+    },
+    {
+      "series_id": "wheat_abohar_other_faq",
+      "tier": "SECONDARY_CANDIDATE",
+      "canonical_crop_id": "wheat",
+      "canonical_market_id": "IN_AGMARKNET_punjab_fazilka_abohar_apmc",
+      "market_display": "Abohar APMC",
+      "variety": "Other",
+      "grade": "FAQ",
+      "expected_unit": "INR/quintal",
+      "initial_training_window": 30
+    },
+    {
+      "series_id": "wheat_nawanshahar_medium_faq",
+      "tier": "SECONDARY_CANDIDATE",
+      "canonical_crop_id": "wheat",
+      "canonical_market_id": "IN_AGMARKNET_punjab_nawanshahr_nawanshahar_apmc",
+      "market_display": "Nawanshahar APMC",
+      "variety": "Medium",
+      "grade": "FAQ",
+      "expected_unit": "INR/quintal",
+      "initial_training_window": 30
+    }
+  ]
+}

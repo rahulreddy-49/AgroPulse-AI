@@ -1,0 +1,41 @@
+{
+  "phase": "PHASE_3E_3_WALK_FORWARD_BENCHMARK",
+  "generated_at_utc": "2026-12-19T04:36:00.170535+00:00",
+  "leakage_checks": {
+    "chronological_sort_enforced": true,
+    "random_split_used": false,
+    "shuffling_used": false,
+    "target_date_after_origin_verified_all_folds": true,
+    "max_gap_14d_enforced_all_folds": true,
+    "series_isolation_verified": true,
+    "variety_separation_finger_vs_bulb": true,
+    "prohibited_features_excluded": [
+      "min_price",
+      "max_price",
+      "arrival_quantity",
+      "same_day_other_market_price",
+      "future_modal_price",
+      "target_date_month",
+      "canonical_crop_id",
+      "canonical_market_id"
+    ],
+    "rf_scaler_imputer_fit_inside_fold_only": true,
+    "causal_origin_features_only": [
+      "lag_1_price",
+      "lag_2_price",
+      "lag_3_price",
+      "rolling_mean_3",
+      "rolling_mean_5",
+      "rolling_std_5",
+      "days_since_prev_obs",
+      "origin_month"
+    ],
+    "external_features_excluded_from_primary_benchmark": true
+  },
+  "known_limitations": [
+    "Official AGMARKNET historical data begins November 2025 (~10.5 to 13.4 months span), so multi-year annual seasonality is NOT_EVALUATED.",
+    "Secondary Wheat series (Abohar N=95, Nawanshahar N=73) have multi-week gaps (max 29d and 67d) and too few initial causal supervised samples (<40) for RF evaluation.",
+    "Nizamabad Finger/Local max_price on 2026-07-07 (171735.0) is an upstream max_price outlier; preserved intact and shown inert to modal_price forecasting.",
+    "Experimental results are benchmarking baselines only and NOT a production prediction replacement."
+  ]
+}
