@@ -1,0 +1,3328 @@
+{
+  "phase": "PHASE_3E_5_MULTI_MARKET_MULTI_HORIZON_BENCHMARK",
+  "generated_at_utc": "2026-12-19T07:11:27.759608+00:00",
+  "total_series_audited": 40,
+  "eligible_series_count": 15,
+  "series_eligibility": [
+    {
+      "series_id": "wheat_badnawar_apmc_wheat_faq",
+      "cohort": "MP_UP_EXPANSION",
+      "identity": {
+        "canonical_crop_id": "wheat",
+        "canonical_market_id": "IN_AGMARKNET_madhya_pradesh_dhar_badnawar_apmc",
+        "market_display": "Badnawar APMC",
+        "state": "Madhya Pradesh",
+        "district": "Dhar",
+        "variety": "Wheat",
+        "grade": "FAQ"
+      },
+      "screening_bucket": "STRONGER_CANDIDATE",
+      "observation_count": 330,
+      "distinct_dates": 330,
+      "duplicate_dates_count": 0,
+      "first_date": "2025-11-01",
+      "last_date": "2026-12-18",
+      "calendar_span_days": 412,
+      "max_gap_days": 6,
+      "median_gap_days": 1.0,
+      "units": [
+        "INR/quintal"
+      ],
+      "verification_statuses": [
+        "verified_official"
+      ],
+      "source_dataset_ids": [
+        "35985678-0d79-46b4-9ed6-6f13308a1d24"
+      ],
+      "modal_price_distribution": {
+        "min": 1900.0,
+        "median": 2600.0,
+        "mean": 2607.27,
+        "max": 3315.0,
+        "stdev": 222.36
+      },
+      "outlier_flags_count": 0,
+      "outlier_flags": [],
+      "quality_errors": [],
+      "initial_training_window": 30,
+      "horizon_eligibility": {
+        "h=1": {
+          "observation_steps": 1,
+          "eligible": true,
+          "status": "ELIGIBLE",
+          "valid_eval_transitions": 300,
+          "excluded_transitions_gap_gt_14d": 0,
+          "reason": "ELIGIBLE"
+        },
+        "h=3": {
+          "observation_steps": 3,
+          "eligible": true,
+          "status": "ELIGIBLE",
+          "valid_eval_transitions": 298,
+          "excluded_transitions_gap_gt_14d": 0,
+          "reason": "ELIGIBLE"
+        },
+        "h=7": {
+          "observation_steps": 7,
+          "eligible": true,
+          "status": "ELIGIBLE",
+          "valid_eval_transitions": 294,
+          "excluded_transitions_gap_gt_14d": 0,
+          "reason": "ELIGIBLE"
+        }
+      },
+      "seasonal_naive_eligibility": {
+        "eligible": false,
+        "status": "NOT_EVALUATED",
+        "reason": "calendar_span=412d (< 730d / 2 annual cycles)"
+      },
+      "eligible_any_horizon": true
+    },
+    {
+      "series_id": "wheat_badnawar_apmc_lokwan_faq",
+      "cohort": "MP_UP_EXPANSION",
+      "identity": {
+        "canonical_crop_id": "wheat",
+        "canonical_market_id": "IN_AGMARKNET_madhya_pradesh_dhar_badnawar_apmc",
+        "market_display": "Badnawar APMC",
+        "state": "Madhya Pradesh",
+        "district": "Dhar",
+        "variety": "Lokwan",
+        "grade": "FAQ"
+      },
+      "screening_bucket": "MODERATE",
+      "observation_count": 84,
+      "distinct_dates": 84,
+      "duplicate_dates_count": 0,
+      "first_date": "2025-11-15",
+      "last_date": "2026-12-16",
+      "calendar_span_days": 396,
+      "max_gap_days": 44,
+      "median_gap_days": 1.0,
+      "units": [
+        "INR/quintal"
+      ],
+      "verification_statuses": [
+        "verified_official"
+      ],
+      "source_dataset_ids": [
+        "35985678-0d79-46b4-9ed6-6f13308a1d24"
+      ],
+      "modal_price_distribution": {
+        "min": 1405.0,
+        "median": 2317.5,
+        "mean": 2318.65,
+        "max": 3300.0,
+        "stdev": 243.02
+      },
+      "outlier_flags_count": 1,
+      "outlier_flags": [
+        {
+          "arrival_date": "2026-11-29",
+          "flag": "modal_price_extreme_deviation_gt_40pct_from_median",
+          "modal_price": 3300.0,
+          "series_median": 2317.5
+        }
+      ],
+      "quality_errors": [],
+      "initial_training_window": 30,
+      "horizon_eligibility": {
+        "h=1": {
+          "observation_steps": 1,
+          "eligible": true,
+          "status": "ELIGIBLE",
+          "valid_eval_transitions": 51,
+          "excluded_transitions_gap_gt_14d": 3,
+          "reason": "ELIGIBLE"
+        },
+        "h=3": {
+          "observation_steps": 3,
+          "eligible": true,
+          "status": "ELIGIBLE",
+          "valid_eval_transitions": 47,
+          "excluded_transitions_gap_gt_14d": 5,
+          "reason": "ELIGIBLE"
+        },
+        "h=7": {
+          "observation_steps": 7,
+          "eligible": true,
+          "status": "ELIGIBLE",
+          "valid_eval_transitions": 41,
+          "excluded_transitions_gap_gt_14d": 7,
+          "reason": "ELIGIBLE"
+        }
+      },
+      "seasonal_naive_eligibility": {
+        "eligible": false,
+        "status": "NOT_EVALUATED",
+        "reason": "calendar_span=396d (< 730d / 2 annual cycles)"
+      },
+      "eligible_any_horizon": true
+    },
+    {
+      "series_id": "wheat_badnawar_apmc_wheat_non_faq",
+      "cohort": "MP_UP_EXPANSION",
+      "identity": {
+        "canonical_crop_id": "wheat",
+        "canonical_market_id": "IN_AGMARKNET_madhya_pradesh_dhar_badnawar_apmc",
+        "market_display": "Badnawar APMC",
+        "state": "Madhya Pradesh",
+        "district": "Dhar",
+        "variety": "Wheat",
+        "grade": "Non-FAQ"
+      },
+      "screening_bucket": "MODERATE",
+      "observation_count": 60,
+      "distinct_dates": 60,
+      "duplicate_dates_count": 0,
+      "first_date": "2025-11-20",
+      "last_date": "2026-09-15",
+      "calendar_span_days": 299,
+      "max_gap_days": 32,
+      "median_gap_days": 2.0,
+      "units": [
+        "INR/quintal"
+      ],
+      "verification_statuses": [
+        "verified_official"
+      ],
+      "source_dataset_ids": [
+        "35985678-0d79-46b4-9ed6-6f13308a1d24"
+      ],
+      "modal_price_distribution": {
+        "min": 1700.0,
+        "median": 2100.0,
+        "mean": 2104.1,
+        "max": 2550.0,
+        "stdev": 149.12
+      },
+      "outlier_flags_count": 0,
+      "outlier_flags": [],
+      "quality_errors": [],
+      "initial_training_window": 30,
+      "horizon_eligibility": {
+        "h=1": {
+          "observation_steps": 1,
+          "eligible": true,
+          "status": "ELIGIBLE",
+          "valid_eval_transitions": 26,
+          "excluded_transitions_gap_gt_14d": 4,
+          "reason": "ELIGIBLE"
+        },
+        "h=3": {
+          "observation_steps": 3,
+          "eligible": true,
+          "status": "ELIGIBLE",
+          "valid_eval_transitions": 20,
+          "excluded_transitions_gap_gt_14d": 8,
+          "reason": "ELIGIBLE"
+        },
+        "h=7": {
+          "observation_steps": 7,
+          "eligible": false,
+          "status": "INSUFFICIENT_DATA",
+          "valid_eval_transitions": 15,
+          "excluded_transitions_gap_gt_14d": 9,
+          "reason": "valid_eval_transitions=15<20"
+        }
+      },
+      "seasonal_naive_eligibility": {
+        "eligible": false,
+        "status": "NOT_EVALUATED",
+        "reason": "calendar_span=299d (< 730d / 2 annual cycles)"
+      },
+      "eligible_any_horizon": true
+    },
+    {
+      "series_id": "wheat_badnawar_apmc_wheat_organic_faq",
+      "cohort": "MP_UP_EXPANSION",
+      "identity": {
+        "canonical_crop_id": "wheat",
+        "canonical_market_id": "IN_AGMARKNET_madhya_pradesh_dhar_badnawar_apmc",
+        "market_display": "Badnawar APMC",
+        "state": "Madhya Pradesh",
+        "district": "Dhar",
+        "variety": "Wheat-Organic",
+        "grade": "FAQ"
+      },
+      "screening_bucket": "EXPLORATORY",
+      "observation_count": 17,
+      "distinct_dates": 17,
+      "duplicate_dates_count": 0,
+      "first_date": "2025-11-30",
+      "last_date": "2026-03-01",
+      "calendar_span_days": 91,
+      "max_gap_days": 30,
+      "median_gap_days": 2.5,
+      "units": [
+        "INR/quintal"
+      ],
+      "verification_statuses": [
+        "verified_official"
+      ],
+      "source_dataset_ids": [
+        "35985678-0d79-46b4-9ed6-6f13308a1d24"
+      ],
+      "modal_price_distribution": {
+        "min": 2185.0,
+        "median": 2250.0,
+        "mean": 2288.82,
+        "max": 2600.0,
+        "stdev": 125.56
+      },
+      "outlier_flags_count": 0,
+      "outlier_flags": [],
+      "quality_errors": [
+        "insufficient_rows_for_init_window:17<30"
+      ],
+      "initial_training_window": 30,
+      "horizon_eligibility": {
+        "h=1": {
+          "observation_steps": 1,
+          "eligible": false,
+          "status": "INSUFFICIENT_DATA",
+          "valid_eval_transitions": 0,
+          "excluded_transitions_gap_gt_14d": 0,
+          "reason": "insufficient_rows_for_init_window:17<30"
+        },
+        "h=3": {
+          "observation_steps": 3,
+          "eligible": false,
+          "status": "INSUFFICIENT_DATA",
+          "valid_eval_transitions": 0,
+          "excluded_transitions_gap_gt_14d": 0,
+          "reason": "insufficient_rows_for_init_window:17<30"
+        },
+        "h=7": {
+          "observation_steps": 7,
+          "eligible": false,
+          "status": "INSUFFICIENT_DATA",
+          "valid_eval_transitions": 0,
+          "excluded_transitions_gap_gt_14d": 0,
+          "reason": "insufficient_rows_for_init_window:17<30"
+        }
+      },
+      "seasonal_naive_eligibility": {
+        "eligible": false,
+        "status": "NOT_EVALUATED",
+        "reason": "calendar_span=91d (< 730d / 2 annual cycles)"
+      },
+      "eligible_any_horizon": false
+    },
+    {
+      "series_id": "wheat_badnawar_apmc_mill_quality_faq",
+      "cohort": "MP_UP_EXPANSION",
+      "identity": {
+        "canonical_crop_id": "wheat",
+        "canonical_market_id": "IN_AGMARKNET_madhya_pradesh_dhar_badnawar_apmc",
+        "market_display": "Badnawar APMC",
+        "state": "Madhya Pradesh",
+        "district": "Dhar",
+        "variety": "Mill Quality",
+        "grade": "FAQ"
+      },
+      "screening_bucket": "EXPLORATORY",
+      "observation_count": 16,
+      "distinct_dates": 16,
+      "duplicate_dates_count": 0,
+      "first_date": "2025-12-23",
+      "last_date": "2026-07-07",
+      "calendar_span_days": 196,
+      "max_gap_days": 53,
+      "median_gap_days": 7.0,
+      "units": [
+        "INR/quintal"
+      ],
+      "verification_statuses": [
+        "verified_official"
+      ],
+      "source_dataset_ids": [
+        "35985678-0d79-46b4-9ed6-6f13308a1d24"
+      ],
+      "modal_price_distribution": {
+        "min": 1800.0,
+        "median": 2327.5,
+        "mean": 2321.56,
+        "max": 2600.0,
+        "stdev": 183.53
+      },
+      "outlier_flags_count": 0,
+      "outlier_flags": [],
+      "quality_errors": [
+        "insufficient_rows_for_init_window:16<30"
+      ],
+      "initial_training_window": 30,
+      "horizon_eligibility": {
+        "h=1": {
+          "observation_steps": 1,
+          "eligible": false,
+          "status": "INSUFFICIENT_DATA",
+          "valid_eval_transitions": 0,
+          "excluded_transitions_gap_gt_14d": 0,
+          "reason": "insufficient_rows_for_init_window:16<30"
+        },
+        "h=3": {
+          "observation_steps": 3,
+          "eligible": false,
+          "status": "INSUFFICIENT_DATA",
+          "valid_eval_transitions": 0,
+          "excluded_transitions_gap_gt_14d": 0,
+          "reason": "insufficient_rows_for_init_window:16<30"
+        },
+        "h=7": {
+          "observation_steps": 7,
+          "eligible": false,
+          "status": "INSUFFICIENT_DATA",
+          "valid_eval_transitions": 0,
+          "excluded_transitions_gap_gt_14d": 0,
+          "reason": "insufficient_rows_for_init_window:16<30"
+        }
+      },
+      "seasonal_naive_eligibility": {
+        "eligible": false,
+        "status": "NOT_EVALUATED",
+        "reason": "calendar_span=196d (< 730d / 2 annual cycles)"
+      },
+      "eligible_any_horizon": false
+    },
+    {
+      "series_id": "wheat_badnawar_apmc_wheat_mix_faq",
+      "cohort": "MP_UP_EXPANSION",
+      "identity": {
+        "canonical_crop_id": "wheat",
+        "canonical_market_id": "IN_AGMARKNET_madhya_pradesh_dhar_badnawar_apmc",
+        "market_display": "Badnawar APMC",
+        "state": "Madhya Pradesh",
+        "district": "Dhar",
+        "variety": "Wheat Mix",
+        "grade": "FAQ"
+      },
+      "screening_bucket": "EXPLORATORY",
+      "observation_count": 8,
+      "distinct_dates": 8,
+      "duplicate_dates_count": 0,
+      "first_date": "2025-12-28",
+      "last_date": "2026-06-30",
+      "calendar_span_days": 184,
+      "max_gap_days": 102,
+      "median_gap_days": 12.0,
+      "units": [
+        "INR/quintal"
+      ],
+      "verification_statuses": [
+        "verified_official"
+      ],
+      "source_dataset_ids": [
+        "35985678-0d79-46b4-9ed6-6f13308a1d24"
+      ],
+      "modal_price_distribution": {
+        "min": 2190.0,
+        "median": 2522.5,
+        "mean": 2471.25,
+        "max": 2700.0,
+        "stdev": 162.1
+      },
+      "outlier_flags_count": 0,
+      "outlier_flags": [],
+      "quality_errors": [
+        "insufficient_rows_for_init_window:8<30"
+      ],
+      "initial_training_window": 30,
+      "horizon_eligibility": {
+        "h=1": {
+          "observation_steps": 1,
+          "eligible": false,
+          "status": "INSUFFICIENT_DATA",
+          "valid_eval_transitions": 0,
+          "excluded_transitions_gap_gt_14d": 0,
+          "reason": "insufficient_rows_for_init_window:8<30"
+        },
+        "h=3": {
+          "observation_steps": 3,
+          "eligible": false,
+          "status": "INSUFFICIENT_DATA",
+          "valid_eval_transitions": 0,
+          "excluded_transitions_gap_gt_14d": 0,
+          "reason": "insufficient_rows_for_init_window:8<30"
+        },
+        "h=7": {
+          "observation_steps": 7,
+          "eligible": false,
+          "status": "INSUFFICIENT_DATA",
+          "valid_eval_transitions": 0,
+          "excluded_transitions_gap_gt_14d": 0,
+          "reason": "insufficient_rows_for_init_window:8<30"
+        }
+      },
+      "seasonal_naive_eligibility": {
+        "eligible": false,
+        "status": "NOT_EVALUATED",
+        "reason": "calendar_span=184d (< 730d / 2 annual cycles)"
+      },
+      "eligible_any_horizon": false
+    },
+    {
+      "series_id": "wheat_badnawar_apmc_local_faq",
+      "cohort": "MP_UP_EXPANSION",
+      "identity": {
+        "canonical_crop_id": "wheat",
+        "canonical_market_id": "IN_AGMARKNET_madhya_pradesh_dhar_badnawar_apmc",
+        "market_display": "Badnawar APMC",
+        "state": "Madhya Pradesh",
+        "district": "Dhar",
+        "variety": "Local",
+        "grade": "FAQ"
+      },
+      "screening_bucket": "EXPLORATORY",
+      "observation_count": 4,
+      "distinct_dates": 4,
+      "duplicate_dates_count": 0,
+      "first_date": "2026-04-16",
+      "last_date": "2026-04-24",
+      "calendar_span_days": 8,
+      "max_gap_days": 5,
+      "median_gap_days": 2.0,
+      "units": [
+        "INR/quintal"
+      ],
+      "verification_statuses": [
+        "verified_official"
+      ],
+      "source_dataset_ids": [
+        "35985678-0d79-46b4-9ed6-6f13308a1d24"
+      ],
+      "modal_price_distribution": {
+        "min": 2385.0,
+        "median": 2462.5,
+        "mean": 2460.0,
+        "max": 2530.0,
+        "stdev": 78.21
+      },
+      "outlier_flags_count": 0,
+      "outlier_flags": [],
+      "quality_errors": [
+        "insufficient_rows_for_init_window:4<30"
+      ],
+      "initial_training_window": 30,
+      "horizon_eligibility": {
+        "h=1": {
+          "observation_steps": 1,
+          "eligible": false,
+          "status": "INSUFFICIENT_DATA",
+          "valid_eval_transitions": 0,
+          "excluded_transitions_gap_gt_14d": 0,
+          "reason": "insufficient_rows_for_init_window:4<30"
+        },
+        "h=3": {
+          "observation_steps": 3,
+          "eligible": false,
+          "status": "INSUFFICIENT_DATA",
+          "valid_eval_transitions": 0,
+          "excluded_transitions_gap_gt_14d": 0,
+          "reason": "insufficient_rows_for_init_window:4<30"
+        },
+        "h=7": {
+          "observation_steps": 7,
+          "eligible": false,
+          "status": "INSUFFICIENT_DATA",
+          "valid_eval_transitions": 0,
+          "excluded_transitions_gap_gt_14d": 0,
+          "reason": "insufficient_rows_for_init_window:4<30"
+        }
+      },
+      "seasonal_naive_eligibility": {
+        "eligible": false,
+        "status": "NOT_EVALUATED",
+        "reason": "calendar_span=8d (< 730d / 2 annual cycles)"
+      },
+      "eligible_any_horizon": false
+    },
+    {
+      "series_id": "wheat_badnawar_apmc_mill_quality_non_faq",
+      "cohort": "MP_UP_EXPANSION",
+      "identity": {
+        "canonical_crop_id": "wheat",
+        "canonical_market_id": "IN_AGMARKNET_madhya_pradesh_dhar_badnawar_apmc",
+        "market_display": "Badnawar APMC",
+        "state": "Madhya Pradesh",
+        "district": "Dhar",
+        "variety": "Mill Quality",
+        "grade": "Non-FAQ"
+      },
+      "screening_bucket": "EXPLORATORY",
+      "observation_count": 4,
+      "distinct_dates": 4,
+      "duplicate_dates_count": 0,
+      "first_date": "2026-03-29",
+      "last_date": "2026-05-03",
+      "calendar_span_days": 35,
+      "max_gap_days": 27,
+      "median_gap_days": 7.0,
+      "units": [
+        "INR/quintal"
+      ],
+      "verification_statuses": [
+        "verified_official"
+      ],
+      "source_dataset_ids": [
+        "35985678-0d79-46b4-9ed6-6f13308a1d24"
+      ],
+      "modal_price_distribution": {
+        "min": 2145.0,
+        "median": 2175.0,
+        "mean": 2173.75,
+        "max": 2200.0,
+        "stdev": 22.5
+      },
+      "outlier_flags_count": 0,
+      "outlier_flags": [],
+      "quality_errors": [
+        "insufficient_rows_for_init_window:4<30"
+      ],
+      "initial_training_window": 30,
+      "horizon_eligibility": {
+        "h=1": {
+          "observation_steps": 1,
+          "eligible": false,
+          "status": "INSUFFICIENT_DATA",
+          "valid_eval_transitions": 0,
+          "excluded_transitions_gap_gt_14d": 0,
+          "reason": "insufficient_rows_for_init_window:4<30"
+        },
+        "h=3": {
+          "observation_steps": 3,
+          "eligible": false,
+          "status": "INSUFFICIENT_DATA",
+          "valid_eval_transitions": 0,
+          "excluded_transitions_gap_gt_14d": 0,
+          "reason": "insufficient_rows_for_init_window:4<30"
+        },
+        "h=7": {
+          "observation_steps": 7,
+          "eligible": false,
+          "status": "INSUFFICIENT_DATA",
+          "valid_eval_transitions": 0,
+          "excluded_transitions_gap_gt_14d": 0,
+          "reason": "insufficient_rows_for_init_window:4<30"
+        }
+      },
+      "seasonal_naive_eligibility": {
+        "eligible": false,
+        "status": "NOT_EVALUATED",
+        "reason": "calendar_span=35d (< 730d / 2 annual cycles)"
+      },
+      "eligible_any_horizon": false
+    },
+    {
+      "series_id": "wheat_badnawar_apmc_lokwan_non_faq",
+      "cohort": "MP_UP_EXPANSION",
+      "identity": {
+        "canonical_crop_id": "wheat",
+        "canonical_market_id": "IN_AGMARKNET_madhya_pradesh_dhar_badnawar_apmc",
+        "market_display": "Badnawar APMC",
+        "state": "Madhya Pradesh",
+        "district": "Dhar",
+        "variety": "Lokwan",
+        "grade": "Non-FAQ"
+      },
+      "screening_bucket": "EXPLORATORY",
+      "observation_count": 3,
+      "distinct_dates": 3,
+      "duplicate_dates_count": 0,
+      "first_date": "2026-03-19",
+      "last_date": "2026-07-07",
+      "calendar_span_days": 110,
+      "max_gap_days": 100,
+      "median_gap_days": 55.0,
+      "units": [
+        "INR/quintal"
+      ],
+      "verification_statuses": [
+        "verified_official"
+      ],
+      "source_dataset_ids": [
+        "35985678-0d79-46b4-9ed6-6f13308a1d24"
+      ],
+      "modal_price_distribution": {
+        "min": 2200.0,
+        "median": 2350.0,
+        "mean": 2300.0,
+        "max": 2350.0,
+        "stdev": 86.6
+      },
+      "outlier_flags_count": 0,
+      "outlier_flags": [],
+      "quality_errors": [
+        "insufficient_rows_for_init_window:3<30"
+      ],
+      "initial_training_window": 30,
+      "horizon_eligibility": {
+        "h=1": {
+          "observation_steps": 1,
+          "eligible": false,
+          "status": "INSUFFICIENT_DATA",
+          "valid_eval_transitions": 0,
+          "excluded_transitions_gap_gt_14d": 0,
+          "reason": "insufficient_rows_for_init_window:3<30"
+        },
+        "h=3": {
+          "observation_steps": 3,
+          "eligible": false,
+          "status": "INSUFFICIENT_DATA",
+          "valid_eval_transitions": 0,
+          "excluded_transitions_gap_gt_14d": 0,
+          "reason": "insufficient_rows_for_init_window:3<30"
+        },
+        "h=7": {
+          "observation_steps": 7,
+          "eligible": false,
+          "status": "INSUFFICIENT_DATA",
+          "valid_eval_transitions": 0,
+          "excluded_transitions_gap_gt_14d": 0,
+          "reason": "insufficient_rows_for_init_window:3<30"
+        }
+      },
+      "seasonal_naive_eligibility": {
+        "eligible": false,
+        "status": "NOT_EVALUATED",
+        "reason": "calendar_span=110d (< 730d / 2 annual cycles)"
+      },
+      "eligible_any_horizon": false
+    },
+    {
+      "series_id": "wheat_banthara_apmc_dara_faq",
+      "cohort": "MP_UP_EXPANSION",
+      "identity": {
+        "canonical_crop_id": "wheat",
+        "canonical_market_id": "IN_AGMARKNET_uttar_pradesh_lucknow_banthara_apmc",
+        "market_display": "Banthara APMC",
+        "state": "Uttar Pradesh",
+        "district": "Lucknow",
+        "variety": "Dara",
+        "grade": "FAQ"
+      },
+      "screening_bucket": "STRONGER_CANDIDATE",
+      "observation_count": 376,
+      "distinct_dates": 376,
+      "duplicate_dates_count": 0,
+      "first_date": "2025-11-01",
+      "last_date": "2026-12-17",
+      "calendar_span_days": 411,
+      "max_gap_days": 27,
+      "median_gap_days": 1.0,
+      "units": [
+        "INR/quintal"
+      ],
+      "verification_statuses": [
+        "verified_official"
+      ],
+      "source_dataset_ids": [
+        "35985678-0d79-46b4-9ed6-6f13308a1d24"
+      ],
+      "modal_price_distribution": {
+        "min": 2238.81,
+        "median": 2533.27,
+        "mean": 2573.81,
+        "max": 3072.66,
+        "stdev": 154.05
+      },
+      "outlier_flags_count": 0,
+      "outlier_flags": [],
+      "quality_errors": [],
+      "initial_training_window": 30,
+      "horizon_eligibility": {
+        "h=1": {
+          "observation_steps": 1,
+          "eligible": true,
+          "status": "ELIGIBLE",
+          "valid_eval_transitions": 346,
+          "excluded_transitions_gap_gt_14d": 0,
+          "reason": "ELIGIBLE"
+        },
+        "h=3": {
+          "observation_steps": 3,
+          "eligible": true,
+          "status": "ELIGIBLE",
+          "valid_eval_transitions": 344,
+          "excluded_transitions_gap_gt_14d": 0,
+          "reason": "ELIGIBLE"
+        },
+        "h=7": {
+          "observation_steps": 7,
+          "eligible": true,
+          "status": "ELIGIBLE",
+          "valid_eval_transitions": 340,
+          "excluded_transitions_gap_gt_14d": 0,
+          "reason": "ELIGIBLE"
+        }
+      },
+      "seasonal_naive_eligibility": {
+        "eligible": false,
+        "status": "NOT_EVALUATED",
+        "reason": "calendar_span=411d (< 730d / 2 annual cycles)"
+      },
+      "eligible_any_horizon": true
+    },
+    {
+      "series_id": "wheat_banthara_apmc_other_faq",
+      "cohort": "MP_UP_EXPANSION",
+      "identity": {
+        "canonical_crop_id": "wheat",
+        "canonical_market_id": "IN_AGMARKNET_uttar_pradesh_lucknow_banthara_apmc",
+        "market_display": "Banthara APMC",
+        "state": "Uttar Pradesh",
+        "district": "Lucknow",
+        "variety": "Other",
+        "grade": "FAQ"
+      },
+      "screening_bucket": "STRONGER_CANDIDATE",
+      "observation_count": 152,
+      "distinct_dates": 152,
+      "duplicate_dates_count": 0,
+      "first_date": "2025-12-23",
+      "last_date": "2026-12-17",
+      "calendar_span_days": 359,
+      "max_gap_days": 60,
+      "median_gap_days": 1.0,
+      "units": [
+        "INR/quintal"
+      ],
+      "verification_statuses": [
+        "verified_official"
+      ],
+      "source_dataset_ids": [
+        "35985678-0d79-46b4-9ed6-6f13308a1d24"
+      ],
+      "modal_price_distribution": {
+        "min": 2354.29,
+        "median": 2540.14,
+        "mean": 2568.61,
+        "max": 3400.0,
+        "stdev": 156.82
+      },
+      "outlier_flags_count": 0,
+      "outlier_flags": [],
+      "quality_errors": [],
+      "initial_training_window": 30,
+      "horizon_eligibility": {
+        "h=1": {
+          "observation_steps": 1,
+          "eligible": true,
+          "status": "ELIGIBLE",
+          "valid_eval_transitions": 122,
+          "excluded_transitions_gap_gt_14d": 0,
+          "reason": "ELIGIBLE"
+        },
+        "h=3": {
+          "observation_steps": 3,
+          "eligible": true,
+          "status": "ELIGIBLE",
+          "valid_eval_transitions": 120,
+          "excluded_transitions_gap_gt_14d": 0,
+          "reason": "ELIGIBLE"
+        },
+        "h=7": {
+          "observation_steps": 7,
+          "eligible": true,
+          "status": "ELIGIBLE",
+          "valid_eval_transitions": 116,
+          "excluded_transitions_gap_gt_14d": 0,
+          "reason": "ELIGIBLE"
+        }
+      },
+      "seasonal_naive_eligibility": {
+        "eligible": false,
+        "status": "NOT_EVALUATED",
+        "reason": "calendar_span=359d (< 730d / 2 annual cycles)"
+      },
+      "eligible_any_horizon": true
+    },
+    {
+      "series_id": "wheat_banthara_apmc_medium_faq",
+      "cohort": "MP_UP_EXPANSION",
+      "identity": {
+        "canonical_crop_id": "wheat",
+        "canonical_market_id": "IN_AGMARKNET_uttar_pradesh_lucknow_banthara_apmc",
+        "market_display": "Banthara APMC",
+        "state": "Uttar Pradesh",
+        "district": "Lucknow",
+        "variety": "Medium",
+        "grade": "FAQ"
+      },
+      "screening_bucket": "MODERATE",
+      "observation_count": 70,
+      "distinct_dates": 70,
+      "duplicate_dates_count": 0,
+      "first_date": "2026-02-25",
+      "last_date": "2026-12-11",
+      "calendar_span_days": 289,
+      "max_gap_days": 24,
+      "median_gap_days": 3.0,
+      "units": [
+        "INR/quintal"
+      ],
+      "verification_statuses": [
+        "verified_official"
+      ],
+      "source_dataset_ids": [
+        "35985678-0d79-46b4-9ed6-6f13308a1d24"
+      ],
+      "modal_price_distribution": {
+        "min": 2350.0,
+        "median": 2477.5,
+        "mean": 2487.14,
+        "max": 2555.0,
+        "stdev": 58.8
+      },
+      "outlier_flags_count": 0,
+      "outlier_flags": [],
+      "quality_errors": [],
+      "initial_training_window": 30,
+      "horizon_eligibility": {
+        "h=1": {
+          "observation_steps": 1,
+          "eligible": true,
+          "status": "ELIGIBLE",
+          "valid_eval_transitions": 40,
+          "excluded_transitions_gap_gt_14d": 0,
+          "reason": "ELIGIBLE"
+        },
+        "h=3": {
+          "observation_steps": 3,
+          "eligible": true,
+          "status": "ELIGIBLE",
+          "valid_eval_transitions": 38,
+          "excluded_transitions_gap_gt_14d": 0,
+          "reason": "ELIGIBLE"
+        },
+        "h=7": {
+          "observation_steps": 7,
+          "eligible": true,
+          "status": "ELIGIBLE",
+          "valid_eval_transitions": 34,
+          "excluded_transitions_gap_gt_14d": 0,
+          "reason": "ELIGIBLE"
+        }
+      },
+      "seasonal_naive_eligibility": {
+        "eligible": false,
+        "status": "NOT_EVALUATED",
+        "reason": "calendar_span=289d (< 730d / 2 annual cycles)"
+      },
+      "eligible_any_horizon": true
+    },
+    {
+      "series_id": "wheat_banthara_apmc_dara_mill_quality_faq",
+      "cohort": "MP_UP_EXPANSION",
+      "identity": {
+        "canonical_crop_id": "wheat",
+        "canonical_market_id": "IN_AGMARKNET_uttar_pradesh_lucknow_banthara_apmc",
+        "market_display": "Banthara APMC",
+        "state": "Uttar Pradesh",
+        "district": "Lucknow",
+        "variety": "Dara Mill Quality",
+        "grade": "FAQ"
+      },
+      "screening_bucket": "LIMITED",
+      "observation_count": 37,
+      "distinct_dates": 37,
+      "duplicate_dates_count": 0,
+      "first_date": "2026-03-16",
+      "last_date": "2026-12-08",
+      "calendar_span_days": 267,
+      "max_gap_days": 33,
+      "median_gap_days": 5.0,
+      "units": [
+        "INR/quintal"
+      ],
+      "verification_statuses": [
+        "verified_official"
+      ],
+      "source_dataset_ids": [
+        "35985678-0d79-46b4-9ed6-6f13308a1d24"
+      ],
+      "modal_price_distribution": {
+        "min": 2350.0,
+        "median": 2460.0,
+        "mean": 2477.79,
+        "max": 2575.0,
+        "stdev": 51.99
+      },
+      "outlier_flags_count": 0,
+      "outlier_flags": [],
+      "quality_errors": [],
+      "initial_training_window": 30,
+      "horizon_eligibility": {
+        "h=1": {
+          "observation_steps": 1,
+          "eligible": false,
+          "status": "INSUFFICIENT_DATA",
+          "valid_eval_transitions": 5,
+          "excluded_transitions_gap_gt_14d": 2,
+          "reason": "valid_eval_transitions=5<20"
+        },
+        "h=3": {
+          "observation_steps": 3,
+          "eligible": false,
+          "status": "INSUFFICIENT_DATA",
+          "valid_eval_transitions": 2,
+          "excluded_transitions_gap_gt_14d": 3,
+          "reason": "valid_eval_transitions=2<20"
+        },
+        "h=7": {
+          "observation_steps": 7,
+          "eligible": false,
+          "status": "INSUFFICIENT_DATA",
+          "valid_eval_transitions": 0,
+          "excluded_transitions_gap_gt_14d": 1,
+          "reason": "valid_eval_transitions=0<20"
+        }
+      },
+      "seasonal_naive_eligibility": {
+        "eligible": false,
+        "status": "NOT_EVALUATED",
+        "reason": "calendar_span=267d (< 730d / 2 annual cycles)"
+      },
+      "eligible_any_horizon": false
+    },
+    {
+      "series_id": "wheat_banthara_apmc_sharbati_faq",
+      "cohort": "MP_UP_EXPANSION",
+      "identity": {
+        "canonical_crop_id": "wheat",
+        "canonical_market_id": "IN_AGMARKNET_uttar_pradesh_lucknow_banthara_apmc",
+        "market_display": "Banthara APMC",
+        "state": "Uttar Pradesh",
+        "district": "Lucknow",
+        "variety": "Sharbati",
+        "grade": "FAQ"
+      },
+      "screening_bucket": "EXPLORATORY",
+      "observation_count": 4,
+      "distinct_dates": 4,
+      "duplicate_dates_count": 0,
+      "first_date": "2026-04-03",
+      "last_date": "2026-10-11",
+      "calendar_span_days": 191,
+      "max_gap_days": 70,
+      "median_gap_days": 63.0,
+      "units": [
+        "INR/quintal"
+      ],
+      "verification_statuses": [
+        "verified_official"
+      ],
+      "source_dataset_ids": [
+        "35985678-0d79-46b4-9ed6-6f13308a1d24"
+      ],
+      "modal_price_distribution": {
+        "min": 2350.0,
+        "median": 2630.0,
+        "mean": 2602.5,
+        "max": 2800.0,
+        "stdev": 188.04
+      },
+      "outlier_flags_count": 0,
+      "outlier_flags": [],
+      "quality_errors": [
+        "insufficient_rows_for_init_window:4<30"
+      ],
+      "initial_training_window": 30,
+      "horizon_eligibility": {
+        "h=1": {
+          "observation_steps": 1,
+          "eligible": false,
+          "status": "INSUFFICIENT_DATA",
+          "valid_eval_transitions": 0,
+          "excluded_transitions_gap_gt_14d": 0,
+          "reason": "insufficient_rows_for_init_window:4<30"
+        },
+        "h=3": {
+          "observation_steps": 3,
+          "eligible": false,
+          "status": "INSUFFICIENT_DATA",
+          "valid_eval_transitions": 0,
+          "excluded_transitions_gap_gt_14d": 0,
+          "reason": "insufficient_rows_for_init_window:4<30"
+        },
+        "h=7": {
+          "observation_steps": 7,
+          "eligible": false,
+          "status": "INSUFFICIENT_DATA",
+          "valid_eval_transitions": 0,
+          "excluded_transitions_gap_gt_14d": 0,
+          "reason": "insufficient_rows_for_init_window:4<30"
+        }
+      },
+      "seasonal_naive_eligibility": {
+        "eligible": false,
+        "status": "NOT_EVALUATED",
+        "reason": "calendar_span=191d (< 730d / 2 annual cycles)"
+      },
+      "eligible_any_horizon": false
+    },
+    {
+      "series_id": "wheat_banthara_apmc_deshi_faq",
+      "cohort": "MP_UP_EXPANSION",
+      "identity": {
+        "canonical_crop_id": "wheat",
+        "canonical_market_id": "IN_AGMARKNET_uttar_pradesh_lucknow_banthara_apmc",
+        "market_display": "Banthara APMC",
+        "state": "Uttar Pradesh",
+        "district": "Lucknow",
+        "variety": "Deshi",
+        "grade": "FAQ"
+      },
+      "screening_bucket": "EXPLORATORY",
+      "observation_count": 2,
+      "distinct_dates": 2,
+      "duplicate_dates_count": 0,
+      "first_date": "2026-05-26",
+      "last_date": "2026-07-29",
+      "calendar_span_days": 64,
+      "max_gap_days": 64,
+      "median_gap_days": 64.0,
+      "units": [
+        "INR/quintal"
+      ],
+      "verification_statuses": [
+        "verified_official"
+      ],
+      "source_dataset_ids": [
+        "35985678-0d79-46b4-9ed6-6f13308a1d24"
+      ],
+      "modal_price_distribution": {
+        "min": 2450.0,
+        "median": 2475.0,
+        "mean": 2475.0,
+        "max": 2500.0,
+        "stdev": 35.36
+      },
+      "outlier_flags_count": 0,
+      "outlier_flags": [],
+      "quality_errors": [
+        "insufficient_rows_for_init_window:2<30"
+      ],
+      "initial_training_window": 30,
+      "horizon_eligibility": {
+        "h=1": {
+          "observation_steps": 1,
+          "eligible": false,
+          "status": "INSUFFICIENT_DATA",
+          "valid_eval_transitions": 0,
+          "excluded_transitions_gap_gt_14d": 0,
+          "reason": "insufficient_rows_for_init_window:2<30"
+        },
+        "h=3": {
+          "observation_steps": 3,
+          "eligible": false,
+          "status": "INSUFFICIENT_DATA",
+          "valid_eval_transitions": 0,
+          "excluded_transitions_gap_gt_14d": 0,
+          "reason": "insufficient_rows_for_init_window:2<30"
+        },
+        "h=7": {
+          "observation_steps": 7,
+          "eligible": false,
+          "status": "INSUFFICIENT_DATA",
+          "valid_eval_transitions": 0,
+          "excluded_transitions_gap_gt_14d": 0,
+          "reason": "insufficient_rows_for_init_window:2<30"
+        }
+      },
+      "seasonal_naive_eligibility": {
+        "eligible": false,
+        "status": "NOT_EVALUATED",
+        "reason": "calendar_span=64d (< 730d / 2 annual cycles)"
+      },
+      "eligible_any_horizon": false
+    },
+    {
+      "series_id": "wheat_banthara_apmc_medium_fine_faq",
+      "cohort": "MP_UP_EXPANSION",
+      "identity": {
+        "canonical_crop_id": "wheat",
+        "canonical_market_id": "IN_AGMARKNET_uttar_pradesh_lucknow_banthara_apmc",
+        "market_display": "Banthara APMC",
+        "state": "Uttar Pradesh",
+        "district": "Lucknow",
+        "variety": "Medium Fine",
+        "grade": "FAQ"
+      },
+      "screening_bucket": "EXPLORATORY",
+      "observation_count": 1,
+      "distinct_dates": 1,
+      "duplicate_dates_count": 0,
+      "first_date": "2026-11-25",
+      "last_date": "2026-11-25",
+      "calendar_span_days": 0,
+      "max_gap_days": 0,
+      "median_gap_days": 0.0,
+      "units": [
+        "INR/quintal"
+      ],
+      "verification_statuses": [
+        "verified_official"
+      ],
+      "source_dataset_ids": [
+        "35985678-0d79-46b4-9ed6-6f13308a1d24"
+      ],
+      "modal_price_distribution": {
+        "min": 4406.0,
+        "median": 4406.0,
+        "mean": 4406.0,
+        "max": 4406.0,
+        "stdev": 0.0
+      },
+      "outlier_flags_count": 0,
+      "outlier_flags": [],
+      "quality_errors": [
+        "insufficient_rows_for_init_window:1<30"
+      ],
+      "initial_training_window": 30,
+      "horizon_eligibility": {
+        "h=1": {
+          "observation_steps": 1,
+          "eligible": false,
+          "status": "INSUFFICIENT_DATA",
+          "valid_eval_transitions": 0,
+          "excluded_transitions_gap_gt_14d": 0,
+          "reason": "insufficient_rows_for_init_window:1<30"
+        },
+        "h=3": {
+          "observation_steps": 3,
+          "eligible": false,
+          "status": "INSUFFICIENT_DATA",
+          "valid_eval_transitions": 0,
+          "excluded_transitions_gap_gt_14d": 0,
+          "reason": "insufficient_rows_for_init_window:1<30"
+        },
+        "h=7": {
+          "observation_steps": 7,
+          "eligible": false,
+          "status": "INSUFFICIENT_DATA",
+          "valid_eval_transitions": 0,
+          "excluded_transitions_gap_gt_14d": 0,
+          "reason": "insufficient_rows_for_init_window:1<30"
+        }
+      },
+      "seasonal_naive_eligibility": {
+        "eligible": false,
+        "status": "NOT_EVALUATED",
+        "reason": "calendar_span=0d (< 730d / 2 annual cycles)"
+      },
+      "eligible_any_horizon": false
+    },
+    {
+      "series_id": "wheat_banthara_apmc_super_fine_faq",
+      "cohort": "MP_UP_EXPANSION",
+      "identity": {
+        "canonical_crop_id": "wheat",
+        "canonical_market_id": "IN_AGMARKNET_uttar_pradesh_lucknow_banthara_apmc",
+        "market_display": "Banthara APMC",
+        "state": "Uttar Pradesh",
+        "district": "Lucknow",
+        "variety": "Super Fine",
+        "grade": "FAQ"
+      },
+      "screening_bucket": "EXPLORATORY",
+      "observation_count": 1,
+      "distinct_dates": 1,
+      "duplicate_dates_count": 0,
+      "first_date": "2026-07-15",
+      "last_date": "2026-07-15",
+      "calendar_span_days": 0,
+      "max_gap_days": 0,
+      "median_gap_days": 0.0,
+      "units": [
+        "INR/quintal"
+      ],
+      "verification_statuses": [
+        "verified_official"
+      ],
+      "source_dataset_ids": [
+        "35985678-0d79-46b4-9ed6-6f13308a1d24"
+      ],
+      "modal_price_distribution": {
+        "min": 3065.0,
+        "median": 3065.0,
+        "mean": 3065.0,
+        "max": 3065.0,
+        "stdev": 0.0
+      },
+      "outlier_flags_count": 0,
+      "outlier_flags": [],
+      "quality_errors": [
+        "insufficient_rows_for_init_window:1<30"
+      ],
+      "initial_training_window": 30,
+      "horizon_eligibility": {
+        "h=1": {
+          "observation_steps": 1,
+          "eligible": false,
+          "status": "INSUFFICIENT_DATA",
+          "valid_eval_transitions": 0,
+          "excluded_transitions_gap_gt_14d": 0,
+          "reason": "insufficient_rows_for_init_window:1<30"
+        },
+        "h=3": {
+          "observation_steps": 3,
+          "eligible": false,
+          "status": "INSUFFICIENT_DATA",
+          "valid_eval_transitions": 0,
+          "excluded_transitions_gap_gt_14d": 0,
+          "reason": "insufficient_rows_for_init_window:1<30"
+        },
+        "h=7": {
+          "observation_steps": 7,
+          "eligible": false,
+          "status": "INSUFFICIENT_DATA",
+          "valid_eval_transitions": 0,
+          "excluded_transitions_gap_gt_14d": 0,
+          "reason": "insufficient_rows_for_init_window:1<30"
+        }
+      },
+      "seasonal_naive_eligibility": {
+        "eligible": false,
+        "status": "NOT_EVALUATED",
+        "reason": "calendar_span=0d (< 730d / 2 annual cycles)"
+      },
+      "eligible_any_horizon": false
+    },
+    {
+      "series_id": "wheat_bijawar_apmc_mill_quality_non_faq",
+      "cohort": "MP_UP_EXPANSION",
+      "identity": {
+        "canonical_crop_id": "wheat",
+        "canonical_market_id": "IN_AGMARKNET_madhya_pradesh_chhatarpur_bijawar_apmc",
+        "market_display": "Bijawar APMC",
+        "state": "Madhya Pradesh",
+        "district": "Chhatarpur",
+        "variety": "Mill Quality",
+        "grade": "Non-FAQ"
+      },
+      "screening_bucket": "STRONGER_CANDIDATE",
+      "observation_count": 287,
+      "distinct_dates": 287,
+      "duplicate_dates_count": 0,
+      "first_date": "2025-11-02",
+      "last_date": "2026-12-18",
+      "calendar_span_days": 411,
+      "max_gap_days": 7,
+      "median_gap_days": 1.0,
+      "units": [
+        "INR/quintal"
+      ],
+      "verification_statuses": [
+        "verified_official"
+      ],
+      "source_dataset_ids": [
+        "35985678-0d79-46b4-9ed6-6f13308a1d24"
+      ],
+      "modal_price_distribution": {
+        "min": 2130.0,
+        "median": 2432.0,
+        "mean": 2460.51,
+        "max": 2800.0,
+        "stdev": 116.27
+      },
+      "outlier_flags_count": 0,
+      "outlier_flags": [],
+      "quality_errors": [],
+      "initial_training_window": 30,
+      "horizon_eligibility": {
+        "h=1": {
+          "observation_steps": 1,
+          "eligible": true,
+          "status": "ELIGIBLE",
+          "valid_eval_transitions": 257,
+          "excluded_transitions_gap_gt_14d": 0,
+          "reason": "ELIGIBLE"
+        },
+        "h=3": {
+          "observation_steps": 3,
+          "eligible": true,
+          "status": "ELIGIBLE",
+          "valid_eval_transitions": 255,
+          "excluded_transitions_gap_gt_14d": 0,
+          "reason": "ELIGIBLE"
+        },
+        "h=7": {
+          "observation_steps": 7,
+          "eligible": true,
+          "status": "ELIGIBLE",
+          "valid_eval_transitions": 251,
+          "excluded_transitions_gap_gt_14d": 0,
+          "reason": "ELIGIBLE"
+        }
+      },
+      "seasonal_naive_eligibility": {
+        "eligible": false,
+        "status": "NOT_EVALUATED",
+        "reason": "calendar_span=411d (< 730d / 2 annual cycles)"
+      },
+      "eligible_any_horizon": true
+    },
+    {
+      "series_id": "wheat_bijawar_apmc_mill_quality_faq",
+      "cohort": "MP_UP_EXPANSION",
+      "identity": {
+        "canonical_crop_id": "wheat",
+        "canonical_market_id": "IN_AGMARKNET_madhya_pradesh_chhatarpur_bijawar_apmc",
+        "market_display": "Bijawar APMC",
+        "state": "Madhya Pradesh",
+        "district": "Chhatarpur",
+        "variety": "Mill Quality",
+        "grade": "FAQ"
+      },
+      "screening_bucket": "STRONGER_CANDIDATE",
+      "observation_count": 164,
+      "distinct_dates": 164,
+      "duplicate_dates_count": 0,
+      "first_date": "2025-11-01",
+      "last_date": "2026-12-17",
+      "calendar_span_days": 411,
+      "max_gap_days": 61,
+      "median_gap_days": 1.0,
+      "units": [
+        "INR/quintal"
+      ],
+      "verification_statuses": [
+        "verified_official"
+      ],
+      "source_dataset_ids": [
+        "35985678-0d79-46b4-9ed6-6f13308a1d24"
+      ],
+      "modal_price_distribution": {
+        "min": 2175.0,
+        "median": 2400.0,
+        "mean": 2388.12,
+        "max": 2641.0,
+        "stdev": 92.77
+      },
+      "outlier_flags_count": 0,
+      "outlier_flags": [],
+      "quality_errors": [],
+      "initial_training_window": 30,
+      "horizon_eligibility": {
+        "h=1": {
+          "observation_steps": 1,
+          "eligible": true,
+          "status": "ELIGIBLE",
+          "valid_eval_transitions": 131,
+          "excluded_transitions_gap_gt_14d": 3,
+          "reason": "ELIGIBLE"
+        },
+        "h=3": {
+          "observation_steps": 3,
+          "eligible": true,
+          "status": "ELIGIBLE",
+          "valid_eval_transitions": 126,
+          "excluded_transitions_gap_gt_14d": 6,
+          "reason": "ELIGIBLE"
+        },
+        "h=7": {
+          "observation_steps": 7,
+          "eligible": true,
+          "status": "ELIGIBLE",
+          "valid_eval_transitions": 118,
+          "excluded_transitions_gap_gt_14d": 10,
+          "reason": "ELIGIBLE"
+        }
+      },
+      "seasonal_naive_eligibility": {
+        "eligible": false,
+        "status": "NOT_EVALUATED",
+        "reason": "calendar_span=411d (< 730d / 2 annual cycles)"
+      },
+      "eligible_any_horizon": true
+    },
+    {
+      "series_id": "wheat_bijawar_apmc_wheat_non_faq",
+      "cohort": "MP_UP_EXPANSION",
+      "identity": {
+        "canonical_crop_id": "wheat",
+        "canonical_market_id": "IN_AGMARKNET_madhya_pradesh_chhatarpur_bijawar_apmc",
+        "market_display": "Bijawar APMC",
+        "state": "Madhya Pradesh",
+        "district": "Chhatarpur",
+        "variety": "Wheat",
+        "grade": "Non-FAQ"
+      },
+      "screening_bucket": "STRONGER_CANDIDATE",
+      "observation_count": 105,
+      "distinct_dates": 105,
+      "duplicate_dates_count": 0,
+      "first_date": "2025-11-01",
+      "last_date": "2026-11-29",
+      "calendar_span_days": 393,
+      "max_gap_days": 42,
+      "median_gap_days": 1.0,
+      "units": [
+        "INR/quintal"
+      ],
+      "verification_statuses": [
+        "verified_official"
+      ],
+      "source_dataset_ids": [
+        "35985678-0d79-46b4-9ed6-6f13308a1d24"
+      ],
+      "modal_price_distribution": {
+        "min": 2207.0,
+        "median": 2415.0,
+        "mean": 2395.12,
+        "max": 2601.0,
+        "stdev": 92.83
+      },
+      "outlier_flags_count": 0,
+      "outlier_flags": [],
+      "quality_errors": [],
+      "initial_training_window": 30,
+      "horizon_eligibility": {
+        "h=1": {
+          "observation_steps": 1,
+          "eligible": true,
+          "status": "ELIGIBLE",
+          "valid_eval_transitions": 69,
+          "excluded_transitions_gap_gt_14d": 6,
+          "reason": "ELIGIBLE"
+        },
+        "h=3": {
+          "observation_steps": 3,
+          "eligible": true,
+          "status": "ELIGIBLE",
+          "valid_eval_transitions": 65,
+          "excluded_transitions_gap_gt_14d": 8,
+          "reason": "ELIGIBLE"
+        },
+        "h=7": {
+          "observation_steps": 7,
+          "eligible": true,
+          "status": "ELIGIBLE",
+          "valid_eval_transitions": 61,
+          "excluded_transitions_gap_gt_14d": 8,
+          "reason": "ELIGIBLE"
+        }
+      },
+      "seasonal_naive_eligibility": {
+        "eligible": false,
+        "status": "NOT_EVALUATED",
+        "reason": "calendar_span=393d (< 730d / 2 annual cycles)"
+      },
+      "eligible_any_horizon": true
+    },
+    {
+      "series_id": "wheat_bijawar_apmc_wheat_faq",
+      "cohort": "MP_UP_EXPANSION",
+      "identity": {
+        "canonical_crop_id": "wheat",
+        "canonical_market_id": "IN_AGMARKNET_madhya_pradesh_chhatarpur_bijawar_apmc",
+        "market_display": "Bijawar APMC",
+        "state": "Madhya Pradesh",
+        "district": "Chhatarpur",
+        "variety": "Wheat",
+        "grade": "FAQ"
+      },
+      "screening_bucket": "LIMITED",
+      "observation_count": 20,
+      "distinct_dates": 20,
+      "duplicate_dates_count": 0,
+      "first_date": "2025-11-05",
+      "last_date": "2026-07-25",
+      "calendar_span_days": 262,
+      "max_gap_days": 57,
+      "median_gap_days": 6.0,
+      "units": [
+        "INR/quintal"
+      ],
+      "verification_statuses": [
+        "verified_official"
+      ],
+      "source_dataset_ids": [
+        "35985678-0d79-46b4-9ed6-6f13308a1d24"
+      ],
+      "modal_price_distribution": {
+        "min": 2100.0,
+        "median": 2408.0,
+        "mean": 2379.35,
+        "max": 2552.0,
+        "stdev": 123.91
+      },
+      "outlier_flags_count": 0,
+      "outlier_flags": [],
+      "quality_errors": [
+        "insufficient_rows_for_init_window:20<30"
+      ],
+      "initial_training_window": 30,
+      "horizon_eligibility": {
+        "h=1": {
+          "observation_steps": 1,
+          "eligible": false,
+          "status": "INSUFFICIENT_DATA",
+          "valid_eval_transitions": 0,
+          "excluded_transitions_gap_gt_14d": 0,
+          "reason": "insufficient_rows_for_init_window:20<30"
+        },
+        "h=3": {
+          "observation_steps": 3,
+          "eligible": false,
+          "status": "INSUFFICIENT_DATA",
+          "valid_eval_transitions": 0,
+          "excluded_transitions_gap_gt_14d": 0,
+          "reason": "insufficient_rows_for_init_window:20<30"
+        },
+        "h=7": {
+          "observation_steps": 7,
+          "eligible": false,
+          "status": "INSUFFICIENT_DATA",
+          "valid_eval_transitions": 0,
+          "excluded_transitions_gap_gt_14d": 0,
+          "reason": "insufficient_rows_for_init_window:20<30"
+        }
+      },
+      "seasonal_naive_eligibility": {
+        "eligible": false,
+        "status": "NOT_EVALUATED",
+        "reason": "calendar_span=262d (< 730d / 2 annual cycles)"
+      },
+      "eligible_any_horizon": false
+    },
+    {
+      "series_id": "wheat_bijawar_apmc_wheat_mix_faq",
+      "cohort": "MP_UP_EXPANSION",
+      "identity": {
+        "canonical_crop_id": "wheat",
+        "canonical_market_id": "IN_AGMARKNET_madhya_pradesh_chhatarpur_bijawar_apmc",
+        "market_display": "Bijawar APMC",
+        "state": "Madhya Pradesh",
+        "district": "Chhatarpur",
+        "variety": "Wheat Mix",
+        "grade": "FAQ"
+      },
+      "screening_bucket": "EXPLORATORY",
+      "observation_count": 3,
+      "distinct_dates": 3,
+      "duplicate_dates_count": 0,
+      "first_date": "2025-11-10",
+      "last_date": "2025-12-28",
+      "calendar_span_days": 48,
+      "max_gap_days": 39,
+      "median_gap_days": 24.0,
+      "units": [
+        "INR/quintal"
+      ],
+      "verification_statuses": [
+        "verified_official"
+      ],
+      "source_dataset_ids": [
+        "35985678-0d79-46b4-9ed6-6f13308a1d24"
+      ],
+      "modal_price_distribution": {
+        "min": 2375.0,
+        "median": 2408.0,
+        "mean": 2397.67,
+        "max": 2410.0,
+        "stdev": 19.66
+      },
+      "outlier_flags_count": 0,
+      "outlier_flags": [],
+      "quality_errors": [
+        "insufficient_rows_for_init_window:3<30"
+      ],
+      "initial_training_window": 30,
+      "horizon_eligibility": {
+        "h=1": {
+          "observation_steps": 1,
+          "eligible": false,
+          "status": "INSUFFICIENT_DATA",
+          "valid_eval_transitions": 0,
+          "excluded_transitions_gap_gt_14d": 0,
+          "reason": "insufficient_rows_for_init_window:3<30"
+        },
+        "h=3": {
+          "observation_steps": 3,
+          "eligible": false,
+          "status": "INSUFFICIENT_DATA",
+          "valid_eval_transitions": 0,
+          "excluded_transitions_gap_gt_14d": 0,
+          "reason": "insufficient_rows_for_init_window:3<30"
+        },
+        "h=7": {
+          "observation_steps": 7,
+          "eligible": false,
+          "status": "INSUFFICIENT_DATA",
+          "valid_eval_transitions": 0,
+          "excluded_transitions_gap_gt_14d": 0,
+          "reason": "insufficient_rows_for_init_window:3<30"
+        }
+      },
+      "seasonal_naive_eligibility": {
+        "eligible": false,
+        "status": "NOT_EVALUATED",
+        "reason": "calendar_span=48d (< 730d / 2 annual cycles)"
+      },
+      "eligible_any_horizon": false
+    },
+    {
+      "series_id": "wheat_bijawar_apmc_lokwan_non_faq",
+      "cohort": "MP_UP_EXPANSION",
+      "identity": {
+        "canonical_crop_id": "wheat",
+        "canonical_market_id": "IN_AGMARKNET_madhya_pradesh_chhatarpur_bijawar_apmc",
+        "market_display": "Bijawar APMC",
+        "state": "Madhya Pradesh",
+        "district": "Chhatarpur",
+        "variety": "Lokwan",
+        "grade": "Non-FAQ"
+      },
+      "screening_bucket": "EXPLORATORY",
+      "observation_count": 2,
+      "distinct_dates": 2,
+      "duplicate_dates_count": 0,
+      "first_date": "2025-11-11",
+      "last_date": "2026-10-19",
+      "calendar_span_days": 342,
+      "max_gap_days": 342,
+      "median_gap_days": 342.0,
+      "units": [
+        "INR/quintal"
+      ],
+      "verification_statuses": [
+        "verified_official"
+      ],
+      "source_dataset_ids": [
+        "35985678-0d79-46b4-9ed6-6f13308a1d24"
+      ],
+      "modal_price_distribution": {
+        "min": 2428.0,
+        "median": 2491.5,
+        "mean": 2491.5,
+        "max": 2555.0,
+        "stdev": 89.8
+      },
+      "outlier_flags_count": 0,
+      "outlier_flags": [],
+      "quality_errors": [
+        "insufficient_rows_for_init_window:2<30"
+      ],
+      "initial_training_window": 30,
+      "horizon_eligibility": {
+        "h=1": {
+          "observation_steps": 1,
+          "eligible": false,
+          "status": "INSUFFICIENT_DATA",
+          "valid_eval_transitions": 0,
+          "excluded_transitions_gap_gt_14d": 0,
+          "reason": "insufficient_rows_for_init_window:2<30"
+        },
+        "h=3": {
+          "observation_steps": 3,
+          "eligible": false,
+          "status": "INSUFFICIENT_DATA",
+          "valid_eval_transitions": 0,
+          "excluded_transitions_gap_gt_14d": 0,
+          "reason": "insufficient_rows_for_init_window:2<30"
+        },
+        "h=7": {
+          "observation_steps": 7,
+          "eligible": false,
+          "status": "INSUFFICIENT_DATA",
+          "valid_eval_transitions": 0,
+          "excluded_transitions_gap_gt_14d": 0,
+          "reason": "insufficient_rows_for_init_window:2<30"
+        }
+      },
+      "seasonal_naive_eligibility": {
+        "eligible": false,
+        "status": "NOT_EVALUATED",
+        "reason": "calendar_span=342d (< 730d / 2 annual cycles)"
+      },
+      "eligible_any_horizon": false
+    },
+    {
+      "series_id": "wheat_bijawar_apmc_wheat_organic_faq",
+      "cohort": "MP_UP_EXPANSION",
+      "identity": {
+        "canonical_crop_id": "wheat",
+        "canonical_market_id": "IN_AGMARKNET_madhya_pradesh_chhatarpur_bijawar_apmc",
+        "market_display": "Bijawar APMC",
+        "state": "Madhya Pradesh",
+        "district": "Chhatarpur",
+        "variety": "Wheat-Organic",
+        "grade": "FAQ"
+      },
+      "screening_bucket": "EXPLORATORY",
+      "observation_count": 1,
+      "distinct_dates": 1,
+      "duplicate_dates_count": 0,
+      "first_date": "2025-11-13",
+      "last_date": "2025-11-13",
+      "calendar_span_days": 0,
+      "max_gap_days": 0,
+      "median_gap_days": 0.0,
+      "units": [
+        "INR/quintal"
+      ],
+      "verification_statuses": [
+        "verified_official"
+      ],
+      "source_dataset_ids": [
+        "35985678-0d79-46b4-9ed6-6f13308a1d24"
+      ],
+      "modal_price_distribution": {
+        "min": 2400.0,
+        "median": 2400.0,
+        "mean": 2400.0,
+        "max": 2400.0,
+        "stdev": 0.0
+      },
+      "outlier_flags_count": 0,
+      "outlier_flags": [],
+      "quality_errors": [
+        "insufficient_rows_for_init_window:1<30"
+      ],
+      "initial_training_window": 30,
+      "horizon_eligibility": {
+        "h=1": {
+          "observation_steps": 1,
+          "eligible": false,
+          "status": "INSUFFICIENT_DATA",
+          "valid_eval_transitions": 0,
+          "excluded_transitions_gap_gt_14d": 0,
+          "reason": "insufficient_rows_for_init_window:1<30"
+        },
+        "h=3": {
+          "observation_steps": 3,
+          "eligible": false,
+          "status": "INSUFFICIENT_DATA",
+          "valid_eval_transitions": 0,
+          "excluded_transitions_gap_gt_14d": 0,
+          "reason": "insufficient_rows_for_init_window:1<30"
+        },
+        "h=7": {
+          "observation_steps": 7,
+          "eligible": false,
+          "status": "INSUFFICIENT_DATA",
+          "valid_eval_transitions": 0,
+          "excluded_transitions_gap_gt_14d": 0,
+          "reason": "insufficient_rows_for_init_window:1<30"
+        }
+      },
+      "seasonal_naive_eligibility": {
+        "eligible": false,
+        "status": "NOT_EVALUATED",
+        "reason": "calendar_span=0d (< 730d / 2 annual cycles)"
+      },
+      "eligible_any_horizon": false
+    },
+    {
+      "series_id": "wheat_begamganj_apmc_wheat_non_faq",
+      "cohort": "MP_UP_EXPANSION",
+      "identity": {
+        "canonical_crop_id": "wheat",
+        "canonical_market_id": "IN_AGMARKNET_madhya_pradesh_raisen_begamganj_apmc",
+        "market_display": "Begamganj APMC",
+        "state": "Madhya Pradesh",
+        "district": "Raisen",
+        "variety": "Wheat",
+        "grade": "Non-FAQ"
+      },
+      "screening_bucket": "STRONGER_CANDIDATE",
+      "observation_count": 289,
+      "distinct_dates": 289,
+      "duplicate_dates_count": 0,
+      "first_date": "2025-11-01",
+      "last_date": "2026-12-18",
+      "calendar_span_days": 412,
+      "max_gap_days": 6,
+      "median_gap_days": 1.0,
+      "units": [
+        "INR/quintal"
+      ],
+      "verification_statuses": [
+        "verified_official"
+      ],
+      "source_dataset_ids": [
+        "35985678-0d79-46b4-9ed6-6f13308a1d24"
+      ],
+      "modal_price_distribution": {
+        "min": 2150.0,
+        "median": 2475.0,
+        "mean": 2506.92,
+        "max": 3665.0,
+        "stdev": 173.64
+      },
+      "outlier_flags_count": 1,
+      "outlier_flags": [
+        {
+          "arrival_date": "2026-10-27",
+          "flag": "modal_price_extreme_deviation_gt_40pct_from_median",
+          "modal_price": 3665.0,
+          "series_median": 2475.0
+        }
+      ],
+      "quality_errors": [],
+      "initial_training_window": 30,
+      "horizon_eligibility": {
+        "h=1": {
+          "observation_steps": 1,
+          "eligible": true,
+          "status": "ELIGIBLE",
+          "valid_eval_transitions": 259,
+          "excluded_transitions_gap_gt_14d": 0,
+          "reason": "ELIGIBLE"
+        },
+        "h=3": {
+          "observation_steps": 3,
+          "eligible": true,
+          "status": "ELIGIBLE",
+          "valid_eval_transitions": 257,
+          "excluded_transitions_gap_gt_14d": 0,
+          "reason": "ELIGIBLE"
+        },
+        "h=7": {
+          "observation_steps": 7,
+          "eligible": true,
+          "status": "ELIGIBLE",
+          "valid_eval_transitions": 253,
+          "excluded_transitions_gap_gt_14d": 0,
+          "reason": "ELIGIBLE"
+        }
+      },
+      "seasonal_naive_eligibility": {
+        "eligible": false,
+        "status": "NOT_EVALUATED",
+        "reason": "calendar_span=412d (< 730d / 2 annual cycles)"
+      },
+      "eligible_any_horizon": true
+    },
+    {
+      "series_id": "wheat_begamganj_apmc_wheat_faq",
+      "cohort": "MP_UP_EXPANSION",
+      "identity": {
+        "canonical_crop_id": "wheat",
+        "canonical_market_id": "IN_AGMARKNET_madhya_pradesh_raisen_begamganj_apmc",
+        "market_display": "Begamganj APMC",
+        "state": "Madhya Pradesh",
+        "district": "Raisen",
+        "variety": "Wheat",
+        "grade": "FAQ"
+      },
+      "screening_bucket": "STRONGER_CANDIDATE",
+      "observation_count": 277,
+      "distinct_dates": 277,
+      "duplicate_dates_count": 0,
+      "first_date": "2025-11-06",
+      "last_date": "2026-12-18",
+      "calendar_span_days": 407,
+      "max_gap_days": 6,
+      "median_gap_days": 1.0,
+      "units": [
+        "INR/quintal"
+      ],
+      "verification_statuses": [
+        "verified_official"
+      ],
+      "source_dataset_ids": [
+        "35985678-0d79-46b4-9ed6-6f13308a1d24"
+      ],
+      "modal_price_distribution": {
+        "min": 2150.0,
+        "median": 2500.0,
+        "mean": 2521.86,
+        "max": 3372.0,
+        "stdev": 154.16
+      },
+      "outlier_flags_count": 0,
+      "outlier_flags": [],
+      "quality_errors": [],
+      "initial_training_window": 30,
+      "horizon_eligibility": {
+        "h=1": {
+          "observation_steps": 1,
+          "eligible": true,
+          "status": "ELIGIBLE",
+          "valid_eval_transitions": 247,
+          "excluded_transitions_gap_gt_14d": 0,
+          "reason": "ELIGIBLE"
+        },
+        "h=3": {
+          "observation_steps": 3,
+          "eligible": true,
+          "status": "ELIGIBLE",
+          "valid_eval_transitions": 245,
+          "excluded_transitions_gap_gt_14d": 0,
+          "reason": "ELIGIBLE"
+        },
+        "h=7": {
+          "observation_steps": 7,
+          "eligible": true,
+          "status": "ELIGIBLE",
+          "valid_eval_transitions": 241,
+          "excluded_transitions_gap_gt_14d": 0,
+          "reason": "ELIGIBLE"
+        }
+      },
+      "seasonal_naive_eligibility": {
+        "eligible": false,
+        "status": "NOT_EVALUATED",
+        "reason": "calendar_span=407d (< 730d / 2 annual cycles)"
+      },
+      "eligible_any_horizon": true
+    },
+    {
+      "series_id": "wheat_begamganj_apmc_local_faq",
+      "cohort": "MP_UP_EXPANSION",
+      "identity": {
+        "canonical_crop_id": "wheat",
+        "canonical_market_id": "IN_AGMARKNET_madhya_pradesh_raisen_begamganj_apmc",
+        "market_display": "Begamganj APMC",
+        "state": "Madhya Pradesh",
+        "district": "Raisen",
+        "variety": "Local",
+        "grade": "FAQ"
+      },
+      "screening_bucket": "EXPLORATORY",
+      "observation_count": 6,
+      "distinct_dates": 6,
+      "duplicate_dates_count": 0,
+      "first_date": "2026-02-03",
+      "last_date": "2026-02-27",
+      "calendar_span_days": 24,
+      "max_gap_days": 17,
+      "median_gap_days": 2.0,
+      "units": [
+        "INR/quintal"
+      ],
+      "verification_statuses": [
+        "verified_official"
+      ],
+      "source_dataset_ids": [
+        "35985678-0d79-46b4-9ed6-6f13308a1d24"
+      ],
+      "modal_price_distribution": {
+        "min": 2211.0,
+        "median": 2399.0,
+        "mean": 2370.5,
+        "max": 2498.0,
+        "stdev": 107.16
+      },
+      "outlier_flags_count": 0,
+      "outlier_flags": [],
+      "quality_errors": [
+        "insufficient_rows_for_init_window:6<30"
+      ],
+      "initial_training_window": 30,
+      "horizon_eligibility": {
+        "h=1": {
+          "observation_steps": 1,
+          "eligible": false,
+          "status": "INSUFFICIENT_DATA",
+          "valid_eval_transitions": 0,
+          "excluded_transitions_gap_gt_14d": 0,
+          "reason": "insufficient_rows_for_init_window:6<30"
+        },
+        "h=3": {
+          "observation_steps": 3,
+          "eligible": false,
+          "status": "INSUFFICIENT_DATA",
+          "valid_eval_transitions": 0,
+          "excluded_transitions_gap_gt_14d": 0,
+          "reason": "insufficient_rows_for_init_window:6<30"
+        },
+        "h=7": {
+          "observation_steps": 7,
+          "eligible": false,
+          "status": "INSUFFICIENT_DATA",
+          "valid_eval_transitions": 0,
+          "excluded_transitions_gap_gt_14d": 0,
+          "reason": "insufficient_rows_for_init_window:6<30"
+        }
+      },
+      "seasonal_naive_eligibility": {
+        "eligible": false,
+        "status": "NOT_EVALUATED",
+        "reason": "calendar_span=24d (< 730d / 2 annual cycles)"
+      },
+      "eligible_any_horizon": false
+    },
+    {
+      "series_id": "wheat_begamganj_apmc_mill_quality_non_faq",
+      "cohort": "MP_UP_EXPANSION",
+      "identity": {
+        "canonical_crop_id": "wheat",
+        "canonical_market_id": "IN_AGMARKNET_madhya_pradesh_raisen_begamganj_apmc",
+        "market_display": "Begamganj APMC",
+        "state": "Madhya Pradesh",
+        "district": "Raisen",
+        "variety": "Mill Quality",
+        "grade": "Non-FAQ"
+      },
+      "screening_bucket": "EXPLORATORY",
+      "observation_count": 4,
+      "distinct_dates": 4,
+      "duplicate_dates_count": 0,
+      "first_date": "2026-04-09",
+      "last_date": "2026-04-21",
+      "calendar_span_days": 12,
+      "max_gap_days": 6,
+      "median_gap_days": 5.0,
+      "units": [
+        "INR/quintal"
+      ],
+      "verification_statuses": [
+        "verified_official"
+      ],
+      "source_dataset_ids": [
+        "35985678-0d79-46b4-9ed6-6f13308a1d24"
+      ],
+      "modal_price_distribution": {
+        "min": 2200.0,
+        "median": 2249.0,
+        "mean": 2241.75,
+        "max": 2269.0,
+        "stdev": 33.23
+      },
+      "outlier_flags_count": 0,
+      "outlier_flags": [],
+      "quality_errors": [
+        "insufficient_rows_for_init_window:4<30"
+      ],
+      "initial_training_window": 30,
+      "horizon_eligibility": {
+        "h=1": {
+          "observation_steps": 1,
+          "eligible": false,
+          "status": "INSUFFICIENT_DATA",
+          "valid_eval_transitions": 0,
+          "excluded_transitions_gap_gt_14d": 0,
+          "reason": "insufficient_rows_for_init_window:4<30"
+        },
+        "h=3": {
+          "observation_steps": 3,
+          "eligible": false,
+          "status": "INSUFFICIENT_DATA",
+          "valid_eval_transitions": 0,
+          "excluded_transitions_gap_gt_14d": 0,
+          "reason": "insufficient_rows_for_init_window:4<30"
+        },
+        "h=7": {
+          "observation_steps": 7,
+          "eligible": false,
+          "status": "INSUFFICIENT_DATA",
+          "valid_eval_transitions": 0,
+          "excluded_transitions_gap_gt_14d": 0,
+          "reason": "insufficient_rows_for_init_window:4<30"
+        }
+      },
+      "seasonal_naive_eligibility": {
+        "eligible": false,
+        "status": "NOT_EVALUATED",
+        "reason": "calendar_span=12d (< 730d / 2 annual cycles)"
+      },
+      "eligible_any_horizon": false
+    },
+    {
+      "series_id": "wheat_begamganj_apmc_local_non_faq",
+      "cohort": "MP_UP_EXPANSION",
+      "identity": {
+        "canonical_crop_id": "wheat",
+        "canonical_market_id": "IN_AGMARKNET_madhya_pradesh_raisen_begamganj_apmc",
+        "market_display": "Begamganj APMC",
+        "state": "Madhya Pradesh",
+        "district": "Raisen",
+        "variety": "Local",
+        "grade": "Non-FAQ"
+      },
+      "screening_bucket": "EXPLORATORY",
+      "observation_count": 3,
+      "distinct_dates": 3,
+      "duplicate_dates_count": 0,
+      "first_date": "2025-11-12",
+      "last_date": "2026-09-16",
+      "calendar_span_days": 308,
+      "max_gap_days": 251,
+      "median_gap_days": 154.0,
+      "units": [
+        "INR/quintal"
+      ],
+      "verification_statuses": [
+        "verified_official"
+      ],
+      "source_dataset_ids": [
+        "35985678-0d79-46b4-9ed6-6f13308a1d24"
+      ],
+      "modal_price_distribution": {
+        "min": 2350.0,
+        "median": 2640.0,
+        "mean": 2551.0,
+        "max": 2663.0,
+        "stdev": 174.45
+      },
+      "outlier_flags_count": 0,
+      "outlier_flags": [],
+      "quality_errors": [
+        "insufficient_rows_for_init_window:3<30"
+      ],
+      "initial_training_window": 30,
+      "horizon_eligibility": {
+        "h=1": {
+          "observation_steps": 1,
+          "eligible": false,
+          "status": "INSUFFICIENT_DATA",
+          "valid_eval_transitions": 0,
+          "excluded_transitions_gap_gt_14d": 0,
+          "reason": "insufficient_rows_for_init_window:3<30"
+        },
+        "h=3": {
+          "observation_steps": 3,
+          "eligible": false,
+          "status": "INSUFFICIENT_DATA",
+          "valid_eval_transitions": 0,
+          "excluded_transitions_gap_gt_14d": 0,
+          "reason": "insufficient_rows_for_init_window:3<30"
+        },
+        "h=7": {
+          "observation_steps": 7,
+          "eligible": false,
+          "status": "INSUFFICIENT_DATA",
+          "valid_eval_transitions": 0,
+          "excluded_transitions_gap_gt_14d": 0,
+          "reason": "insufficient_rows_for_init_window:3<30"
+        }
+      },
+      "seasonal_naive_eligibility": {
+        "eligible": false,
+        "status": "NOT_EVALUATED",
+        "reason": "calendar_span=308d (< 730d / 2 annual cycles)"
+      },
+      "eligible_any_horizon": false
+    },
+    {
+      "series_id": "wheat_begamganj_apmc_other_faq",
+      "cohort": "MP_UP_EXPANSION",
+      "identity": {
+        "canonical_crop_id": "wheat",
+        "canonical_market_id": "IN_AGMARKNET_madhya_pradesh_raisen_begamganj_apmc",
+        "market_display": "Begamganj APMC",
+        "state": "Madhya Pradesh",
+        "district": "Raisen",
+        "variety": "Other",
+        "grade": "FAQ"
+      },
+      "screening_bucket": "EXPLORATORY",
+      "observation_count": 2,
+      "distinct_dates": 2,
+      "duplicate_dates_count": 0,
+      "first_date": "2026-02-23",
+      "last_date": "2026-09-08",
+      "calendar_span_days": 197,
+      "max_gap_days": 197,
+      "median_gap_days": 197.0,
+      "units": [
+        "INR/quintal"
+      ],
+      "verification_statuses": [
+        "verified_official"
+      ],
+      "source_dataset_ids": [
+        "35985678-0d79-46b4-9ed6-6f13308a1d24"
+      ],
+      "modal_price_distribution": {
+        "min": 2439.0,
+        "median": 2547.0,
+        "mean": 2547.0,
+        "max": 2655.0,
+        "stdev": 152.74
+      },
+      "outlier_flags_count": 0,
+      "outlier_flags": [],
+      "quality_errors": [
+        "insufficient_rows_for_init_window:2<30"
+      ],
+      "initial_training_window": 30,
+      "horizon_eligibility": {
+        "h=1": {
+          "observation_steps": 1,
+          "eligible": false,
+          "status": "INSUFFICIENT_DATA",
+          "valid_eval_transitions": 0,
+          "excluded_transitions_gap_gt_14d": 0,
+          "reason": "insufficient_rows_for_init_window:2<30"
+        },
+        "h=3": {
+          "observation_steps": 3,
+          "eligible": false,
+          "status": "INSUFFICIENT_DATA",
+          "valid_eval_transitions": 0,
+          "excluded_transitions_gap_gt_14d": 0,
+          "reason": "insufficient_rows_for_init_window:2<30"
+        },
+        "h=7": {
+          "observation_steps": 7,
+          "eligible": false,
+          "status": "INSUFFICIENT_DATA",
+          "valid_eval_transitions": 0,
+          "excluded_transitions_gap_gt_14d": 0,
+          "reason": "insufficient_rows_for_init_window:2<30"
+        }
+      },
+      "seasonal_naive_eligibility": {
+        "eligible": false,
+        "status": "NOT_EVALUATED",
+        "reason": "calendar_span=197d (< 730d / 2 annual cycles)"
+      },
+      "eligible_any_horizon": false
+    },
+    {
+      "series_id": "wheat_begamganj_apmc_pissi_non_faq",
+      "cohort": "MP_UP_EXPANSION",
+      "identity": {
+        "canonical_crop_id": "wheat",
+        "canonical_market_id": "IN_AGMARKNET_madhya_pradesh_raisen_begamganj_apmc",
+        "market_display": "Begamganj APMC",
+        "state": "Madhya Pradesh",
+        "district": "Raisen",
+        "variety": "PISSI",
+        "grade": "Non-FAQ"
+      },
+      "screening_bucket": "EXPLORATORY",
+      "observation_count": 2,
+      "distinct_dates": 2,
+      "duplicate_dates_count": 0,
+      "first_date": "2026-01-05",
+      "last_date": "2026-01-06",
+      "calendar_span_days": 1,
+      "max_gap_days": 1,
+      "median_gap_days": 1.0,
+      "units": [
+        "INR/quintal"
+      ],
+      "verification_statuses": [
+        "verified_official"
+      ],
+      "source_dataset_ids": [
+        "35985678-0d79-46b4-9ed6-6f13308a1d24"
+      ],
+      "modal_price_distribution": {
+        "min": 2550.0,
+        "median": 2557.5,
+        "mean": 2557.5,
+        "max": 2565.0,
+        "stdev": 10.61
+      },
+      "outlier_flags_count": 0,
+      "outlier_flags": [],
+      "quality_errors": [
+        "insufficient_rows_for_init_window:2<30"
+      ],
+      "initial_training_window": 30,
+      "horizon_eligibility": {
+        "h=1": {
+          "observation_steps": 1,
+          "eligible": false,
+          "status": "INSUFFICIENT_DATA",
+          "valid_eval_transitions": 0,
+          "excluded_transitions_gap_gt_14d": 0,
+          "reason": "insufficient_rows_for_init_window:2<30"
+        },
+        "h=3": {
+          "observation_steps": 3,
+          "eligible": false,
+          "status": "INSUFFICIENT_DATA",
+          "valid_eval_transitions": 0,
+          "excluded_transitions_gap_gt_14d": 0,
+          "reason": "insufficient_rows_for_init_window:2<30"
+        },
+        "h=7": {
+          "observation_steps": 7,
+          "eligible": false,
+          "status": "INSUFFICIENT_DATA",
+          "valid_eval_transitions": 0,
+          "excluded_transitions_gap_gt_14d": 0,
+          "reason": "insufficient_rows_for_init_window:2<30"
+        }
+      },
+      "seasonal_naive_eligibility": {
+        "eligible": false,
+        "status": "NOT_EVALUATED",
+        "reason": "calendar_span=1d (< 730d / 2 annual cycles)"
+      },
+      "eligible_any_horizon": false
+    },
+    {
+      "series_id": "wheat_begamganj_apmc_wheat_mix_non_faq",
+      "cohort": "MP_UP_EXPANSION",
+      "identity": {
+        "canonical_crop_id": "wheat",
+        "canonical_market_id": "IN_AGMARKNET_madhya_pradesh_raisen_begamganj_apmc",
+        "market_display": "Begamganj APMC",
+        "state": "Madhya Pradesh",
+        "district": "Raisen",
+        "variety": "Wheat Mix",
+        "grade": "Non-FAQ"
+      },
+      "screening_bucket": "EXPLORATORY",
+      "observation_count": 2,
+      "distinct_dates": 2,
+      "duplicate_dates_count": 0,
+      "first_date": "2026-01-08",
+      "last_date": "2026-06-01",
+      "calendar_span_days": 144,
+      "max_gap_days": 144,
+      "median_gap_days": 144.0,
+      "units": [
+        "INR/quintal"
+      ],
+      "verification_statuses": [
+        "verified_official"
+      ],
+      "source_dataset_ids": [
+        "35985678-0d79-46b4-9ed6-6f13308a1d24"
+      ],
+      "modal_price_distribution": {
+        "min": 2420.0,
+        "median": 2461.5,
+        "mean": 2461.5,
+        "max": 2503.0,
+        "stdev": 58.69
+      },
+      "outlier_flags_count": 0,
+      "outlier_flags": [],
+      "quality_errors": [
+        "insufficient_rows_for_init_window:2<30"
+      ],
+      "initial_training_window": 30,
+      "horizon_eligibility": {
+        "h=1": {
+          "observation_steps": 1,
+          "eligible": false,
+          "status": "INSUFFICIENT_DATA",
+          "valid_eval_transitions": 0,
+          "excluded_transitions_gap_gt_14d": 0,
+          "reason": "insufficient_rows_for_init_window:2<30"
+        },
+        "h=3": {
+          "observation_steps": 3,
+          "eligible": false,
+          "status": "INSUFFICIENT_DATA",
+          "valid_eval_transitions": 0,
+          "excluded_transitions_gap_gt_14d": 0,
+          "reason": "insufficient_rows_for_init_window:2<30"
+        },
+        "h=7": {
+          "observation_steps": 7,
+          "eligible": false,
+          "status": "INSUFFICIENT_DATA",
+          "valid_eval_transitions": 0,
+          "excluded_transitions_gap_gt_14d": 0,
+          "reason": "insufficient_rows_for_init_window:2<30"
+        }
+      },
+      "seasonal_naive_eligibility": {
+        "eligible": false,
+        "status": "NOT_EVALUATED",
+        "reason": "calendar_span=144d (< 730d / 2 annual cycles)"
+      },
+      "eligible_any_horizon": false
+    },
+    {
+      "series_id": "wheat_begamganj_apmc_mohan_mondal_faq",
+      "cohort": "MP_UP_EXPANSION",
+      "identity": {
+        "canonical_crop_id": "wheat",
+        "canonical_market_id": "IN_AGMARKNET_madhya_pradesh_raisen_begamganj_apmc",
+        "market_display": "Begamganj APMC",
+        "state": "Madhya Pradesh",
+        "district": "Raisen",
+        "variety": "Mohan Mondal",
+        "grade": "FAQ"
+      },
+      "screening_bucket": "EXPLORATORY",
+      "observation_count": 1,
+      "distinct_dates": 1,
+      "duplicate_dates_count": 0,
+      "first_date": "2026-08-18",
+      "last_date": "2026-08-18",
+      "calendar_span_days": 0,
+      "max_gap_days": 0,
+      "median_gap_days": 0.0,
+      "units": [
+        "INR/quintal"
+      ],
+      "verification_statuses": [
+        "verified_official"
+      ],
+      "source_dataset_ids": [
+        "35985678-0d79-46b4-9ed6-6f13308a1d24"
+      ],
+      "modal_price_distribution": {
+        "min": 2500.0,
+        "median": 2500.0,
+        "mean": 2500.0,
+        "max": 2500.0,
+        "stdev": 0.0
+      },
+      "outlier_flags_count": 0,
+      "outlier_flags": [],
+      "quality_errors": [
+        "insufficient_rows_for_init_window:1<30"
+      ],
+      "initial_training_window": 30,
+      "horizon_eligibility": {
+        "h=1": {
+          "observation_steps": 1,
+          "eligible": false,
+          "status": "INSUFFICIENT_DATA",
+          "valid_eval_transitions": 0,
+          "excluded_transitions_gap_gt_14d": 0,
+          "reason": "insufficient_rows_for_init_window:1<30"
+        },
+        "h=3": {
+          "observation_steps": 3,
+          "eligible": false,
+          "status": "INSUFFICIENT_DATA",
+          "valid_eval_transitions": 0,
+          "excluded_transitions_gap_gt_14d": 0,
+          "reason": "insufficient_rows_for_init_window:1<30"
+        },
+        "h=7": {
+          "observation_steps": 7,
+          "eligible": false,
+          "status": "INSUFFICIENT_DATA",
+          "valid_eval_transitions": 0,
+          "excluded_transitions_gap_gt_14d": 0,
+          "reason": "insufficient_rows_for_init_window:1<30"
+        }
+      },
+      "seasonal_naive_eligibility": {
+        "eligible": false,
+        "status": "NOT_EVALUATED",
+        "reason": "calendar_span=0d (< 730d / 2 annual cycles)"
+      },
+      "eligible_any_horizon": false
+    },
+    {
+      "series_id": "wheat_begamganj_apmc_other_non_faq",
+      "cohort": "MP_UP_EXPANSION",
+      "identity": {
+        "canonical_crop_id": "wheat",
+        "canonical_market_id": "IN_AGMARKNET_madhya_pradesh_raisen_begamganj_apmc",
+        "market_display": "Begamganj APMC",
+        "state": "Madhya Pradesh",
+        "district": "Raisen",
+        "variety": "Other",
+        "grade": "Non-FAQ"
+      },
+      "screening_bucket": "EXPLORATORY",
+      "observation_count": 1,
+      "distinct_dates": 1,
+      "duplicate_dates_count": 0,
+      "first_date": "2026-09-08",
+      "last_date": "2026-09-08",
+      "calendar_span_days": 0,
+      "max_gap_days": 0,
+      "median_gap_days": 0.0,
+      "units": [
+        "INR/quintal"
+      ],
+      "verification_statuses": [
+        "verified_official"
+      ],
+      "source_dataset_ids": [
+        "35985678-0d79-46b4-9ed6-6f13308a1d24"
+      ],
+      "modal_price_distribution": {
+        "min": 2625.0,
+        "median": 2625.0,
+        "mean": 2625.0,
+        "max": 2625.0,
+        "stdev": 0.0
+      },
+      "outlier_flags_count": 0,
+      "outlier_flags": [],
+      "quality_errors": [
+        "insufficient_rows_for_init_window:1<30"
+      ],
+      "initial_training_window": 30,
+      "horizon_eligibility": {
+        "h=1": {
+          "observation_steps": 1,
+          "eligible": false,
+          "status": "INSUFFICIENT_DATA",
+          "valid_eval_transitions": 0,
+          "excluded_transitions_gap_gt_14d": 0,
+          "reason": "insufficient_rows_for_init_window:1<30"
+        },
+        "h=3": {
+          "observation_steps": 3,
+          "eligible": false,
+          "status": "INSUFFICIENT_DATA",
+          "valid_eval_transitions": 0,
+          "excluded_transitions_gap_gt_14d": 0,
+          "reason": "insufficient_rows_for_init_window:1<30"
+        },
+        "h=7": {
+          "observation_steps": 7,
+          "eligible": false,
+          "status": "INSUFFICIENT_DATA",
+          "valid_eval_transitions": 0,
+          "excluded_transitions_gap_gt_14d": 0,
+          "reason": "insufficient_rows_for_init_window:1<30"
+        }
+      },
+      "seasonal_naive_eligibility": {
+        "eligible": false,
+        "status": "NOT_EVALUATED",
+        "reason": "calendar_span=0d (< 730d / 2 annual cycles)"
+      },
+      "eligible_any_horizon": false
+    },
+    {
+      "series_id": "wheat_begamganj_apmc_pissi_faq",
+      "cohort": "MP_UP_EXPANSION",
+      "identity": {
+        "canonical_crop_id": "wheat",
+        "canonical_market_id": "IN_AGMARKNET_madhya_pradesh_raisen_begamganj_apmc",
+        "market_display": "Begamganj APMC",
+        "state": "Madhya Pradesh",
+        "district": "Raisen",
+        "variety": "PISSI",
+        "grade": "FAQ"
+      },
+      "screening_bucket": "EXPLORATORY",
+      "observation_count": 1,
+      "distinct_dates": 1,
+      "duplicate_dates_count": 0,
+      "first_date": "2026-08-21",
+      "last_date": "2026-08-21",
+      "calendar_span_days": 0,
+      "max_gap_days": 0,
+      "median_gap_days": 0.0,
+      "units": [
+        "INR/quintal"
+      ],
+      "verification_statuses": [
+        "verified_official"
+      ],
+      "source_dataset_ids": [
+        "35985678-0d79-46b4-9ed6-6f13308a1d24"
+      ],
+      "modal_price_distribution": {
+        "min": 2530.0,
+        "median": 2530.0,
+        "mean": 2530.0,
+        "max": 2530.0,
+        "stdev": 0.0
+      },
+      "outlier_flags_count": 0,
+      "outlier_flags": [],
+      "quality_errors": [
+        "insufficient_rows_for_init_window:1<30"
+      ],
+      "initial_training_window": 30,
+      "horizon_eligibility": {
+        "h=1": {
+          "observation_steps": 1,
+          "eligible": false,
+          "status": "INSUFFICIENT_DATA",
+          "valid_eval_transitions": 0,
+          "excluded_transitions_gap_gt_14d": 0,
+          "reason": "insufficient_rows_for_init_window:1<30"
+        },
+        "h=3": {
+          "observation_steps": 3,
+          "eligible": false,
+          "status": "INSUFFICIENT_DATA",
+          "valid_eval_transitions": 0,
+          "excluded_transitions_gap_gt_14d": 0,
+          "reason": "insufficient_rows_for_init_window:1<30"
+        },
+        "h=7": {
+          "observation_steps": 7,
+          "eligible": false,
+          "status": "INSUFFICIENT_DATA",
+          "valid_eval_transitions": 0,
+          "excluded_transitions_gap_gt_14d": 0,
+          "reason": "insufficient_rows_for_init_window:1<30"
+        }
+      },
+      "seasonal_naive_eligibility": {
+        "eligible": false,
+        "status": "NOT_EVALUATED",
+        "reason": "calendar_span=0d (< 730d / 2 annual cycles)"
+      },
+      "eligible_any_horizon": false
+    },
+    {
+      "series_id": "wheat_begamganj_apmc_wheat_mix_faq",
+      "cohort": "MP_UP_EXPANSION",
+      "identity": {
+        "canonical_crop_id": "wheat",
+        "canonical_market_id": "IN_AGMARKNET_madhya_pradesh_raisen_begamganj_apmc",
+        "market_display": "Begamganj APMC",
+        "state": "Madhya Pradesh",
+        "district": "Raisen",
+        "variety": "Wheat Mix",
+        "grade": "FAQ"
+      },
+      "screening_bucket": "EXPLORATORY",
+      "observation_count": 1,
+      "distinct_dates": 1,
+      "duplicate_dates_count": 0,
+      "first_date": "2026-04-07",
+      "last_date": "2026-04-07",
+      "calendar_span_days": 0,
+      "max_gap_days": 0,
+      "median_gap_days": 0.0,
+      "units": [
+        "INR/quintal"
+      ],
+      "verification_statuses": [
+        "verified_official"
+      ],
+      "source_dataset_ids": [
+        "35985678-0d79-46b4-9ed6-6f13308a1d24"
+      ],
+      "modal_price_distribution": {
+        "min": 2200.0,
+        "median": 2200.0,
+        "mean": 2200.0,
+        "max": 2200.0,
+        "stdev": 0.0
+      },
+      "outlier_flags_count": 0,
+      "outlier_flags": [],
+      "quality_errors": [
+        "insufficient_rows_for_init_window:1<30"
+      ],
+      "initial_training_window": 30,
+      "horizon_eligibility": {
+        "h=1": {
+          "observation_steps": 1,
+          "eligible": false,
+          "status": "INSUFFICIENT_DATA",
+          "valid_eval_transitions": 0,
+          "excluded_transitions_gap_gt_14d": 0,
+          "reason": "insufficient_rows_for_init_window:1<30"
+        },
+        "h=3": {
+          "observation_steps": 3,
+          "eligible": false,
+          "status": "INSUFFICIENT_DATA",
+          "valid_eval_transitions": 0,
+          "excluded_transitions_gap_gt_14d": 0,
+          "reason": "insufficient_rows_for_init_window:1<30"
+        },
+        "h=7": {
+          "observation_steps": 7,
+          "eligible": false,
+          "status": "INSUFFICIENT_DATA",
+          "valid_eval_transitions": 0,
+          "excluded_transitions_gap_gt_14d": 0,
+          "reason": "insufficient_rows_for_init_window:1<30"
+        }
+      },
+      "seasonal_naive_eligibility": {
+        "eligible": false,
+        "status": "NOT_EVALUATED",
+        "reason": "calendar_span=0d (< 730d / 2 annual cycles)"
+      },
+      "eligible_any_horizon": false
+    },
+    {
+      "series_id": "wheat_abohar_apmc_other_faq",
+      "cohort": "PUNJAB_EXISTING",
+      "identity": {
+        "canonical_crop_id": "wheat",
+        "canonical_market_id": "IN_AGMARKNET_punjab_fazilka_abohar_apmc",
+        "market_display": "Abohar APMC",
+        "state": "Punjab",
+        "district": "Fazilka",
+        "variety": "Other",
+        "grade": "FAQ"
+      },
+      "screening_bucket": "MODERATE",
+      "observation_count": 95,
+      "distinct_dates": 95,
+      "duplicate_dates_count": 0,
+      "first_date": "2025-11-19",
+      "last_date": "2026-10-06",
+      "calendar_span_days": 321,
+      "max_gap_days": 29,
+      "median_gap_days": 1.0,
+      "units": [
+        "INR/quintal"
+      ],
+      "verification_statuses": [
+        "verified_official"
+      ],
+      "source_dataset_ids": [
+        "35985678-0d79-46b4-9ed6-6f13308a1d24"
+      ],
+      "modal_price_distribution": {
+        "min": 2395.0,
+        "median": 2585.0,
+        "mean": 2558.27,
+        "max": 2745.0,
+        "stdev": 77.66
+      },
+      "outlier_flags_count": 0,
+      "outlier_flags": [],
+      "quality_errors": [],
+      "initial_training_window": 30,
+      "horizon_eligibility": {
+        "h=1": {
+          "observation_steps": 1,
+          "eligible": true,
+          "status": "ELIGIBLE",
+          "valid_eval_transitions": 64,
+          "excluded_transitions_gap_gt_14d": 1,
+          "reason": "ELIGIBLE"
+        },
+        "h=3": {
+          "observation_steps": 3,
+          "eligible": true,
+          "status": "ELIGIBLE",
+          "valid_eval_transitions": 60,
+          "excluded_transitions_gap_gt_14d": 3,
+          "reason": "ELIGIBLE"
+        },
+        "h=7": {
+          "observation_steps": 7,
+          "eligible": true,
+          "status": "ELIGIBLE",
+          "valid_eval_transitions": 52,
+          "excluded_transitions_gap_gt_14d": 7,
+          "reason": "ELIGIBLE"
+        }
+      },
+      "seasonal_naive_eligibility": {
+        "eligible": false,
+        "status": "NOT_EVALUATED",
+        "reason": "calendar_span=321d (< 730d / 2 annual cycles)"
+      },
+      "eligible_any_horizon": true
+    },
+    {
+      "series_id": "wheat_nawanshahar_apmc_medium_faq",
+      "cohort": "PUNJAB_EXISTING",
+      "identity": {
+        "canonical_crop_id": "wheat",
+        "canonical_market_id": "IN_AGMARKNET_punjab_nawanshahr_nawanshahar_apmc",
+        "market_display": "Nawanshahar APMC",
+        "state": "Punjab",
+        "district": "Nawanshahr",
+        "variety": "Medium",
+        "grade": "FAQ"
+      },
+      "screening_bucket": "MODERATE",
+      "observation_count": 73,
+      "distinct_dates": 73,
+      "duplicate_dates_count": 0,
+      "first_date": "2025-11-07",
+      "last_date": "2026-12-18",
+      "calendar_span_days": 406,
+      "max_gap_days": 67,
+      "median_gap_days": 1.0,
+      "units": [
+        "INR/quintal"
+      ],
+      "verification_statuses": [
+        "verified_official"
+      ],
+      "source_dataset_ids": [
+        "35985678-0d79-46b4-9ed6-6f13308a1d24"
+      ],
+      "modal_price_distribution": {
+        "min": 2430.0,
+        "median": 2595.0,
+        "mean": 2654.84,
+        "max": 2980.0,
+        "stdev": 112.31
+      },
+      "outlier_flags_count": 0,
+      "outlier_flags": [],
+      "quality_errors": [],
+      "initial_training_window": 30,
+      "horizon_eligibility": {
+        "h=1": {
+          "observation_steps": 1,
+          "eligible": true,
+          "status": "ELIGIBLE",
+          "valid_eval_transitions": 41,
+          "excluded_transitions_gap_gt_14d": 2,
+          "reason": "ELIGIBLE"
+        },
+        "h=3": {
+          "observation_steps": 3,
+          "eligible": true,
+          "status": "ELIGIBLE",
+          "valid_eval_transitions": 35,
+          "excluded_transitions_gap_gt_14d": 6,
+          "reason": "ELIGIBLE"
+        },
+        "h=7": {
+          "observation_steps": 7,
+          "eligible": true,
+          "status": "ELIGIBLE",
+          "valid_eval_transitions": 23,
+          "excluded_transitions_gap_gt_14d": 14,
+          "reason": "ELIGIBLE"
+        }
+      },
+      "seasonal_naive_eligibility": {
+        "eligible": false,
+        "status": "NOT_EVALUATED",
+        "reason": "calendar_span=406d (< 730d / 2 annual cycles)"
+      },
+      "eligible_any_horizon": true
+    },
+    {
+      "series_id": "turmeric_nizamabad_finger_local",
+      "cohort": "TELANGANA_TURMERIC_REFERENCE",
+      "identity": {
+        "canonical_crop_id": "turmeric",
+        "canonical_market_id": "india_telangana_nizamabad_nizamabad-turmeric-yard",
+        "market_display": "Nizamabad APMC",
+        "state": "Telangana",
+        "district": "Nizamabad",
+        "variety": "Finger",
+        "grade": "Local"
+      },
+      "screening_bucket": "STRONGER_CANDIDATE",
+      "observation_count": 219,
+      "distinct_dates": 219,
+      "duplicate_dates_count": 0,
+      "first_date": "2025-11-06",
+      "last_date": "2026-12-18",
+      "calendar_span_days": 407,
+      "max_gap_days": 11,
+      "median_gap_days": 1.0,
+      "units": [
+        "INR/quintal"
+      ],
+      "verification_statuses": [
+        "verified_official"
+      ],
+      "source_dataset_ids": [
+        "35985678-0d79-46b4-9ed6-6f13308a1d24"
+      ],
+      "modal_price_distribution": {
+        "min": 10001.0,
+        "median": 13695.0,
+        "mean": 14976.88,
+        "max": 24200.0,
+        "stdev": 3146.21
+      },
+      "outlier_flags_count": 30,
+      "outlier_flags": [
+        {
+          "arrival_date": "2026-07-07",
+          "flag": "wide_intraday_spread_gt_3x",
+          "min_price": 10079.0,
+          "max_price": 171735.0,
+          "modal_price": 13540.0,
+          "ratio": 17.04
+        },
+        {
+          "arrival_date": "2026-10-13",
+          "flag": "modal_price_extreme_deviation_gt_40pct_from_median",
+          "modal_price": 20311.0,
+          "series_median": 13695.0
+        },
+        {
+          "arrival_date": "2026-10-14",
+          "flag": "modal_price_extreme_deviation_gt_40pct_from_median",
+          "modal_price": 21320.0,
+          "series_median": 13695.0
+        },
+        {
+          "arrival_date": "2026-10-15",
+          "flag": "modal_price_extreme_deviation_gt_40pct_from_median",
+          "modal_price": 20300.0,
+          "series_median": 13695.0
+        },
+        {
+          "arrival_date": "2026-10-16",
+          "flag": "modal_price_extreme_deviation_gt_40pct_from_median",
+          "modal_price": 21700.0,
+          "series_median": 13695.0
+        },
+        {
+          "arrival_date": "2026-10-22",
+          "flag": "modal_price_extreme_deviation_gt_40pct_from_median",
+          "modal_price": 20800.0,
+          "series_median": 13695.0
+        },
+        {
+          "arrival_date": "2026-10-23",
+          "flag": "modal_price_extreme_deviation_gt_40pct_from_median",
+          "modal_price": 22666.0,
+          "series_median": 13695.0
+        },
+        {
+          "arrival_date": "2026-10-26",
+          "flag": "modal_price_extreme_deviation_gt_40pct_from_median",
+          "modal_price": 22000.0,
+          "series_median": 13695.0
+        },
+        {
+          "arrival_date": "2026-10-27",
+          "flag": "modal_price_extreme_deviation_gt_40pct_from_median",
+          "modal_price": 21888.0,
+          "series_median": 13695.0
+        },
+        {
+          "arrival_date": "2026-10-28",
+          "flag": "modal_price_extreme_deviation_gt_40pct_from_median",
+          "modal_price": 23210.0,
+          "series_median": 13695.0
+        },
+        {
+          "arrival_date": "2026-10-29",
+          "flag": "modal_price_extreme_deviation_gt_40pct_from_median",
+          "modal_price": 22470.0,
+          "series_median": 13695.0
+        },
+        {
+          "arrival_date": "2026-10-30",
+          "flag": "modal_price_extreme_deviation_gt_40pct_from_median",
+          "modal_price": 20911.0,
+          "series_median": 13695.0
+        },
+        {
+          "arrival_date": "2026-11-02",
+          "flag": "modal_price_extreme_deviation_gt_40pct_from_median",
+          "modal_price": 21260.0,
+          "series_median": 13695.0
+        },
+        {
+          "arrival_date": "2026-11-03",
+          "flag": "modal_price_extreme_deviation_gt_40pct_from_median",
+          "modal_price": 22666.0,
+          "series_median": 13695.0
+        },
+        {
+          "arrival_date": "2026-11-04",
+          "flag": "modal_price_extreme_deviation_gt_40pct_from_median",
+          "modal_price": 21706.0,
+          "series_median": 13695.0
+        },
+        {
+          "arrival_date": "2026-11-11",
+          "flag": "modal_price_extreme_deviation_gt_40pct_from_median",
+          "modal_price": 24200.0,
+          "series_median": 13695.0
+        },
+        {
+          "arrival_date": "2026-11-12",
+          "flag": "modal_price_extreme_deviation_gt_40pct_from_median",
+          "modal_price": 23800.0,
+          "series_median": 13695.0
+        },
+        {
+          "arrival_date": "2026-11-13",
+          "flag": "modal_price_extreme_deviation_gt_40pct_from_median",
+          "modal_price": 23022.0,
+          "series_median": 13695.0
+        },
+        {
+          "arrival_date": "2026-11-16",
+          "flag": "modal_price_extreme_deviation_gt_40pct_from_median",
+          "modal_price": 22120.0,
+          "series_median": 13695.0
+        },
+        {
+          "arrival_date": "2026-11-17",
+          "flag": "modal_price_extreme_deviation_gt_40pct_from_median",
+          "modal_price": 23000.0,
+          "series_median": 13695.0
+        },
+        {
+          "arrival_date": "2026-11-18",
+          "flag": "modal_price_extreme_deviation_gt_40pct_from_median",
+          "modal_price": 21000.0,
+          "series_median": 13695.0
+        },
+        {
+          "arrival_date": "2026-11-19",
+          "flag": "modal_price_extreme_deviation_gt_40pct_from_median",
+          "modal_price": 19806.0,
+          "series_median": 13695.0
+        },
+        {
+          "arrival_date": "2026-11-20",
+          "flag": "modal_price_extreme_deviation_gt_40pct_from_median",
+          "modal_price": 23755.0,
+          "series_median": 13695.0
+        },
+        {
+          "arrival_date": "2026-11-23",
+          "flag": "modal_price_extreme_deviation_gt_40pct_from_median",
+          "modal_price": 22498.0,
+          "series_median": 13695.0
+        },
+        {
+          "arrival_date": "2026-11-25",
+          "flag": "modal_price_extreme_deviation_gt_40pct_from_median",
+          "modal_price": 19500.0,
+          "series_median": 13695.0
+        }
+      ],
+      "quality_errors": [],
+      "initial_training_window": 60,
+      "horizon_eligibility": {
+        "h=1": {
+          "observation_steps": 1,
+          "eligible": true,
+          "status": "ELIGIBLE",
+          "valid_eval_transitions": 159,
+          "excluded_transitions_gap_gt_14d": 0,
+          "reason": "ELIGIBLE"
+        },
+        "h=3": {
+          "observation_steps": 3,
+          "eligible": true,
+          "status": "ELIGIBLE",
+          "valid_eval_transitions": 157,
+          "excluded_transitions_gap_gt_14d": 0,
+          "reason": "ELIGIBLE"
+        },
+        "h=7": {
+          "observation_steps": 7,
+          "eligible": true,
+          "status": "ELIGIBLE",
+          "valid_eval_transitions": 153,
+          "excluded_transitions_gap_gt_14d": 0,
+          "reason": "ELIGIBLE"
+        }
+      },
+      "seasonal_naive_eligibility": {
+        "eligible": false,
+        "status": "NOT_EVALUATED",
+        "reason": "calendar_span=407d (< 730d / 2 annual cycles)"
+      },
+      "eligible_any_horizon": true
+    },
+    {
+      "series_id": "turmeric_nizamabad_bulb_local",
+      "cohort": "TELANGANA_TURMERIC_REFERENCE",
+      "identity": {
+        "canonical_crop_id": "turmeric",
+        "canonical_market_id": "india_telangana_nizamabad_nizamabad-turmeric-yard",
+        "market_display": "Nizamabad APMC",
+        "state": "Telangana",
+        "district": "Nizamabad",
+        "variety": "Bulb",
+        "grade": "Local"
+      },
+      "screening_bucket": "STRONGER_CANDIDATE",
+      "observation_count": 210,
+      "distinct_dates": 210,
+      "duplicate_dates_count": 0,
+      "first_date": "2025-11-06",
+      "last_date": "2026-12-18",
+      "calendar_span_days": 407,
+      "max_gap_days": 11,
+      "median_gap_days": 1.0,
+      "units": [
+        "INR/quintal"
+      ],
+      "verification_statuses": [
+        "verified_official"
+      ],
+      "source_dataset_ids": [
+        "35985678-0d79-46b4-9ed6-6f13308a1d24"
+      ],
+      "modal_price_distribution": {
+        "min": 9009.0,
+        "median": 12500.0,
+        "mean": 13374.59,
+        "max": 22551.0,
+        "stdev": 2871.12
+      },
+      "outlier_flags_count": 24,
+      "outlier_flags": [
+        {
+          "arrival_date": "2026-10-13",
+          "flag": "modal_price_extreme_deviation_gt_40pct_from_median",
+          "modal_price": 18600.0,
+          "series_median": 12500.0
+        },
+        {
+          "arrival_date": "2026-10-15",
+          "flag": "modal_price_extreme_deviation_gt_40pct_from_median",
+          "modal_price": 18411.0,
+          "series_median": 12500.0
+        },
+        {
+          "arrival_date": "2026-10-16",
+          "flag": "modal_price_extreme_deviation_gt_40pct_from_median",
+          "modal_price": 18200.0,
+          "series_median": 12500.0
+        },
+        {
+          "arrival_date": "2026-10-22",
+          "flag": "modal_price_extreme_deviation_gt_40pct_from_median",
+          "modal_price": 20133.0,
+          "series_median": 12500.0
+        },
+        {
+          "arrival_date": "2026-10-23",
+          "flag": "modal_price_extreme_deviation_gt_40pct_from_median",
+          "modal_price": 19666.0,
+          "series_median": 12500.0
+        },
+        {
+          "arrival_date": "2026-10-26",
+          "flag": "modal_price_extreme_deviation_gt_40pct_from_median",
+          "modal_price": 20110.0,
+          "series_median": 12500.0
+        },
+        {
+          "arrival_date": "2026-10-27",
+          "flag": "modal_price_extreme_deviation_gt_40pct_from_median",
+          "modal_price": 19500.0,
+          "series_median": 12500.0
+        },
+        {
+          "arrival_date": "2026-10-28",
+          "flag": "modal_price_extreme_deviation_gt_40pct_from_median",
+          "modal_price": 19855.0,
+          "series_median": 12500.0
+        },
+        {
+          "arrival_date": "2026-10-29",
+          "flag": "modal_price_extreme_deviation_gt_40pct_from_median",
+          "modal_price": 20716.0,
+          "series_median": 12500.0
+        },
+        {
+          "arrival_date": "2026-11-02",
+          "flag": "modal_price_extreme_deviation_gt_40pct_from_median",
+          "modal_price": 19260.0,
+          "series_median": 12500.0
+        },
+        {
+          "arrival_date": "2026-11-03",
+          "flag": "modal_price_extreme_deviation_gt_40pct_from_median",
+          "modal_price": 19555.0,
+          "series_median": 12500.0
+        },
+        {
+          "arrival_date": "2026-11-04",
+          "flag": "modal_price_extreme_deviation_gt_40pct_from_median",
+          "modal_price": 19222.0,
+          "series_median": 12500.0
+        },
+        {
+          "arrival_date": "2026-11-11",
+          "flag": "modal_price_extreme_deviation_gt_40pct_from_median",
+          "modal_price": 22111.0,
+          "series_median": 12500.0
+        },
+        {
+          "arrival_date": "2026-11-12",
+          "flag": "modal_price_extreme_deviation_gt_40pct_from_median",
+          "modal_price": 22551.0,
+          "series_median": 12500.0
+        },
+        {
+          "arrival_date": "2026-11-13",
+          "flag": "modal_price_extreme_deviation_gt_40pct_from_median",
+          "modal_price": 21966.0,
+          "series_median": 12500.0
+        },
+        {
+          "arrival_date": "2026-11-16",
+          "flag": "modal_price_extreme_deviation_gt_40pct_from_median",
+          "modal_price": 20626.0,
+          "series_median": 12500.0
+        },
+        {
+          "arrival_date": "2026-11-17",
+          "flag": "modal_price_extreme_deviation_gt_40pct_from_median",
+          "modal_price": 20000.0,
+          "series_median": 12500.0
+        },
+        {
+          "arrival_date": "2026-11-18",
+          "flag": "modal_price_extreme_deviation_gt_40pct_from_median",
+          "modal_price": 19500.0,
+          "series_median": 12500.0
+        },
+        {
+          "arrival_date": "2026-11-19",
+          "flag": "modal_price_extreme_deviation_gt_40pct_from_median",
+          "modal_price": 20555.0,
+          "series_median": 12500.0
+        },
+        {
+          "arrival_date": "2026-11-23",
+          "flag": "modal_price_extreme_deviation_gt_40pct_from_median",
+          "modal_price": 20600.0,
+          "series_median": 12500.0
+        },
+        {
+          "arrival_date": "2026-11-25",
+          "flag": "modal_price_extreme_deviation_gt_40pct_from_median",
+          "modal_price": 19511.0,
+          "series_median": 12500.0
+        },
+        {
+          "arrival_date": "2026-11-27",
+          "flag": "modal_price_extreme_deviation_gt_40pct_from_median",
+          "modal_price": 19011.0,
+          "series_median": 12500.0
+        },
+        {
+          "arrival_date": "2026-11-30",
+          "flag": "modal_price_extreme_deviation_gt_40pct_from_median",
+          "modal_price": 19779.0,
+          "series_median": 12500.0
+        },
+        {
+          "arrival_date": "2026-12-03",
+          "flag": "modal_price_extreme_deviation_gt_40pct_from_median",
+          "modal_price": 18389.0,
+          "series_median": 12500.0
+        }
+      ],
+      "quality_errors": [],
+      "initial_training_window": 60,
+      "horizon_eligibility": {
+        "h=1": {
+          "observation_steps": 1,
+          "eligible": true,
+          "status": "ELIGIBLE",
+          "valid_eval_transitions": 150,
+          "excluded_transitions_gap_gt_14d": 0,
+          "reason": "ELIGIBLE"
+        },
+        "h=3": {
+          "observation_steps": 3,
+          "eligible": true,
+          "status": "ELIGIBLE",
+          "valid_eval_transitions": 148,
+          "excluded_transitions_gap_gt_14d": 0,
+          "reason": "ELIGIBLE"
+        },
+        "h=7": {
+          "observation_steps": 7,
+          "eligible": true,
+          "status": "ELIGIBLE",
+          "valid_eval_transitions": 144,
+          "excluded_transitions_gap_gt_14d": 0,
+          "reason": "ELIGIBLE"
+        }
+      },
+      "seasonal_naive_eligibility": {
+        "eligible": false,
+        "status": "NOT_EVALUATED",
+        "reason": "calendar_span=407d (< 730d / 2 annual cycles)"
+      },
+      "eligible_any_horizon": true
+    }
+  ]
+}

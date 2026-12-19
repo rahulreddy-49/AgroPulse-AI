@@ -1,0 +1,131 @@
+{
+  "phase": "PHASE_3E_5_MULTI_MARKET_MULTI_HORIZON_BENCHMARK",
+  "generated_at_utc": "2026-12-19T07:11:27.759608+00:00",
+  "policy": "Authoritative exact LGD + AGMARKNET verification only; non-APMC historical market strings kept separate.",
+  "pre_ingest_linkage": {
+    "markets_processed": 4,
+    "observations_backfilled": 76,
+    "unmapped_entries_cleared": 4,
+    "details": [
+      {
+        "target_market_id": "IN_AGMARKNET_madhya_pradesh_dhar_badnawar_apmc",
+        "state": "Madhya Pradesh",
+        "district": "Dhar",
+        "market_name": "Badnawar APMC",
+        "admin_area_id": "IN_LGD_DT_403",
+        "lat": 22.576365,
+        "lng": 75.0949,
+        "coordinate_granularity": "district_centroid",
+        "coords_updated": true,
+        "observations_backfilled": 14,
+        "total_linked_observations": 14,
+        "unmapped_entries_cleared": 1
+      },
+      {
+        "target_market_id": "IN_AGMARKNET_uttar_pradesh_lucknow_banthara_apmc",
+        "state": "Uttar Pradesh",
+        "district": "Lucknow",
+        "market_name": "Banthara APMC",
+        "admin_area_id": "IN_LGD_DT_162",
+        "lat": 26.8305,
+        "lng": 80.88996,
+        "coordinate_granularity": "district_centroid",
+        "coords_updated": true,
+        "observations_backfilled": 17,
+        "total_linked_observations": 17,
+        "unmapped_entries_cleared": 1
+      },
+      {
+        "target_market_id": "IN_AGMARKNET_madhya_pradesh_chhatarpur_bijawar_apmc",
+        "state": "Madhya Pradesh",
+        "district": "Chhatarpur",
+        "market_name": "Bijawar APMC",
+        "admin_area_id": "IN_LGD_DT_398",
+        "lat": 24.759255,
+        "lng": 79.71069,
+        "coordinate_granularity": "district_centroid",
+        "coords_updated": true,
+        "observations_backfilled": 23,
+        "total_linked_observations": 23,
+        "unmapped_entries_cleared": 1
+      },
+      {
+        "target_market_id": "IN_AGMARKNET_madhya_pradesh_raisen_begamganj_apmc",
+        "state": "Madhya Pradesh",
+        "district": "Raisen",
+        "market_name": "Begamganj APMC",
+        "admin_area_id": "IN_LGD_DT_421",
+        "lat": 23.26509,
+        "lng": 78.07946,
+        "coordinate_granularity": "district_centroid",
+        "coords_updated": true,
+        "observations_backfilled": 22,
+        "total_linked_observations": 22,
+        "unmapped_entries_cleared": 1
+      }
+    ]
+  },
+  "post_ingest_linkage": {
+    "markets_processed": 4,
+    "observations_backfilled": 2275,
+    "unmapped_entries_cleared": 4,
+    "details": [
+      {
+        "target_market_id": "IN_AGMARKNET_madhya_pradesh_dhar_badnawar_apmc",
+        "state": "Madhya Pradesh",
+        "district": "Dhar",
+        "market_name": "Badnawar APMC",
+        "admin_area_id": "IN_LGD_DT_403",
+        "lat": 22.576365,
+        "lng": 75.0949,
+        "coordinate_granularity": "district_centroid",
+        "coords_updated": false,
+        "observations_backfilled": 514,
+        "total_linked_observations": 528,
+        "unmapped_entries_cleared": 1
+      },
+      {
+        "target_market_id": "IN_AGMARKNET_uttar_pradesh_lucknow_banthara_apmc",
+        "state": "Uttar Pradesh",
+        "district": "Lucknow",
+        "market_name": "Banthara APMC",
+        "admin_area_id": "IN_LGD_DT_162",
+        "lat": 26.8305,
+        "lng": 80.88996,
+        "coordinate_granularity": "district_centroid",
+        "coords_updated": false,
+        "observations_backfilled": 628,
+        "total_linked_observations": 645,
+        "unmapped_entries_cleared": 1
+      },
+      {
+        "target_market_id": "IN_AGMARKNET_madhya_pradesh_chhatarpur_bijawar_apmc",
+        "state": "Madhya Pradesh",
+        "district": "Chhatarpur",
+        "market_name": "Bijawar APMC",
+        "admin_area_id": "IN_LGD_DT_398",
+        "lat": 24.759255,
+        "lng": 79.71069,
+        "coordinate_granularity": "district_centroid",
+        "coords_updated": false,
+        "observations_backfilled": 561,
+        "total_linked_observations": 584,
+        "unmapped_entries_cleared": 1
+      },
+      {
+        "target_market_id": "IN_AGMARKNET_madhya_pradesh_raisen_begamganj_apmc",
+        "state": "Madhya Pradesh",
+        "district": "Raisen",
+        "market_name": "Begamganj APMC",
+        "admin_area_id": "IN_LGD_DT_421",
+        "lat": 23.26509,
+        "lng": 78.07946,
+        "coordinate_granularity": "district_centroid",
+        "coords_updated": false,
+        "observations_backfilled": 572,
+        "total_linked_observations": 594,
+        "unmapped_entries_cleared": 1
+      }
+    ]
+  }
+}

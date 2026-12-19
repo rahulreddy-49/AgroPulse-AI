@@ -1,0 +1,104 @@
+{
+  "phase": "PHASE_3E_5_MULTI_MARKET_MULTI_HORIZON_BENCHMARK",
+  "generated_at_utc": "2026-12-19T07:11:27.759608+00:00",
+  "experimental_dir": "backend/experiments/phase_3e_5",
+  "artifact_sha256": {
+    "config.json": "C25AB8CE7094DCC6D8F70C2DC214B359E17C9C62614CAC33141D347CE3572454",
+    "market_source_coverage.json": "2AFD453D7B5A02169766D86BDDE4A725F13239920168D6C7DA9453A044151B55",
+    "market_linkage_results.json": "AB225F9489C176542E0D0D528BABCCDA8B2C085B9131B948C7A3DC922750FDA9",
+    "series_eligibility.json": "EE608C94529B3A59C628F85CF3211915127BFE4EB1FA372F60E718482664A6E7",
+    "multi_horizon_fold_predictions.json": "048BE2D5DF21E563A5350DEFCC8629915408A7D705D1CD1FE3D4466C2C607DD4",
+    "multi_horizon_metrics.json": "0D00F7B7C8302B0A8CFED6995E14D15C43C3DC9BB8C8433020D32413AD173548",
+    "cross_market_comparison.json": "0ADDEC474051FE9B179B311A4945A5CDA0FA635409C8D8027A82D3F8C977A691"
+  },
+  "data_integrity": {
+    "phase": "PHASE_3E_5_MULTI_MARKET_MULTI_HORIZON_BENCHMARK",
+    "generated_at_utc": "2026-12-19T07:11:27.759608+00:00",
+    "backup_file": "backend/data/agropulse_market.db.pre_3e5_backup.db",
+    "sqlite_integrity_check": "ok",
+    "sqlite_foreign_key_violations": 0,
+    "duplicate_composite_keys_market_observations": 0,
+    "total_active_observations_after": 12427,
+    "unmapped_markets_remaining": 2272,
+    "protected_hashes": {
+      "backend/data/agropulse_market.db": {
+        "after": "3229E35C17EA8D921ECE54992414384B636B049D71085E3B45E2C67E6C5117C6"
+      },
+      "backend/models/crop_price_v2.joblib": {
+        "sha256": "704A301DFE0BAFE13B9B9B63A7578440E6892B500CBC7CF99AB05139AD3E67B5"
+      },
+      "backend/models/metadata_v2.joblib": {
+        "sha256": "9230C51D162E138ACE40CA576FC15834C64F2FEB2200C33B10392615D5D70EEC"
+      },
+      "backend/models/scaler_v2.joblib": {
+        "sha256": "9787A81B58CE48C555DC97D9FD723A6EB6949B57A939497AF5ADC2EEE296F3E9"
+      },
+      "backend/.env": {
+        "sha256": "DFCB601BFE4B8C85E81F328796283E04613FBB255F8380D98182C824F0BDBFFC"
+      }
+    },
+    "acquisition_audit_counts": {
+      "obs_before": 10152,
+      "obs_after": 12427,
+      "quarantined_before": 109,
+      "quarantined_after": 110,
+      "rejected_before": 88,
+      "rejected_after": 88,
+      "idempotency_rerun": {
+        "status": "success",
+        "resource_id": "35985678-0d79-46b4-9ed6-6f13308a1d24",
+        "source_name": "data.gov.in AGMARKNET Historical (35985678-0d79-46b4-9ed6-6f13308a1d24)",
+        "message": "Synchronization completed.",
+        "started_at": "2026-12-19T07:09:01.643881+00:00",
+        "date_from": "2024-01-01",
+        "date_to": "2026-12-18",
+        "fetched": 100,
+        "accepted": 96,
+        "inserted": 0,
+        "updated": 0,
+        "rejected": 0,
+        "duplicates": 100,
+        "quarantined": 0,
+        "out_of_range_skipped": 0,
+        "pages_fetched": 1,
+        "window_complete": false,
+        "incomplete_dates_count": 1,
+        "failed_dates_count": 0,
+        "skipped_completed_partitions": 0,
+        "resumed_from_offset": 0,
+        "subdivision_recommended": true,
+        "ordering_mode": "sorted_arrival_date_desc",
+        "date_windows": [
+          {
+            "partition_key": "35985678-0d79-46b4-9ed6-6f13308a1d24|range=2024-01-01..2026-12-18|state=Madhya Pradesh|district=Dhar|market=Badnawar APMC|commodity=Wheat|sort=desc",
+            "date_from": "2024-01-01",
+            "date_to": "2026-12-18",
+            "state_filter": "Madhya Pradesh",
+            "commodity_filter": "Wheat",
+            "fetched": 100,
+            "cumulative_fetched": 100,
+            "api_total": 554,
+            "next_offset": 100,
+            "status": "partial",
+            "subdivision_suggested": true,
+            "reason": "Sorted sweep stopped after 100 cumulative records across 1 page(s)."
+          }
+        ],
+        "earliest_arrival_date": "2026-08-14",
+        "latest_arrival_date": "2026-12-18",
+        "rejected_sample_reasons": [],
+        "warnings_count": 0,
+        "warnings_sample": []
+      }
+    },
+    "final_status": {
+      "REAL_MARKET_DATA_ONLY": true,
+      "SYNTHETIC_PRICE_GENERATION": "PROHIBITED",
+      "RANDOM_TRAIN_TEST_SPLIT": "PROHIBITED",
+      "TEMPORAL_LEAKAGE": "PROHIBITED",
+      "PRODUCTION_MODEL_RETRAINING": "NOT_AUTHORIZED",
+      "FAOSTAT_LEGAL_APPROVAL": "NOT_GRANTED",
+      "FAOSTAT_INGESTION_STATUS": "BLOCKED_PENDING_CLEARANCE"
+    }
+  }
+}
