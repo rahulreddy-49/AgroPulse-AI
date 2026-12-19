@@ -148,3 +148,12 @@ export interface VerifiedSeriesObservation {
   data_classification: string | null;
   is_synthetic: boolean;
 }
+
+export interface VerifiedObservationsResult {
+  observations: VerifiedSeriesObservation[];
+  totalMatching: number;
+  pagesFetched: number;
+  duplicateCount: number;
+  isComplete: boolean;
+  truncationReason: string | null;
+}

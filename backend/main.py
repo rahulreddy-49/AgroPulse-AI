@@ -689,10 +689,13 @@ def create_app() -> FastAPI:
     @application.get("/market/observations")
     def list_verified_market_observations(
         crop_id: str = Query("", description="Optional canonical crop_id or commodity filter"),
+        canonical_crop_id: Optional[str] = Query(None, description="Optional exact canonical_crop_id filter"),
         state: str = Query("", description="Optional state filter"),
         district: str = Query("", description="Optional district filter"),
         market: str = Query("", description="Optional market name filter"),
         canonical_market_id: str = Query("", description="Optional canonical_market_id filter"),
+        variety: Optional[str] = Query(None, description="Optional exact variety filter"),
+        grade: Optional[str] = Query(None, description="Optional exact grade filter"),
         date_from: str = Query("", description="Optional start date YYYY-MM-DD"),
         date_to: str = Query("", description="Optional end date YYYY-MM-DD"),
         limit: int = Query(50, ge=1, le=200),
@@ -701,10 +704,13 @@ def create_app() -> FastAPI:
         """Paginated genuine verified AGMARKNET observations with explicit provenance metadata."""
         return market_price_service.repository.query_observations(
             crop_id=crop_id.strip() or None,
+            canonical_crop_id=canonical_crop_id.strip() if canonical_crop_id is not None and canonical_crop_id.strip() else None,
             state=state.strip() or None,
             district=district.strip() or None,
             market=market.strip() or None,
             canonical_market_id=canonical_market_id.strip() or None,
+            variety=variety,
+            grade=grade,
             date_from=date_from.strip() or None,
             date_to=date_to.strip() or None,
             limit=limit,

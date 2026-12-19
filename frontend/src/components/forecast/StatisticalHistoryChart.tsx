@@ -11,8 +11,12 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { Activity, AlertCircle } from 'lucide-react';
-import type { StatisticalHorizonForecast, VerifiedSeriesObservation } from '../../types/statisticalForecast';
+import { Activity, AlertCircle, AlertTriangle } from 'lucide-react';
+import type {
+  StatisticalHorizonForecast,
+  VerifiedObservationsResult,
+  VerifiedSeriesObservation,
+} from '../../types/statisticalForecast';
 import {
   buildChartPayload,
   EMPIRICAL_INTERVAL_DISCLAIMER,
@@ -22,6 +26,7 @@ import {
 
 interface StatisticalHistoryChartProps {
   observations: VerifiedSeriesObservation[];
+  observationMeta?: VerifiedObservationsResult | null;
   forecast: StatisticalHorizonForecast | null;
   loading: boolean;
   error: string | null;
@@ -32,6 +37,7 @@ const MS_PER_DAY = 86_400_000;
 
 export const StatisticalHistoryChart: React.FC<StatisticalHistoryChartProps> = ({
   observations,
+  observationMeta = null,
   forecast,
   loading,
   error,
@@ -120,8 +126,13 @@ export const StatisticalHistoryChart: React.FC<StatisticalHistoryChartProps> = (
               Historical Verified Modal Prices ({payload.priceUnit})
             </h3>
             <p className="text-xs text-slate-600">
-              Original arrival-date spacing preserved ({payload.historicalPoints.length} verified records; missing dates
-              are never fabricated or interpolated).
+              Original arrival-date spacing preserved ({payload.historicalPoints.length} verified records
+              {observationMeta
+                ? observationMeta.isComplete
+                  ? ` — complete history (${observationMeta.totalMatching} total matching)`
+                  : ` of ${observationMeta.totalMatching} matching — partial history`
+                : ''}
+              ; missing dates are never fabricated or interpolated).
             </p>
           </div>
         </div>
@@ -142,6 +153,20 @@ export const StatisticalHistoryChart: React.FC<StatisticalHistoryChartProps> = (
           )}
         </div>
       </div>
+
+      {observationMeta && !observationMeta.isComplete && (
+        <div
+          role="alert"
+          className="rounded-xl border border-amber-300 bg-amber-50/80 px-3.5 py-2.5 flex items-start gap-2 text-xs text-amber-950"
+        >
+          <AlertTriangle size={15} className="text-amber-700 shrink-0 mt-0.5" />
+          <span>
+            <strong>Incomplete History Notice:</strong> Showing {payload.historicalPoints.length} of{' '}
+            {observationMeta.totalMatching} verified records across {observationMeta.pagesFetched} page(s).{' '}
+            {observationMeta.truncationReason || 'Series history is truncated and should not be read as complete.'}
+          </span>
+        </div>
+      )}
 
       {loading && payload.historicalPoints.length === 0 ? (
         <div className="h-72 rounded-xl bg-stone-100 animate-pulse flex items-center justify-center text-xs font-semibold text-slate-500">

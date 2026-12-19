@@ -5,6 +5,7 @@ import type {
   StatisticalMultiHorizonResponse,
   StatisticalSeriesListResponse,
   StatisticalSeriesSummary,
+  VerifiedObservationsResult,
   VerifiedSeriesObservation,
 } from '../types/statisticalForecast';
 
@@ -357,28 +358,41 @@ export function filterExactSeriesObservations(
   return Array.from(byId.values()).sort((a, b) => a.arrival_date.localeCompare(b.arrival_date) || a.id - b.id);
 }
 
+export const DEFAULT_OBSERVATION_PAGE_SIZE = 200;
+export const DEFAULT_OBSERVATION_MAX_PAGES = 50;
+
 export async function fetchVerifiedSeriesObservations(
   params: {
     marketId: string;
     cropId: string;
     variety: string;
     grade: string;
+    pageSize?: number;
     maxPages?: number;
   },
   options: { signal?: AbortSignal; client?: HttpClientLike } = {}
-): Promise<VerifiedSeriesObservation[]> {
+): Promise<VerifiedObservationsResult> {
   const client: HttpClientLike = options.client ?? api;
-  const maxPages = params.maxPages ?? 6;
+  const pageSize = Math.min(200, Math.max(1, params.pageSize ?? DEFAULT_OBSERVATION_PAGE_SIZE));
+  const maxPages = Math.max(1, params.maxPages ?? DEFAULT_OBSERVATION_MAX_PAGES);
   const rawCollected: unknown[] = [];
+  const seenRowIds = new Set<number>();
+  let duplicateCount = 0;
+  let pagesFetched = 0;
+  let totalMatching = 0;
   let offset = 0;
+  let isComplete = true;
+  let truncationReason: string | null = null;
 
   try {
     for (let page = 0; page < maxPages; page += 1) {
       const { data } = await client.get('/market/observations', {
         params: {
           canonical_market_id: params.marketId,
-          crop_id: params.cropId,
-          limit: 200,
+          canonical_crop_id: params.cropId,
+          variety: params.variety,
+          grade: params.grade,
+          limit: pageSize,
           offset,
         },
         signal: options.signal,
@@ -391,18 +405,75 @@ export async function fetchVerifiedSeriesObservations(
           code: 'INVALID_RESPONSE',
         });
       }
-      rawCollected.push(...obj.items);
-      offset += obj.items.length;
-      if (obj.items.length === 0 || offset >= obj.total) {
+
+      pagesFetched += 1;
+      totalMatching = obj.total;
+
+      for (const row of obj.items) {
+        if (row && typeof row === 'object' && typeof (row as any).id === 'number') {
+          const idVal = (row as any).id;
+          if (seenRowIds.has(idVal)) {
+            duplicateCount += 1;
+            continue;
+          }
+          seenRowIds.add(idVal);
+        }
+        rawCollected.push(row);
+      }
+
+      const returnedCount = obj.items.length;
+      const reportedHasMore = typeof obj.has_more === 'boolean' ? obj.has_more : null;
+      const nextOffset =
+        typeof obj.next_offset === 'number' ? obj.next_offset : offset + returnedCount;
+
+      if (returnedCount === 0) {
+        if (offset < totalMatching) {
+          isComplete = false;
+          truncationReason = `Backend returned an empty page at offset ${offset} before reaching total=${totalMatching}.`;
+        }
         break;
+      }
+
+      const moreAvailable =
+        reportedHasMore !== null ? reportedHasMore : nextOffset < totalMatching;
+
+      if (!moreAvailable) {
+        break;
+      }
+
+      if (nextOffset <= offset) {
+        isComplete = false;
+        truncationReason = `Pagination offset failed to advance past ${offset}.`;
+        break;
+      }
+
+      offset = nextOffset;
+
+      if (page === maxPages - 1) {
+        isComplete = false;
+        truncationReason = `Configured pagination safety limit (${maxPages} pages / ${maxPages * pageSize} records) reached before loading all ${totalMatching} records.`;
       }
     }
   } catch (err) {
     throw normalizeStatisticalApiError(err);
   }
 
-  return filterExactSeriesObservations(rawCollected, {
+  const observations = filterExactSeriesObservations(rawCollected, {
     variety: params.variety,
     grade: params.grade,
   });
+
+  if (isComplete && totalMatching > 0 && observations.length < totalMatching && duplicateCount > 0) {
+    isComplete = false;
+    truncationReason = `Detected ${duplicateCount} duplicate records across pages (${observations.length} unique of ${totalMatching} reported).`;
+  }
+
+  return {
+    observations,
+    totalMatching,
+    pagesFetched,
+    duplicateCount,
+    isComplete,
+    truncationReason,
+  };
 }

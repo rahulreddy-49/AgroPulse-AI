@@ -28,6 +28,7 @@ import type {
   StatisticalCoverageResponse,
   StatisticalMultiHorizonResponse,
   StatisticalSeriesSummary,
+  VerifiedObservationsResult,
   VerifiedSeriesObservation,
 } from '../types/statisticalForecast';
 import {
@@ -66,6 +67,7 @@ export const StatisticalForecastPage: React.FC<StatisticalForecastPageProps> = (
   const [observations, setObservations] = useState<VerifiedSeriesObservation[]>([]);
   const [obsLoading, setObsLoading] = useState(false);
   const [obsError, setObsError] = useState<string | null>(null);
+  const [obsMeta, setObsMeta] = useState<VerifiedObservationsResult | null>(null);
 
   const catalogReqRef = useRef(0);
   const forecastReqRef = useRef(0);
@@ -187,6 +189,7 @@ export const StatisticalForecastPage: React.FC<StatisticalForecastPageProps> = (
     }
     setMultiForecast(null);
     setObservations([]);
+    setObsMeta(null);
     setForecastError(null);
   };
 
@@ -197,6 +200,7 @@ export const StatisticalForecastPage: React.FC<StatisticalForecastPageProps> = (
       setSelectedGrade(null);
       setMultiForecast(null);
       setObservations([]);
+      setObsMeta(null);
       return;
     }
     const subs = resolveSubSeriesForMarketCrop(visibleSeries, selectedCropId, newMarketId);
@@ -210,6 +214,7 @@ export const StatisticalForecastPage: React.FC<StatisticalForecastPageProps> = (
     }
     setMultiForecast(null);
     setObservations([]);
+    setObsMeta(null);
     setForecastError(null);
   };
 
@@ -279,7 +284,8 @@ export const StatisticalForecastPage: React.FC<StatisticalForecastPageProps> = (
       setForecastLoading(false);
 
       if (oRes.status === 'fulfilled') {
-        setObservations(oRes.value);
+        setObservations(oRes.value.observations);
+        setObsMeta(oRes.value);
       } else if (!isAbortError(oRes.reason)) {
         setObsError(
           oRes.reason instanceof Error
@@ -287,6 +293,7 @@ export const StatisticalForecastPage: React.FC<StatisticalForecastPageProps> = (
             : 'Unable to load historical observations for chart.'
         );
         setObservations([]);
+        setObsMeta(null);
       }
       setObsLoading(false);
     },
@@ -637,6 +644,7 @@ export const StatisticalForecastPage: React.FC<StatisticalForecastPageProps> = (
 
           <StatisticalHistoryChart
             observations={observations}
+            observationMeta={obsMeta}
             forecast={activeHorizonForecast}
             loading={obsLoading}
             error={obsError}

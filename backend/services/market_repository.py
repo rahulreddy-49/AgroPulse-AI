@@ -1663,10 +1663,13 @@ class MarketRepository:
         self,
         *,
         crop_id: Optional[str] = None,
+        canonical_crop_id: Optional[str] = None,
         state: Optional[str] = None,
         district: Optional[str] = None,
         market: Optional[str] = None,
         canonical_market_id: Optional[str] = None,
+        variety: Optional[str] = None,
+        grade: Optional[str] = None,
         date_from: Optional[str] = None,
         date_to: Optional[str] = None,
         limit: int = 50,
@@ -1675,7 +1678,10 @@ class MarketRepository:
         """Read-only paginated verified agricultural market observations with explicit provenance."""
         clauses = ["verification_status = 'verified_official'"]
         params: List[Any] = []
-        if crop_id:
+        if canonical_crop_id is not None and canonical_crop_id.strip():
+            clauses.append("canonical_crop_id = ?")
+            params.append(canonical_crop_id.strip())
+        elif crop_id:
             clauses.append("(canonical_crop_id = ? OR LOWER(commodity) = LOWER(?))")
             params.extend([crop_id.strip().lower(), crop_id.strip()])
         if state:
@@ -1693,6 +1699,12 @@ class MarketRepository:
         elif canonical_market_id:
             clauses.append("canonical_market_id = ?")
             params.append(canonical_market_id.strip())
+        if variety is not None:
+            clauses.append("COALESCE(variety, '') = ?")
+            params.append(variety.strip())
+        if grade is not None:
+            clauses.append("COALESCE(grade, '') = ?")
+            params.append(grade.strip())
         if date_from:
             clauses.append("arrival_date >= ?")
             params.append(date_from.strip())
@@ -1726,10 +1738,16 @@ class MarketRepository:
             d["is_synthetic"] = False
             items.append(d)
 
+        total_int = int(total)
+        returned_end = offset + len(items)
+        has_more = returned_end < total_int
         return {
-            "total": int(total),
+            "total": total_int,
             "limit": limit,
             "offset": offset,
+            "returned_count": len(items),
+            "has_more": has_more,
+            "next_offset": returned_end if has_more else None,
             "items": items,
         }
 

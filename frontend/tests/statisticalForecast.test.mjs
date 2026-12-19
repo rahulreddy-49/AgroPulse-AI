@@ -598,3 +598,208 @@ test('StatisticalCoverageSummary displays verified coverage counts, horizon avai
   assert.ok(text.includes('11 forecastable'));
   assert.ok(text.includes('Observed coverage does not guarantee forecastability.'));
 });
+
+test('fetchVerifiedSeriesObservations retrieves >1,200 exact-series rows, deduplicates overlaps, retries, and reports safety truncation honestly', async () => {
+  const apiSvc = await compileTsModule('src/api/statisticalForecastService.ts', (id) => {
+    if (id === './service') return { default: { get: async () => ({}) } };
+    return {};
+  });
+
+  // 1. Complete multi-page retrieval across 1,450 exact observations (8 pages: 7*200 + 50 partial final page)
+  const makeObsRow = (idx) => {
+    const dt = new Date(Date.UTC(2022, 0, 1 + idx)).toISOString().slice(0, 10);
+    return {
+      id: 1450 - idx,
+      arrival_date: dt,
+      modal_price: 2600 + (idx % 100),
+      variety: 'Dara',
+      grade: 'FAQ',
+      verification_status: 'verified_official',
+      is_synthetic: false,
+      price_unit: 'INR/quintal',
+    };
+  };
+  const all1450 = Array.from({ length: 1450 }, (_, i) => makeObsRow(i)).reverse(); // descending like backend
+  const capturedParams = [];
+  const completeRes = await apiSvc.fetchVerifiedSeriesObservations(
+    { marketId: 'm1', cropId: 'wheat', variety: 'Dara', grade: 'FAQ' },
+    {
+      client: {
+        get: async (url, cfg) => {
+          assert.equal(url, '/market/observations');
+          capturedParams.push({ ...cfg.params });
+          const offset = cfg.params.offset;
+          const limit = cfg.params.limit;
+          const slice = all1450.slice(offset, offset + limit);
+          const hasMore = offset + slice.length < all1450.length;
+          return {
+            data: {
+              total: 1450,
+              limit,
+              offset,
+              returned_count: slice.length,
+              has_more: hasMore,
+              next_offset: hasMore ? offset + slice.length : null,
+              items: slice,
+            },
+          };
+        },
+      },
+    }
+  );
+  assert.equal(completeRes.observations.length, 1450);
+  assert.equal(completeRes.totalMatching, 1450);
+  assert.equal(completeRes.pagesFetched, 8);
+  assert.equal(completeRes.duplicateCount, 0);
+  assert.equal(completeRes.isComplete, true);
+  assert.equal(completeRes.truncationReason, null);
+  assert.equal(capturedParams[0].canonical_market_id, 'm1');
+  assert.equal(capturedParams[0].canonical_crop_id, 'wheat');
+  assert.equal(capturedParams[0].variety, 'Dara');
+  assert.equal(capturedParams[0].grade, 'FAQ');
+
+  // 2. Empty result handled cleanly as complete empty series
+  const emptyRes = await apiSvc.fetchVerifiedSeriesObservations(
+    { marketId: 'm1', cropId: 'wheat', variety: 'Dara', grade: 'FAQ' },
+    {
+      client: {
+        get: async () => ({ data: { total: 0, limit: 200, offset: 0, has_more: false, next_offset: null, items: [] } }),
+      },
+    }
+  );
+  assert.equal(emptyRes.observations.length, 0);
+  assert.equal(emptyRes.totalMatching, 0);
+  assert.equal(emptyRes.isComplete, true);
+
+  // 3. Duplicate rows across pages are deduplicated and incomplete count is flagged
+  const dupRes = await apiSvc.fetchVerifiedSeriesObservations(
+    { marketId: 'm1', cropId: 'wheat', variety: 'Dara', grade: 'FAQ', pageSize: 2 },
+    {
+      client: {
+        get: async (_url, cfg) => {
+          if (cfg.params.offset === 0) {
+            return {
+              data: {
+                total: 3,
+                limit: 2,
+                offset: 0,
+                has_more: true,
+                next_offset: 2,
+                items: [
+                  { id: 1, arrival_date: '2026-12-01', modal_price: 2800, variety: 'Dara', grade: 'FAQ', verification_status: 'verified_official', is_synthetic: false },
+                  { id: 2, arrival_date: '2026-12-02', modal_price: 2810, variety: 'Dara', grade: 'FAQ', verification_status: 'verified_official', is_synthetic: false },
+                ],
+              },
+            };
+          }
+          return {
+            data: {
+              total: 3,
+              limit: 2,
+              offset: 2,
+              has_more: false,
+              next_offset: null,
+              items: [
+                { id: 2, arrival_date: '2026-12-02', modal_price: 2810, variety: 'Dara', grade: 'FAQ', verification_status: 'verified_official', is_synthetic: false },
+              ],
+            },
+          };
+        },
+      },
+    }
+  );
+  assert.equal(dupRes.observations.length, 2);
+  assert.equal(dupRes.duplicateCount, 1);
+  assert.equal(dupRes.isComplete, false);
+
+  // 4. Safety-limit truncation explicitly flags isComplete=false
+  const truncRes = await apiSvc.fetchVerifiedSeriesObservations(
+    { marketId: 'm1', cropId: 'wheat', variety: 'Dara', grade: 'FAQ', pageSize: 2, maxPages: 2 },
+    {
+      client: {
+        get: async (_url, cfg) => {
+          const offset = cfg.params.offset;
+          return {
+            data: {
+              total: 10,
+              limit: 2,
+              offset,
+              has_more: true,
+              next_offset: offset + 2,
+              items: [
+                { id: offset + 1, arrival_date: `2026-12-0${offset + 1}`, modal_price: 2800, variety: 'Dara', grade: 'FAQ', verification_status: 'verified_official', is_synthetic: false },
+                { id: offset + 2, arrival_date: `2026-12-0${offset + 2}`, modal_price: 2810, variety: 'Dara', grade: 'FAQ', verification_status: 'verified_official', is_synthetic: false },
+              ],
+            },
+          };
+        },
+      },
+    }
+  );
+  assert.equal(truncRes.observations.length, 4);
+  assert.equal(truncRes.totalMatching, 10);
+  assert.equal(truncRes.pagesFetched, 2);
+  assert.equal(truncRes.isComplete, false);
+  assert.ok(truncRes.truncationReason.includes('safety limit'));
+
+  // 5. Retry succeeds cleanly after transient failed page
+  let attempt = 0;
+  const retryClient = {
+    get: async () => {
+      attempt += 1;
+      if (attempt === 1) throw { response: { status: 500, data: { detail: 'Transient DB busy' } } };
+      return {
+        data: {
+          total: 1,
+          limit: 200,
+          offset: 0,
+          has_more: false,
+          next_offset: null,
+          items: [
+            { id: 10, arrival_date: '2026-12-05', modal_price: 2900, variety: 'Dara', grade: 'FAQ', verification_status: 'verified_official', is_synthetic: false },
+          ],
+        },
+      };
+    },
+  };
+  await assert.rejects(
+    () => apiSvc.fetchVerifiedSeriesObservations({ marketId: 'm1', cropId: 'wheat', variety: 'Dara', grade: 'FAQ' }, { client: retryClient }),
+    (err) => err.status === 500
+  );
+  const retried = await apiSvc.fetchVerifiedSeriesObservations({ marketId: 'm1', cropId: 'wheat', variety: 'Dara', grade: 'FAQ' }, { client: retryClient });
+  assert.equal(retried.observations.length, 1);
+  assert.equal(retried.isComplete, true);
+});
+
+test('StatisticalHistoryChart displays explicit incomplete-history notice when observationMeta.isComplete is false', async () => {
+  const helpers = await compileTsModule('src/utils/statisticalForecastHelpers.ts');
+  const req = buildMockRequire({ '../../utils/statisticalForecastHelpers': helpers });
+  const Chart = (await compileTsModule('src/components/forecast/StatisticalHistoryChart.tsx', req)).default;
+
+  const obs = [
+    { id: 1, arrival_date: '2026-12-01', modal_price: 2900, min_price: null, max_price: null, price_unit: 'INR/quintal', variety: 'Dara', grade: 'FAQ', verification_status: 'verified_official', is_synthetic: false },
+  ];
+  const truncTree = renderElement({
+    type: Chart,
+    props: {
+      observations: obs,
+      observationMeta: {
+        observations: obs,
+        totalMatching: 1500,
+        pagesFetched: 5,
+        duplicateCount: 0,
+        isComplete: false,
+        truncationReason: 'Configured safety limit reached.',
+      },
+      forecast: makeForecast(),
+      loading: false,
+      error: null,
+    },
+    children: [],
+  });
+  const text = collectText(truncTree);
+  assert.ok(text.includes('Incomplete History Notice'));
+  assert.ok(text.includes('1 of 1500 verified records'));
+  assert.ok(text.includes('Configured safety limit reached.'));
+  assert.ok(text.includes('partial history'));
+});
