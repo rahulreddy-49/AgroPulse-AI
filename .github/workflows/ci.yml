@@ -1,0 +1,97 @@
+name: AgroPulse-AI CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  backend-ci:
+    name: Backend Python 3.12 Verification
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+
+      - name: Create isolated virtualenv and install pinned dependencies
+        run: |
+          python -m venv .ci_venv
+          .ci_venv/bin/python -m pip install --upgrade pip
+          .ci_venv/bin/pip install -r requirements.txt
+          .ci_venv/bin/pip check
+
+      - name: Run full backend unittest suite
+        run: |
+          .ci_venv/bin/python -m unittest discover -s tests -v
+
+      - name: Run backend startup and health-check smoke test
+        run: |
+          .ci_venv/bin/python - <<'PY'
+          from fastapi.testclient import TestClient
+          import main
+          with TestClient(main.create_app()) as client:
+              resp = client.get("/health")
+              assert resp.status_code == 200, resp.text
+              body = resp.json()
+              assert body.get("status") == "healthy" and body.get("model_loaded") is True, body
+              print("CI_HEALTH_SMOKE_OK", body)
+          PY
+
+  frontend-ci:
+    name: Frontend Node 22 Verification
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js LTS
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Clean install dependencies
+        run: npm ci
+
+      - name: Audit npm dependencies
+        run: npm audit --audit-level=moderate
+
+      - name: Run frontend unit tests
+        run: node --test tests/*.test.mjs
+
+      - name: Run TypeScript type checks
+        run: npx tsc -p tsconfig.json --noEmit --pretty false
+
+      - name: Build production bundle with non-secret test API URL
+        env:
+          VITE_API_URL: https://api.ci-verification.invalid
+        run: npm run build
+
+      - name: Verify no localhost fallback or secret references in dist
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          lh = [p.name for p in Path("dist").rglob("*.js") if "localhost:8000" in p.read_text(encoding="utf-8", errors="ignore")]
+          assert not lh, f"Unexpected localhost fallback in dist: {lh}"
+          sec = [p.name for p in Path("dist").rglob("*.js") if any(k in p.read_text(encoding="utf-8", errors="ignore") for k in ("DATA_GOV_API_KEY", "GROQ_API_KEY", "GEMINI_API_KEY", "SECRET_KEY"))]
+          assert not sec, f"Unexpected secret token reference in dist: {sec}"
+          print("CI_DIST_SECURITY_OK")
+          PY

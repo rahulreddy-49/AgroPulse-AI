@@ -1,0 +1,25 @@
+# Platform-Neutral Nginx SPA Fallback & Security Header Template for frontend/dist
+server {
+    listen 80;
+    server_name <YOUR_FRONTEND_DOMAIN>;
+
+    root /var/www/agropulse/dist;
+    index index.html;
+
+    # Security baseline headers
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header X-Frame-Options "DENY" always;
+    add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+
+    # Cache hashed Vite assets immutably
+    location /assets/ {
+        expires 1y;
+        add_header Cache-Control "public, immutable";
+        try_files $uri =404;
+    }
+
+    # Required SPA fallback so hard refresh on /forecasts, /explorer, /dashboard returns 200
+    location / {
+        try_files $uri $uri/ /index.html;
+    }
+}

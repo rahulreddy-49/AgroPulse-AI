@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# SQLite-consistent online backup & integrity verification template (single-host persistent storage)
+set -euo pipefail
+
+SOURCE_DB="${SOURCE_DB:-/var/lib/agropulse/data/agropulse_market.db}"
+BACKUP_DIR="${BACKUP_DIR:-/var/backups/agropulse}"
+RETENTION_DAYS="${RETENTION_DAYS:-30}"
+STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
+TARGET_DB="${BACKUP_DIR}/agropulse_market_${STAMP}.db"
+
+mkdir -p "${BACKUP_DIR}"
+
+python3 - "${SOURCE_DB}" "${TARGET_DB}" <<'PY'
+import sqlite3, sys
+src_path, dst_path = sys.argv[1], sys.argv[2]
+src = sqlite3.connect(f"file:{src_path}?mode=ro", uri=True)
+dst = sqlite3.connect(dst_path)
+try:
+    src.backup(dst)
+    ok = dst.execute("PRAGMA integrity_check").fetchall()
+    fk = dst.execute("PRAGMA foreign_key_check").fetchall()
+    assert ok == [("ok",)], f"integrity_check failed: {ok}"
+    assert fk == [], f"foreign_key_check failed: {fk}"
+finally:
+    dst.close()
+    src.close()
+PY
+
+gzip -f "${TARGET_DB}"
+find "${BACKUP_DIR}" -name "agropulse_market_*.db.gz" -mtime +"${RETENTION_DAYS}" -delete
+echo "SQLITE_BACKUP_VERIFIED ${TARGET_DB}.gz"
