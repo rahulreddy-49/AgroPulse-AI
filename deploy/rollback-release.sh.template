@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+# AgroPulse-AI Controlled Rollback Runbook Script Template (Code + Optional SQLite Restore)
+set -euo pipefail
+
+APP_DIR="${APP_DIR:-/opt/agropulse/AgroPulse-AI}"
+SERVICE_NAME="${SERVICE_NAME:-agropulse-backend.service}"
+TARGET_REF="${1:-}"
+BACKUP_GZ="${2:-}"
+LIVE_DB="${LIVE_DB:-/var/lib/agropulse/data/agropulse_market.db}"
+
+if [[ -z "${TARGET_REF}" ]]; then
+  echo "Usage: $0 <git-commit-or-tag> [optional-verified-backup.db.gz]" >&2
+  exit 1
+fi
+
+echo "Stopping ${SERVICE_NAME} safely..."
+systemctl stop "${SERVICE_NAME}"
+
+cd "${APP_DIR}"
+git fetch --tags origin
+git checkout --detach "${TARGET_REF}"
+
+if [[ -n "${BACKUP_GZ}" ]]; then
+  echo "Restoring SQLite DB from verified backup ${BACKUP_GZ}..."
+  if [[ -f "${BACKUP_GZ}.sha256" ]]; then
+    sha256sum -c "${BACKUP_GZ}.sha256"
+  fi
+  TMP_RESTORE="${LIVE_DB}.restore.tmp"
+  gzip -dc "${BACKUP_GZ}" > "${TMP_RESTORE}"
+  python3 - "${TMP_RESTORE}" <<'PY'
+import sqlite3, sys
+c = sqlite3.connect(sys.argv[1])
+assert c.execute("PRAGMA integrity_check;").fetchall() == [("ok",)]
+assert c.execute("PRAGMA foreign_key_check;").fetchall() == []
+c.close()
+PY
+  rm -f "${LIVE_DB}-wal" "${LIVE_DB}-shm"
+  mv -f "${TMP_RESTORE}" "${LIVE_DB}"
+fi
+
+systemctl start "${SERVICE_NAME}"
+sleep 12
+curl -fsS --max-time 5 "http://127.0.0.1:8000/health/ready"
+echo "ROLLBACK_COMPLETE target=${TARGET_REF}"

@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import random
 import sqlite3
+import sys
 import tempfile
 import time
 from typing import Optional
@@ -102,9 +103,9 @@ def get_allowed_origins() -> list[str]:
     if filtered:
         return filtered
 
-    if env_mode in {"production", "prod"}:
+    if env_mode in {"production", "prod", "staging"}:
         logger.warning(
-            "ENV=production with no valid ALLOWED_ORIGINS configured; cross-origin requests are blocked."
+            f"ENV={env_mode} with no valid ALLOWED_ORIGINS configured; cross-origin requests are blocked."
         )
         return []
 
@@ -122,8 +123,25 @@ PLACEHOLDER_ADMIN_KEYS = {"change_this_to_a_strong_admin_api_key", "changeme", "
 PLACEHOLDER_SECRET_KEYS = {"change_this_to_a_random_secret_key", "changeme", "default"}
 
 
+ALLOWED_LOG_LEVELS = {"TRACE", "DEBUG", "INFO", "SUCCESS", "WARNING", "ERROR", "CRITICAL"}
+
+
+def configure_logging() -> str:
+    """Configure loguru level when LOG_LEVEL is explicitly set without exposing secrets."""
+    raw_level = os.getenv("LOG_LEVEL", "").strip().upper()
+    if raw_level in ALLOWED_LOG_LEVELS:
+        logger.remove()
+        logger.add(sys.stderr, level=raw_level)
+        return raw_level
+    return "INFO"
+
+
 def is_production_env() -> bool:
     return os.getenv("ENV", "development").strip().lower() in {"production", "prod"}
+
+
+def is_strict_env() -> bool:
+    return os.getenv("ENV", "development").strip().lower() in {"production", "prod", "staging"}
 
 
 def probe_market_database(db_path: Optional[Path] = None) -> dict:
@@ -147,10 +165,12 @@ def probe_market_database(db_path: Optional[Path] = None) -> dict:
 
 
 def get_production_config_status() -> dict:
-    """Validate required production environment variables without revealing secret values."""
-    prod_mode = is_production_env()
+    """Validate required staging/production environment variables without revealing secret values."""
+    raw_env = os.getenv("ENV", "development").strip().lower()
+    strict_mode = raw_env in {"production", "prod", "staging"}
+    normalized_env = "staging" if raw_env == "staging" else ("production" if raw_env in {"production", "prod"} else "development")
     missing_or_invalid: list[str] = []
-    if prod_mode:
+    if strict_mode:
         if not get_allowed_origins():
             missing_or_invalid.append("ALLOWED_ORIGINS")
         admin_key = os.getenv("ADMIN_API_KEY", "").strip()
@@ -165,10 +185,10 @@ def get_production_config_status() -> dict:
             if not db_probe["database_ready"]:
                 missing_or_invalid.append("MARKET_DB_PATH")
     return {
-        "env": "production" if prod_mode else "development",
+        "env": normalized_env,
         "valid": len(missing_or_invalid) == 0,
         "missing_or_invalid_vars": missing_or_invalid,
-        "api_docs_enabled": (not prod_mode) or (os.getenv("ENABLE_API_DOCS", "false").strip().lower() == "true"),
+        "api_docs_enabled": (not strict_mode) or (os.getenv("ENABLE_API_DOCS", "false").strip().lower() == "true"),
     }
 
 
@@ -218,8 +238,9 @@ async def require_admin_api_key(request: Request) -> None:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    configure_logging()
     logger.info("Initializing AgroPulse-AI Enterprise Services...")
-    validate_production_config(strict=is_production_env())
+    validate_production_config(strict=is_strict_env())
     crop_model.load_all()
     logger.success(
         f"System Ready: ML Model v{crop_model.version} loaded "

@@ -1,31 +1,69 @@
 #!/usr/bin/env bash
-# SQLite-consistent online backup & integrity verification template (single-host persistent storage)
+# SQLite Online Backup, Checksum & Off-Host Replication Template (Single-Host Persistent Storage)
+# Uses sqlite3.Connection.backup() (never raw cp) so active WAL readers remain safe and unblocked.
 set -euo pipefail
 
 SOURCE_DB="${SOURCE_DB:-/var/lib/agropulse/data/agropulse_market.db}"
 BACKUP_DIR="${BACKUP_DIR:-/var/backups/agropulse}"
+LOCK_FILE="${LOCK_FILE:-/var/lock/agropulse-sqlite-backup.lock}"
 RETENTION_DAYS="${RETENTION_DAYS:-30}"
+REMOTE_BACKUP_MODE="${REMOTE_BACKUP_MODE:-rehearsal_local}" # options: rehearsal_local | offhost_s3_kms
+REMOTE_BUCKET_URI="${REMOTE_BUCKET_URI:-}"
+ALERT_HOOK_CMD="${ALERT_HOOK_CMD:-}"
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 TARGET_DB="${BACKUP_DIR}/agropulse_market_${STAMP}.db"
+TARGET_GZ="${TARGET_DB}.gz"
+TARGET_SHA="${TARGET_GZ}.sha256"
+
+notify_failure() {
+  local rc=$?
+  logger -t agropulse-backup -p user.err "BACKUP_FAILED exit_code=${rc} target=${TARGET_GZ}" || true
+  if [[ -n "${ALERT_HOOK_CMD}" ]]; then
+    ${ALERT_HOOK_CMD} "AgroPulse SQLite backup failed (rc=${rc})" || true
+  fi
+  exit "${rc}"
+}
+trap notify_failure ERR
 
 mkdir -p "${BACKUP_DIR}"
+exec 9>"${LOCK_FILE}"
+flock -n 9 || { echo "BACKUP_ALREADY_RUNNING"; exit 1; }
 
 python3 - "${SOURCE_DB}" "${TARGET_DB}" <<'PY'
 import sqlite3, sys
 src_path, dst_path = sys.argv[1], sys.argv[2]
-src = sqlite3.connect(f"file:{src_path}?mode=ro", uri=True)
+src = sqlite3.connect(f"file:{src_path}?mode=ro", uri=True, timeout=15.0)
+src.execute("PRAGMA busy_timeout = 15000;")
 dst = sqlite3.connect(dst_path)
 try:
     src.backup(dst)
-    ok = dst.execute("PRAGMA integrity_check").fetchall()
-    fk = dst.execute("PRAGMA foreign_key_check").fetchall()
+    ok = dst.execute("PRAGMA integrity_check;").fetchall()
+    fk = dst.execute("PRAGMA foreign_key_check;").fetchall()
+    obs_count = dst.execute("SELECT COUNT(*) FROM market_observations;").fetchone()[0]
     assert ok == [("ok",)], f"integrity_check failed: {ok}"
     assert fk == [], f"foreign_key_check failed: {fk}"
+    assert obs_count > 0, "unexpected zero rows in market_observations"
 finally:
     dst.close()
     src.close()
 PY
 
 gzip -f "${TARGET_DB}"
+sha256sum "${TARGET_GZ}" > "${TARGET_SHA}"
+
+if [[ "${REMOTE_BACKUP_MODE}" == "offhost_s3_kms" ]]; then
+  if [[ -z "${REMOTE_BUCKET_URI}" ]]; then
+    echo "ERROR: REMOTE_BUCKET_URI required when REMOTE_BACKUP_MODE=offhost_s3_kms" >&2
+    exit 2
+  fi
+  aws s3 cp "${TARGET_GZ}" "${REMOTE_BUCKET_URI}/agropulse_market_${STAMP}.db.gz" --sse aws:kms --only-show-errors
+  aws s3 cp "${TARGET_SHA}" "${REMOTE_BUCKET_URI}/agropulse_market_${STAMP}.db.gz.sha256" --sse aws:kms --only-show-errors
+else
+  echo "REHEARSAL_LOCAL_ONLY: Remote upload skipped (REMOTE_BACKUP_MODE=${REMOTE_BACKUP_MODE})."
+fi
+
+# Retention pruning (retain last RETENTION_DAYS local archives + checksum manifests)
 find "${BACKUP_DIR}" -name "agropulse_market_*.db.gz" -mtime +"${RETENTION_DAYS}" -delete
-echo "SQLITE_BACKUP_VERIFIED ${TARGET_DB}.gz"
+find "${BACKUP_DIR}" -name "agropulse_market_*.db.gz.sha256" -mtime +"${RETENTION_DAYS}" -delete
+
+echo "SQLITE_BACKUP_VERIFIED ${TARGET_GZ}"

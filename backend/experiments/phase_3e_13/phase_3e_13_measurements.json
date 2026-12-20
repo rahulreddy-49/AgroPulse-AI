@@ -1,0 +1,212 @@
+{
+  "phase": "3E.13",
+  "python_version": "3.12.10",
+  "platform": "win32",
+  "cpu_count": 12,
+  "wal_migration_and_backup": {
+    "source_prod_sha256": "3229E35C17EA8D921ECE54992414384B636B049D71085E3B45E2C67E6C5117C6",
+    "source_counts": {
+      "market_observations": 12427,
+      "crop_registry_catalog": 198,
+      "agricultural_markets": 2361,
+      "admin_areas": 243716,
+      "world_countries": 252
+    },
+    "source_integrity": [
+      [
+        "ok"
+      ]
+    ],
+    "source_foreign_keys": [],
+    "online_clone_ms": 772.246,
+    "pre_migration_clone_sha256": "EE9ACBA70C878F115300FF6C4F7CD72FBDCA73E4B10F207E76431464B85610F3",
+    "staging_journal_mode": "wal",
+    "staging_synchronous": 1,
+    "wal_shm_observed_during_load": {
+      "wal_exists": true,
+      "shm_exists": true
+    },
+    "concurrent_reads_during_migration_test": 34,
+    "concurrent_read_errors": [],
+    "controlled_write_ms": 55.063,
+    "online_backup_during_readers_ms": 912.973,
+    "backup_archive_mode": "rehearsal_local",
+    "backup_gz_size_bytes": 37191721,
+    "backup_gz_sha256": "0F702DF1793101672A9841917B14E876187E7FE98A196976C471D963955F0DF3",
+    "restore_and_verify_ms": 2507.248,
+    "restored_integrity": [
+      [
+        "ok"
+      ]
+    ],
+    "restored_foreign_keys": [],
+    "restored_observation_count": 12428,
+    "expected_observation_count_post_write": 12428
+  },
+  "staging_validation": {
+    "functional_and_security": {
+      "health": {
+        "status": 200,
+        "payload": {
+          "status": "healthy",
+          "app_ready": true,
+          "database_ready": true,
+          "database_error": null,
+          "forecast_service_ready": true,
+          "model_loaded": true,
+          "model_version": "2.0.0",
+          "training_source": "synthetic_baseline",
+          "r2_score": 0.9582
+        }
+      },
+      "health_ready": {
+        "status": 200,
+        "payload": {
+          "status": "ready",
+          "app_ready": true,
+          "database_ready": true,
+          "database_error": null,
+          "forecast_service_ready": true,
+          "model_loaded": true,
+          "model_version": "2.0.0"
+        }
+      },
+      "docs_hidden_in_staging": {
+        "docs": 404,
+        "redoc": 404,
+        "openapi": 404
+      },
+      "cors_preflight": {
+        "allowed_origin_status": 200,
+        "allowed_origin_header": "http://127.0.0.1:61355",
+        "disallowed_origin_status": 400,
+        "disallowed_origin_header": null
+      },
+      "spa_routes": {
+        "/": 200,
+        "/dashboard": 200,
+        "/forecasts": 200,
+        "/explorer": 200
+      },
+      "forecast_coverage_status": 200,
+      "forecast_series_status": 200,
+      "forecast_horizons": {
+        "h=1": 200,
+        "h=3": 200,
+        "h=7": 200
+      },
+      "geo_and_crop_apis": {
+        "geo_countries_status": 200,
+        "geo_countries_count": 50,
+        "geo_markets_status": 200,
+        "crop_registry_status": 200,
+        "crop_registry_total": 198
+      },
+      "error_handling": {
+        "unknown_series_404": 404,
+        "invalid_horizon_400": 400,
+        "upload_no_key_401": 401,
+        "upload_bad_key_403": 403
+      }
+    },
+    "performance": {
+      "cold_start_ms": 3720.801,
+      "warm_coverage_n30": {
+        "request_count": 30,
+        "successful_requests": 30,
+        "failed_requests": 0,
+        "error_rate_pct": 0.0,
+        "p50_ms": 2.097,
+        "p95_ms": 12.541,
+        "p99_ms": 19.761,
+        "max_ms": 19.783,
+        "mean_ms": 3.341,
+        "wall_time_ms": 101.911,
+        "throughput_rps": 294.37,
+        "http_statuses": {
+          "200": 30
+        }
+      },
+      "warm_series_n30": {
+        "request_count": 30,
+        "successful_requests": 30,
+        "failed_requests": 0,
+        "error_rate_pct": 0.0,
+        "p50_ms": 8.794,
+        "p95_ms": 32.41,
+        "p99_ms": 33.349,
+        "max_ms": 33.662,
+        "mean_ms": 12.457,
+        "wall_time_ms": 377.106,
+        "throughput_rps": 79.55,
+        "http_statuses": {
+          "200": 30
+        }
+      },
+      "forecast_concurrency": {
+        "1_client": {
+          "request_count": 25,
+          "successful_requests": 25,
+          "failed_requests": 0,
+          "error_rate_pct": 0.0,
+          "p50_ms": 26.589,
+          "p95_ms": 64.328,
+          "p99_ms": 138.694,
+          "max_ms": 161.908,
+          "mean_ms": 36.286,
+          "wall_time_ms": 911.24,
+          "throughput_rps": 27.44,
+          "http_statuses": {
+            "200": 25
+          }
+        },
+        "5_clients": {
+          "request_count": 40,
+          "successful_requests": 40,
+          "failed_requests": 0,
+          "error_rate_pct": 0.0,
+          "p50_ms": 170.275,
+          "p95_ms": 219.771,
+          "p99_ms": 229.197,
+          "max_ms": 234.958,
+          "mean_ms": 161.582,
+          "wall_time_ms": 1316.425,
+          "throughput_rps": 30.39,
+          "http_statuses": {
+            "200": 40
+          }
+        },
+        "10_clients": {
+          "request_count": 60,
+          "successful_requests": 60,
+          "failed_requests": 0,
+          "error_rate_pct": 0.0,
+          "p50_ms": 248.281,
+          "p95_ms": 595.331,
+          "p99_ms": 602.907,
+          "max_ms": 603.27,
+          "mean_ms": 303.527,
+          "wall_time_ms": 1868.83,
+          "throughput_rps": 32.11,
+          "http_statuses": {
+            "200": 60
+          }
+        }
+      },
+      "worker_resource_usage": {
+        "process_tree_count": 2,
+        "rss_mb": 227.87,
+        "peak_rss_mb": 239.38,
+        "cpu_seconds": 10.547
+      }
+    },
+    "shutdown_ms": 2.581,
+    "post_shutdown_integrity": [
+      [
+        "ok"
+      ]
+    ],
+    "restart_recovery_ms": 3729.571,
+    "restart_verified_linked_observations": 3121
+  }
+}

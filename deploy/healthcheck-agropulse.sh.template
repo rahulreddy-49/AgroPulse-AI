@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# AgroPulse-AI Health, Readiness & Backup Freshness Probe Template
+set -euo pipefail
+
+BASE_URL="${BASE_URL:-http://127.0.0.1:8000}"
+BACKUP_DIR="${BACKUP_DIR:-/var/backups/agropulse}"
+MAX_BACKUP_AGE_HOURS="${MAX_BACKUP_AGE_HOURS:-26}"
+
+curl -fsS --max-time 5 "${BASE_URL}/health/ready" > /dev/null
+HEALTH_JSON="$(curl -fsS --max-time 5 "${BASE_URL}/health")"
+
+python3 - "${HEALTH_JSON}" <<'PY'
+import json, sys
+payload = json.loads(sys.argv[1])
+assert payload.get("app_ready") is True, payload
+assert payload.get("database_ready") is True, payload
+assert payload.get("forecast_service_ready") is True, payload
+print("HEALTH_READY_OK", payload["status"], "model_loaded=", payload.get("model_loaded"))
+PY
+
+LATEST_BACKUP="$(ls -t "${BACKUP_DIR}"/agropulse_market_*.db.gz 2>/dev/null | head -n1 || true)"
+if [[ -z "${LATEST_BACKUP}" ]]; then
+  echo "WARN: No verified backup archive present in ${BACKUP_DIR}" >&2
+  exit 2
+fi
+
+AGE_HOURS="$(( ( $(date +%s) - $(stat -c %Y "${LATEST_BACKUP}") ) / 3600 ))"
+if (( AGE_HOURS > MAX_BACKUP_AGE_HOURS )); then
+  echo "WARN: Latest backup ${LATEST_BACKUP} is ${AGE_HOURS}h old (> ${MAX_BACKUP_AGE_HOURS}h)" >&2
+  exit 3
+fi
+
+echo "BACKUP_FRESHNESS_OK age_hours=${AGE_HOURS} file=$(basename "${LATEST_BACKUP}")"

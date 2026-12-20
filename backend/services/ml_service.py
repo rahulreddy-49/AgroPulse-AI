@@ -64,13 +64,20 @@ def get_crop_baseline(crop_name: str) -> float:
     return float(1800 + (crop_hash % 45) * 110)
 
 
+def get_model_storage_dir() -> Path:
+    configured = os.getenv("MODEL_STORAGE_PATH", "").strip()
+    if configured:
+        return Path(configured)
+    return MODEL_DIR
+
+
 class CropPriceModel:
     def __init__(
         self,
         model_dir: Path | None = None,
         auto_init: bool = True,
     ):
-        self.model_dir = Path(model_dir) if model_dir else MODEL_DIR
+        self.model_dir = Path(model_dir) if model_dir else get_model_storage_dir()
         self.model_path = self.model_dir / "crop_price_v2.joblib"
         self.scaler_path = self.model_dir / "scaler_v2.joblib"
         self.metadata_path = self.model_dir / "metadata_v2.joblib"
