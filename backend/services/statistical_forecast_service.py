@@ -8,14 +8,18 @@ out-of-sample error intervals, and never modifies production models, DB, or lega
 
 from __future__ import annotations
 
+import copy
 import math
 import sqlite3
 import statistics
+import threading
+import time
 from dataclasses import dataclass
 from datetime import date, datetime, timezone
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
+from cachetools import TTLCache
 import numpy as np
 
 from services.market_repository import get_market_db_path
@@ -63,16 +67,102 @@ def _infer_currency(price_unit: Optional[str]) -> str:
     return "UNKNOWN"
 
 
+DEFAULT_CATALOG_CACHE_TTL_SECONDS: float = 60.0
+DEFAULT_CATALOG_CACHE_MAXSIZE: int = 128
+
+
 class StatisticalForecastService:
-    """Stateless, read-only causal statistical baseline forecasting service."""
+    """Stateless, read-only causal statistical baseline forecasting service.
+
+    Note: Catalog caches (`series` / `coverage`) are bounded per-worker in-process TTL caches
+    keyed on the SQLite file fingerprint (mtime_ns, size) + query filters. In multi-worker
+    deployments, each worker maintains an independent cache bounded by `cache_ttl_seconds`.
+    """
 
     def __init__(
         self,
         db_path: Optional[Path] = None,
         config: StatisticalForecastConfig = StatisticalForecastConfig(),
+        cache_ttl_seconds: float = DEFAULT_CATALOG_CACHE_TTL_SECONDS,
+        cache_maxsize: int = DEFAULT_CATALOG_CACHE_MAXSIZE,
     ) -> None:
         self.db_path = Path(db_path) if db_path else get_market_db_path()
         self.config = config
+        self.cache_ttl_seconds = max(0.0, float(cache_ttl_seconds))
+        self.cache_maxsize = max(1, int(cache_maxsize))
+        self._cache_lock = threading.RLock()
+        self._catalog_cache: Optional[TTLCache] = (
+            TTLCache(maxsize=self.cache_maxsize, ttl=self.cache_ttl_seconds)
+            if self.cache_ttl_seconds > 0
+            else None
+        )
+        self._inflight_locks: Dict[Tuple[Any, ...], threading.Lock] = {}
+        self._cache_hits = 0
+        self._cache_misses = 0
+        self._cache_invalidations = 0
+
+    def _get_db_fingerprint(self) -> Tuple[Any, ...]:
+        """Return DB + optional WAL stat fingerprint; never caches missing DB errors."""
+        resolved = self.db_path.resolve()
+        if not resolved.exists():
+            raise FileNotFoundError("Market observation database is unavailable.")
+        st = resolved.stat()
+        wal = Path(f"{resolved}-wal")
+        wal_sig = (wal.stat().st_mtime_ns, wal.stat().st_size) if wal.exists() else (0, 0)
+        return (str(resolved), st.st_mtime_ns, st.st_size, wal_sig[0], wal_sig[1])
+
+    def invalidate_cache(self) -> None:
+        """Explicitly clear bounded in-process catalog caches."""
+        with self._cache_lock:
+            if self._catalog_cache is not None:
+                self._catalog_cache.clear()
+            self._cache_invalidations += 1
+
+    def get_cache_stats(self) -> Dict[str, Any]:
+        """Return bounded in-process catalog cache telemetry."""
+        with self._cache_lock:
+            return {
+                "enabled": self._catalog_cache is not None,
+                "ttl_seconds": self.cache_ttl_seconds,
+                "maxsize": self.cache_maxsize,
+                "current_entries": len(self._catalog_cache) if self._catalog_cache is not None else 0,
+                "hits": self._cache_hits,
+                "misses": self._cache_misses,
+                "invalidations": self._cache_invalidations,
+            }
+
+    def _cached_catalog_call(self, cache_key: Tuple[Any, ...], compute_fn: Callable[[], Any]) -> Any:
+        """Thread-safe TTL cache with single-flight coalescing per key and zero error caching."""
+        if self._catalog_cache is None:
+            return compute_fn()
+
+        with self._cache_lock:
+            cached = self._catalog_cache.get(cache_key)
+            if cached is not None:
+                self._cache_hits += 1
+                return copy.deepcopy(cached)
+            key_lock = self._inflight_locks.get(cache_key)
+            if key_lock is None:
+                key_lock = threading.Lock()
+                self._inflight_locks[cache_key] = key_lock
+
+        with key_lock:
+            try:
+                with self._cache_lock:
+                    cached = self._catalog_cache.get(cache_key)
+                    if cached is not None:
+                        self._cache_hits += 1
+                        return copy.deepcopy(cached)
+
+                result = compute_fn()
+                with self._cache_lock:
+                    if self._catalog_cache is not None:
+                        self._catalog_cache[cache_key] = copy.deepcopy(result)
+                    self._cache_misses += 1
+                return copy.deepcopy(result)
+            finally:
+                with self._cache_lock:
+                    self._inflight_locks.pop(cache_key, None)
 
     def _open_readonly(self) -> sqlite3.Connection:
         resolved = self.db_path.resolve()
@@ -535,7 +625,7 @@ class StatisticalForecastService:
             "generated_at": ts_now,
         }
 
-    def list_series_eligibility(
+    def _compute_all_series_eligibility(
         self,
         *,
         crop_id: Optional[str] = None,
@@ -543,10 +633,8 @@ class StatisticalForecastService:
         variety: Optional[str] = None,
         grade: Optional[str] = None,
         eligible_only: bool = False,
-        limit: int = 50,
-        offset: int = 0,
-    ) -> Dict[str, Any]:
-        """List exact verified linked series and their h=1, 3, 7 forecast eligibility statuses."""
+    ) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
+        """Compute full verified linked series list and source provenance without slicing."""
         conn = self._open_readonly()
         try:
             clauses = [
@@ -672,16 +760,43 @@ class StatisticalForecastService:
         finally:
             conn.close()
 
+        provenance = self._build_provenance({"source_dataset_ids": sorted(all_sources), "source_names": []})
+        return all_items, provenance
+
+    def list_series_eligibility(
+        self,
+        *,
+        crop_id: Optional[str] = None,
+        market_id: Optional[str] = None,
+        variety: Optional[str] = None,
+        grade: Optional[str] = None,
+        eligible_only: bool = False,
+        limit: int = 50,
+        offset: int = 0,
+    ) -> Dict[str, Any]:
+        """List exact verified linked series and their h=1, 3, 7 forecast eligibility statuses."""
+        fp = self._get_db_fingerprint()
+        cache_key = ("series", fp, crop_id or "", market_id or "", variety or "", grade or "", bool(eligible_only))
+        all_items, provenance = self._cached_catalog_call(
+            cache_key,
+            lambda: self._compute_all_series_eligibility(
+                crop_id=crop_id,
+                market_id=market_id,
+                variety=variety,
+                grade=grade,
+                eligible_only=eligible_only,
+            ),
+        )
         return {
             "total": len(all_items),
             "limit": limit,
             "offset": offset,
             "items": all_items[offset : offset + limit],
-            "source_provenance": self._build_provenance({"source_dataset_ids": sorted(all_sources), "source_names": []}),
+            "source_provenance": provenance,
         }
 
-    def get_coverage_summary(self) -> Dict[str, Any]:
-        """Summarize observed verified data coverage vs horizon-specific forecast availability."""
+    def _compute_coverage_summary(self) -> Dict[str, Any]:
+        """Compute verified historical coverage vs horizon-specific forecast availability."""
         ts_now = _utc_now_iso()
         conn = self._open_readonly()
         try:
@@ -739,3 +854,9 @@ class StatisticalForecastService:
             "source_provenance": self._build_provenance(meta),
             "generated_at": ts_now,
         }
+
+    def get_coverage_summary(self) -> Dict[str, Any]:
+        """Summarize observed verified data coverage vs horizon-specific forecast availability."""
+        fp = self._get_db_fingerprint()
+        cache_key = ("coverage", fp)
+        return self._cached_catalog_call(cache_key, self._compute_coverage_summary)

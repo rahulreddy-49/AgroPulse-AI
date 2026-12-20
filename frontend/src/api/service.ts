@@ -7,8 +7,21 @@ import type {
   ProvenanceFields,
   WeatherResult,
 } from '../utils/provenance';
+import { resolveApiConfig } from '../utils/apiConfig';
 
-export const API_BASE_URL = (import.meta.env.VITE_API_URL as string) || 'http://localhost:8000';
+const resolvedApiConfig = resolveApiConfig({
+  viteApiUrl: import.meta.env.VITE_API_URL as string | undefined,
+  isProd: Boolean(import.meta.env.PROD),
+  allowSameOriginProxy: import.meta.env.VITE_ALLOW_SAME_ORIGIN_PROXY === 'true',
+  devFallbackUrl: import.meta.env.PROD ? undefined : 'http://localhost:8000',
+});
+
+export const API_BASE_URL = resolvedApiConfig.baseUrl;
+export const API_CONFIG_ERROR = resolvedApiConfig.error;
+
+if (API_CONFIG_ERROR) {
+  console.error(API_CONFIG_ERROR);
+}
 
 const api = axios.create({
   baseURL: API_BASE_URL,
@@ -16,6 +29,13 @@ const api = axios.create({
     'Content-Type': 'application/json',
   },
   timeout: 15000,
+});
+
+api.interceptors.request.use((config) => {
+  if (API_CONFIG_ERROR) {
+    return Promise.reject(new Error(API_CONFIG_ERROR));
+  }
+  return config;
 });
 
 export interface ModelInfoResult extends ProvenanceFields {

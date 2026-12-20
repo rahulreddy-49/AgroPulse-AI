@@ -1,0 +1,46 @@
+{
+  "phase": "3E.10",
+  "date": "2026-12-20",
+  "optimization": {
+    "target": "StatisticalForecastService.get_coverage_summary and list_series_eligibility",
+    "mechanism": "Bounded per-worker cachetools.TTLCache (maxsize=128, ttl=60.0s) with threading.RLock, per-key single-flight Lock coalescing, and automatic SQLite file+WAL (st_mtime_ns, st_size) invalidation",
+    "errors_cached": false,
+    "forecast_formulas_or_selection_modified": false,
+    "multi_worker_semantics": "Cache is strictly in-process per Uvicorn worker bounded by 60.0s TTL and automatic DB file fingerprint change detection."
+  },
+  "before_phase_3e_9": {
+    "single_endpoint_benchmarks_n15": {
+      "statistical_coverage": {"avg_ms": 449.7, "median_ms": 450.92, "p95_ms": 462.63, "errors": 0},
+      "statistical_series_200": {"avg_ms": 383.92, "median_ms": 365.09, "p95_ms": 415.54, "errors": 0},
+      "statistical_forecast_banthara": {"avg_ms": 58.12, "median_ms": 58.24, "p95_ms": 61.07, "errors": 0},
+      "observations_exact_p1": {"avg_ms": 55.24, "median_ms": 55.09, "p95_ms": 57.97, "errors": 0},
+      "geo_coverage": {"avg_ms": 222.95, "median_ms": 223.46, "p95_ms": 226.08, "errors": 0}
+    },
+    "concurrency_benchmarks": {
+      "1_clients": {"requests": 10, "avg_ms": 270.16, "median_ms": 358.69, "p95_ms": 456.19, "wall_time_ms": 4252.25, "errors": 0},
+      "5_clients": {"requests": 25, "avg_ms": 1762.72, "median_ms": 1512.22, "p95_ms": 4402.37, "wall_time_ms": 12233.66, "errors": 0},
+      "10_clients": {"requests": 50, "avg_ms": 4687.96, "median_ms": 2117.0, "p95_ms": 12071.06, "wall_time_ms": 28853.57, "errors": 0}
+    }
+  },
+  "after_phase_3e_10": {
+    "single_endpoint_benchmarks_n15": {
+      "statistical_coverage": {"avg_ms": 22.48, "median_ms": 4.4, "p95_ms": 5.49, "max_ms": 276.4, "errors": 0},
+      "statistical_series_200": {"avg_ms": 13.57, "median_ms": 12.71, "p95_ms": 15.25, "max_ms": 28.63, "errors": 0},
+      "statistical_forecast_banthara": {"avg_ms": 43.77, "median_ms": 36.33, "p95_ms": 44.99, "max_ms": 155.54, "errors": 0},
+      "observations_exact_p1": {"avg_ms": 35.12, "median_ms": 33.53, "p95_ms": 46.09, "max_ms": 47.42, "errors": 0},
+      "geo_coverage": {"avg_ms": 123.47, "median_ms": 119.39, "p95_ms": 136.92, "max_ms": 214.3, "errors": 0}
+    },
+    "concurrency_benchmarks": {
+      "1_clients": {"requests": 10, "avg_ms": 20.61, "median_ms": 21.31, "p95_ms": 32.73, "max_ms": 34.13, "wall_time_ms": 1090.1, "errors": 0},
+      "5_clients": {"requests": 25, "avg_ms": 152.72, "median_ms": 39.98, "p95_ms": 401.14, "max_ms": 440.08, "wall_time_ms": 1888.87, "errors": 0},
+      "10_clients": {"requests": 50, "avg_ms": 260.3, "median_ms": 56.52, "p95_ms": 697.09, "max_ms": 975.77, "wall_time_ms": 2853.64, "errors": 0}
+    }
+  },
+  "improvements_summary": {
+    "statistical_coverage_p95_speedup": "84.3x (462.63 ms -> 5.49 ms)",
+    "statistical_series_p95_speedup": "27.2x (415.54 ms -> 15.25 ms)",
+    "concurrency_10_clients_p95_speedup": "17.3x (12071.06 ms -> 697.09 ms)",
+    "concurrency_10_clients_wall_time_speedup": "10.1x (28853.57 ms -> 2853.64 ms)",
+    "error_rate_before_and_after": "0.0%"
+  }
+}

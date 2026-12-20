@@ -116,11 +116,54 @@ def get_max_upload_bytes() -> int:
     return DEFAULT_MAX_UPLOAD_BYTES
 
 
+PLACEHOLDER_ADMIN_KEYS = {"change_this_to_a_strong_admin_api_key", "changeme", "default"}
+PLACEHOLDER_SECRET_KEYS = {"change_this_to_a_random_secret_key", "changeme", "default"}
+
+
+def is_production_env() -> bool:
+    return os.getenv("ENV", "development").strip().lower() in {"production", "prod"}
+
+
+def get_production_config_status() -> dict:
+    """Validate required production environment variables without revealing secret values."""
+    prod_mode = is_production_env()
+    missing_or_invalid: list[str] = []
+    if prod_mode:
+        if not get_allowed_origins():
+            missing_or_invalid.append("ALLOWED_ORIGINS")
+        admin_key = os.getenv("ADMIN_API_KEY", "").strip()
+        if not admin_key or admin_key.lower() in PLACEHOLDER_ADMIN_KEYS or len(admin_key) < 16:
+            missing_or_invalid.append("ADMIN_API_KEY")
+        secret_key = os.getenv("SECRET_KEY", "").strip()
+        if not secret_key or secret_key.lower() in PLACEHOLDER_SECRET_KEYS or len(secret_key) < 16:
+            missing_or_invalid.append("SECRET_KEY")
+    return {
+        "env": "production" if prod_mode else "development",
+        "valid": len(missing_or_invalid) == 0,
+        "missing_or_invalid_vars": missing_or_invalid,
+        "api_docs_enabled": (not prod_mode) or (os.getenv("ENABLE_API_DOCS", "false").strip().lower() == "true"),
+    }
+
+
+def validate_production_config(strict: bool = False) -> dict:
+    """Return config validation status; raise RuntimeError on strict invalid production config."""
+    status = get_production_config_status()
+    if not status["valid"]:
+        msg = (
+            "Production startup blocked: missing or unsafe configuration for variables: "
+            + ", ".join(status["missing_or_invalid_vars"])
+        )
+        logger.error(msg)
+        if strict:
+            raise RuntimeError(msg)
+    return status
+
+
 async def require_admin_api_key(request: Request) -> None:
     """Enforce ADMIN_API_KEY authentication before accessing privileged endpoints."""
     configured_key = os.getenv("ADMIN_API_KEY", "").strip()
-    if not configured_key:
-        logger.warning("Blocked /upload request because ADMIN_API_KEY is not configured.")
+    if not configured_key or configured_key.lower() in PLACEHOLDER_ADMIN_KEYS:
+        logger.warning("Blocked privileged request because ADMIN_API_KEY is missing or placeholder.")
         raise HTTPException(
             status_code=503,
             detail="Model retraining is disabled until ADMIN_API_KEY is configured on the server.",
@@ -149,6 +192,7 @@ async def require_admin_api_key(request: Request) -> None:
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     logger.info("Initializing AgroPulse-AI Enterprise Services...")
+    validate_production_config(strict=is_production_env())
     crop_model.load_all()
     logger.success(
         f"System Ready: ML Model v{crop_model.version} loaded "
@@ -159,11 +203,14 @@ async def lifespan(app: FastAPI):
 
 
 def create_app() -> FastAPI:
+    cfg_status = get_production_config_status()
+    docs_enabled = cfg_status["api_docs_enabled"]
     application = FastAPI(
         title="AgroPulse-AI Enterprise API",
         version="2.0.0",
-        docs_url="/docs",
-        redoc_url="/redoc",
+        docs_url="/docs" if docs_enabled else None,
+        redoc_url="/redoc" if docs_enabled else None,
+        openapi_url="/openapi.json" if docs_enabled else None,
         lifespan=lifespan,
     )
 

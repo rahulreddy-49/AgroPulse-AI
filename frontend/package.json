@@ -12,7 +12,7 @@
   "dependencies": {
     "@headlessui/react": "^2.2.9",
     "@heroicons/react": "^2.2.0",
-    "axios": "^1.13.6",
+    "axios": "^1.22.0",
     "framer-motion": "^12.34.2",
     "leaflet": "^1.9.4",
     "leaflet-draw": "^1.0.4",
@@ -26,7 +26,7 @@
     "react-leaflet": "^5.0.0",
     "react-leaflet-draw": "^0.21.0",
     "react-leaflet-markercluster": "^5.0.0-rc.0",
-    "react-router-dom": "^7.13.0",
+    "react-router-dom": "^7.18.8",
     "react-select": "^5.10.2",
     "recharts": "^3.7.0"
   },

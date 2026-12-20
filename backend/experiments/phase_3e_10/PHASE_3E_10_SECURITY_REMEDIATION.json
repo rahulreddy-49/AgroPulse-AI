@@ -1,0 +1,51 @@
+{
+  "phase": "3E.10",
+  "date": "2026-12-20",
+  "starting_head": "97c2271996984181d1000d7660a194035a80074a",
+  "remediations": [
+    {
+      "id": "REM-3E10-01",
+      "prior_finding": "SEC-3E9-01 (HIGH): Frontend production build fell back to http://localhost:8000 when VITE_API_URL was unset",
+      "root_cause": "frontend/src/api/service.ts used unconditional fallback || 'http://localhost:8000'.",
+      "fix": "Added frontend/src/utils/apiConfig.ts resolveApiConfig(); production builds require explicit non-loopback VITE_API_URL (or explicit VITE_ALLOW_SAME_ORIGIN_PROXY='true'), reject invalid protocols/credentials/query params without echoing secrets, and block API requests if misconfigured.",
+      "verified": "17/17 frontend tests include 6 apiConfig test cases; production build with VITE_API_URL=https://api.example.invalid verified 0 occurrences of localhost:8000 across frontend/dist/**/*.js."
+    },
+    {
+      "id": "REM-3E10-02",
+      "prior_finding": "SEC-3E9-02 (HIGH): 19 npm advisories (2 critical, 12 high, 3 moderate, 2 low)",
+      "root_cause": "Outdated runtime (axios 1.13.6, react-router-dom 7.13.0) and build toolchain (vite 7.3.1, transitive packages) in package-lock.json.",
+      "fix": "Controlled two-group upgrade: Group A upgraded axios & react-router-dom cleanly within major versions; Group B applied semver-compatible npm audit fix (updating vite to 7.3.8 and lockfile transitives without --force).",
+      "before_counts": {"info": 0, "low": 2, "moderate": 3, "high": 12, "critical": 2, "total": 19},
+      "after_counts": {"info": 0, "low": 0, "moderate": 0, "high": 0, "critical": 0, "total": 0}
+    },
+    {
+      "id": "REM-3E10-03",
+      "prior_finding": "SEC-3E9-03 & SEC-3E9-05 (MEDIUM): Production env validation & /docs exposure",
+      "root_cause": "lifespan() did not validate production env vars and create_app() exposed /docs and /redoc regardless of ENV.",
+      "fix": "Added get_production_config_status() / validate_production_config(strict=is_production_env()) in backend/main.py rejecting empty/placeholder ADMIN_API_KEY, SECRET_KEY, or empty/wildcard ALLOWED_ORIGINS on ENV=production startup without exposing secret values, and disabled /docs, /redoc, /openapi.json in production unless ENABLE_API_DOCS=true."
+    },
+    {
+      "id": "REM-3E10-04",
+      "prior_finding": "SEC-3E9-04 (MEDIUM): Unpinned Python requirements.txt",
+      "root_cause": "backend/requirements.txt contained 15 unpinned direct package names.",
+      "fix": "Pinned all 15 direct dependencies in backend/requirements.txt to verified Python 3.12.10 versions and generated backend/requirements-lock.txt via pip freeze; pip check reports 0 broken requirements.",
+      "limitation": "Fresh clean-room pip install in a temporary venv failed while fetching transitive wheel cffi-2.1.1 due to offline/DNS failure resolving files.pythonhosted.org; full clean-room network installation remains unverified until target build environment runs pip install -r backend/requirements-lock.txt."
+    }
+  ],
+  "remaining_findings": [
+    {
+      "id": "SEC-3E9-06",
+      "severity": "LOW",
+      "file": "frontend/index.html",
+      "status": "OPEN_DEFERRED",
+      "reason": "Pre-existing CDN script leaflet-heat.js executes before Vite ES module L; isolated to unrelated GeoIntelligenceMap heatmap layer and does not affect statistical forecasting."
+    },
+    {
+      "id": "SEC-3E9-07",
+      "severity": "INFORMATIONAL",
+      "file": "backend/services/gemini_service.py",
+      "status": "OPEN_DEFERRED",
+      "reason": "Upstream google-generativeai deprecation warning; deferred to avoid unrelated AI tutor SDK migration during production hardening."
+    }
+  ]
+}

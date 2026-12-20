@@ -39,7 +39,7 @@ const ProfitSimulator = lazy(() => import('../components/ProfitSimulator'));
 const GlobalExplorerPage = lazy(() => import('../pages/GlobalExplorerPage'));
 const StatisticalForecastPage = lazy(() => import('../pages/StatisticalForecastPage'));
 
-import { getModelInfo, getSpecificMarketPrice } from '../api/service';
+import { API_BASE_URL, getModelInfo, getSpecificMarketPrice } from '../api/service';
 import { getDemoMarketData } from '../services/demoService';
 import { formatCurrency } from '../utils/formatters';
 import { resolveMarketProvenance, resolvePredictionProvenance } from '../utils/provenance';
@@ -172,7 +172,7 @@ const Dashboard: React.FC<DashboardProps> = ({ toggleDarkMode, isDarkMode }) => 
       setLastUpdated(new Date());
     } catch (err) {
       console.error('Failed to fetch market price:', err);
-      setError('Unable to fetch market metrics from backend API (http://localhost:8000).');
+      setError(`Unable to fetch market metrics from backend API (${API_BASE_URL || 'unconfigured endpoint'}).`);
     } finally {
       setIsLoading(false);
     }
