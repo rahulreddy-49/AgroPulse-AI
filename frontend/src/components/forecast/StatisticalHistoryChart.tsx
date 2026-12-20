@@ -192,7 +192,7 @@ export const StatisticalHistoryChart: React.FC<StatisticalHistoryChartProps> = (
         </div>
       ) : (
         <div className="w-full h-72 sm:h-80">
-          <ResponsiveContainer width="100%" height="100%">
+          <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={288} initialDimension={{ width: 640, height: 288 }}>
             <ComposedChart margin={{ top: 12, right: 16, left: 8, bottom: 18 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="#e7e5e4" />
               <XAxis

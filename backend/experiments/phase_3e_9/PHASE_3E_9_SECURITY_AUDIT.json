@@ -1,0 +1,127 @@
+{
+  "phase": "3E.9",
+  "audit_date": "2026-12-20",
+  "starting_head": "343d8c792c14b5ce5c2bfc6190f7f292000476f7",
+  "secret_scan": {
+    "tracked_files_scanned": 297,
+    "tracked_env_files": ["backend/.env.example"],
+    "gitignore_protects_env_and_db": true,
+    "hardcoded_secret_hits_in_tracked_files": [],
+    "backend_env_variable_names_present": [
+      "GROQ_API_KEY",
+      "GEMINI_API_KEY",
+      "DATA_GOV_API_KEY",
+      "CEDA_API_KEY"
+    ],
+    "backend_env_missing_production_vars": [
+      "ENV",
+      "ALLOWED_ORIGINS",
+      "ADMIN_API_KEY",
+      "SECRET_KEY"
+    ],
+    "frontend_credential_references": [
+      {
+        "file": "frontend/src/components/DataUpload.tsx",
+        "token": "ADMIN_API_KEY",
+        "context": "User-supplied header input field cleared in finally; no embedded secret."
+      }
+    ]
+  },
+  "cors_policy": {
+    "implementation": "backend/main.py:get_allowed_origins",
+    "wildcard_stripped": true,
+    "allow_credentials": false,
+    "allow_methods": ["GET", "POST", "OPTIONS"],
+    "allow_headers": ["Content-Type", "Authorization", "X-Admin-API-Key"],
+    "production_empty_allowed_origins_fails_closed": true,
+    "simulated_prod_empty_result": [],
+    "simulated_prod_wildcard_with_explicit_result": ["https://agropulse.example.com"]
+  },
+  "dependency_audit": {
+    "frontend_npm_audit": {
+      "info": 0,
+      "low": 2,
+      "moderate": 3,
+      "high": 12,
+      "critical": 2,
+      "total": 19,
+      "notable_advisories": [
+        {"package": "vite", "severity": "critical", "scope": "devDependency build/dev server", "advisory": "GHSA-p4f5-76q4-ffq7", "installed": "7.3.1"},
+        {"package": "axios", "severity": "high", "scope": "runtime HTTP client", "installed": "1.13.6", "fix_range": ">=1.20.0"},
+        {"package": "react-router-dom", "severity": "high", "scope": "runtime SPA router", "installed": "7.13.0", "via": "react-router <7.18.3"},
+        {"package": "zod", "severity": "high", "scope": "transitive schema dep", "advisory": "GHSA-mrhx-c7xc-m3w5"},
+        {"package": "source-map-js", "severity": "high", "scope": "CSS/postcss tooling", "advisory": "GHSA-68fv-2mgg-jv7q"}
+      ]
+    },
+    "backend_pip_packages_count": 61,
+    "backend_requirements_pinned": false,
+    "backend_deprecated_packages": [
+      {"package": "google-generativeai", "note": "Upstream deprecated FutureWarning; migrate to google-genai."}
+    ]
+  },
+  "findings": [
+    {
+      "id": "SEC-3E9-01",
+      "severity": "HIGH",
+      "category": "Frontend Production API URL Fallback",
+      "file": "frontend/src/api/service.ts",
+      "evidence": "API_BASE_URL falls back to 'http://localhost:8000' in built chunk index-B0wtiAAd.js when VITE_API_URL is unset at build time.",
+      "impact": "Production static deployments built without VITE_API_URL will attempt calls against end-user localhost:8000.",
+      "recommendation": "Require explicit VITE_API_URL in CI/CD production build step and fail build if VITE_API_URL points to localhost when PROD=true."
+    },
+    {
+      "id": "SEC-3E9-02",
+      "severity": "HIGH",
+      "category": "Runtime Dependency Advisories (npm)",
+      "file": "frontend/package.json",
+      "evidence": "npm audit reported 19 advisories (2 critical, 12 high, 3 moderate, 2 low), including runtime dependencies axios 1.13.6 and react-router-dom 7.13.0 (plus dev-only vite).",
+      "impact": "Known upstream DoS/CSRF/prototype-pollution advisories remain present until dependency upgrades are scheduled.",
+      "recommendation": "Schedule controlled minor/patch upgrades for axios (>=1.20.0), react-router-dom (>=7.18.3), and vite (>=7.3.8) with full regression tests."
+    },
+    {
+      "id": "SEC-3E9-03",
+      "severity": "MEDIUM",
+      "category": "Missing Production Environment Security Variables Locally",
+      "file": "backend/.env",
+      "evidence": "Local backend/.env defines only GROQ_API_KEY, GEMINI_API_KEY, DATA_GOV_API_KEY, CEDA_API_KEY; ENV, ALLOWED_ORIGINS, and ADMIN_API_KEY are unset.",
+      "impact": "Default ENV=development enables localhost CORS; ADMIN_API_KEY unset keeps /upload and /admin/ingest/* safely disabled (503).",
+      "recommendation": "Set ENV=production, explicit HTTPS ALLOWED_ORIGINS, and a high-entropy ADMIN_API_KEY in target deployment secret store."
+    },
+    {
+      "id": "SEC-3E9-04",
+      "severity": "MEDIUM",
+      "category": "Unpinned Python Dependencies",
+      "file": "backend/requirements.txt",
+      "evidence": "All 15 entries in backend/requirements.txt lack exact version pins (no == constraints).",
+      "impact": "Fresh container/host builds may pull incompatible scikit-learn/joblib/numpy versions against v2 .joblib artifacts.",
+      "recommendation": "Generate a pinned lockfile / constraints file matching verified runtime versions (fastapi 0.136.1, scikit-learn 1.8.0, numpy 2.4.4, joblib 1.5.3)."
+    },
+    {
+      "id": "SEC-3E9-05",
+      "severity": "MEDIUM",
+      "category": "Unconditional OpenAPI /docs Exposure & Missing Global Error Mask",
+      "file": "backend/main.py",
+      "evidence": "create_app() sets docs_url='/docs' and redoc_url='/redoc' unconditionally regardless of ENV.",
+      "impact": "Exposes interactive schema/endpoint inventory in production unless disabled or protected.",
+      "recommendation": "Disable docs_url and redoc_url when ENV=production unless explicitly enabled."
+    },
+    {
+      "id": "SEC-3E9-06",
+      "severity": "LOW",
+      "category": "Pre-existing Leaflet Heat CDN Ordering Warning",
+      "file": "frontend/index.html",
+      "evidence": "<script src='https://cdn.jsdelivr.net/npm/leaflet.heat@0.2.0/dist/leaflet-heat.js'> executes in <head> before Vite ES modules initialize L, throwing ReferenceError: L is not defined on load.",
+      "impact": "Console ReferenceError on initial page load and heatmap plugin uninitialized in GeoIntelligenceMap; does not affect Statistical Forecasting.",
+      "recommendation": "Remove blocking CDN script from index.html and import leaflet.heat inside GeoIntelligenceMap after assigning window.L = L in a scoped map task."
+    },
+    {
+      "id": "SEC-3E9-07",
+      "severity": "INFORMATIONAL",
+      "category": "Deprecated Upstream Gemini SDK",
+      "file": "backend/services/gemini_service.py",
+      "evidence": "google.generativeai emits FutureWarning on every startup.",
+      "impact": "Future upstream deprecation risk for AI Tutor / chat endpoints; zero impact on statistical forecasting.",
+      "recommendation": "Plan migration from google-generativeai to google-genai."
+    }
+  ]
+}

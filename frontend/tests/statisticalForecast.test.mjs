@@ -559,6 +559,10 @@ test('StatisticalHistoryChart preserves original dates and unit axis labels', as
   assert.ok(text.includes('2 verified records'));
   assert.ok(text.includes('never fabricated or interpolated'));
   assert.ok(text.includes(helpers.EMPIRICAL_INTERVAL_DISCLAIMER));
+  const rcNodes = findNodes(tree, (n) => n.type === 'Recharts_ResponsiveContainer');
+  assert.equal(rcNodes.length, 1);
+  assert.equal(rcNodes[0].props.minHeight, 288);
+  assert.deepEqual(rcNodes[0].props.initialDimension, { width: 640, height: 288 });
 });
 
 test('StatisticalCoverageSummary displays verified coverage counts, horizon availability, and honest exclusion notes', async () => {

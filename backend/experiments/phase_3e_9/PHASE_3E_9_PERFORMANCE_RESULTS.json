@@ -1,0 +1,126 @@
+{
+  "phase": "3E.9",
+  "audit_date": "2026-12-20",
+  "benchmark_environment": {
+    "type": "LOCAL_EPHEMERAL_UVICORN_AND_TESTCLIENT",
+    "production_measurements": "None (no production deployment executed)",
+    "database_path_read_only": "backend/data/agropulse_market.db",
+    "database_size_mb": 166.85
+  },
+  "backend_process_memory": {
+    "working_set_mb": 216.25,
+    "peak_working_set_mb": 234.04
+  },
+  "frontend_build_metrics": {
+    "total_dist_bytes": 1541104,
+    "total_dist_mb": 1.47,
+    "largest_js_chunk": "index-B0wtiAAd.js",
+    "largest_js_kb": 1173.92,
+    "largest_js_gzip_kb": 372.56,
+    "statistical_forecast_chunk": "StatisticalForecastPage-DRWA0UdB.js",
+    "statistical_forecast_chunk_kb": 81.85
+  },
+  "single_endpoint_benchmarks_n15": {
+    "statistical_coverage": {
+      "requests": 15,
+      "errors": 0,
+      "error_rate_pct": 0.0,
+      "avg_ms": 449.7,
+      "median_ms": 450.92,
+      "p95_ms": 462.63,
+      "max_ms": 471.27,
+      "avg_response_bytes": 1481
+    },
+    "statistical_series_200": {
+      "requests": 15,
+      "errors": 0,
+      "error_rate_pct": 0.0,
+      "avg_ms": 383.92,
+      "median_ms": 365.09,
+      "p95_ms": 415.54,
+      "max_ms": 575.43,
+      "avg_response_bytes": 101714
+    },
+    "statistical_forecast_banthara_dara_faq": {
+      "requests": 15,
+      "errors": 0,
+      "error_rate_pct": 0.0,
+      "avg_ms": 58.12,
+      "median_ms": 58.24,
+      "p95_ms": 61.07,
+      "max_ms": 61.81,
+      "avg_response_bytes": 7121
+    },
+    "observations_exact_page1": {
+      "requests": 15,
+      "errors": 0,
+      "error_rate_pct": 0.0,
+      "avg_ms": 55.24,
+      "median_ms": 55.09,
+      "p95_ms": 57.97,
+      "max_ms": 58.59,
+      "avg_response_bytes": 131270
+    },
+    "geo_coverage": {
+      "requests": 15,
+      "errors": 0,
+      "error_rate_pct": 0.0,
+      "avg_ms": 222.95,
+      "median_ms": 223.46,
+      "p95_ms": 226.08,
+      "max_ms": 228.25,
+      "avg_response_bytes": 28308
+    }
+  },
+  "real_series_full_history_retrieval": {
+    "series": "wheat | IN_AGMARKNET_uttar_pradesh_lucknow_banthara_apmc | Dara | FAQ",
+    "records_fetched": 376,
+    "total_matching": 376,
+    "pages": 2,
+    "elapsed_ms_live_http": 1694.14,
+    "complete": true
+  },
+  "bounded_concurrency_benchmarks": {
+    "1_clients": {
+      "concurrent_clients": 1,
+      "requests": 10,
+      "errors": 0,
+      "error_rate_pct": 0.0,
+      "wall_time_ms": 4252.25,
+      "avg_ms": 270.16,
+      "median_ms": 358.69,
+      "p95_ms": 456.19,
+      "max_ms": 459.16,
+      "avg_response_bytes": 58636.7
+    },
+    "5_clients": {
+      "concurrent_clients": 5,
+      "requests": 25,
+      "errors": 0,
+      "error_rate_pct": 0.0,
+      "wall_time_ms": 12233.66,
+      "avg_ms": 1762.72,
+      "median_ms": 1512.22,
+      "p95_ms": 4402.37,
+      "max_ms": 4873.78,
+      "avg_response_bytes": 58039.9
+    },
+    "10_clients": {
+      "concurrent_clients": 10,
+      "requests": 50,
+      "errors": 0,
+      "error_rate_pct": 0.0,
+      "wall_time_ms": 28853.57,
+      "avg_ms": 4687.96,
+      "median_ms": 2117.0,
+      "p95_ms": 12071.06,
+      "max_ms": 12770.54,
+      "avg_response_bytes": 60044.5
+    }
+  },
+  "isolated_large_history_fixtures": {
+    "backend_1350_rows_7_pages": "Passed in test_phase3e8_observations_api.py (0 duplicates, 0 omissions)",
+    "frontend_1450_rows_8_pages": "Passed in statisticalForecast.test.mjs (isComplete=true, 0 duplicates)",
+    "frontend_10000_record_safety_ceiling": "Enforced via DEFAULT_OBSERVATION_MAX_PAGES=50 x 200; truncation displays visible Incomplete History Notice banner"
+  }
+}
