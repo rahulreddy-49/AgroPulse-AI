@@ -22,17 +22,17 @@ import {
   Sparkles,
   Globe,
 } from 'lucide-react';
-import WeatherPanel from '../components/WeatherPanel';
-import PricePrediction from '../components/PredictionCard';
-import MarketCharts from '../components/MarketCharts';
-import AITutor from '../components/AITutor';
-import DataUpload from '../components/DataUpload';
 import LocationSelector from '../components/LocationSelector';
-import LocationMap from '../components/LocationMap';
-import GeoIntelligenceMap from '../components/GeoIntelligenceMap';
 import CropSelector from '../components/CropSelector';
 import cropsData from '../data/crops.json';
 
+const WeatherPanel = lazy(() => import('../components/WeatherPanel'));
+const PricePrediction = lazy(() => import('../components/PredictionCard'));
+const MarketCharts = lazy(() => import('../components/MarketCharts'));
+const AITutor = lazy(() => import('../components/AITutor'));
+const DataUpload = lazy(() => import('../components/DataUpload'));
+const LocationMap = lazy(() => import('../components/LocationMap'));
+const GeoIntelligenceMap = lazy(() => import('../components/GeoIntelligenceMap'));
 const DiseaseScanner = lazy(() => import('../components/DiseaseScanner'));
 const ArbitragePanel = lazy(() => import('../components/ArbitragePanel'));
 const ProfitSimulator = lazy(() => import('../components/ProfitSimulator'));
@@ -542,23 +542,27 @@ const Dashboard: React.FC<DashboardProps> = ({ toggleDarkMode, isDarkMode }) => 
                             isDarkMode={isDarkMode}
                           />
                         </div>
-                        <MarketCharts
-                          activeCrop={selectedCrop}
-                          onCropChange={setSelectedCrop}
-                          dataOverride={marketData?.monthly_prices}
-                          provenanceOverride={marketData}
-                          isDemo={isDemo}
-                          location={location}
-                        />
+                        <Suspense fallback={<div className="h-64 flex items-center justify-center text-xs font-bold text-slate-400">Loading Price Curve...</div>}>
+                          <MarketCharts
+                            activeCrop={selectedCrop}
+                            onCropChange={setSelectedCrop}
+                            dataOverride={marketData?.monthly_prices}
+                            provenanceOverride={marketData}
+                            isDemo={isDemo}
+                            location={location}
+                          />
+                        </Suspense>
                       </div>
 
-                      <LocationMap
-                        currentCoords={[location.lat, location.lng]}
-                        districtName={`${location.district}, ${location.state}`}
-                        onLocationChange={(newLoc) => {
-                          setLocation((prev) => ({ ...prev, ...newLoc }));
-                        }}
-                      />
+                      <Suspense fallback={<div className="h-64 flex items-center justify-center text-xs font-bold text-slate-400">Loading Location Map...</div>}>
+                        <LocationMap
+                          currentCoords={[location.lat, location.lng]}
+                          districtName={`${location.district}, ${location.state}`}
+                          onLocationChange={(newLoc) => {
+                            setLocation((prev) => ({ ...prev, ...newLoc }));
+                          }}
+                        />
+                      </Suspense>
 
                       <div className="p-7 rounded-3xl glass border border-emerald-500/20 shadow-premium space-y-6">
                         <div className="flex justify-between items-center">
@@ -608,19 +612,23 @@ const Dashboard: React.FC<DashboardProps> = ({ toggleDarkMode, isDarkMode }) => 
                     </div>
 
                     <div className="space-y-8">
-                      <WeatherPanel
-                        selectedLocation={location.district}
-                        demandScore={metrics.demand_score || 7.5}
-                        trend={marketData?.trend || 'Rising'}
-                      />
+                      <Suspense fallback={<div className="h-64 flex items-center justify-center text-xs font-bold text-slate-400">Loading Weather Panel...</div>}>
+                        <WeatherPanel
+                          selectedLocation={location.district}
+                          demandScore={metrics.demand_score || 7.5}
+                          trend={marketData?.trend || 'Rising'}
+                        />
+                      </Suspense>
                     </div>
                   </div>
 
-                  <GeoIntelligenceMap
-                    location={location}
-                    crop={selectedCrop}
-                    basePrice={metrics.avg_price_inr || 3200}
-                  />
+                  <Suspense fallback={<div className="h-72 flex items-center justify-center text-xs font-bold text-slate-400">Loading Spatial Market Intelligence Map...</div>}>
+                    <GeoIntelligenceMap
+                      location={location}
+                      crop={selectedCrop}
+                      basePrice={metrics.avg_price_inr || 3200}
+                    />
+                  </Suspense>
                 </div>
               )}
 
@@ -638,15 +646,17 @@ const Dashboard: React.FC<DashboardProps> = ({ toggleDarkMode, isDarkMode }) => 
 
               {activeTab === 'prediction' && (
                 <div className="space-y-8">
-                  <PricePrediction
-                    initialCrop={selectedCrop}
-                    onCropSync={setSelectedCrop}
-                    modelSource={modelHealth.trainingSource}
-                    provenanceStatus={modelHealth.provenanceStatus}
-                    isVerifiedRealData={modelHealth.isVerifiedRealData}
-                    modelUpdatedAt={modelHealth.modelUpdatedAt}
-                    isSyntheticModel={modelHealth.isSynthetic}
-                  />
+                  <Suspense fallback={<div className="h-48 flex items-center justify-center text-xs font-bold text-slate-400">Loading Price Predictor...</div>}>
+                    <PricePrediction
+                      initialCrop={selectedCrop}
+                      onCropSync={setSelectedCrop}
+                      modelSource={modelHealth.trainingSource}
+                      provenanceStatus={modelHealth.provenanceStatus}
+                      isVerifiedRealData={modelHealth.isVerifiedRealData}
+                      modelUpdatedAt={modelHealth.modelUpdatedAt}
+                      isSyntheticModel={modelHealth.isSynthetic}
+                    />
+                  </Suspense>
                   <Suspense fallback={null}>
                     <ProfitSimulator
                       initialCrop={selectedCrop}
@@ -660,12 +670,14 @@ const Dashboard: React.FC<DashboardProps> = ({ toggleDarkMode, isDarkMode }) => 
 
               {activeTab === 'weather' && (
                 <div className="max-w-4xl mx-auto">
-                  <WeatherPanel
-                    fullPage={true}
-                    selectedLocation={location.district}
-                    demandScore={metrics.demand_score || 7.5}
-                    trend={marketData?.trend || 'Rising'}
-                  />
+                  <Suspense fallback={<div className="h-64 flex items-center justify-center text-xs font-bold text-slate-400">Loading Weather Panel...</div>}>
+                    <WeatherPanel
+                      fullPage={true}
+                      selectedLocation={location.district}
+                      demandScore={metrics.demand_score || 7.5}
+                      trend={marketData?.trend || 'Rising'}
+                    />
+                  </Suspense>
                 </div>
               )}
 
@@ -680,24 +692,30 @@ const Dashboard: React.FC<DashboardProps> = ({ toggleDarkMode, isDarkMode }) => 
                     </div>
                     <CropSelector selectedCrop={selectedCrop} onChange={setSelectedCrop} isDarkMode={isDarkMode} />
                   </div>
-                  <MarketCharts
-                    size="large"
-                    activeCrop={selectedCrop}
-                    onCropChange={setSelectedCrop}
-                    dataOverride={marketData?.monthly_prices}
-                    provenanceOverride={marketData}
-                    isDemo={isDemo}
-                    location={location}
-                  />
+                  <Suspense fallback={<div className="h-72 flex items-center justify-center text-xs font-bold text-slate-400">Loading Market Analytics...</div>}>
+                    <MarketCharts
+                      size="large"
+                      activeCrop={selectedCrop}
+                      onCropChange={setSelectedCrop}
+                      dataOverride={marketData?.monthly_prices}
+                      provenanceOverride={marketData}
+                      isDemo={isDemo}
+                      location={location}
+                    />
+                  </Suspense>
                 </div>
               )}
 
               {activeTab === 'tutor' && (
-                <AITutor mode="embedded" crop={selectedCrop} locationName={location.district} />
+                <Suspense fallback={<div className="h-64 flex items-center justify-center text-xs font-bold text-slate-400">Loading AI Agronomist...</div>}>
+                  <AITutor mode="embedded" crop={selectedCrop} locationName={location.district} />
+                </Suspense>
               )}
 
               {activeTab === 'upload' && (
-                <DataUpload isDemo={isDemo} onModelUpdated={refreshModelInfo} />
+                <Suspense fallback={<div className="h-64 flex items-center justify-center text-xs font-bold text-slate-400">Loading Upload Module...</div>}>
+                  <DataUpload isDemo={isDemo} onModelUpdated={refreshModelInfo} />
+                </Suspense>
               )}
 
               {activeTab === 'global-explorer' && (
@@ -716,7 +734,9 @@ const Dashboard: React.FC<DashboardProps> = ({ toggleDarkMode, isDarkMode }) => 
         </div>
 
         {activeTab !== 'tutor' && (
-          <AITutor mode="floating" crop={selectedCrop} locationName={location.district} />
+          <Suspense fallback={null}>
+            <AITutor mode="floating" crop={selectedCrop} locationName={location.district} />
+          </Suspense>
         )}
       </main>
     </div>

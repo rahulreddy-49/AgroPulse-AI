@@ -24,7 +24,7 @@ DEFAULT_DB_PATH = Path(__file__).resolve().parent.parent / "data" / "agropulse_m
 
 
 def get_market_db_path() -> Path:
-    configured = os.getenv("MARKET_DB_PATH", "").strip()
+    configured = (os.getenv("MARKET_DB_PATH") or os.getenv("AGROPULSE_DB_PATH") or "").strip()
     if configured:
         return Path(configured)
     return DEFAULT_DB_PATH
@@ -55,6 +55,7 @@ class MarketRepository:
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
         conn = sqlite3.connect(str(self.db_path), timeout=15.0)
         conn.row_factory = sqlite3.Row
+        conn.execute("PRAGMA busy_timeout = 15000;")
         conn.execute("PRAGMA foreign_keys = ON;")
         try:
             with conn:

@@ -3,13 +3,15 @@ from contextlib import asynccontextmanager
 import hmac
 import json
 import os
+from pathlib import Path
 import random
+import sqlite3
 import tempfile
 import time
 from typing import Optional
 from fastapi import Depends, FastAPI, File, HTTPException, Query, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import PlainTextResponse
+from fastapi.responses import JSONResponse, PlainTextResponse
 from loguru import logger
 import numpy as np
 
@@ -124,6 +126,26 @@ def is_production_env() -> bool:
     return os.getenv("ENV", "development").strip().lower() in {"production", "prod"}
 
 
+def probe_market_database(db_path: Optional[Path] = None) -> dict:
+    """Verify read-only availability of the configured market SQLite database without mutations."""
+    target = Path(db_path) if db_path is not None else Path(statistical_forecast_service.db_path)
+    try:
+        resolved = target.resolve()
+        if not resolved.exists() or not resolved.is_file():
+            return {"database_ready": False, "database_error": "Database file unavailable."}
+        if resolved.stat().st_size == 0:
+            return {"database_ready": False, "database_error": "Database file is empty."}
+        conn = sqlite3.connect(f"file:{resolved.as_posix()}?mode=ro", uri=True, timeout=2.0)
+        try:
+            conn.execute("PRAGMA query_only = ON;")
+            conn.execute("SELECT 1 FROM market_observations LIMIT 1;").fetchone()
+        finally:
+            conn.close()
+        return {"database_ready": True, "database_error": None}
+    except Exception as exc:
+        return {"database_ready": False, "database_error": type(exc).__name__}
+
+
 def get_production_config_status() -> dict:
     """Validate required production environment variables without revealing secret values."""
     prod_mode = is_production_env()
@@ -137,6 +159,11 @@ def get_production_config_status() -> dict:
         secret_key = os.getenv("SECRET_KEY", "").strip()
         if not secret_key or secret_key.lower() in PLACEHOLDER_SECRET_KEYS or len(secret_key) < 16:
             missing_or_invalid.append("SECRET_KEY")
+        configured_db = (os.getenv("MARKET_DB_PATH") or os.getenv("AGROPULSE_DB_PATH") or "").strip()
+        if configured_db:
+            db_probe = probe_market_database(Path(configured_db))
+            if not db_probe["database_ready"]:
+                missing_or_invalid.append("MARKET_DB_PATH")
     return {
         "env": "production" if prod_mode else "development",
         "valid": len(missing_or_invalid) == 0,
@@ -245,13 +272,37 @@ def create_app() -> FastAPI:
 
     @application.get("/health")
     def health_check():
+        db_status = probe_market_database(statistical_forecast_service.db_path)
+        model_loaded = crop_model.model is not None
+        db_ready = db_status["database_ready"]
+        overall_status = "healthy" if (db_ready and model_loaded) else "degraded"
         return {
-            "status": "healthy",
-            "model_loaded": crop_model.model is not None,
+            "status": overall_status,
+            "app_ready": True,
+            "database_ready": db_ready,
+            "database_error": db_status["database_error"],
+            "forecast_service_ready": db_ready,
+            "model_loaded": model_loaded,
             "model_version": crop_model.version,
             "training_source": crop_model.get_training_source(),
             "r2_score": crop_model.metadata.get("R2", 0.0),
         }
+
+    @application.get("/health/ready")
+    def readiness_check():
+        db_status = probe_market_database(statistical_forecast_service.db_path)
+        model_loaded = crop_model.model is not None
+        db_ready = db_status["database_ready"]
+        payload = {
+            "status": "ready" if db_ready else "unavailable",
+            "app_ready": True,
+            "database_ready": db_ready,
+            "database_error": db_status["database_error"],
+            "forecast_service_ready": db_ready,
+            "model_loaded": model_loaded,
+            "model_version": crop_model.version,
+        }
+        return JSONResponse(status_code=200 if db_ready else 503, content=payload)
 
     @application.get("/model-info", response_model=ModelInfoResponse)
     def get_model_info():

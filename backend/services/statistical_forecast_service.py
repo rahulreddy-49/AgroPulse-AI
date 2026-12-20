@@ -168,8 +168,10 @@ class StatisticalForecastService:
         resolved = self.db_path.resolve()
         if not resolved.exists():
             raise FileNotFoundError("Market observation database is unavailable.")
-        conn = sqlite3.connect(f"file:{resolved.as_posix()}?mode=ro", uri=True)
+        conn = sqlite3.connect(f"file:{resolved.as_posix()}?mode=ro", uri=True, timeout=15.0)
         conn.row_factory = sqlite3.Row
+        conn.execute("PRAGMA busy_timeout = 15000;")
+        conn.execute("PRAGMA query_only = ON;")
         return conn
 
     @staticmethod
