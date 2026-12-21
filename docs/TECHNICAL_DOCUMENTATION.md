@@ -1,0 +1,72 @@
+# AgroPulse-AI — Consolidated Technical Documentation
+
+**Architecture Revision Commit Baseline:** `d382a378dc37edee502ff69209b6b1ad01c4f537`
+
+---
+
+## 1. System & Codebase Architecture
+
+### 1.1 Frontend Architecture (`frontend/`)
+- **Entry & Routing (`src/App.tsx`):** `BrowserRouter` routes `/` (`LandingPage` eager load), `/dashboard` (`Dashboard` lazy load), `/explorer` (`GlobalExplorerPage` lazy load), and `/forecasts` (`StatisticalForecastPage` lazy load) wrapped in `<Suspense>`.
+- **Bundle Splitting (`frontend/vite.config.ts`):** `manualChunks` cleanly separates `vendor-react`, `vendor-charts` (`recharts`/`d3-*`), `vendor-maps` (`leaflet*`), `vendor-motion` (`framer-motion`), and `vendor-ui` (`lucide-react`/`@headlessui`), yielding a `9.75 kB` (`3.69 kB` gzip) entry chunk and `390.96 kB` (`113.71 kB` gzip) max chunk with zero `>500 kB` warnings.
+- **API & Provenance Layer:** `src/utils/apiConfig.ts` enforces fail-closed `VITE_API_URL` validation in Vite production builds (blocking empty, loopback, or credentialed URLs and redacting secrets); `src/utils/provenance.ts` maps backend provenance fields to UI badges without defaulting unknown payloads to real market labels; `src/api/statisticalForecastService.ts` implements `AbortSignal` cancellation, page deduplication, and `has_more` history completeness checks (`<=50` pages / `10,000` observations guard).
+
+### 1.2 Backend Architecture (`backend/`)
+- **Entrypoint (`backend/main.py`):** `create_app()` mounts `CORSMiddleware` (explicit `ALLOWED_ORIGINS` without `*`), `ai_router` (`/api/ai`), process timing header (`X-Process-Time`), and `lifespan()` enforcing `configure_logging()`, `validate_production_config(strict=is_strict_env())` (for `ENV=production|prod|staging`), and `crop_model.load_all()`.
+- **API Surface Groups (`40+` endpoints):**
+  - Health & Readiness: `/health`, `/health/ready`
+  - Forecasting & Provenance: `/forecast/statistical/coverage`, `/forecast/statistical/series`, `/forecast/statistical/{market_id}/{crop_id}`, `/model-info`, `/predict`, `/upload`, `/sample-csv`
+  - Market & Registry: `/market/observations`, `/market/coverage`, `/market/universal-coverage`, `/registry/summary`, `/crops/registry`, `/crops/discovery`, `/market-price`, `/market-data`
+  - Geography: `/geo/countries`, `/geo/hierarchy`, `/geo/administrative-units`, `/geo/boundaries`, `/geo/admin-levels`, `/geo/area-relationships`, `/geo/coverage-stages`, `/geo/spatial-links`, `/geo/coverage`, `/geo/electoral`, `/geo/markets`
+  - External Benchmarks & Climate: `/external/sources/status`, `/external/benchmarks`, `/external/weather/daily`, `/external/import-runs`, `/weather`, `/advice`, `/chat`
+
+---
+
+## 2. SQLite Schema & Data Model (`backend/data/agropulse_market.db`)
+
+SQLite (`174,952,448` bytes / `166.85 MiB`, `30` tables, `PRAGMA foreign_keys = ON`):
+- **Core AGMARKNET & Ingestion Tracking (`MarketRepository`):**
+  - `market_observations` (`12,427` rows; indexed by `idx_obs_crop_date`, `idx_obs_geo_crop_date`, `idx_obs_market_id_crop`, `idx_obs_arrival_date`), `quarantined_records` (`110`), `rejected_records` (`88`), `unmapped_markets` (`2,272`), `ingestion_runs` (`48`), `collection_partitions` (`262`).
+- **Crop & Geography Registries (`CropRegistry`, `MandiRegistry`, `GeoAndCropStore`, `GlobalGeographyRegistry`):**
+  - `crop_registry_catalog` (`198` crops across `12` categories), `crop_discovery_queue` (`72`), `world_countries` (`252`), `admin_areas` (`243,716` across `6` countries), `admin_area_relationships` (`62,355`), `admin_level_definitions` (`22`), `boundary_geometries` (`5,714`), `geo_geometries` (`199`), `geo_sources` (`9`), `geo_import_runs` (`13`), `electoral_constituencies` (`4,659`), `agricultural_markets` (`2,361`; `133` coordinate-verified), `spatial_relationships` (`3,027`).
+- **Isolated External Data (`ExternalDataRepository`):**
+  - `international_commodity_benchmarks` (`5,105`), `weather_daily_observations` (`10,285`), `weather_stations_geo` (`2,361`), `raw_ingestion_payloads` (`54`), `external_rejected_records` (`76`), `source_watermarks` (`13`), `ingestion_partition_outcomes` (`42`).
+
+---
+
+## 3. External Adapters & Ingestion Design
+
+Implemented under `backend/services/external_adapters/`:
+- `ec_cereal_adapter.py`: Unauthenticated REST JSON parser (`EU EUR/tonne`), preserving distinct market stages and handling decimal commas.
+- `world_bank_pink_sheet_adapter.py`: Parses Pink Sheet series preserving `USD/mt` vs `USD/kg` separation, rejecting non-crop derivatives and skipping blank cells cleanly.
+- `nasa_power_adapter.py`: Queries ONLY coordinate-verified markets within bounded `<=31`-day windows (`default=5`, `auto_max=10`, `explicit_max=25`), annotating every row `is_direct_station_measurement = false` (gridded agroclimatology).
+- Partitioned `raw_ingestion_payloads` + atomic SQL transaction watermarks ensure failed partitions never advance watermarks prematurely.
+
+---
+
+## 4. Forecasting Engine, Cache & SQLite Concurrency
+
+### 4.1 `StatisticalForecastService` (`backend/services/statistical_forecast_service.py`)
+- Purely causal past-only walk-forward selector over `naive_last` and `rolling_mean_3` at horizons `h in {1, 3, 7}`.
+- Strict composite identity `(market_id, crop_id, variety, grade)` avoids silent averaging; ambiguous requests raise `ValueError -> HTTP 400`.
+- Eligibility requires `>=50` valid rows, max tail gap `<=14` days over trailing window, and `>=20` comparable validation origins. Empirical intervals compute unweighted `p10`/`p90` forecast residuals without clamping negative lower errors.
+
+### 4.2 Bounded Catalog Caching (`TTLCache`)
+- `TTLCache(maxsize=128, ttl=60.0)` protected by `threading.RLock` + per-key `_inflight_locks` single-flight coalescing.
+- Cache keys include `_get_db_fingerprint()` = `(str(resolved), db.st_mtime_ns, db.st_size, wal.st_mtime_ns, wal.st_size)`. Exceptions bypass cache storage and clean `_inflight_locks`.
+- Multi-worker note: caches are strictly process-local; cross-worker updates rely on filesystem `.db`/`.db-wal` stat invalidation bounded worst-case by the `60s` TTL.
+
+### 4.3 SQLite Connection & Lock Safety
+- Repository writes use `_write_lock` (`threading.Lock`) + `timeout=15.0` + `PRAGMA busy_timeout = 15000` + `PRAGMA foreign_keys = ON`.
+- Forecast reads open `?mode=ro` URI connections with `timeout=15.0`, `PRAGMA busy_timeout = 15000`, and `PRAGMA query_only = ON`.
+- Production repo DB remains in `delete` journal mode (`166.85 MiB` protected hash); isolated staging tests verified switching host copies to `WAL` + `synchronous=NORMAL` improves write median latency from `619.85 ms -> 4.06 ms` while preserving concurrent snapshot backups.
+
+---
+
+## 5. Model Artifacts, Config, CI/CD, Backup & Monitoring
+
+- **Legacy ML Model (`ml_service.py`):** Loads immutable `.joblib` v2 artifacts (`crop_price_v2.joblib`, `scaler_v2.joblib`, `metadata_v2.joblib`) from `MODEL_STORAGE_PATH` (default `backend/models/`). Thread-safe `_train_lock` + `_state_lock`.
+- **Configuration Validation:** `ENV=staging|production` enforces explicit `ALLOWED_ORIGINS`, `>=16`-char non-placeholder `ADMIN_API_KEY` & `SECRET_KEY`, valid `MARKET_DB_PATH` (or `AGROPULSE_DB_PATH`), disabled `/docs`/`/redoc`/`/openapi.json` (unless `ENABLE_API_DOCS=true`), and `LOG_LEVEL`.
+- **CI/CD (`.github/workflows/ci.yml`):** Least-privilege (`contents: read`) `backend-ci` (Python `3.12`, `requirements.txt`, `pip check`, `unittest`, `/health` smoke check) and `frontend-ci` (Node `22`, `npm ci`, `npm audit --audit-level=moderate`, unit tests, `tsc`, non-localhost `vite build` hygiene scan). Note: `requirements-lock.txt` contains Windows `win32_setctime==1.2.0`, so Linux CI installs cross-platform `requirements.txt`.
+- **Backup, Recovery & Monitoring (`deploy/`):** Uses online `sqlite3.Connection.backup()` (`flock` mutex, `integrity_check`, `foreign_key_check`, `.gz` + `.sha256` manifest, syslog/alert hook) paired with `/health/ready` (`503` on missing DB) and `healthcheck-agropulse.sh.template` backup-age assertions.
+- **Architectural Limitations:** SQLite restricts deployment to single-host persistent local block storage (`--workers 1` recommended for `<=1 GB` RAM); uncached per-series `/forecast` recomputes walk-forward errors on each request (`595 ms` p95 at 10 concurrent WAL clients, `1,860 ms` p95 at 20 clients); `agropulse_market.db` in git workspace must stay untouched unless intentionally migrated on an isolated host.

@@ -644,8 +644,14 @@ def run_phase_3e4_experiments(
     db_sha_before = compute_file_sha256(db_path)
 
     # Load saved Phase 3E.3 baselines for exact reproduction check
-    saved_3e3_metrics = json.loads((repo_root / "PHASE_3E_3_BENCHMARK_METRICS.json").read_text(encoding="utf-8"))
-    saved_3e3_folds = json.loads((repo_root / "PHASE_3E_3_FOLD_PREDICTIONS.json").read_text(encoding="utf-8"))
+    p_3e3_metrics = repo_root / "PHASE_3E_3_BENCHMARK_METRICS.json"
+    if not p_3e3_metrics.exists():
+        p_3e3_metrics = exp_dir.parent / "phase_3e_3" / "aggregated_metrics.json"
+    p_3e3_folds = repo_root / "PHASE_3E_3_FOLD_PREDICTIONS.json"
+    if not p_3e3_folds.exists():
+        p_3e3_folds = exp_dir.parent / "phase_3e_3" / "fold_predictions.json"
+    saved_3e3_metrics = json.loads(p_3e3_metrics.read_text(encoding="utf-8"))
+    saved_3e3_folds = json.loads(p_3e3_folds.read_text(encoding="utf-8"))
 
     conn = open_readonly_sqlite(db_path)
     try:
