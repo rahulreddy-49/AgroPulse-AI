@@ -93,44 +93,44 @@ export const StatisticalCoverageSummary: React.FC<StatisticalCoverageSummaryProp
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
-        <div className="rounded-xl border border-stone-200 bg-stone-50/70 p-3.5">
-          <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+        <div className="rounded-xl border border-stone-200 dark:border-slate-700 bg-stone-50/70 dark:bg-slate-800/80 p-3.5">
+          <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
             Verified Linked Series
           </p>
-          <p className="text-2xl font-black text-slate-900 mt-1">
+          <p className="text-2xl font-black text-slate-900 dark:text-white mt-1">
             {coverage.total_verified_linked_series.toLocaleString()}
           </p>
-          <p className="text-xs text-slate-600 mt-1">
+          <p className="text-xs text-slate-600 dark:text-slate-300 mt-1">
             From {coverage.total_verified_linked_observations.toLocaleString()} verified observations
           </p>
         </div>
 
-        <div className="rounded-xl border border-teal-200 bg-teal-50/60 p-3.5">
-          <p className="text-[11px] font-bold uppercase tracking-wider text-teal-800">
+        <div className="rounded-xl border border-teal-200 dark:border-teal-500/35 bg-teal-50/60 dark:bg-teal-950/60 p-3.5">
+          <p className="text-[11px] font-bold uppercase tracking-wider text-teal-800 dark:text-teal-300">
             Eligible Series (h=1)
           </p>
-          <p className="text-2xl font-black text-teal-900 mt-1">{eligibleH1}</p>
-          <p className="text-xs text-teal-800 mt-1">
+          <p className="text-2xl font-black text-teal-900 dark:text-teal-200 mt-1">{eligibleH1}</p>
+          <p className="text-xs text-teal-800 dark:text-teal-300 mt-1">
             {coverage.series_meeting_min_50_observations} series meet &gt;=50 observations
           </p>
         </div>
 
-        <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-3.5">
-          <p className="text-[11px] font-bold uppercase tracking-wider text-amber-800">
+        <div className="rounded-xl border border-amber-200 dark:border-amber-500/35 bg-amber-50/70 dark:bg-amber-950/50 p-3.5">
+          <p className="text-[11px] font-bold uppercase tracking-wider text-amber-800 dark:text-amber-300">
             Insufficient Data (&lt;50 obs)
           </p>
-          <p className="text-2xl font-black text-amber-900 mt-1">{insufficient}</p>
-          <p className="text-xs text-amber-800 mt-1">
+          <p className="text-2xl font-black text-amber-900 dark:text-amber-200 mt-1">{insufficient}</p>
+          <p className="text-xs text-amber-800 dark:text-amber-300 mt-1">
             Honest exclusion; no synthetic fill applied
           </p>
         </div>
 
-        <div className="rounded-xl border border-rose-200 bg-rose-50/70 p-3.5">
-          <p className="text-[11px] font-bold uppercase tracking-wider text-rose-800">
+        <div className="rounded-xl border border-rose-200 dark:border-rose-500/35 bg-rose-50/70 dark:bg-rose-950/50 p-3.5">
+          <p className="text-[11px] font-bold uppercase tracking-wider text-rose-800 dark:text-rose-300">
             Gap-Excluded (&gt;14d tail)
           </p>
-          <p className="text-2xl font-black text-rose-900 mt-1">{gapExcluded}</p>
-          <p className="text-xs text-rose-800 mt-1">
+          <p className="text-2xl font-black text-rose-900 dark:text-rose-200 mt-1">{gapExcluded}</p>
+          <p className="text-xs text-rose-800 dark:text-rose-300 mt-1">
             Excluded at forecast origin to avoid stale bridging
           </p>
         </div>
@@ -139,16 +139,16 @@ export const StatisticalCoverageSummary: React.FC<StatisticalCoverageSummaryProp
       {/* Per-horizon availability strip */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-1">
         {[
-          { key: 'h=1', label: 'h=1 step', data: h1, accent: 'border-indigo-200 bg-indigo-50/40' },
-          { key: 'h=3', label: 'h=3 steps', data: h3, accent: 'border-violet-200 bg-violet-50/40' },
-          { key: 'h=7', label: 'h=7 steps', data: h7, accent: 'border-amber-200 bg-amber-50/40' },
+          { key: 'h=1', label: 'h=1 step', data: h1, accent: 'border-indigo-200 dark:border-indigo-500/35 bg-indigo-50/40 dark:bg-indigo-950/45' },
+          { key: 'h=3', label: 'h=3 steps', data: h3, accent: 'border-violet-200 dark:border-violet-500/35 bg-violet-50/40 dark:bg-violet-950/45' },
+          { key: 'h=7', label: 'h=7 steps', data: h7, accent: 'border-amber-200 dark:border-amber-500/35 bg-amber-50/40 dark:bg-amber-950/45' },
         ].map((item) => (
           <div key={item.key} className={`rounded-xl border p-3 ${item.accent}`}>
             <div className="flex items-center justify-between">
-              <span className="text-xs font-extrabold text-slate-900 flex items-center gap-1.5">
-                <Layers size={13} className="text-slate-600" /> {item.label}
+              <span className="text-xs font-extrabold text-slate-900 dark:text-white flex items-center gap-1.5">
+                <Layers size={13} className="text-slate-600 dark:text-slate-300" /> {item.label}
               </span>
-              <span className="inline-flex items-center gap-1 text-xs font-bold text-teal-800">
+              <span className="inline-flex items-center gap-1 text-xs font-bold text-teal-800 dark:text-teal-300">
                 <CheckCircle2 size={12} /> {item.data.FORECAST_AVAILABLE ?? 0} forecastable
               </span>
             </div>

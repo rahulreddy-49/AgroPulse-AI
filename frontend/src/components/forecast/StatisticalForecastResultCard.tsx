@@ -170,53 +170,53 @@ export const StatisticalForecastResultCard: React.FC<StatisticalForecastResultCa
 
       {/* Prominent Forecast Metric + Horizon Clarifier */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
-        <div className="lg:col-span-5 rounded-2xl border border-indigo-200 bg-indigo-50/40 p-4 sm:p-5 flex flex-col justify-between">
+        <div className="lg:col-span-5 rounded-2xl border border-indigo-200 dark:border-indigo-500/35 bg-indigo-50/40 dark:bg-indigo-950/45 p-4 sm:p-5 flex flex-col justify-between">
           <div>
-            <p className="text-[11px] font-bold uppercase tracking-wider text-indigo-800">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-indigo-800 dark:text-indigo-300">
               Statistical Baseline Point Estimate (h={forecast.horizon_steps} obs{' '}
               {forecast.horizon_steps === 1 ? 'step' : 'steps'})
             </p>
-            <p className="text-3xl sm:text-4xl font-black text-slate-900 mt-2 tracking-tight">
+            <p className="text-3xl sm:text-4xl font-black text-slate-900 dark:text-white mt-2 tracking-tight">
               {formatNumericPrice(forecast.forecast_value, forecast.currency)}
             </p>
-            <p className="text-xs font-bold text-indigo-900 mt-1">{unit}</p>
+            <p className="text-xs font-bold text-indigo-900 dark:text-indigo-200 mt-1">{unit}</p>
           </div>
-          <p className="text-xs text-slate-600 mt-3 pt-3 border-t border-indigo-200/60">
+          <p className="text-xs text-slate-600 dark:text-slate-300 mt-3 pt-3 border-t border-indigo-200/60 dark:border-indigo-500/30">
             Latest observed modal price:{' '}
-            <strong className="text-slate-900">
+            <strong className="text-slate-900 dark:text-white">
               {formatForecastPrice(forecast.latest_observed_modal_price, forecast.currency, unit)}
             </strong>
           </p>
         </div>
 
         {/* Method & Walk-Forward Validation Evidence */}
-        <div className="lg:col-span-7 rounded-2xl border border-stone-200 bg-stone-50/60 p-4 sm:p-5 space-y-3">
+        <div className="lg:col-span-7 rounded-2xl border border-stone-200 dark:border-slate-700 bg-stone-50/60 dark:bg-slate-800/80 p-4 sm:p-5 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                 Selected Statistical Method
               </p>
-              <p className="text-sm font-extrabold text-slate-900 mt-0.5">
+              <p className="text-sm font-extrabold text-slate-900 dark:text-white mt-0.5">
                 {methodInfo ? methodInfo.title : forecast.selected_method}
               </p>
             </div>
             <span
               className={`px-2.5 py-1 rounded-lg border text-[11px] font-bold ${
                 isFallback
-                  ? 'bg-amber-50 text-amber-900 border-amber-300'
-                  : 'bg-violet-50 text-violet-900 border-violet-200'
+                  ? 'bg-amber-50 dark:bg-amber-950/60 text-amber-900 dark:text-amber-300 border-amber-300 dark:border-amber-500/40'
+                  : 'bg-violet-50 dark:bg-violet-950/60 text-violet-900 dark:text-violet-300 border-violet-200 dark:border-violet-500/40'
               }`}
             >
               {forecast.selection_status}
             </span>
           </div>
 
-          <p className="text-xs text-slate-700 leading-relaxed">
+          <p className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed">
             {describeSelectionStatus(forecast.selection_status)}
           </p>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs pt-1">
-            <div className="rounded-xl bg-white border border-stone-200 p-2.5">
+            <div className="rounded-xl bg-white dark:bg-slate-900 border border-stone-200 dark:border-slate-700 p-2.5">
               <p className="text-slate-500 font-semibold">naive_last Val MAE</p>
               <p className="font-extrabold text-slate-900 mt-0.5">
                 {forecast.naive_last_validation_mae != null
@@ -248,14 +248,14 @@ export const StatisticalForecastResultCard: React.FC<StatisticalForecastResultCa
       </div>
 
       {/* Observation-Step Horizon vs Calendar Disclaimer */}
-      <div className="rounded-xl border border-amber-200 bg-amber-50/50 p-3.5 flex items-start gap-2.5 text-xs text-amber-950">
-        <Clock size={15} className="text-amber-700 shrink-0 mt-0.5" />
+      <div className="rounded-xl border border-amber-200 dark:border-amber-500/35 bg-amber-50/50 dark:bg-amber-950/45 p-3.5 flex items-start gap-2.5 text-xs text-amber-950 dark:text-amber-200">
+        <Clock size={15} className="text-amber-700 dark:text-amber-400 shrink-0 mt-0.5" />
         <div className="space-y-0.5">
           <p className="font-bold">
             Observation-step horizon: h={forecast.horizon_steps} next valid market record(s), NOT {forecast.horizon_steps}{' '}
             fixed calendar day(s).
           </p>
-          <p className="text-amber-900">
+          <p className="text-amber-900 dark:text-amber-300">
             Empirical median span for h={forecast.horizon_steps} on this series:{' '}
             <strong>
               {forecast.estimated_target_calendar_days_median != null

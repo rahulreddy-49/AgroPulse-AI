@@ -72,154 +72,154 @@ html.dark .themed-subpage {
   color: var(--text-primary);
 }
 
-html.dark .themed-subpage .bg-white,
-html.dark .themed-subpage .bg-white\/95,
-html.dark .themed-subpage .bg-white\/90,
-html.dark .themed-subpage .bg-white\/80 {
-  background-color: var(--surface-card) !important;
+:where(html.dark .themed-subpage .bg-white),
+:where(html.dark .themed-subpage .bg-white\/95),
+:where(html.dark .themed-subpage .bg-white\/90),
+:where(html.dark .themed-subpage .bg-white\/80) {
+  background-color: var(--surface-card);
   color: var(--text-primary);
 }
 
-html.dark .themed-subpage .bg-stone-50,
-html.dark .themed-subpage .bg-stone-50\/60,
-html.dark .themed-subpage .bg-stone-50\/70,
-html.dark .themed-subpage .bg-stone-100 {
-  background-color: var(--surface-subtle) !important;
+:where(html.dark .themed-subpage .bg-stone-50),
+:where(html.dark .themed-subpage .bg-stone-50\/60),
+:where(html.dark .themed-subpage .bg-stone-50\/70),
+:where(html.dark .themed-subpage .bg-stone-100) {
+  background-color: var(--surface-subtle);
   color: var(--text-secondary);
 }
 
-html.dark .themed-subpage .border-stone-200,
-html.dark .themed-subpage .border-stone-300,
-html.dark .themed-subpage .border-stone-100 {
-  border-color: var(--border-subtle) !important;
+:where(html.dark .themed-subpage .border-stone-200),
+:where(html.dark .themed-subpage .border-stone-300),
+:where(html.dark .themed-subpage .border-stone-100) {
+  border-color: var(--border-subtle);
 }
 
-html.dark .themed-subpage .divide-stone-100 > :not(:last-child),
-html.dark .themed-subpage .divide-stone-200 > :not(:last-child) {
-  border-color: var(--border-subtle) !important;
+:where(html.dark .themed-subpage .divide-stone-100) > :not(:last-child),
+:where(html.dark .themed-subpage .divide-stone-200) > :not(:last-child) {
+  border-color: var(--border-subtle);
 }
 
-html.dark .themed-subpage .text-slate-900,
-html.dark .themed-subpage .text-slate-800 {
-  color: #f8fafc !important;
+:where(html.dark .themed-subpage .text-slate-900),
+:where(html.dark .themed-subpage .text-slate-800) {
+  color: #f8fafc;
 }
 
-html.dark .themed-subpage .text-slate-700,
-html.dark .themed-subpage .text-slate-600 {
-  color: #cbd5e1 !important;
+:where(html.dark .themed-subpage .text-slate-700),
+:where(html.dark .themed-subpage .text-slate-600) {
+  color: #cbd5e1;
 }
 
-html.dark .themed-subpage .text-slate-500,
-html.dark .themed-subpage .text-slate-400 {
-  color: #94a3b8 !important;
+:where(html.dark .themed-subpage .text-slate-500),
+:where(html.dark .themed-subpage .text-slate-400) {
+  color: #94a3b8;
 }
 
 /* Tinted semantic cards/badges inside Explorer & Forecast in Dark Mode */
-html.dark .themed-subpage .bg-amber-50,
-html.dark .themed-subpage .bg-amber-50\/70,
-html.dark .themed-subpage .bg-amber-50\/80,
-html.dark .themed-subpage .bg-amber-50\/40,
-html.dark .themed-subpage .bg-amber-100 {
-  background-color: rgba(245, 158, 11, 0.14) !important;
-  color: #fcd34d !important;
-  border-color: rgba(245, 158, 11, 0.35) !important;
+:where(html.dark .themed-subpage .bg-amber-50),
+:where(html.dark .themed-subpage .bg-amber-50\/70),
+:where(html.dark .themed-subpage .bg-amber-50\/80),
+:where(html.dark .themed-subpage .bg-amber-50\/40),
+:where(html.dark .themed-subpage .bg-amber-100) {
+  background-color: rgba(245, 158, 11, 0.14);
+  color: #fcd34d;
+  border-color: rgba(245, 158, 11, 0.35);
 }
 
-html.dark .themed-subpage .text-amber-950,
-html.dark .themed-subpage .text-amber-900,
-html.dark .themed-subpage .text-amber-800,
-html.dark .themed-subpage .text-amber-700 {
-  color: #fcd34d !important;
+:where(html.dark .themed-subpage .text-amber-950),
+:where(html.dark .themed-subpage .text-amber-900),
+:where(html.dark .themed-subpage .text-amber-800),
+:where(html.dark .themed-subpage .text-amber-700) {
+  color: #fcd34d;
 }
 
-html.dark .themed-subpage .bg-sky-50,
-html.dark .themed-subpage .bg-indigo-50,
-html.dark .themed-subpage .bg-indigo-50\/40,
-html.dark .themed-subpage .bg-indigo-100 {
-  background-color: rgba(56, 189, 248, 0.14) !important;
-  color: #bae6fd !important;
-  border-color: rgba(56, 189, 248, 0.35) !important;
+:where(html.dark .themed-subpage .bg-sky-50),
+:where(html.dark .themed-subpage .bg-indigo-50),
+:where(html.dark .themed-subpage .bg-indigo-50\/40),
+:where(html.dark .themed-subpage .bg-indigo-100) {
+  background-color: rgba(56, 189, 248, 0.14);
+  color: #bae6fd;
+  border-color: rgba(56, 189, 248, 0.35);
 }
 
-html.dark .themed-subpage .text-sky-950,
-html.dark .themed-subpage .text-sky-800,
-html.dark .themed-subpage .text-indigo-950,
-html.dark .themed-subpage .text-indigo-900,
-html.dark .themed-subpage .text-indigo-800 {
-  color: #c7d2fe !important;
+:where(html.dark .themed-subpage .text-sky-950),
+:where(html.dark .themed-subpage .text-sky-800),
+:where(html.dark .themed-subpage .text-indigo-950),
+:where(html.dark .themed-subpage .text-indigo-900),
+:where(html.dark .themed-subpage .text-indigo-800) {
+  color: #c7d2fe;
 }
 
-html.dark .themed-subpage .bg-violet-50,
-html.dark .themed-subpage .bg-violet-50\/40,
-html.dark .themed-subpage .bg-violet-50\/60,
-html.dark .themed-subpage .bg-violet-50\/70,
-html.dark .themed-subpage .bg-violet-100 {
-  background-color: rgba(139, 92, 246, 0.16) !important;
-  color: #ddd6fe !important;
-  border-color: rgba(139, 92, 246, 0.35) !important;
+:where(html.dark .themed-subpage .bg-violet-50),
+:where(html.dark .themed-subpage .bg-violet-50\/40),
+:where(html.dark .themed-subpage .bg-violet-50\/60),
+:where(html.dark .themed-subpage .bg-violet-50\/70),
+:where(html.dark .themed-subpage .bg-violet-100) {
+  background-color: rgba(139, 92, 246, 0.16);
+  color: #ddd6fe;
+  border-color: rgba(139, 92, 246, 0.35);
 }
 
-html.dark .themed-subpage .text-violet-900,
-html.dark .themed-subpage .text-violet-800,
-html.dark .themed-subpage .text-violet-700 {
-  color: #ddd6fe !important;
+:where(html.dark .themed-subpage .text-violet-900),
+:where(html.dark .themed-subpage .text-violet-800),
+:where(html.dark .themed-subpage .text-violet-700) {
+  color: #ddd6fe;
 }
 
-html.dark .themed-subpage .bg-rose-50,
-html.dark .themed-subpage .bg-rose-50\/60,
-html.dark .themed-subpage .bg-rose-50\/70,
-html.dark .themed-subpage .bg-rose-100 {
-  background-color: rgba(244, 63, 94, 0.15) !important;
-  color: #fecdd3 !important;
-  border-color: rgba(244, 63, 94, 0.35) !important;
+:where(html.dark .themed-subpage .bg-rose-50),
+:where(html.dark .themed-subpage .bg-rose-50\/60),
+:where(html.dark .themed-subpage .bg-rose-50\/70),
+:where(html.dark .themed-subpage .bg-rose-100) {
+  background-color: rgba(244, 63, 94, 0.15);
+  color: #fecdd3;
+  border-color: rgba(244, 63, 94, 0.35);
 }
 
-html.dark .themed-subpage .text-rose-900,
-html.dark .themed-subpage .text-rose-800,
-html.dark .themed-subpage .text-rose-700 {
-  color: #fda4af !important;
+:where(html.dark .themed-subpage .text-rose-900),
+:where(html.dark .themed-subpage .text-rose-800),
+:where(html.dark .themed-subpage .text-rose-700) {
+  color: #fda4af;
 }
 
-html.dark .themed-subpage .bg-teal-50,
-html.dark .themed-subpage .bg-teal-50\/60,
-html.dark .themed-subpage .bg-emerald-50,
-html.dark .themed-subpage .bg-emerald-50\/70,
-html.dark .themed-subpage .bg-emerald-100 {
-  background-color: rgba(16, 185, 129, 0.15) !important;
-  color: #a7f3d0 !important;
-  border-color: rgba(16, 185, 129, 0.35) !important;
+:where(html.dark .themed-subpage .bg-teal-50),
+:where(html.dark .themed-subpage .bg-teal-50\/60),
+:where(html.dark .themed-subpage .bg-emerald-50),
+:where(html.dark .themed-subpage .bg-emerald-50\/70),
+:where(html.dark .themed-subpage .bg-emerald-100) {
+  background-color: rgba(16, 185, 129, 0.15);
+  color: #a7f3d0;
+  border-color: rgba(16, 185, 129, 0.35);
 }
 
-html.dark .themed-subpage .text-teal-900,
-html.dark .themed-subpage .text-teal-800,
-html.dark .themed-subpage .text-emerald-800,
-html.dark .themed-subpage .text-emerald-900 {
-  color: #6ee7b7 !important;
+:where(html.dark .themed-subpage .text-teal-900),
+:where(html.dark .themed-subpage .text-teal-800),
+:where(html.dark .themed-subpage .text-emerald-800),
+:where(html.dark .themed-subpage .text-emerald-900) {
+  color: #6ee7b7;
 }
 
-html.dark .themed-subpage .bg-yellow-50\/70,
-html.dark .themed-subpage .bg-yellow-100,
-html.dark .themed-subpage .bg-orange-100 {
-  background-color: rgba(234, 179, 8, 0.16) !important;
-  color: #fde047 !important;
-  border-color: rgba(234, 179, 8, 0.35) !important;
+:where(html.dark .themed-subpage .bg-yellow-50\/70),
+:where(html.dark .themed-subpage .bg-yellow-100),
+:where(html.dark .themed-subpage .bg-orange-100) {
+  background-color: rgba(234, 179, 8, 0.16);
+  color: #fde047;
+  border-color: rgba(234, 179, 8, 0.35);
 }
 
-html.dark .themed-subpage .text-yellow-950 {
-  color: #fef08a !important;
+:where(html.dark .themed-subpage .text-yellow-950) {
+  color: #fef08a;
 }
 
-html.dark .themed-subpage select,
-html.dark .themed-subpage input {
+:where(html.dark .themed-subpage select),
+:where(html.dark .themed-subpage input) {
   background-color: #0f172a;
   color: #f8fafc;
   border-color: rgba(148, 163, 184, 0.3);
 }
 
-html.dark .themed-subpage button:hover.bg-stone-100,
-html.dark .themed-subpage .hover\:bg-stone-50:hover,
-html.dark .themed-subpage .hover\:bg-amber-50\/60:hover {
-  background-color: #1e293b !important;
+:where(html.dark .themed-subpage button:hover.bg-stone-100),
+:where(html.dark .themed-subpage .hover\:bg-stone-50:hover),
+:where(html.dark .themed-subpage .hover\:bg-amber-50\/60:hover) {
+  background-color: #1e293b;
 }
 
 /* Leaflet Popups remain legible against white Leaflet popup container */
