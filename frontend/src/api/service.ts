@@ -82,10 +82,26 @@ export const getSpecificMarketPrice = async (
   state: string,
   district: string,
   market: string,
-  crop: string
+  crop: string,
+  options?: {
+    allow_state_aggregate?: boolean;
+    allow_synthetic_fallback?: boolean;
+  }
 ): Promise<MarketPriceResult> => {
   const response = await api.get('/market-price', {
-    params: { country, state, district, market, crop },
+    params: {
+      country,
+      state,
+      district,
+      market,
+      crop,
+      ...(options?.allow_state_aggregate !== undefined
+        ? { allow_state_aggregate: options.allow_state_aggregate }
+        : {}),
+      ...(options?.allow_synthetic_fallback !== undefined
+        ? { allow_synthetic_fallback: options.allow_synthetic_fallback }
+        : {}),
+    },
   });
   return response.data;
 };

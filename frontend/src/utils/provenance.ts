@@ -39,6 +39,13 @@ export interface MarketPriceResult extends ProvenanceFields {
   demand_index: number;
   trend: string;
   monthly_prices: Array<{ month: string; price_inr: number }>;
+  exact_mandi_available?: boolean | null;
+  is_state_aggregate?: boolean | null;
+  state_aggregate_available?: boolean | null;
+  observation_count?: number | null;
+  distinct_months_count?: number | null;
+  demand_available?: boolean | null;
+  volatility_available?: boolean | null;
 }
 
 export interface ArbitrageOpportunity {
@@ -109,6 +116,22 @@ export function resolveMarketProvenance(
   isDemo: boolean = false
 ): ResolvedProvenance {
   const classification = payload?.data_classification ?? null;
+  // Explicit empty / no-observation response must stay distinct from both live data and synthetic demo data.
+  if (!isDemo && payload?.provenance_status === 'no_verified_market_data' && payload?.is_synthetic === false) {
+    return {
+      classification: null,
+      provenanceStatus: 'no_verified_market_data',
+      isVerifiedRealData: false,
+      label: 'No Verified Mandi Observations',
+      sourceName: payload?.source_name || 'AGMARKNET Registry Check',
+      asOfDate: null,
+      modelUpdatedAt: null,
+      isSynthetic: false,
+      disclaimer:
+        payload?.disclaimer || 'No verified official observations exist for the selected market and crop.',
+    };
+  }
+
   // Fail closed: missing provenance or is_synthetic !== false never resolves as live data.
   const isExplicitLive =
     !isDemo &&

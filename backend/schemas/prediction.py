@@ -103,6 +103,13 @@ class MarketPriceResponse(BaseModel):
     as_of_date: Optional[str] = None
     is_synthetic: bool = True
     disclaimer: Optional[str] = SYNTHETIC_MARKET_DISCLAIMER
+    exact_mandi_available: Optional[bool] = None
+    is_state_aggregate: Optional[bool] = None
+    state_aggregate_available: Optional[bool] = None
+    observation_count: Optional[int] = None
+    distinct_months_count: Optional[int] = None
+    demand_available: Optional[bool] = None
+    volatility_available: Optional[bool] = None
 
 
 class MarketData(BaseModel):
@@ -123,6 +130,13 @@ class MarketData(BaseModel):
     as_of_date: Optional[str] = None
     is_synthetic: bool = True
     disclaimer: Optional[str] = SYNTHETIC_MARKET_DISCLAIMER
+    exact_mandi_available: Optional[bool] = None
+    is_state_aggregate: Optional[bool] = None
+    state_aggregate_available: Optional[bool] = None
+    observation_count: Optional[int] = None
+    distinct_months_count: Optional[int] = None
+    demand_available: Optional[bool] = None
+    volatility_available: Optional[bool] = None
 
 
 class FarmingAdvice(BaseModel):

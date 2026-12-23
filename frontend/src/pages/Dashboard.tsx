@@ -14,8 +14,6 @@ import {
   Moon,
   LogOut,
   ChevronRight,
-  ArrowUpRight,
-  ArrowDownRight,
   RefreshCcw,
   Zap,
   AlertTriangle,
@@ -58,6 +56,7 @@ const Dashboard: React.FC<DashboardProps> = ({ toggleDarkMode, isDarkMode }) => 
   const [activeTab, setActiveTab] = useState('overview');
   const [isLoading, setIsLoading] = useState(true);
   const [selectedCrop, setSelectedCrop] = useState('Rice');
+  const [viewScope, setViewScope] = useState<'exact' | 'state_aggregate'>('exact');
   const [lastUpdated, setLastUpdated] = useState(new Date());
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -159,13 +158,17 @@ const Dashboard: React.FC<DashboardProps> = ({ toggleDarkMode, isDarkMode }) => 
         location.state || 'Telangana',
         location.district || 'Hyderabad',
         location.market || 'Bowenpally Market',
-        selectedCrop
+        selectedCrop,
+        {
+          allow_state_aggregate: viewScope === 'state_aggregate',
+          allow_synthetic_fallback: false,
+        }
       );
       setMarketData(data);
       setMetrics({
         avg_price_inr: data.price_per_quintal,
-        highest_price_inr: data.highest_price_inr || data.price_per_quintal * 1.1,
-        lowest_price_inr: data.lowest_price_inr || data.price_per_quintal * 0.9,
+        highest_price_inr: data.highest_price_inr || 0,
+        lowest_price_inr: data.lowest_price_inr || 0,
         volatility_index: data.volatility / 100,
         demand_score: data.demand_index,
       });
@@ -176,7 +179,11 @@ const Dashboard: React.FC<DashboardProps> = ({ toggleDarkMode, isDarkMode }) => 
     } finally {
       setIsLoading(false);
     }
-  }, [isDemo, location.country, location.state, location.district, location.market, selectedCrop]);
+  }, [isDemo, location.country, location.state, location.district, location.market, selectedCrop, viewScope]);
+
+  useEffect(() => {
+    setViewScope('exact');
+  }, [selectedCrop, location.country, location.state, location.district, location.market]);
 
   useEffect(() => {
     fetchMetrics();
@@ -198,6 +205,16 @@ const Dashboard: React.FC<DashboardProps> = ({ toggleDarkMode, isDarkMode }) => 
   ];
 
   const marketProvenance = resolveMarketProvenance(marketData, isDemo);
+  const isNoVerifiedMarket =
+    !isDemo &&
+    marketData?.provenance_status === 'no_verified_market_data' &&
+    marketData?.is_synthetic === false;
+  const hasVolatilityHistory = marketProvenance.isSynthetic
+    ? true
+    : Boolean(marketData?.volatility_available ?? ((marketData?.monthly_prices?.length ?? 0) >= 2));
+  const hasDemandData = marketProvenance.isSynthetic
+    ? true
+    : Boolean(marketData?.demand_available && Number(marketData?.demand_index) > 0);
   const modelProvenance = resolvePredictionProvenance(
     {
       training_source: modelHealth.trainingSource,
@@ -219,18 +236,18 @@ const Dashboard: React.FC<DashboardProps> = ({ toggleDarkMode, isDarkMode }) => 
     };
   }, [searchQuery, allCropNames]);
 
-  const MetricCard = ({ title, value, icon: Icon, trend, colorClass, isCurrency = false, subLabel }: any) => (
+  const MetricCard = ({ title, value, icon: Icon, colorClass, isCurrency = false, subLabel, detailText }: any) => (
     <motion.div
       whileHover={{ y: -3 }}
       className="glass p-6 rounded-3xl shadow-premium relative overflow-hidden transition-all"
     >
       <div className={`absolute -right-4 -top-4 w-24 h-24 blur-3xl opacity-15 ${colorClass}`} />
       <div className="flex justify-between items-start relative z-10">
-        <div className="space-y-3">
-          <p className="text-[10px] font-black tracking-widest text-slate-400 uppercase">{title}</p>
-          <div className="flex flex-col gap-1">
-            <h2 className="text-2xl font-black tracking-tight">
-              {isLoading && metrics.avg_price_inr === 0 ? (
+        <div className="space-y-2.5">
+          <p className="text-[10px] font-black tracking-widest text-slate-500 dark:text-slate-400 uppercase">{title}</p>
+          <div className="flex flex-col gap-1.5">
+            <h2 className="text-xl xl:text-2xl font-black tracking-tight leading-tight">
+              {isLoading && metrics.avg_price_inr === 0 && !marketData ? (
                 <span className="animate-pulse">Loading...</span>
               ) : isCurrency ? (
                 formatCurrency(value)
@@ -238,22 +255,19 @@ const Dashboard: React.FC<DashboardProps> = ({ toggleDarkMode, isDarkMode }) => 
                 value
               )}
             </h2>
-            {subLabel ? (
-              <span className="inline-flex w-fit items-center px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-amber-500/15 text-amber-400 border border-amber-500/25">
+            {subLabel && (
+              <span className="inline-flex w-fit items-center px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-amber-500/15 text-amber-700 dark:text-amber-400 border border-amber-500/25">
                 {subLabel}
               </span>
-            ) : (
-              <div className={`flex items-center gap-1 text-[10px] font-bold ${trend >= 0 ? 'text-emerald-500' : 'text-amber-500'}`}>
-                <span className={`inline-flex items-center px-1.5 py-0.5 rounded-full ${trend >= 0 ? 'bg-emerald-500/10' : 'bg-amber-500/10'}`}>
-                  {trend >= 0 ? <ArrowUpRight size={10} /> : <ArrowDownRight size={10} />}
-                  {Math.abs(trend)}%
-                </span>
-                <span className="text-slate-400 font-medium">vs benchmark</span>
-              </div>
+            )}
+            {detailText && (
+              <p className="text-[11px] font-medium text-slate-600 dark:text-slate-400">
+                {detailText}
+              </p>
             )}
           </div>
         </div>
-        <div className={`p-3.5 rounded-2xl ${colorClass.replace('bg-', 'text-')} bg-emerald-500/10`}>
+        <div className={`p-3.5 rounded-2xl ${colorClass.replace('bg-', 'text-')} bg-emerald-500/10 shrink-0`}>
           <Icon size={20} />
         </div>
       </div>
@@ -478,33 +492,63 @@ const Dashboard: React.FC<DashboardProps> = ({ toggleDarkMode, isDarkMode }) => 
                           ? `${selectedCrop} Demo Benchmark (Quintal)`
                           : `${selectedCrop} Market Price (Quintal)`
                       }
-                      value={metrics.avg_price_inr}
+                      value={isNoVerifiedMarket ? 'No Verified Data' : metrics.avg_price_inr}
                       icon={TrendingUp}
-                      trend={marketData?.trend === 'Falling' ? -2.4 : 4.2}
                       subLabel={marketProvenance.label}
+                      detailText={
+                        isNoVerifiedMarket
+                          ? `Unavailable at ${location.market}`
+                          : marketData?.as_of_date
+                          ? `As of ${marketData.as_of_date} • ${marketData.market || location.market}`
+                          : marketProvenance.isSynthetic
+                          ? 'Simulated monthly benchmark'
+                          : marketProvenance.sourceName
+                      }
                       colorClass="bg-emerald-500"
-                      isCurrency={true}
+                      isCurrency={!isNoVerifiedMarket}
                     />
                     <MetricCard
                       title={marketProvenance.isSynthetic ? 'Market Volatility (Demo)' : 'Price Volatility'}
-                      value={marketData ? `${marketData.volatility}%` : `${(metrics.volatility_index * 100).toFixed(1)}%`}
+                      value={
+                        isNoVerifiedMarket
+                          ? 'Unavailable'
+                          : !hasVolatilityHistory
+                          ? 'Insufficient history'
+                          : marketData
+                          ? `${marketData.volatility}%`
+                          : `${(metrics.volatility_index * 100).toFixed(1)}%`
+                      }
                       icon={LayoutDashboard}
-                      trend={-1.5}
                       subLabel={marketProvenance.label}
+                      detailText={
+                        marketProvenance.isSynthetic
+                          ? '12-month demo variance'
+                          : isNoVerifiedMarket
+                          ? 'No verified observations'
+                          : hasVolatilityHistory
+                          ? `Computed across ${marketData?.monthly_prices?.length ?? 0} observed months`
+                          : `Requires 2+ periods (${marketData?.monthly_prices?.length ?? 0} present)`
+                      }
                       colorClass="bg-amber-500"
                     />
                     <MetricCard
                       title={marketProvenance.isSynthetic ? 'Demand Index (Demo)' : 'Demand Signal'}
                       value={
-                        marketData
-                          ? marketData.is_verified_real_data && Number(marketData.demand_index) === 0
-                            ? 'N/A'
-                            : `${marketData.demand_index} / 10`
-                          : `${metrics.demand_score.toFixed(1)} / 10`
+                        marketProvenance.isSynthetic
+                          ? `${marketData?.demand_index ?? metrics.demand_score.toFixed(1)} / 10`
+                          : hasDemandData
+                          ? `${marketData?.demand_index} / 10`
+                          : 'Unavailable in AGMARKNET'
                       }
                       icon={ShoppingCart}
-                      trend={6.8}
                       subLabel={marketProvenance.label}
+                      detailText={
+                        marketProvenance.isSynthetic
+                          ? 'Simulated buyer score'
+                          : hasDemandData
+                          ? 'Observed buyer demand'
+                          : 'Buyer demand is not reported by AGMARKNET'
+                      }
                       colorClass="bg-emerald-600"
                     />
                     <MetricCard
@@ -515,23 +559,62 @@ const Dashboard: React.FC<DashboardProps> = ({ toggleDarkMode, isDarkMode }) => 
                       }
                       value={`R² ${modelHealth.r2.toFixed(2)}`}
                       icon={Sprout}
-                      trend={0}
                       subLabel={modelProvenance.label}
+                      detailText={
+                        modelHealth.isSynthetic
+                          ? 'Illustrative baseline regression fit'
+                          : 'Holdout metric on user CSV'
+                      }
                       colorClass="bg-emerald-400"
                     />
                   </div>
+
+                  {!isDemo && (isNoVerifiedMarket || viewScope === 'state_aggregate') && (
+                    <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex flex-wrap items-center justify-between gap-3">
+                      <div className="text-xs space-y-0.5">
+                        <p className="font-black text-amber-700 dark:text-amber-300 uppercase tracking-wider">
+                          {viewScope === 'state_aggregate'
+                            ? `Viewing ${location.state} State Aggregate (Estimated)`
+                            : `No Verified Observations for ${selectedCrop} at ${location.market}`}
+                        </p>
+                        <p className="text-slate-700 dark:text-slate-300">
+                          {marketProvenance.disclaimer}
+                        </p>
+                      </div>
+                      <div className="flex flex-wrap gap-2">
+                        {viewScope === 'exact' && marketData?.state_aggregate_available && (
+                          <button
+                            type="button"
+                            onClick={() => setViewScope('state_aggregate')}
+                            className="px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold cursor-pointer transition-colors"
+                          >
+                            View {location.state} State Aggregate (Estimated)
+                          </button>
+                        )}
+                        {viewScope === 'state_aggregate' && (
+                          <button
+                            type="button"
+                            onClick={() => setViewScope('exact')}
+                            className="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold cursor-pointer transition-colors"
+                          >
+                            Back to Exact Mandi ({location.market})
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  )}
 
                   <div className="grid grid-cols-1 xl:grid-cols-3 gap-8">
                     <div className="xl:col-span-2 space-y-8">
                       <div className="glass p-7 rounded-3xl shadow-premium">
                         <div className="flex flex-wrap justify-between items-center gap-4 mb-6">
                           <div>
-                            <h3 className="text-xl font-black tracking-tight text-emerald-500">
+                            <h3 className="text-xl font-black tracking-tight text-emerald-600 dark:text-emerald-400">
                               {marketProvenance.isSynthetic
                                 ? 'Simulated Market Price Vectors'
                                 : 'Verified Market Price Vectors'}
                             </h3>
-                            <p className="text-[10px] font-bold text-amber-400 uppercase tracking-widest">
+                            <p className="text-[10px] font-bold text-amber-600 dark:text-amber-400 uppercase tracking-widest">
                               {marketProvenance.label}
                               {marketProvenance.asOfDate ? ` • As of ${marketProvenance.asOfDate}` : ''} • Monthly Curve (₹/Quintal)
                             </p>
@@ -546,7 +629,7 @@ const Dashboard: React.FC<DashboardProps> = ({ toggleDarkMode, isDarkMode }) => 
                           <MarketCharts
                             activeCrop={selectedCrop}
                             onCropChange={setSelectedCrop}
-                            dataOverride={marketData?.monthly_prices}
+                            dataOverride={marketData?.monthly_prices ?? []}
                             provenanceOverride={marketData}
                             isDemo={isDemo}
                             location={location}
@@ -581,28 +664,30 @@ const Dashboard: React.FC<DashboardProps> = ({ toggleDarkMode, isDarkMode }) => 
                         <p className="text-base font-bold leading-relaxed italic">
                           {marketProvenance.disclaimer}
                         </p>
-                        <div className="grid grid-cols-3 gap-6 pt-5 border-t border-white/10">
+                        <div className="grid grid-cols-3 gap-6 pt-5 border-t border-slate-200 dark:border-white/10">
                           <div>
-                            <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Active Crop</p>
-                            <p className="text-sm font-black text-emerald-500 mt-1">{selectedCrop}</p>
+                            <p className="text-[10px] font-black text-slate-500 dark:text-slate-400 uppercase tracking-widest">Active Crop</p>
+                            <p className="text-sm font-black text-emerald-600 dark:text-emerald-400 mt-1">{selectedCrop}</p>
                           </div>
                           <div>
-                            <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">
+                            <p className="text-[10px] font-black text-slate-500 dark:text-slate-400 uppercase tracking-widest">
                               {marketProvenance.isSynthetic ? 'Simulated 12M Range' : 'Observed Price Range'}
                             </p>
-                            <p className="text-sm font-black text-amber-400 mt-1">
-                              {formatCurrency(metrics.lowest_price_inr)} – {formatCurrency(metrics.highest_price_inr)}
+                            <p className="text-sm font-black text-amber-600 dark:text-amber-400 mt-1">
+                              {isNoVerifiedMarket
+                                ? 'Unavailable'
+                                : `${formatCurrency(metrics.lowest_price_inr)} – ${formatCurrency(metrics.highest_price_inr)}`}
                             </p>
                           </div>
                           <div>
-                            <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">
+                            <p className="text-[10px] font-black text-slate-500 dark:text-slate-400 uppercase tracking-widest">
                               {marketProvenance.isSynthetic ? 'Simulated Trend' : 'Observed Trend'}
                             </p>
-                            <p className="text-sm font-black text-amber-400 mt-1">
-                              {marketData?.trend || 'Stable'}
+                            <p className="text-sm font-black text-amber-600 dark:text-amber-400 mt-1">
+                              {isNoVerifiedMarket ? 'Unavailable' : marketData?.trend || 'Unavailable'}
                               {marketProvenance.isSynthetic
                                 ? ' (Demo)'
-                                : marketProvenance.asOfDate
+                                : !isNoVerifiedMarket && marketProvenance.asOfDate
                                 ? ` (${marketProvenance.asOfDate})`
                                 : ''}
                             </p>
@@ -693,11 +778,38 @@ const Dashboard: React.FC<DashboardProps> = ({ toggleDarkMode, isDarkMode }) => 
                     <CropSelector selectedCrop={selectedCrop} onChange={setSelectedCrop} isDarkMode={isDarkMode} />
                   </div>
                   <Suspense fallback={<div className="h-72 flex items-center justify-center text-xs font-bold text-slate-400">Loading Market Analytics...</div>}>
+                    {!isDemo && (isNoVerifiedMarket || viewScope === 'state_aggregate') && (
+                      <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex flex-wrap items-center justify-between gap-3">
+                        <p className="text-xs text-slate-700 dark:text-slate-300 font-medium">
+                          {marketProvenance.disclaimer}
+                        </p>
+                        <div className="flex gap-2">
+                          {viewScope === 'exact' && marketData?.state_aggregate_available && (
+                            <button
+                              type="button"
+                              onClick={() => setViewScope('state_aggregate')}
+                              className="px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold cursor-pointer"
+                            >
+                              View {location.state} State Aggregate (Estimated)
+                            </button>
+                          )}
+                          {viewScope === 'state_aggregate' && (
+                            <button
+                              type="button"
+                              onClick={() => setViewScope('exact')}
+                              className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold cursor-pointer"
+                            >
+                              Back to Exact Mandi
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    )}
                     <MarketCharts
                       size="large"
                       activeCrop={selectedCrop}
                       onCropChange={setSelectedCrop}
-                      dataOverride={marketData?.monthly_prices}
+                      dataOverride={marketData?.monthly_prices ?? []}
                       provenanceOverride={marketData}
                       isDemo={isDemo}
                       location={location}

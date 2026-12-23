@@ -384,6 +384,8 @@ def create_app() -> FastAPI:
         state: str = Query("Telangana"),
         district: str = Query("Hyderabad"),
         market: str = Query("Bowenpally Market"),
+        allow_state_aggregate: bool = Query(True),
+        allow_synthetic_fallback: bool = Query(True),
     ):
         """Fetch verified local/historical/estimated market price or explicit synthetic demo fallback."""
         try:
@@ -393,6 +395,8 @@ def create_app() -> FastAPI:
                 state=state,
                 district=district,
                 market=market,
+                allow_state_aggregate=allow_state_aggregate,
+                allow_synthetic_fallback=allow_synthetic_fallback,
             )
             return MarketPriceResponse(**payload)
         except Exception as e:

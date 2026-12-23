@@ -102,6 +102,7 @@ class MarketPriceService:
         if is_state_aggregate:
             classification = DataClassification.ESTIMATED_VALUE
             provenance_status = "estimated_state_aggregate"
+            effective_market_label = f"{state_name} State Aggregate (requested: {market_label})"
             source_name = f"AgroPulse Verified State Aggregate ({state_name})"
             disclaimer = (
                 f"Estimated Value — Exact mandi observation unavailable for {market_label}; "
@@ -111,30 +112,35 @@ class MarketPriceService:
             # Strictly same-day verified records from the current-daily feed qualify as LIVE_MARKET_PRICE
             classification = DataClassification.LIVE_MARKET_PRICE
             provenance_status = "verified_real_data"
+            effective_market_label = market_label
             source_name = raw_source
             disclaimer = f"Verified market price observation from {raw_source} for {latest_date_str}."
         else:
             # Historical archive records or older cached rows are NEVER labeled as live
             classification = DataClassification.HISTORICAL_OBSERVATION
             provenance_status = "verified_real_data"
+            effective_market_label = market_label
             source_name = raw_source
             disclaimer = (
                 f"Historical Observation from {raw_source} (latest verified trading date: {latest_date_str})."
             )
 
+        distinct_months_count = len(monthly_prices)
+        volatility_available = distinct_months_count >= 2
+
         return {
             "crop": crop_display,
-            "market": market_label,
+            "market": effective_market_label,
             "price_per_quintal": spot_price,
             "highest_price_inr": highest_price,
             "lowest_price_inr": lowest_price,
             "volatility": volatility,
             "demand_index": 0.0,  # Never fabricate buyer demand score when absent in AGMARKNET dataset
-            "trend": trend_status,
+            "trend": trend_status if volatility_available else "Insufficient History",
             "monthly_prices": monthly_prices,
             "data_classification": classification,
             "provenance_status": provenance_status,
-            "is_verified_real_data": True,
+            "is_verified_real_data": not is_state_aggregate,
             "price_unit": price_unit,
             "canonical_crop_id": canonical_crop_id,
             "canonical_market_id": canonical_market_id,
@@ -142,6 +148,13 @@ class MarketPriceService:
             "as_of_date": latest_date_str,
             "is_synthetic": False,
             "disclaimer": disclaimer,
+            "exact_mandi_available": not is_state_aggregate,
+            "is_state_aggregate": is_state_aggregate,
+            "state_aggregate_available": True,
+            "observation_count": len(rows),
+            "distinct_months_count": distinct_months_count,
+            "demand_available": False,
+            "volatility_available": volatility_available,
         }
 
     def get_market_price(
@@ -153,6 +166,8 @@ class MarketPriceService:
         district: str = "Hyderabad",
         market: str = "Bowenpally Market",
         reference_date: Optional[date] = None,
+        allow_state_aggregate: bool = True,
+        allow_synthetic_fallback: bool = True,
     ) -> dict:
         crop_norm = crop.strip().title() or "Rice"
         canonical_crop = self.crops.resolve_crop(crop)
@@ -196,23 +211,94 @@ class MarketPriceService:
                 )
 
             # 3. Clearly labeled estimated aggregate from verified observations in the same state
-            if state.strip():
-                state_rows = self.repository.get_state_observations(
+            state_rows = (
+                self.repository.get_state_observations(
                     state=state.strip(),
                     canonical_crop_id=canonical_crop_id,
                     commodity_names=commodity_names,
                 )
-                if state_rows:
-                    return self._build_verified_response(
-                        rows=state_rows,
-                        crop_display=crop_display,
-                        market_label=market_label,
-                        canonical_crop_id=canonical_crop_id,
-                        canonical_market_id=canonical_market_id,
-                        is_state_aggregate=True,
-                        state_name=state.strip(),
-                        reference_date=reference_date,
-                    )
+                if state.strip()
+                else []
+            )
+            if allow_state_aggregate and state_rows:
+                return self._build_verified_response(
+                    rows=state_rows,
+                    crop_display=crop_display,
+                    market_label=market_label,
+                    canonical_crop_id=canonical_crop_id,
+                    canonical_market_id=canonical_market_id,
+                    is_state_aggregate=True,
+                    state_name=state.strip(),
+                    reference_date=reference_date,
+                )
+
+            if not allow_synthetic_fallback:
+                has_state_agg = bool(state_rows)
+                return {
+                    "crop": crop_display,
+                    "market": market_label,
+                    "price_per_quintal": 0.0,
+                    "highest_price_inr": 0.0,
+                    "lowest_price_inr": 0.0,
+                    "volatility": 0.0,
+                    "demand_index": 0.0,
+                    "trend": "Unavailable",
+                    "monthly_prices": [],
+                    "data_classification": DataClassification.HISTORICAL_OBSERVATION,
+                    "provenance_status": "no_verified_market_data",
+                    "is_verified_real_data": False,
+                    "price_unit": "INR/quintal",
+                    "canonical_crop_id": canonical_crop_id,
+                    "canonical_market_id": canonical_market_id,
+                    "source_name": "data.gov.in AGMARKNET",
+                    "as_of_date": None,
+                    "is_synthetic": False,
+                    "disclaimer": (
+                        f"No verified AGMARKNET observations exist for {crop_display} at {market_label}."
+                        + (
+                            f" An estimated {state.strip()} state aggregate ({len(state_rows)} record(s)) can be viewed separately."
+                            if has_state_agg
+                            else ""
+                        )
+                    ),
+                    "exact_mandi_available": False,
+                    "is_state_aggregate": False,
+                    "state_aggregate_available": has_state_agg,
+                    "observation_count": 0,
+                    "distinct_months_count": 0,
+                    "demand_available": False,
+                    "volatility_available": False,
+                }
+
+        if not allow_synthetic_fallback:
+            return {
+                "crop": crop_display,
+                "market": market_label,
+                "price_per_quintal": 0.0,
+                "highest_price_inr": 0.0,
+                "lowest_price_inr": 0.0,
+                "volatility": 0.0,
+                "demand_index": 0.0,
+                "trend": "Unavailable",
+                "monthly_prices": [],
+                "data_classification": DataClassification.HISTORICAL_OBSERVATION,
+                "provenance_status": "no_verified_market_data",
+                "is_verified_real_data": False,
+                "price_unit": "INR/quintal",
+                "canonical_crop_id": canonical_crop_id,
+                "canonical_market_id": canonical_market_id,
+                "source_name": "AGMARKNET Registry Check",
+                "as_of_date": None,
+                "is_synthetic": False,
+                "disclaimer": f"No verified official market price observations exist for {crop_display} at {market_label}, {country}.",
+                "exact_mandi_available": False,
+                "is_state_aggregate": False,
+                "state_aggregate_available": False,
+                "observation_count": 0,
+                "distinct_months_count": 0,
+                "demand_available": False,
+                "volatility_available": False,
+            }
 
         # 4. Existing synthetic demo fallback (preserves current user experience when curated data is absent)
         return self._synthetic_fallback(
