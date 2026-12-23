@@ -94,7 +94,7 @@ export const GlobalExplorerMap: React.FC<GlobalExplorerMapProps> = ({
   onSelectMarket,
   onViewportBboxChange,
 }) => {
-  const [basemap, setBasemap] = useState<'light' | 'satellite'>('light');
+  const [basemap, setBasemap] = useState<'osm' | 'satellite'>('osm');
   const [showBoundaries, setShowBoundaries] = useState(true);
   const [showMarkets, setShowMarkets] = useState(true);
   const [admLevelOverride, setAdmLevelOverride] = useState<'AUTO' | 'ADM0' | 'ADM1' | 'ADM2'>('AUTO');
@@ -114,6 +114,11 @@ export const GlobalExplorerMap: React.FC<GlobalExplorerMapProps> = ({
     },
     [onViewportBboxChange]
   );
+
+  // Clear active boundary caption when selected country changes
+  useEffect(() => {
+    setActiveBoundary(null);
+  }, [selectedCountryIso2]);
 
   // Lazy-load boundaries constrained by zoom level, selected country, and current viewport bbox
   useEffect(() => {
@@ -143,7 +148,22 @@ export const GlobalExplorerMap: React.FC<GlobalExplorerMapProps> = ({
           params.bbox = viewportBbox;
         }
         const res = await fetchGeoBoundaries(params, controller.signal);
-        setBoundaries(res.items || []);
+        let items = res.items || [];
+        // Fallback to ADM0 polygon when zooming into a country with no imported ADM1/ADM2 geometry
+        if (items.length === 0 && selectedCountryIso2 && admLevelOverride === 'AUTO' && effLevel !== 'ADM0') {
+          const fallbackRes = await fetchGeoBoundaries(
+            {
+              country_iso2: selectedCountryIso2,
+              adm_level: 'ADM0',
+              include_geometry: true,
+              valid_only: true,
+              limit: 5,
+            },
+            controller.signal
+          );
+          items = fallbackRes.items || [];
+        }
+        setBoundaries(items);
       } catch (err: any) {
         if (err?.name !== 'CanceledError' && err?.code !== 'ERR_CANCELED') {
           setBoundError('Unable to load boundary polygons for this viewport.');
@@ -226,12 +246,12 @@ export const GlobalExplorerMap: React.FC<GlobalExplorerMapProps> = ({
           <div className="flex rounded-lg border border-stone-200 overflow-hidden bg-white">
             <button
               type="button"
-              onClick={() => setBasemap('light')}
+              onClick={() => setBasemap('osm')}
               className={`px-2.5 py-1.5 text-xs font-semibold cursor-pointer ${
-                basemap === 'light' ? 'bg-amber-600 text-white' : 'text-slate-600 hover:bg-stone-50'
+                basemap === 'osm' ? 'bg-amber-600 text-white' : 'text-slate-600 hover:bg-stone-50'
               }`}
             >
-              Light
+              OSM Map
             </button>
             <button
               type="button"
@@ -256,15 +276,15 @@ export const GlobalExplorerMap: React.FC<GlobalExplorerMapProps> = ({
           style={{ height: '100%', width: '100%' }}
           className="z-0"
         >
-          {basemap === 'light' ? (
+          {basemap === 'osm' ? (
             <TileLayer
-              url="https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png"
-              attribution="&copy; OpenStreetMap contributors &copy; CARTO"
+              url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+              attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
             />
           ) : (
             <TileLayer
               url="https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"
-              attribution="Tiles &copy; Esri"
+              attribution="Tiles &copy; Esri &mdash; Source: Esri, Maxar, Earthstar Geographics, and the GIS User Community"
             />
           )}
 

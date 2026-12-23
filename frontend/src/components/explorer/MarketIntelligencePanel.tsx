@@ -56,6 +56,13 @@ export const MarketIntelligencePanel: React.FC<MarketIntelligencePanelProps> = (
   }, [externalCropFilter]);
 
   useEffect(() => {
+    setAdmin1Filter('');
+    setSearch('');
+    setOffset(0);
+    setObsOffset(0);
+  }, [selectedCountryIso2]);
+
+  useEffect(() => {
     const controller = new AbortController();
     fetchCanonicalCrops({ limit: 250 }, controller.signal)
       .then((res) => setCrops(res.items || []))
@@ -97,19 +104,24 @@ export const MarketIntelligencePanel: React.FC<MarketIntelligencePanelProps> = (
     }
     const controller = new AbortController();
     setLoadingObs(true);
+    const obsPromise =
+      selectedMarket.country_iso2 === 'IN'
+        ? fetchVerifiedObservations(
+            {
+              state: selectedMarket.admin_level_1,
+              district: selectedMarket.admin_level_2 || undefined,
+              market: selectedMarket.is_seed ? undefined : selectedMarket.market_name,
+              canonical_market_id: selectedMarket.is_seed ? selectedMarket.market_id : undefined,
+              crop_id: cropFilter || undefined,
+              limit: 20,
+              offset: obsOffset,
+            },
+            controller.signal
+          )
+        : Promise.resolve({ total: 0, limit: 20, offset: 0, items: [] });
+
     Promise.all([
-      fetchVerifiedObservations(
-        {
-          state: selectedMarket.admin_level_1,
-          district: selectedMarket.admin_level_2 || undefined,
-          market: selectedMarket.is_seed ? undefined : selectedMarket.market_name,
-          canonical_market_id: selectedMarket.is_seed ? selectedMarket.market_id : undefined,
-          crop_id: cropFilter || undefined,
-          limit: 20,
-          offset: obsOffset,
-        },
-        controller.signal
-      ),
+      obsPromise,
       fetchGeoSpatialLinks(
         {
           source_entity_type: 'agricultural_market',

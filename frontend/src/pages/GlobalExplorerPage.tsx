@@ -8,7 +8,7 @@ import {
   Wheat,
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
-import { fetchGeoCountries, fetchGeoMarkets } from '../api/geoService';
+import { fetchGeoBoundaries, fetchGeoMarkets } from '../api/geoService';
 import AdminHierarchyPanel from '../components/explorer/AdminHierarchyPanel';
 import CoverageMatrixPanel from '../components/explorer/CoverageMatrixPanel';
 import CropUniversePanel from '../components/explorer/CropUniversePanel';
@@ -79,18 +79,23 @@ export const GlobalExplorerPage: React.FC<GlobalExplorerPageProps> = ({ embedded
     setSelectedCountryIso2(code);
     setSelectedArea(null);
     setSelectedMarket(null);
+    setViewportBbox(null);
     if (COUNTRY_DEFAULT_VIEW[code]) {
       setFocusCoords(COUNTRY_DEFAULT_VIEW[code].center);
       setFocusZoom(COUNTRY_DEFAULT_VIEW[code].zoom);
     } else {
       try {
-        const res = await fetchGeoCountries({ search: code, limit: 1 });
-        if (res.items?.[0]) {
-          // Focus on imported ADM0 boundary centroid if available
+        let res = await fetchGeoBoundaries({ country_iso2: code, adm_level: 'ADM0', limit: 1 });
+        if (!res.items?.[0]) {
+          res = await fetchGeoBoundaries({ country_iso2: code, adm_level: 'ADM1', limit: 1 });
+        }
+        const b = res.items?.[0];
+        if (b && b.centroid_lat != null && b.centroid_lng != null) {
+          setFocusCoords([b.centroid_lat, b.centroid_lng]);
           setFocusZoom(4);
         }
       } catch {
-        // Leave current map view if lookup fails
+        // Leave current map view if boundary centroid lookup fails
       }
     }
   }, []);
@@ -213,6 +218,7 @@ export const GlobalExplorerPage: React.FC<GlobalExplorerPageProps> = ({ embedded
           <div className="xl:col-span-5">
             <AdminHierarchyPanel
               selectedCountryIso2={selectedCountryIso2}
+              totalMarketsForCountry={totalMarketsUnfiltered}
               onSelectCountry={handleSelectCountry}
               onFocusMapArea={handleFocusMapArea}
             />

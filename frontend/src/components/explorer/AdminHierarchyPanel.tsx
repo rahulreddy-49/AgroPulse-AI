@@ -15,16 +15,20 @@ import {
   fetchGeoAdminUnits,
   fetchGeoBoundaries,
   fetchGeoCountries,
+  fetchGeoCoverageStages,
   fetchGeoElectoral,
 } from '../../api/geoService';
 import type {
   AdminAreaItem,
   AdminLevelSummaryResponse,
   AreaRelationshipsResponse,
+  CountryCoverageStageItem,
   ElectoralConstituencyItem,
   WorldCountryItem,
 } from '../../types/geoExplorer';
 import { buildCountryLevelTabs, getStageMeta } from '../../utils/explorerHelpers';
+
+const SEEDED_STARTER_COUNTRIES = new Set(['US', 'BR', 'FR', 'AU', 'KE']);
 
 export interface BreadcrumbNode {
   area_id: string | null;
@@ -35,12 +39,14 @@ export interface BreadcrumbNode {
 
 interface AdminHierarchyPanelProps {
   selectedCountryIso2: string;
+  totalMarketsForCountry?: number;
   onSelectCountry: (country: WorldCountryItem) => void;
   onFocusMapArea: (area: AdminAreaItem | null, centroid?: [number, number] | null, zoom?: number) => void;
 }
 
 export const AdminHierarchyPanel: React.FC<AdminHierarchyPanelProps> = ({
   selectedCountryIso2,
+  totalMarketsForCountry,
   onSelectCountry,
   onFocusMapArea,
 }) => {
@@ -51,6 +57,7 @@ export const AdminHierarchyPanel: React.FC<AdminHierarchyPanelProps> = ({
 
   const [subMode, setSubMode] = useState<'admin' | 'electoral'>('admin');
   const [levelSummary, setLevelSummary] = useState<AdminLevelSummaryResponse | null>(null);
+  const [countryCoverageStage, setCountryCoverageStage] = useState<CountryCoverageStageItem | null>(null);
   const [selectedLevelCode, setSelectedLevelCode] = useState<string>('');
   const [breadcrumbs, setBreadcrumbs] = useState<BreadcrumbNode[]>([]);
   const [areaSearch, setAreaSearch] = useState('');
@@ -74,11 +81,11 @@ export const AdminHierarchyPanel: React.FC<AdminHierarchyPanelProps> = ({
   const [electoralOffset, setElectoralOffset] = useState(0);
   const [loadingElectoral, setLoadingElectoral] = useState(false);
 
-  // Load paginated countries on search
+  // Load all registered countries cleanly (252 ISO entries fit inside backend max limit=300)
   useEffect(() => {
     const controller = new AbortController();
     setLoadingCountries(true);
-    fetchGeoCountries({ search: countrySearch.trim() || undefined, limit: 60, offset: 0 }, controller.signal)
+    fetchGeoCountries({ search: countrySearch.trim() || undefined, limit: 300, offset: 0 }, controller.signal)
       .then((res) => {
         setCountries(res.items || []);
         const match = (res.items || []).find((c) => c.country_iso2 === selectedCountryIso2);
@@ -87,46 +94,78 @@ export const AdminHierarchyPanel: React.FC<AdminHierarchyPanelProps> = ({
       .catch(() => {})
       .finally(() => setLoadingCountries(false));
     return () => controller.abort();
-  }, [countrySearch, selectedCountryIso2]);
+  }, [countrySearch]);
 
-  // Fetch exact country match if filtered out
+  // Fetch exact country match if filtered out or selected externally
   useEffect(() => {
     if (!selectedCountryIso2) return;
+    const localMatch = countries.find((c) => c.country_iso2 === selectedCountryIso2);
+    if (localMatch) {
+      setActiveCountry(localMatch);
+      return;
+    }
     const controller = new AbortController();
-    fetchGeoCountries({ search: selectedCountryIso2, limit: 5 }, controller.signal)
+    fetchGeoCountries({ search: selectedCountryIso2, limit: 10 }, controller.signal)
       .then((res) => {
         const exact = (res.items || []).find((c) => c.country_iso2 === selectedCountryIso2);
         if (exact) setActiveCountry(exact);
       })
       .catch(() => {});
     return () => controller.abort();
-  }, [selectedCountryIso2]);
+  }, [selectedCountryIso2, countries]);
 
-  // Reset hierarchy when country changes and load ONLY real levels for this country
+  // Reset all stale hierarchy & electoral state on country change, then load /geo/admin-levels first
   useEffect(() => {
     if (!selectedCountryIso2) return;
     const controller = new AbortController();
+    setLevelSummary(null);
+    setCountryCoverageStage(null);
+    setSelectedLevelCode('');
     setBreadcrumbs([]);
     setSelectedAreaDetail(null);
     setAreaRelations(null);
+    setUnits([]);
+    setUnitsTotal(0);
+    setUnitsError(null);
     setPageOffset(0);
     setAreaSearch('');
-    fetchGeoAdminLevels(selectedCountryIso2, controller.signal)
-      .then((res) => {
-        setLevelSummary(res);
-        const ordered = buildCountryLevelTabs(res.available_admin_levels || []);
+    setElectoralState('');
+    setElectoralType('');
+    setElectoralOffset(0);
+    setElectoralItems([]);
+    setElectoralTotal(0);
+
+    Promise.all([
+      fetchGeoAdminLevels(selectedCountryIso2, controller.signal),
+      fetchGeoCoverageStages({ country_iso2: selectedCountryIso2, limit: 1 }, controller.signal).catch(
+        () => null
+      ),
+    ])
+      .then(([levelsRes, stageRes]) => {
+        setLevelSummary(levelsRes);
+        const ordered = buildCountryLevelTabs(levelsRes.available_admin_levels || []);
         setSelectedLevelCode(ordered.length > 0 ? ordered[0].level_code : '');
+        if (stageRes?.items?.[0]) {
+          setCountryCoverageStage(stageRes.items[0]);
+        }
       })
-      .catch(() => setLevelSummary(null));
+      .catch((err: any) => {
+        if (err?.name !== 'CanceledError' && err?.code !== 'ERR_CANCELED') {
+          setLevelSummary(null);
+        }
+      });
     return () => controller.abort();
   }, [selectedCountryIso2]);
 
   const currentParentId = breadcrumbs.length > 0 ? breadcrumbs[breadcrumbs.length - 1].area_id : null;
 
-  // Query backend admin units cleanly with pagination & parent filtering
+  // Query backend admin units ONLY after levelSummary for selectedCountryIso2 is loaded
   useEffect(() => {
     if (subMode !== 'admin' || !selectedCountryIso2) return;
-    if (levelSummary && levelSummary.available_admin_levels.length === 0) {
+    if (!levelSummary || levelSummary.country_iso2.toUpperCase() !== selectedCountryIso2.toUpperCase()) {
+      return;
+    }
+    if (levelSummary.available_admin_levels.length === 0 || !selectedLevelCode) {
       setUnits([]);
       setUnitsTotal(0);
       return;
@@ -332,12 +371,46 @@ export const AdminHierarchyPanel: React.FC<AdminHierarchyPanelProps> = ({
       {/* ADMINISTRATIVE HIERARCHY VIEW */}
       {subMode === 'admin' ? (
         <>
-          {/* India LGD Priority Coverage Banner */}
-          {selectedCountryIso2 === 'IN' && (
+          {/* Honest Country Coverage Tier Banner */}
+          {selectedCountryIso2 === 'IN' ? (
             <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-950 flex flex-wrap items-start gap-2">
               <Info size={14} className="text-amber-700 shrink-0 mt-0.5" />
               <div>
-                <strong>India LGD Snapshot (08Dec2026):</strong> All 36 States/UTs, 790 Districts, 7,112 Subdistricts, 7,391 Blocks, 5,050 ULBs, and 97,740 Wards are imported. Deep Village &amp; Gram Panchayat hierarchies cover <strong>17 States/UTs</strong> (including Telangana, AP, Punjab, Haryana, Kerala &amp; NE states); larger northern/central states keep village CSVs unimported to protect browser/DB speed.
+                <strong>India LGD Snapshot (08Dec2026):</strong> All 36 States/UTs, 790 Districts, 7,112 Subdistricts, 7,391 Blocks, 5,050 ULBs, and 97,740 Wards are imported. Deep Village &amp; Gram Panchayat hierarchies cover <strong>17 States/UTs</strong> (including Telangana, AP, Punjab, Haryana, Kerala &amp; NE states); larger northern/central states keep village CSVs unimported to protect browser/DB speed. Verified AGMARKNET wholesale market coverage: <strong>{(totalMarketsForCountry ?? 2327).toLocaleString()}</strong> registered markets.
+              </div>
+            </div>
+          ) : SEEDED_STARTER_COUNTRIES.has(selectedCountryIso2) ? (
+            <div className="p-3 rounded-xl bg-sky-50 border border-sky-200 text-[11px] text-sky-950 flex flex-wrap items-start gap-2">
+              <Info size={14} className="text-sky-700 shrink-0 mt-0.5" />
+              <div>
+                <strong>Starter Market Hub Coverage ({selectedCountryIso2}):</strong>{' '}
+                {activeCountry?.official_name || selectedCountryIso2} includes starter ADM1 administrative regions and{' '}
+                <strong>{(totalMarketsForCountry ?? 0).toLocaleString()}</strong> seeded agricultural market hubs with verified coordinates. Live local mandi price feeds are currently available only for India (AGMARKNET); boundary polygons alone do not indicate market-price coverage.
+              </div>
+            </div>
+          ) : (
+            <div className="p-3 rounded-xl bg-stone-50 border border-stone-200 text-[11px] text-slate-800 flex flex-wrap items-start gap-2">
+              <Info size={14} className="text-slate-600 shrink-0 mt-0.5" />
+              <div className="space-y-1">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <strong>Coverage Status ({selectedCountryIso2}):</strong>
+                  <span className={`px-1.5 py-0.5 rounded border text-[10px] font-bold ${getStageMeta(countryCoverageStage?.highest_stage || 'REGISTRY_ONLY').toneClass}`}>
+                    {countryCoverageStage?.highest_stage || 'REGISTRY_ONLY'}
+                  </span>
+                  {levelSummary?.boundary_polygon_counts &&
+                    Object.keys(levelSummary.boundary_polygon_counts).length > 0 && (
+                      <span className="text-[10px] text-slate-600">
+                        • Boundaries:{' '}
+                        {Object.entries(levelSummary.boundary_polygon_counts)
+                          .map(([lvl, cnt]) => `${lvl}: ${cnt}`)
+                          .join(', ')}
+                      </span>
+                    )}
+                </div>
+                <p className="text-slate-600">
+                  Detailed subnational administrative hierarchies and agricultural market price feeds are not yet available for{' '}
+                  <strong>{activeCountry?.official_name || selectedCountryIso2}</strong>. Cartographic ADM0/ADM1 boundaries represent geographic borders only, not market coverage.
+                </p>
               </div>
             </div>
           )}
