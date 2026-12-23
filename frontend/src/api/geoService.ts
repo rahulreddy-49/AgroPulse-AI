@@ -215,3 +215,50 @@ export const fetchVerifiedObservations = async (
   return data;
 };
 
+export interface WeatherDailyItem {
+  id: number;
+  source_id: string;
+  market_id: string;
+  market_name?: string | null;
+  country_iso2?: string | null;
+  admin_level_1?: string | null;
+  admin_level_2?: string | null;
+  latitude: number;
+  longitude: number;
+  observation_date: string;
+  parameter_name: string;
+  value: number;
+  unit: string;
+  coordinate_provenance: string;
+  measurement_type: string;
+  data_representation: string;
+  observation_method: string;
+  is_direct_station_measurement: boolean;
+}
+
+export interface WeatherDailyResponse extends PaginatedResponse<WeatherDailyItem> {
+  provenance?: {
+    source_id: string;
+    measurement_type: string;
+    data_representation: string;
+    observation_method: string;
+    is_direct_station_measurement: boolean;
+    coordinate_note: string;
+  };
+}
+
+export const fetchExternalWeatherDaily = async (
+  params: {
+    market_id?: string;
+    parameter_name?: string;
+    date_from?: string;
+    date_to?: string;
+    limit?: number;
+    offset?: number;
+  } = {},
+  signal?: AbortSignal
+): Promise<WeatherDailyResponse> => {
+  const { data } = await api.get('/external/weather/daily', { params, signal });
+  return data;
+};
+
