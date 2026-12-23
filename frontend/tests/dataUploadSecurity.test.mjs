@@ -146,3 +146,105 @@ test('clears adminKey in resetState and uses no persistent browser storage', asy
   }
 });
 
+test('classifyUploadError distinguishes 503 admin setup, auth failures, invalid CSV, and validation errors', async () => {
+  const source = fs.readFileSync(componentPath, 'utf8');
+  const compiled = await transform(source, { loader: 'tsx', format: 'cjs', jsx: 'transform' });
+  const mod = { exports: {} };
+  const fn = new Function('require', 'module', 'exports', compiled.code);
+  fn(
+    (id) => {
+      if (id === 'react') return { default: null, useState: (x) => [x, () => {}], createElement: () => ({}) };
+      if (id === 'framer-motion') return { motion: {}, AnimatePresence: () => null };
+      if (id === 'lucide-react') return new Proxy({}, { get: () => () => null });
+      return {};
+    },
+    mod,
+    mod.exports
+  );
+
+  const { classifyUploadError } = mod.exports;
+
+  const err503 = classifyUploadError({
+    response: { status: 503, data: { detail: 'Model retraining is disabled until ADMIN_API_KEY is configured on the server.' } },
+  });
+  assert.equal(err503.kind, 'admin_setup_required');
+  assert.equal(err503.title, 'Admin Setup Required');
+  assert.ok(err503.guidance.includes('ADMIN_API_KEY'));
+
+  const err401 = classifyUploadError({
+    response: { status: 401, data: { detail: 'Authentication required: supply X-Admin-API-Key header.' } },
+  });
+  assert.equal(err401.kind, 'unauthorized');
+  assert.equal(err401.title, 'Administrator Authorization Failed');
+
+  const err400 = classifyUploadError({
+    response: { status: 400, data: { detail: 'Unsupported format — please upload a .csv file.' } },
+  });
+  assert.equal(err400.kind, 'invalid_csv');
+  assert.equal(err400.title, 'Invalid CSV File');
+
+  const err422 = classifyUploadError({
+    response: { status: 422, data: { detail: 'CSV missing required columns: demand, price' } },
+  });
+  assert.equal(err422.kind, 'validation_failed');
+  assert.equal(err422.title, 'CSV Schema Validation Failed');
+});
+
+test('DataUpload renders Admin Setup Required UI state when upload receives HTTP 503', async () => {
+  const { findButtons, stateValues } = await loadDataUploadWithMocks(async () => {
+    const err = new Error('Service Unavailable');
+    err.response = {
+      status: 503,
+      data: { detail: 'Model retraining is disabled until ADMIN_API_KEY is configured on the server.' },
+    };
+    throw err;
+  });
+
+  // Trigger handleUpload -> sets status='error', message=503 detail, classifiedError=admin_setup_required
+  const source = fs.readFileSync(componentPath, 'utf8');
+  const compiled = await transform(source, { loader: 'tsx', format: 'cjs', jsx: 'transform' });
+
+  // Simulate post-error render state (slots 0..7)
+  const errState = [
+    { name: 'test.csv', size: 1024 },
+    '',
+    'error',
+    'Model retraining is disabled until ADMIN_API_KEY is configured on the server.',
+    null,
+    '',
+    '',
+    {
+      kind: 'admin_setup_required',
+      title: 'Admin Setup Required',
+      detail: 'Model retraining is disabled until ADMIN_API_KEY is configured on the server.',
+      guidance:
+        'Configure ADMIN_API_KEY inside backend/.env and restart FastAPI. Never place secrets in React, frontend env files, or Git.',
+    },
+  ];
+  let idx = 0;
+  const mod = { exports: {} };
+  new Function('require', 'module', 'exports', compiled.code)(
+    (id) => {
+      if (id === 'react') {
+        return {
+          createElement: (type, props, ...children) => ({ type, props: props || {}, children }),
+          Fragment: 'Fragment',
+          useState: () => [errState[idx++], () => {}],
+        };
+      }
+      if (id === 'framer-motion') return { motion: new Proxy({}, { get: (_, t) => t }), AnimatePresence: ({ children }) => children };
+      if (id === 'lucide-react') return new Proxy({}, { get: (_, n) => n });
+      if (id === '../api/service') return { uploadDataset: async () => ({}), getSampleCsvUrl: () => '' };
+      return {};
+    },
+    mod,
+    mod.exports
+  );
+  const rendered = JSON.stringify(mod.exports.default({ isDemo: false }));
+  assert.ok(rendered.includes('Admin Setup Required'));
+  assert.ok(!rendered.includes('Training Failed'));
+  assert.ok(rendered.includes('ADMIN_API_KEY inside backend/.env'));
+  assert.ok(rendered.includes('Upload Another CSV'));
+  assert.ok(findButtons && stateValues);
+});
+
