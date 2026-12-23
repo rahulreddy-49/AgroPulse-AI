@@ -5,8 +5,10 @@ import {
   BarChart2,
   Filter,
   Globe,
+  Moon,
   RefreshCw,
   ShieldCheck,
+  Sun,
   TrendingUp,
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
@@ -40,9 +42,15 @@ import {
 
 interface StatisticalForecastPageProps {
   embedded?: boolean;
+  isDarkMode?: boolean;
+  toggleDarkMode?: () => void;
 }
 
-export const StatisticalForecastPage: React.FC<StatisticalForecastPageProps> = ({ embedded = false }) => {
+export const StatisticalForecastPage: React.FC<StatisticalForecastPageProps> = ({
+  embedded = false,
+  isDarkMode = true,
+  toggleDarkMode,
+}) => {
   const navigate = useNavigate();
 
   const [coverage, setCoverage] = useState<StatisticalCoverageResponse | null>(null);
@@ -312,7 +320,9 @@ export const StatisticalForecastPage: React.FC<StatisticalForecastPageProps> = (
 
   return (
     <div
-      className={`${embedded ? '' : 'min-h-screen'} bg-[#FAF9F6] text-slate-900 p-4 sm:p-6 space-y-5 overflow-x-hidden`}
+      className={`${
+        embedded ? '' : 'min-h-screen'
+      } themed-subpage bg-[#FAF9F6] dark:bg-slate-950 text-slate-900 dark:text-slate-100 p-4 sm:p-6 space-y-5 overflow-x-hidden`}
     >
       {/* Header / Page Introduction */}
       <header className="bg-white border border-stone-200 rounded-2xl shadow-sm p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
@@ -349,13 +359,26 @@ export const StatisticalForecastPage: React.FC<StatisticalForecastPageProps> = (
 
         <div className="flex flex-wrap items-center gap-2 self-start lg:self-auto">
           {!embedded && (
-            <button
-              type="button"
-              onClick={() => navigate('/explorer')}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-stone-200 bg-white hover:bg-stone-50 text-xs font-bold text-slate-800 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
-            >
-              <Globe size={14} className="text-amber-600" /> Global Explorer
-            </button>
+            <>
+              {toggleDarkMode && (
+                <button
+                  type="button"
+                  onClick={toggleDarkMode}
+                  aria-label="Toggle theme"
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-stone-200 bg-white hover:bg-stone-50 text-xs font-bold text-slate-800 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                >
+                  {isDarkMode ? <Sun size={14} className="text-amber-400" /> : <Moon size={14} className="text-slate-700" />}
+                  {isDarkMode ? 'Light' : 'Dark'}
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => navigate('/explorer')}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-stone-200 bg-white hover:bg-stone-50 text-xs font-bold text-slate-800 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+              >
+                <Globe size={14} className="text-amber-600" /> Global Explorer
+              </button>
+            </>
           )}
           <button
             type="button"

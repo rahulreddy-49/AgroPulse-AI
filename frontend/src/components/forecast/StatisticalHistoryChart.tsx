@@ -68,19 +68,19 @@ export const StatisticalHistoryChart: React.FC<StatisticalHistoryChartProps> = (
 
     if (item.forecastPrice != null) {
       return (
-        <div className="bg-white border border-amber-300 rounded-xl shadow-md p-3 text-xs space-y-1 max-w-xs">
-          <p className="font-extrabold text-amber-800 uppercase tracking-wider">
+        <div className="bg-white dark:bg-slate-900 border border-amber-300 dark:border-amber-500/40 rounded-xl shadow-md p-3 text-xs space-y-1 max-w-xs text-slate-900 dark:text-slate-100">
+          <p className="font-extrabold text-amber-800 dark:text-amber-300 uppercase tracking-wider">
             Forecast Point (Step +{item.horizonSteps})
           </p>
-          <p className="text-slate-600">
+          <p className="text-slate-600 dark:text-slate-300">
             Estimated chart position: <strong>{item.estimatedDate}</strong>
             {item.estimatedCalendarDaysMedian != null ? ` (~${item.estimatedCalendarDaysMedian}d median)` : ''}
           </p>
-          <p className="text-base font-black text-slate-900">
+          <p className="text-base font-black text-slate-900 dark:text-white">
             {formatNumericPrice(item.forecastPrice, currency)} <span className="text-[11px] font-semibold">{item.unit}</span>
           </p>
           {item.intervalLower != null && item.intervalUpper != null && (
-            <p className="text-slate-700">
+            <p className="text-slate-700 dark:text-slate-300">
               Empirical p10–p90:{' '}
               <strong>
                 {formatNumericPrice(item.intervalLower, currency)} – {formatNumericPrice(item.intervalUpper, currency)}
@@ -92,10 +92,10 @@ export const StatisticalHistoryChart: React.FC<StatisticalHistoryChartProps> = (
     }
 
     return (
-      <div className="bg-white border border-indigo-200 rounded-xl shadow-md p-3 text-xs space-y-1">
-        <p className="font-extrabold text-indigo-900">Verified Historical Observation</p>
-        <p className="text-slate-600">Arrival date: <strong>{item.date}</strong></p>
-        <p className="text-base font-black text-slate-900">
+      <div className="bg-white dark:bg-slate-900 border border-indigo-200 dark:border-indigo-500/40 rounded-xl shadow-md p-3 text-xs space-y-1 text-slate-900 dark:text-slate-100">
+        <p className="font-extrabold text-indigo-900 dark:text-indigo-300">Verified Historical Observation</p>
+        <p className="text-slate-600 dark:text-slate-300">Arrival date: <strong>{item.date}</strong></p>
+        <p className="text-base font-black text-slate-900 dark:text-white">
           {formatNumericPrice(item.historicalPrice, currency)}{' '}
           <span className="text-[11px] font-semibold">{item.unit}</span>
         </p>
@@ -194,26 +194,26 @@ export const StatisticalHistoryChart: React.FC<StatisticalHistoryChartProps> = (
         <div className="w-full h-72 sm:h-80">
           <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={288} initialDimension={{ width: 640, height: 288 }}>
             <ComposedChart margin={{ top: 12, right: 16, left: 8, bottom: 18 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#e7e5e4" />
+              <CartesianGrid strokeDasharray="3 3" stroke="rgba(148, 163, 184, 0.25)" />
               <XAxis
                 type="number"
                 dataKey="timestamp"
                 domain={payload.xDomain}
                 scale="time"
                 tickFormatter={(val) => formatUtcMsToIso(Number(val))}
-                tick={{ fontSize: 11, fill: '#475569' }}
+                tick={{ fontSize: 11, fill: '#94a3b8' }}
                 minTickGap={28}
                 label={{
                   value: 'Arrival Date (True Calendar Spacing)',
                   position: 'insideBottom',
                   offset: -10,
                   fontSize: 11,
-                  fill: '#475569',
+                  fill: '#94a3b8',
                 }}
               />
               <YAxis
                 domain={yDomain}
-                tick={{ fontSize: 11, fill: '#475569' }}
+                tick={{ fontSize: 11, fill: '#94a3b8' }}
                 width={68}
                 tickFormatter={(v) => Number(v).toLocaleString('en-IN')}
                 label={{
@@ -221,7 +221,7 @@ export const StatisticalHistoryChart: React.FC<StatisticalHistoryChartProps> = (
                   angle: -90,
                   position: 'insideLeft',
                   fontSize: 11,
-                  fill: '#475569',
+                  fill: '#94a3b8',
                 }}
               />
               <Tooltip content={<CustomTooltip />} />
@@ -229,9 +229,9 @@ export const StatisticalHistoryChart: React.FC<StatisticalHistoryChartProps> = (
               {payload.latestTimestamp != null && (
                 <ReferenceLine
                   x={payload.latestTimestamp}
-                  stroke="#64748b"
+                  stroke="#94a3b8"
                   strokeDasharray="4 4"
-                  label={{ value: 'Origin', position: 'top', fill: '#475569', fontSize: 10 }}
+                  label={{ value: 'Origin', position: 'top', fill: '#94a3b8', fontSize: 10 }}
                 />
               )}
 

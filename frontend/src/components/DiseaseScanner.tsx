@@ -97,16 +97,16 @@ const DiseaseScanner: React.FC = () => {
               className={`border-2 border-dashed rounded-3xl p-10 transition-all cursor-pointer flex flex-col items-center justify-center gap-5 h-80 ${
                 isDragActive
                   ? 'border-emerald-500 bg-emerald-500/10'
-                  : 'border-white/15 hover:border-emerald-500/50 bg-slate-900/30'
+                  : 'border-slate-300 dark:border-white/15 hover:border-emerald-500/50 bg-slate-100/80 dark:bg-slate-900/30'
               }`}
             >
               <input {...getInputProps()} />
-              <div className="w-16 h-16 bg-emerald-500/20 rounded-full flex items-center justify-center text-emerald-500">
+              <div className="w-16 h-16 bg-emerald-500/20 rounded-full flex items-center justify-center text-emerald-600 dark:text-emerald-500">
                 <Upload size={28} />
               </div>
               <div className="text-center">
-                <p className="font-black uppercase text-sm tracking-widest mb-1">Drag & Drop Leaf Image</p>
-                <p className="text-slate-400 text-xs font-bold">JPG, PNG, or WEBP (max 10MB)</p>
+                <p className="font-black uppercase text-sm tracking-widest mb-1 text-slate-900 dark:text-white">Drag & Drop Leaf Image</p>
+                <p className="text-slate-600 dark:text-slate-400 text-xs font-bold">JPG, PNG, or WEBP (max 10MB)</p>
               </div>
             </div>
           ) : (
@@ -143,10 +143,10 @@ const DiseaseScanner: React.FC = () => {
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
-                className="flex flex-col items-center justify-center h-80 text-center space-y-3 p-6 bg-slate-900/30 rounded-3xl border border-white/10"
+                className="flex flex-col items-center justify-center h-80 text-center space-y-3 p-6 bg-slate-100/80 dark:bg-slate-900/30 rounded-3xl border border-slate-200 dark:border-white/10"
               >
                 <Activity size={36} className="text-slate-500" />
-                <p className="text-slate-400 font-bold text-sm max-w-xs">
+                <p className="text-slate-600 dark:text-slate-400 font-bold text-sm max-w-xs">
                   Upload a leaf photo and run diagnosis to view detected condition, confidence & treatment plan.
                 </p>
               </motion.div>
@@ -157,44 +157,44 @@ const DiseaseScanner: React.FC = () => {
                 animate={{ opacity: 1, x: 0 }}
                 className="space-y-4"
               >
-                <div className="p-5 bg-emerald-500/10 border border-emerald-500/25 rounded-3xl relative">
+                <div className="p-5 bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/25 rounded-3xl relative">
                   <div className="flex items-center justify-between mb-2">
-                    <span className="text-[10px] font-black text-emerald-400 uppercase tracking-widest">
+                    <span className="text-[10px] font-black text-emerald-700 dark:text-emerald-400 uppercase tracking-widest">
                       Diagnosis Result • Severity: {result.severity}
                     </span>
-                    <CheckCircle2 className="text-emerald-500" size={22} />
+                    <CheckCircle2 className="text-emerald-600 dark:text-emerald-500" size={22} />
                   </div>
-                  <h4 className="text-2xl font-black mb-2">{result.disease}</h4>
+                  <h4 className="text-2xl font-black mb-2 text-slate-900 dark:text-white">{result.disease}</h4>
                   <div className="flex items-center gap-3">
-                    <div className="h-2 w-36 bg-slate-800 rounded-full overflow-hidden">
+                    <div className="h-2 w-36 bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden">
                       <motion.div
                         initial={{ width: 0 }}
                         animate={{ width: `${result.confidence * 100}%` }}
                         className="h-full bg-emerald-500"
                       />
                     </div>
-                    <span className="text-xs font-black text-emerald-400">
+                    <span className="text-xs font-black text-emerald-700 dark:text-emerald-400">
                       {Math.round(result.confidence * 100)}% Confidence
                     </span>
                   </div>
                 </div>
 
-                <div className="p-4 bg-slate-900/50 border border-white/10 rounded-2xl space-y-2 text-xs">
-                  <p className="text-slate-400 font-black uppercase tracking-widest text-[10px]">Symptoms</p>
-                  <p className="text-slate-200 leading-relaxed">{result.symptoms}</p>
+                <div className="p-4 bg-slate-100/90 dark:bg-slate-900/50 border border-slate-200 dark:border-white/10 rounded-2xl space-y-2 text-xs">
+                  <p className="text-slate-600 dark:text-slate-400 font-black uppercase tracking-widest text-[10px]">Symptoms</p>
+                  <p className="text-slate-800 dark:text-slate-200 leading-relaxed">{result.symptoms}</p>
                 </div>
 
-                <div className="p-4 bg-slate-900/50 border border-white/10 rounded-2xl space-y-2 text-xs">
-                  <p className="text-emerald-400 font-black uppercase tracking-widest text-[10px]">
+                <div className="p-4 bg-slate-100/90 dark:bg-slate-900/50 border border-slate-200 dark:border-white/10 rounded-2xl space-y-2 text-xs">
+                  <p className="text-emerald-700 dark:text-emerald-400 font-black uppercase tracking-widest text-[10px]">
                     Recommended Treatment
                   </p>
-                  <p className="text-white font-semibold leading-relaxed">{result.recommended_treatment}</p>
-                  <p className="text-slate-400 pt-1">Prevention: {result.preventive_measures}</p>
+                  <p className="text-slate-900 dark:text-white font-semibold leading-relaxed">{result.recommended_treatment}</p>
+                  <p className="text-slate-600 dark:text-slate-400 pt-1">Prevention: {result.preventive_measures}</p>
                 </div>
 
                 <button
                   onClick={resetScanner}
-                  className="w-full py-3 bg-white/5 hover:bg-white/10 rounded-2xl text-xs font-black uppercase tracking-widest border border-white/10 transition-all"
+                  className="w-full py-3 bg-slate-200 dark:bg-white/5 hover:bg-slate-300 dark:hover:bg-white/10 rounded-2xl text-xs font-black uppercase tracking-widest border border-slate-300 dark:border-white/10 text-slate-900 dark:text-white transition-all cursor-pointer"
                 >
                   Scan Another Leaf
                 </button>

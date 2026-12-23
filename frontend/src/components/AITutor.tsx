@@ -100,18 +100,18 @@ const AITutor: React.FC<AITutorProps> = ({
       }`}
     >
       {/* Header */}
-      <div className="bg-linear-to-r from-emerald-600/20 to-emerald-400/5 p-5 flex justify-between items-center border-b border-white/10">
+      <div className="bg-linear-to-r from-emerald-600/20 to-emerald-400/5 p-5 flex justify-between items-center border-b border-slate-200 dark:border-white/10">
         <div className="flex items-center gap-3.5">
           <div className="p-3 bg-emerald-500 rounded-2xl shadow-lg shadow-emerald-500/30">
             <Bot className="text-white" size={22} />
           </div>
           <div>
-            <h3 className="text-lg font-black tracking-tight leading-none mb-1 uppercase">
+            <h3 className="text-lg font-black tracking-tight leading-none mb-1 uppercase text-slate-900 dark:text-white">
               AgroPulse AI Advisor
             </h3>
             <div className="flex items-center gap-1.5">
               <span className="w-2 h-2 bg-emerald-500 rounded-full animate-pulse" />
-              <p className="text-emerald-500 text-[10px] font-black uppercase tracking-widest">
+              <p className="text-emerald-700 dark:text-emerald-400 text-[10px] font-black uppercase tracking-widest">
                 {crop} • {locationName}
               </p>
             </div>
@@ -121,14 +121,14 @@ const AITutor: React.FC<AITutorProps> = ({
           <button
             onClick={resetChat}
             title="Clear conversation"
-            className="p-2.5 bg-white/5 hover:bg-white/10 rounded-xl transition-all border border-white/10 text-slate-400 hover:text-white"
+            className="p-2.5 bg-slate-100 dark:bg-white/5 hover:bg-slate-200 dark:hover:bg-white/10 rounded-xl transition-all border border-slate-200 dark:border-white/10 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white cursor-pointer"
           >
             <Trash2 size={16} />
           </button>
           {mode === 'floating' && (
             <button
               onClick={() => setIsOpen(false)}
-              className="p-2.5 bg-white/5 hover:bg-red-500/20 hover:text-red-400 rounded-xl transition-all border border-white/10"
+              className="p-2.5 bg-slate-100 dark:bg-white/5 hover:bg-red-500/20 hover:text-red-500 rounded-xl transition-all border border-slate-200 dark:border-white/10 text-slate-600 dark:text-slate-300 cursor-pointer"
             >
               <X size={16} />
             </button>
@@ -137,12 +137,12 @@ const AITutor: React.FC<AITutorProps> = ({
       </div>
 
       {/* Quick Prompts */}
-      <div className="px-5 py-3 border-b border-white/5 flex flex-wrap gap-2 bg-white/[0.02]">
+      <div className="px-5 py-3 border-b border-slate-200 dark:border-white/5 flex flex-wrap gap-2 bg-slate-50/70 dark:bg-white/[0.02]">
         {STARTER_PROMPTS.map((q) => (
           <button
             key={q}
             onClick={() => handleSend(q)}
-            className="text-[11px] font-bold px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 hover:bg-emerald-500 hover:text-white transition-all flex items-center gap-1"
+            className="text-[11px] font-bold px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/25 hover:bg-emerald-600 hover:text-white transition-all flex items-center gap-1 cursor-pointer"
           >
             <Sparkles size={10} />
             {q}
@@ -162,8 +162,8 @@ const AITutor: React.FC<AITutorProps> = ({
             <div
               className={`max-w-[85%] px-4 py-3 rounded-2xl text-sm font-medium leading-relaxed whitespace-pre-line shadow ${
                 msg.role === 'user'
-                  ? 'bg-emerald-500 text-white rounded-tr-none'
-                  : 'bg-slate-900/70 border border-white/10 text-slate-200 rounded-tl-none'
+                  ? 'bg-emerald-600 text-white rounded-tr-none'
+                  : 'bg-slate-100 dark:bg-slate-900/70 border border-slate-200 dark:border-white/10 text-slate-800 dark:text-slate-200 rounded-tl-none'
               }`}
             >
               {msg.content}
@@ -172,7 +172,7 @@ const AITutor: React.FC<AITutorProps> = ({
         ))}
         {isTyping && (
           <div className="flex justify-start">
-            <div className="bg-slate-900/70 border border-white/10 px-4 py-3 rounded-2xl rounded-tl-none flex gap-1.5">
+            <div className="bg-slate-100 dark:bg-slate-900/70 border border-slate-200 dark:border-white/10 px-4 py-3 rounded-2xl rounded-tl-none flex gap-1.5">
               <span className="w-2 h-2 bg-emerald-500 rounded-full animate-bounce" />
               <span className="w-2 h-2 bg-emerald-500 rounded-full animate-bounce [animation-delay:0.15s]" />
               <span className="w-2 h-2 bg-emerald-500 rounded-full animate-bounce [animation-delay:0.3s]" />
@@ -182,15 +182,15 @@ const AITutor: React.FC<AITutorProps> = ({
       </div>
 
       {/* Input */}
-      <div className="p-4 bg-slate-900/50 border-t border-white/10">
-        <div className="flex gap-2 p-1.5 bg-white/5 border border-white/10 rounded-2xl focus-within:border-emerald-500/60">
+      <div className="p-4 bg-slate-50/90 dark:bg-slate-900/50 border-t border-slate-200 dark:border-white/10">
+        <div className="flex gap-2 p-1.5 bg-white dark:bg-white/5 border border-slate-300 dark:border-white/10 rounded-2xl focus-within:border-emerald-500/60">
           <input
             type="text"
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && handleSend()}
             placeholder={`Ask about ${crop}, prices, weather, or soil...`}
-            className="flex-1 bg-transparent border-none outline-none px-3 py-2 text-sm font-semibold text-white placeholder:text-slate-500"
+            className="flex-1 bg-transparent border-none outline-none px-3 py-2 text-sm font-semibold text-slate-900 dark:text-white placeholder:text-slate-500"
           />
           <button
             onClick={() => handleSend()}

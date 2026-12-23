@@ -306,7 +306,7 @@ const Dashboard: React.FC<DashboardProps> = ({ toggleDarkMode, isDarkMode }) => 
               className={`w-full flex items-center justify-center lg:justify-start gap-3.5 p-3.5 rounded-2xl transition-all cursor-pointer ${
                 activeTab === item.id
                   ? 'bg-emerald-500 text-white shadow-lg shadow-emerald-500/25'
-                  : 'text-slate-400 hover:bg-emerald-500/10 hover:text-emerald-500'
+                  : 'text-slate-600 dark:text-slate-400 hover:bg-emerald-500/10 hover:text-emerald-600 dark:hover:text-emerald-400'
               }`}
             >
               <item.icon size={20} className="shrink-0" />
@@ -328,10 +328,10 @@ const Dashboard: React.FC<DashboardProps> = ({ toggleDarkMode, isDarkMode }) => 
 
           <div className="mt-6 pt-6 border-t border-emerald-500/15 hidden lg:block">
             <div className="flex items-center justify-between mb-3 px-1">
-              <h4 className="text-[10px] font-black uppercase tracking-widest text-slate-400">
+              <h4 className="text-[10px] font-black uppercase tracking-widest text-slate-600 dark:text-slate-400">
                 Location Target
               </h4>
-              <span className="text-[9px] bg-emerald-500/15 text-emerald-500 px-2 py-0.5 rounded-full font-bold">
+              <span className="text-[9px] bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 px-2 py-0.5 rounded-full font-bold">
                 {location.district}
               </span>
             </div>
@@ -398,7 +398,7 @@ const Dashboard: React.FC<DashboardProps> = ({ toggleDarkMode, isDarkMode }) => 
             </h1>
             <button
               onClick={fetchMetrics}
-              className="hidden sm:flex items-center gap-1.5 text-[10px] font-bold text-slate-400 uppercase tracking-wider bg-emerald-500/10 px-3 py-1.5 rounded-full border border-emerald-500/20 hover:text-emerald-400 cursor-pointer"
+              className="hidden sm:flex items-center gap-1.5 text-[10px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider bg-emerald-500/10 px-3 py-1.5 rounded-full border border-emerald-500/20 hover:text-emerald-600 dark:hover:text-emerald-400 cursor-pointer"
             >
               <RefreshCcw size={10} className={isLoading ? 'animate-spin' : ''} />
               {lastUpdated.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
@@ -479,7 +479,7 @@ const Dashboard: React.FC<DashboardProps> = ({ toggleDarkMode, isDarkMode }) => 
               {activeTab === 'overview' && (
                 <div className="space-y-8">
                   {error && (
-                    <div className="bg-red-500/10 border border-red-500/25 text-red-400 p-4 rounded-2xl flex items-center gap-3 font-bold text-sm">
+                    <div className="bg-red-500/10 border border-red-500/25 text-red-700 dark:text-red-400 p-4 rounded-2xl flex items-center gap-3 font-bold text-sm">
                       <AlertTriangle size={18} />
                       {error}
                     </div>
@@ -657,7 +657,7 @@ const Dashboard: React.FC<DashboardProps> = ({ toggleDarkMode, isDarkMode }) => 
                                 : 'Market Posture Summary'}
                             </h4>
                           </div>
-                          <span className="bg-amber-500/15 text-amber-400 border border-amber-500/25 text-[10px] font-black px-3.5 py-1 rounded-full uppercase">
+                          <span className="bg-amber-500/15 text-amber-800 dark:text-amber-400 border border-amber-500/25 text-[10px] font-black px-3.5 py-1 rounded-full uppercase">
                             {marketProvenance.label}
                           </span>
                         </div>

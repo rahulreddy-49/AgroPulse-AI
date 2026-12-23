@@ -105,7 +105,7 @@ const ArbitragePanel: React.FC<{ crop: string; onViewMap?: () => void }> = ({ cr
           <div
             className={`px-4 py-1.5 rounded-full text-[10px] font-black uppercase tracking-widest border ${
               provenance.isSynthetic
-                ? 'bg-amber-500/15 text-amber-400 border-amber-500/25'
+                ? 'bg-amber-500/15 text-amber-800 dark:text-amber-400 border-amber-500/25'
                 : 'bg-emerald-500 text-white border-emerald-500'
             }`}
           >
@@ -113,8 +113,8 @@ const ArbitragePanel: React.FC<{ crop: string; onViewMap?: () => void }> = ({ cr
           </div>
         </div>
 
-        <div className="mb-6 p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/25 flex items-center gap-2.5 text-xs font-bold text-amber-300">
-          <AlertTriangle size={15} className="shrink-0 text-amber-400" />
+        <div className="mb-6 p-3.5 rounded-2xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/25 flex items-center gap-2.5 text-xs font-bold text-amber-900 dark:text-amber-300">
+          <AlertTriangle size={15} className="shrink-0 text-amber-600 dark:text-amber-400" />
           <span>{provenance.disclaimer}</span>
         </div>
 
@@ -126,64 +126,64 @@ const ArbitragePanel: React.FC<{ crop: string; onViewMap?: () => void }> = ({ cr
               animate={{ opacity: 1, y: 0 }}
               className="grid grid-cols-1 md:grid-cols-3 gap-6 items-center"
             >
-              <div className="p-6 bg-slate-900/60 rounded-3xl border border-white/10 space-y-2 relative overflow-hidden">
+              <div className="p-6 bg-slate-100/90 dark:bg-slate-900/60 rounded-3xl border border-slate-200 dark:border-white/10 space-y-2 relative overflow-hidden">
                 <div className="absolute top-0 left-0 w-1 h-full bg-emerald-500" />
-                <div className="flex items-center gap-2 text-slate-400 text-[10px] font-black uppercase tracking-widest">
+                <div className="flex items-center gap-2 text-slate-600 dark:text-slate-400 text-[10px] font-black uppercase tracking-widest">
                   <MapPin size={12} /> Source Market
                 </div>
-                <h4 className="text-lg font-black text-white truncate">{data.buy_market}</h4>
-                <p className="text-3xl font-black text-white">₹{data.buy_price.toLocaleString()}</p>
-                <p className="text-[11px] text-amber-400 font-bold">Simulated Low Hub / qtl</p>
+                <h4 className="text-lg font-black text-slate-900 dark:text-white truncate">{data.buy_market}</h4>
+                <p className="text-3xl font-black text-slate-900 dark:text-white">₹{data.buy_price.toLocaleString()}</p>
+                <p className="text-[11px] text-amber-700 dark:text-amber-400 font-bold">Simulated Low Hub / qtl</p>
               </div>
 
               <div className="flex flex-col items-center justify-center gap-3 text-center">
-                <div className="w-14 h-14 bg-emerald-500/15 rounded-full flex items-center justify-center text-emerald-500 border border-emerald-500/30">
+                <div className="w-14 h-14 bg-emerald-500/15 rounded-full flex items-center justify-center text-emerald-600 dark:text-emerald-500 border border-emerald-500/30">
                   <ArrowRightLeft size={26} />
                 </div>
                 <div>
-                  <p className="text-emerald-400 font-bold uppercase text-[10px] tracking-widest">
+                  <p className="text-emerald-700 dark:text-emerald-400 font-bold uppercase text-[10px] tracking-widest">
                     Simulated Net Spread
                   </p>
-                  <p className="text-3xl font-black text-emerald-400">
+                  <p className="text-3xl font-black text-emerald-700 dark:text-emerald-400">
                     ₹{data.net_profit.toLocaleString()}
                   </p>
-                  <p className="text-slate-400 text-[11px] font-semibold mt-0.5">
+                  <p className="text-slate-600 dark:text-slate-400 text-[11px] font-semibold mt-0.5">
                     Gross ₹{data.profit_margin.toLocaleString()} − Est. Freight ₹{data.estimated_transport.toLocaleString()} ({data.distance_km} km)
                   </p>
                 </div>
               </div>
 
-              <div className="p-6 bg-slate-900/60 rounded-3xl border border-white/10 space-y-2 relative overflow-hidden">
+              <div className="p-6 bg-slate-100/90 dark:bg-slate-900/60 rounded-3xl border border-slate-200 dark:border-white/10 space-y-2 relative overflow-hidden">
                 <div className="absolute top-0 right-0 w-1 h-full bg-amber-500" />
-                <div className="flex items-center gap-2 text-slate-400 text-[10px] font-black uppercase tracking-widest">
+                <div className="flex items-center gap-2 text-slate-600 dark:text-slate-400 text-[10px] font-black uppercase tracking-widest">
                   <TrendingUp size={12} /> Destination Market
                 </div>
-                <h4 className="text-lg font-black text-white truncate">{data.sell_market}</h4>
-                <p className="text-3xl font-black text-amber-400">₹{data.sell_price.toLocaleString()}</p>
-                <p className="text-[11px] text-amber-400 font-bold">Simulated High Hub / qtl</p>
+                <h4 className="text-lg font-black text-slate-900 dark:text-white truncate">{data.sell_market}</h4>
+                <p className="text-3xl font-black text-amber-700 dark:text-amber-400">₹{data.sell_price.toLocaleString()}</p>
+                <p className="text-[11px] text-amber-700 dark:text-amber-400 font-bold">Simulated High Hub / qtl</p>
               </div>
             </motion.div>
           )}
         </AnimatePresence>
 
         {data && (
-          <div className="mt-8 flex flex-wrap gap-4 items-center justify-between pt-6 border-t border-white/10">
+          <div className="mt-8 flex flex-wrap gap-4 items-center justify-between pt-6 border-t border-slate-200 dark:border-white/10">
             <div className="flex flex-wrap items-center gap-6">
               <div className="flex items-center gap-2">
-                <BadgePercent size={15} className="text-emerald-500" />
-                <span className="text-xs font-black uppercase tracking-wider">
+                <BadgePercent size={15} className="text-emerald-600 dark:text-emerald-500" />
+                <span className="text-xs font-black uppercase tracking-wider text-slate-800 dark:text-slate-100">
                   +{data.roi_percent}% Net ROI
                 </span>
               </div>
               <div className="flex items-center gap-2">
-                <Truck size={15} className="text-sky-400" />
-                <span className="text-xs font-black uppercase tracking-wider">
+                <Truck size={15} className="text-sky-600 dark:text-sky-400" />
+                <span className="text-xs font-black uppercase tracking-wider text-slate-800 dark:text-slate-100">
                   {data.distance_km} km Corridor
                 </span>
               </div>
               <div className="flex items-center gap-2">
-                <Scale size={15} className="text-amber-400" />
-                <span className="text-xs font-black uppercase tracking-wider">
+                <Scale size={15} className="text-amber-600 dark:text-amber-400" />
+                <span className="text-xs font-black uppercase tracking-wider text-slate-800 dark:text-slate-100">
                   Freight Adjusted
                 </span>
               </div>
@@ -191,7 +191,7 @@ const ArbitragePanel: React.FC<{ crop: string; onViewMap?: () => void }> = ({ cr
             {onViewMap && (
               <button
                 onClick={onViewMap}
-                className="flex items-center gap-1.5 text-emerald-400 hover:text-emerald-300 font-black uppercase text-xs tracking-wider group cursor-pointer"
+                className="flex items-center gap-1.5 text-emerald-700 dark:text-emerald-400 hover:text-emerald-600 dark:hover:text-emerald-300 font-black uppercase text-xs tracking-wider group cursor-pointer"
               >
                 View Logistics Map{' '}
                 <ChevronRight size={15} className="group-hover:translate-x-1 transition-transform" />
@@ -203,14 +203,14 @@ const ArbitragePanel: React.FC<{ crop: string; onViewMap?: () => void }> = ({ cr
 
       {/* Additional Routes Table */}
       {data?.opportunities && data.opportunities.length > 1 && (
-        <div className="glass rounded-3xl p-6 border border-white/10">
-          <h4 className="text-xs font-black uppercase tracking-widest text-slate-400 mb-4">
+        <div className="glass rounded-3xl p-6 border border-slate-200 dark:border-white/10">
+          <h4 className="text-xs font-black uppercase tracking-widest text-slate-600 dark:text-slate-400 mb-4">
             Alternative Regional Mandi Routes ({crop})
           </h4>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
               <thead>
-                <tr className="text-[10px] uppercase tracking-wider text-slate-400 border-b border-white/10">
+                <tr className="text-[10px] uppercase tracking-wider text-slate-600 dark:text-slate-400 border-b border-slate-200 dark:border-white/10">
                   <th className="py-3 pr-4">Buy Hub</th>
                   <th className="py-3 pr-4">Sell Hub</th>
                   <th className="py-3 pr-4">Distance</th>
@@ -219,19 +219,19 @@ const ArbitragePanel: React.FC<{ crop: string; onViewMap?: () => void }> = ({ cr
                   <th className="py-3">ROI</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-white/5">
+              <tbody className="divide-y divide-slate-200 dark:divide-white/5">
                 {data.opportunities.map((opp, idx) => (
-                  <tr key={idx} className="font-semibold">
+                  <tr key={idx} className="font-semibold text-slate-800 dark:text-slate-100">
                     <td className="py-3 pr-4">
-                      {opp.buy_market} <span className="text-slate-400 text-xs">(₹{opp.buy_price.toLocaleString()})</span>
+                      {opp.buy_market} <span className="text-slate-500 dark:text-slate-400 text-xs">(₹{opp.buy_price.toLocaleString()})</span>
                     </td>
                     <td className="py-3 pr-4">
-                      {opp.sell_market} <span className="text-amber-400 text-xs">(₹{opp.sell_price.toLocaleString()})</span>
+                      {opp.sell_market} <span className="text-amber-700 dark:text-amber-400 text-xs">(₹{opp.sell_price.toLocaleString()})</span>
                     </td>
-                    <td className="py-3 pr-4 text-slate-300">{opp.distance_km} km</td>
-                    <td className="py-3 pr-4 text-slate-300">₹{opp.estimated_transport.toLocaleString()}</td>
-                    <td className="py-3 pr-4 text-emerald-400 font-black">₹{opp.net_profit.toLocaleString()}</td>
-                    <td className="py-3 text-emerald-400 font-black">+{opp.roi_percent}%</td>
+                    <td className="py-3 pr-4 text-slate-600 dark:text-slate-300">{opp.distance_km} km</td>
+                    <td className="py-3 pr-4 text-slate-600 dark:text-slate-300">₹{opp.estimated_transport.toLocaleString()}</td>
+                    <td className="py-3 pr-4 text-emerald-700 dark:text-emerald-400 font-black">₹{opp.net_profit.toLocaleString()}</td>
+                    <td className="py-3 text-emerald-700 dark:text-emerald-400 font-black">+{opp.roi_percent}%</td>
                   </tr>
                 ))}
               </tbody>

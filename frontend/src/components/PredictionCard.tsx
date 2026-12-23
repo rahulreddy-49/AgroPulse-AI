@@ -124,8 +124,8 @@ const PricePrediction: React.FC<{
           </div>
         </div>
         <div className="text-right hidden md:block">
-          <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Provenance</p>
-          <p className="text-sm font-black text-amber-400 uppercase italic">
+          <p className="text-[10px] font-black text-slate-600 dark:text-slate-400 uppercase tracking-widest mb-1">Provenance</p>
+          <p className="text-sm font-black text-amber-700 dark:text-amber-400 uppercase italic">
             {headerProvenance.label}
           </p>
         </div>
@@ -139,8 +139,8 @@ const PricePrediction: React.FC<{
           className="space-y-6 glass p-8 rounded-3xl shadow-premium"
         >
           <div className="space-y-2">
-            <label className="flex items-center gap-2 font-black text-slate-400 uppercase text-[10px] tracking-[0.2em]">
-              <Box size={14} className="text-emerald-500" /> Target Agricultural Crop
+            <label className="flex items-center gap-2 font-black text-slate-600 dark:text-slate-400 uppercase text-[10px] tracking-[0.2em]">
+              <Box size={14} className="text-emerald-600 dark:text-emerald-500" /> Target Agricultural Crop
             </label>
             <select
               value={formData.crop}
@@ -149,7 +149,7 @@ const PricePrediction: React.FC<{
                 setFormData({ ...formData, crop: next });
                 onCropSync?.(next);
               }}
-              className="w-full bg-slate-900/70 text-white border border-white/10 p-4 rounded-2xl outline-none focus:border-emerald-500 font-bold text-base cursor-pointer"
+              className="w-full bg-white dark:bg-slate-900/70 text-slate-900 dark:text-white border border-slate-300 dark:border-white/10 p-4 rounded-2xl outline-none focus:border-emerald-500 font-bold text-base cursor-pointer"
             >
               {allCrops.map((crop) => (
                 <option key={crop} value={crop}>
@@ -160,11 +160,11 @@ const PricePrediction: React.FC<{
           </div>
 
           <div className="space-y-3">
-            <label className="flex items-center justify-between font-black text-slate-400 uppercase text-[10px] tracking-[0.2em]">
+            <label className="flex items-center justify-between font-black text-slate-600 dark:text-slate-400 uppercase text-[10px] tracking-[0.2em]">
               <span className="flex items-center gap-2">
-                <Coins size={14} className="text-emerald-500" /> Market Demand Index
+                <Coins size={14} className="text-emerald-600 dark:text-emerald-500" /> Market Demand Index
               </span>
-              <span className="text-emerald-400 bg-emerald-500/10 px-3 py-1 rounded-full text-xs font-black">
+              <span className="text-emerald-700 dark:text-emerald-400 bg-emerald-500/10 px-3 py-1 rounded-full text-xs font-black">
                 {formData.demand.toFixed(1)} / 10
               </span>
             </label>
@@ -175,14 +175,14 @@ const PricePrediction: React.FC<{
               step="0.1"
               value={formData.demand}
               onChange={(e) => setFormData({ ...formData, demand: parseFloat(e.target.value) })}
-              className="w-full accent-emerald-500 bg-slate-800 h-2 rounded-full cursor-pointer"
+              className="w-full accent-emerald-600 bg-slate-200 dark:bg-slate-800 h-2 rounded-full cursor-pointer"
             />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div className="space-y-2">
-              <label className="flex items-center gap-1.5 font-black text-slate-400 uppercase text-[10px] tracking-wider">
-                <Droplets size={13} className="text-emerald-500" /> Rainfall (mm)
+              <label className="flex items-center gap-1.5 font-black text-slate-600 dark:text-slate-400 uppercase text-[10px] tracking-wider">
+                <Droplets size={13} className="text-emerald-600 dark:text-emerald-500" /> Rainfall (mm)
               </label>
               <input
                 type="number"
@@ -190,12 +190,12 @@ const PricePrediction: React.FC<{
                 max="5000"
                 value={formData.rainfall}
                 onChange={(e) => setFormData({ ...formData, rainfall: Number(e.target.value) })}
-                className="w-full bg-slate-900/70 text-white border border-white/10 p-3.5 rounded-2xl outline-none focus:border-emerald-500 font-bold"
+                className="w-full bg-white dark:bg-slate-900/70 text-slate-900 dark:text-white border border-slate-300 dark:border-white/10 p-3.5 rounded-2xl outline-none focus:border-emerald-500 font-bold"
               />
             </div>
             <div className="space-y-2">
-              <label className="flex items-center gap-1.5 font-black text-slate-400 uppercase text-[10px] tracking-wider">
-                <Thermometer size={13} className="text-emerald-500" /> Temp (°C)
+              <label className="flex items-center gap-1.5 font-black text-slate-600 dark:text-slate-400 uppercase text-[10px] tracking-wider">
+                <Thermometer size={13} className="text-emerald-600 dark:text-emerald-500" /> Temp (°C)
               </label>
               <input
                 type="number"
@@ -203,17 +203,17 @@ const PricePrediction: React.FC<{
                 max="60"
                 value={formData.temperature}
                 onChange={(e) => setFormData({ ...formData, temperature: Number(e.target.value) })}
-                className="w-full bg-slate-900/70 text-white border border-white/10 p-3.5 rounded-2xl outline-none focus:border-emerald-500 font-bold"
+                className="w-full bg-white dark:bg-slate-900/70 text-slate-900 dark:text-white border border-slate-300 dark:border-white/10 p-3.5 rounded-2xl outline-none focus:border-emerald-500 font-bold"
               />
             </div>
             <div className="space-y-2">
-              <label className="flex items-center gap-1.5 font-black text-slate-400 uppercase text-[10px] tracking-wider">
+              <label className="flex items-center gap-1.5 font-black text-slate-600 dark:text-slate-400 uppercase text-[10px] tracking-wider">
                 Region Zone
               </label>
               <select
                 value={formData.region_id}
                 onChange={(e) => setFormData({ ...formData, region_id: Number(e.target.value) })}
-                className="w-full bg-slate-900/70 text-white border border-white/10 p-3.5 rounded-2xl outline-none focus:border-emerald-500 font-bold"
+                className="w-full bg-white dark:bg-slate-900/70 text-slate-900 dark:text-white border border-slate-300 dark:border-white/10 p-3.5 rounded-2xl outline-none focus:border-emerald-500 font-bold"
               >
                 <option value={0}>Zone 0 (Dryland)</option>
                 <option value={1}>Zone 1 (Deccan)</option>
@@ -279,10 +279,10 @@ const PricePrediction: React.FC<{
                 <div className="flex items-center justify-between gap-4">
                   <div className="flex items-center gap-2.5 flex-wrap">
                     <div className="w-1.5 h-5 bg-emerald-500 rounded-full" />
-                    <p className="text-slate-400 font-black uppercase tracking-widest text-[11px]">
+                    <p className="text-slate-600 dark:text-slate-400 font-black uppercase tracking-widest text-[11px]">
                       AI Forecast — {prediction.crop_name} (v{prediction.model_version})
                     </p>
-                    <span className="px-2.5 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-amber-500/15 text-amber-400 border border-amber-500/25">
+                    <span className="px-2.5 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-amber-500/15 text-amber-800 dark:text-amber-400 border border-amber-500/25">
                       {resultProvenance.label}
                     </span>
                   </div>
@@ -297,13 +297,13 @@ const PricePrediction: React.FC<{
 
                 <div>
                   <div className="flex items-baseline gap-3">
-                    <span className="text-5xl md:text-6xl font-black text-emerald-500 tracking-tight">
+                    <span className="text-5xl md:text-6xl font-black text-emerald-600 dark:text-emerald-400 tracking-tight">
                       {formatCurrency(prediction.predicted_price_inr)}
                     </span>
-                    <span className="text-lg text-slate-400 font-black uppercase">/ Quintal</span>
+                    <span className="text-lg text-slate-600 dark:text-slate-400 font-black uppercase">/ Quintal</span>
                   </div>
                   {prediction.price_range_min && prediction.price_range_max ? (
-                    <p className="text-xs font-bold text-slate-400 mt-2">
+                    <p className="text-xs font-bold text-slate-600 dark:text-slate-400 mt-2">
                       Estimator Tree Spread: {formatCurrency(prediction.price_range_min)} –{' '}
                       {formatCurrency(prediction.price_range_max)}
                     </p>
@@ -311,26 +311,26 @@ const PricePrediction: React.FC<{
                 </div>
 
                 <div className="grid grid-cols-2 gap-4">
-                  <div className="p-4 bg-white/5 rounded-2xl border border-white/10">
-                    <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">
+                  <div className="p-4 bg-slate-100/90 dark:bg-white/5 rounded-2xl border border-slate-200 dark:border-white/10">
+                    <p className="text-[10px] font-black text-slate-600 dark:text-slate-400 uppercase tracking-widest mb-1">
                       RF Tree Agreement
                     </p>
-                    <p className="text-2xl font-black text-amber-400">
+                    <p className="text-2xl font-black text-amber-600 dark:text-amber-400">
                       {(prediction.confidence_score * 100).toFixed(0)}%
                     </p>
-                    <p className="text-[10px] text-slate-400 mt-1">
+                    <p className="text-[10px] text-slate-600 dark:text-slate-400 mt-1">
                       Tree consistency score (not calibrated probability)
                     </p>
-                    <div className="mt-2 h-1.5 bg-slate-800 rounded-full overflow-hidden">
+                    <div className="mt-2 h-1.5 bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden">
                       <motion.div
                         initial={{ width: 0 }}
                         animate={{ width: `${prediction.confidence_score * 100}%` }}
-                        className="h-full bg-amber-400"
+                        className="h-full bg-amber-500 dark:bg-amber-400"
                       />
                     </div>
                   </div>
-                  <div className="p-4 bg-white/5 rounded-2xl border border-white/10">
-                    <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1.5">
+                  <div className="p-4 bg-slate-100/90 dark:bg-white/5 rounded-2xl border border-slate-200 dark:border-white/10">
+                    <p className="text-[10px] font-black text-slate-600 dark:text-slate-400 uppercase tracking-widest mb-1.5">
                       Feature Drivers
                     </p>
                     <div className="space-y-1.5">
@@ -339,25 +339,25 @@ const PricePrediction: React.FC<{
                         .slice(0, 3)
                         .map(([feat, val]) => (
                           <div key={feat} className="flex items-center justify-between text-xs font-bold">
-                            <span className="capitalize text-slate-300 flex items-center gap-1">
-                              <BarChart2 size={11} className="text-emerald-500" />
+                            <span className="capitalize text-slate-700 dark:text-slate-300 flex items-center gap-1">
+                              <BarChart2 size={11} className="text-emerald-600 dark:text-emerald-500" />
                               {feat.replace('_', ' ')}
                             </span>
-                            <span className="text-emerald-400">{Math.round(val * 100)}%</span>
+                            <span className="text-emerald-700 dark:text-emerald-400">{Math.round(val * 100)}%</span>
                           </div>
                         ))}
                     </div>
                   </div>
                 </div>
 
-                <div className="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 flex items-start gap-3">
-                  <AlertCircle className="text-emerald-500 shrink-0 mt-0.5" size={18} />
+                <div className="p-4 rounded-2xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/20 flex items-start gap-3">
+                  <AlertCircle className="text-emerald-600 dark:text-emerald-500 shrink-0 mt-0.5" size={18} />
                   <div className="space-y-1">
-                    <p className="text-xs font-semibold leading-relaxed text-slate-300">
-                      <span className="text-emerald-400 font-black uppercase mr-1.5">Model Output Note:</span>
+                    <p className="text-xs font-semibold leading-relaxed text-slate-700 dark:text-slate-300">
+                      <span className="text-emerald-700 dark:text-emerald-400 font-black uppercase mr-1.5">Model Output Note:</span>
                       {prediction.recommendation || resultProvenance.disclaimer}
                     </p>
-                    <p className="text-[10px] font-bold text-amber-400/90">
+                    <p className="text-[10px] font-bold text-amber-700 dark:text-amber-400/90">
                       {resultProvenance.sourceName}
                       {resultProvenance.modelUpdatedAt
                         ? ` • Model Updated: ${resultProvenance.modelUpdatedAt}`

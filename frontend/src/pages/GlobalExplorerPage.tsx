@@ -4,7 +4,9 @@ import {
   BarChart3,
   Globe,
   Map as MapIcon,
+  Moon,
   Store,
+  Sun,
   Wheat,
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
@@ -32,9 +34,15 @@ const COUNTRY_DEFAULT_VIEW: Record<string, { center: [number, number]; zoom: num
 
 interface GlobalExplorerPageProps {
   embedded?: boolean;
+  isDarkMode?: boolean;
+  toggleDarkMode?: () => void;
 }
 
-export const GlobalExplorerPage: React.FC<GlobalExplorerPageProps> = ({ embedded = false }) => {
+export const GlobalExplorerPage: React.FC<GlobalExplorerPageProps> = ({
+  embedded = false,
+  isDarkMode = true,
+  toggleDarkMode,
+}) => {
   const navigate = useNavigate();
   const [activeSection, setActiveSection] = useState<'map' | 'markets' | 'crops' | 'coverage'>('map');
   const [selectedCountryIso2, setSelectedCountryIso2] = useState<string>('IN');
@@ -133,7 +141,11 @@ export const GlobalExplorerPage: React.FC<GlobalExplorerPageProps> = ({ embedded
   ];
 
   return (
-    <div className={`${embedded ? '' : 'min-h-screen'} bg-[#FAF9F6] text-slate-900 p-4 sm:p-6 space-y-5`}>
+    <div
+      className={`${
+        embedded ? '' : 'min-h-screen'
+      } themed-subpage bg-[#FAF9F6] dark:bg-slate-950 text-slate-900 dark:text-slate-100 p-4 sm:p-6 space-y-5`}
+    >
       {/* Top Explorer Banner */}
       <div className="bg-white border border-stone-200 rounded-2xl shadow-sm p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div className="space-y-1">
@@ -154,6 +166,17 @@ export const GlobalExplorerPage: React.FC<GlobalExplorerPageProps> = ({ embedded
                 >
                   <BarChart3 size={13} /> Statistical Forecasts
                 </button>
+                {toggleDarkMode && (
+                  <button
+                    type="button"
+                    onClick={toggleDarkMode}
+                    aria-label="Toggle theme"
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-stone-100 hover:bg-stone-200 text-xs font-bold text-slate-800 border border-stone-200 cursor-pointer"
+                  >
+                    {isDarkMode ? <Sun size={13} className="text-amber-400" /> : <Moon size={13} className="text-slate-700" />}
+                    {isDarkMode ? 'Light' : 'Dark'}
+                  </button>
+                )}
               </>
             )}
             <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-100 text-amber-900 border border-amber-300 text-[11px] font-bold">

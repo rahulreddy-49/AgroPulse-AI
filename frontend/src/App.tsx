@@ -37,16 +37,28 @@ function App() {
           <Route
             path="/explorer"
             element={
-              <Suspense fallback={<div className="min-h-screen bg-[#FAF9F6] flex items-center justify-center text-sm font-semibold text-slate-700">Loading Global Agricultural Explorer...</div>}>
-                <GlobalExplorerPage />
+              <Suspense
+                fallback={
+                  <div className="min-h-screen bg-[#FAF9F6] dark:bg-slate-950 flex items-center justify-center text-sm font-semibold text-slate-700 dark:text-slate-200">
+                    Loading Global Agricultural Explorer...
+                  </div>
+                }
+              >
+                <GlobalExplorerPage isDarkMode={isDarkMode} toggleDarkMode={toggleDarkMode} />
               </Suspense>
             }
           />
           <Route
             path="/forecasts"
             element={
-              <Suspense fallback={<div className="min-h-screen bg-[#FAF9F6] flex items-center justify-center text-sm font-semibold text-slate-700">Loading Statistical Forecasting Dashboard...</div>}>
-                <StatisticalForecastPage />
+              <Suspense
+                fallback={
+                  <div className="min-h-screen bg-[#FAF9F6] dark:bg-slate-950 flex items-center justify-center text-sm font-semibold text-slate-700 dark:text-slate-200">
+                    Loading Statistical Forecasting Dashboard...
+                  </div>
+                }
+              >
+                <StatisticalForecastPage isDarkMode={isDarkMode} toggleDarkMode={toggleDarkMode} />
               </Suspense>
             }
           />

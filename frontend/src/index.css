@@ -1,16 +1,37 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 @config "../tailwind.config.js";
 
 :root {
-  color-scheme: dark;
+  color-scheme: light;
+  --surface-page: #f8fafc;
+  --surface-warm-page: #faf9f6;
+  --surface-card: #ffffff;
+  --surface-subtle: #f1f5f9;
+  --surface-elevated: rgba(255, 255, 255, 0.94);
+  --text-primary: #0f172a;
+  --text-secondary: #334155;
+  --text-muted: #64748b;
+  --border-subtle: #e2e8f0;
 }
 
 html.dark {
+  color-scheme: dark;
   background: #020617;
   color: #f8fafc;
+  --surface-page: #020617;
+  --surface-warm-page: #020617;
+  --surface-card: #0f172a;
+  --surface-subtle: #1e293b;
+  --surface-elevated: rgba(15, 23, 42, 0.9);
+  --text-primary: #f8fafc;
+  --text-secondary: #cbd5e1;
+  --text-muted: #94a3b8;
+  --border-subtle: rgba(148, 163, 184, 0.24);
 }
 
 html:not(.dark) {
+  color-scheme: light;
   background: #f8fafc;
   color: #0f172a;
 }
@@ -29,8 +50,8 @@ body {
 }
 
 html:not(.dark) .glass {
-  background: rgba(255, 255, 255, 0.88);
-  border: 1px solid rgba(15, 23, 42, 0.08);
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid rgba(15, 23, 42, 0.09);
   box-shadow: 0 10px 30px -8px rgba(15, 23, 42, 0.08);
 }
 
@@ -41,8 +62,174 @@ html:not(.dark) .glass {
 }
 
 html:not(.dark) .glass-premium {
-  background: rgba(255, 255, 255, 0.94);
-  border: 1px solid rgba(15, 23, 42, 0.08);
+  background: rgba(255, 255, 255, 0.96);
+  border: 1px solid rgba(15, 23, 42, 0.09);
+}
+
+/* Shared Dark Mode token adaptation for Explorer & Statistical Forecast sub-pages */
+html.dark .themed-subpage {
+  background-color: var(--surface-warm-page);
+  color: var(--text-primary);
+}
+
+html.dark .themed-subpage .bg-white,
+html.dark .themed-subpage .bg-white\/95,
+html.dark .themed-subpage .bg-white\/90,
+html.dark .themed-subpage .bg-white\/80 {
+  background-color: var(--surface-card) !important;
+  color: var(--text-primary);
+}
+
+html.dark .themed-subpage .bg-stone-50,
+html.dark .themed-subpage .bg-stone-50\/60,
+html.dark .themed-subpage .bg-stone-50\/70,
+html.dark .themed-subpage .bg-stone-100 {
+  background-color: var(--surface-subtle) !important;
+  color: var(--text-secondary);
+}
+
+html.dark .themed-subpage .border-stone-200,
+html.dark .themed-subpage .border-stone-300,
+html.dark .themed-subpage .border-stone-100 {
+  border-color: var(--border-subtle) !important;
+}
+
+html.dark .themed-subpage .divide-stone-100 > :not(:last-child),
+html.dark .themed-subpage .divide-stone-200 > :not(:last-child) {
+  border-color: var(--border-subtle) !important;
+}
+
+html.dark .themed-subpage .text-slate-900,
+html.dark .themed-subpage .text-slate-800 {
+  color: #f8fafc !important;
+}
+
+html.dark .themed-subpage .text-slate-700,
+html.dark .themed-subpage .text-slate-600 {
+  color: #cbd5e1 !important;
+}
+
+html.dark .themed-subpage .text-slate-500,
+html.dark .themed-subpage .text-slate-400 {
+  color: #94a3b8 !important;
+}
+
+/* Tinted semantic cards/badges inside Explorer & Forecast in Dark Mode */
+html.dark .themed-subpage .bg-amber-50,
+html.dark .themed-subpage .bg-amber-50\/70,
+html.dark .themed-subpage .bg-amber-50\/80,
+html.dark .themed-subpage .bg-amber-50\/40,
+html.dark .themed-subpage .bg-amber-100 {
+  background-color: rgba(245, 158, 11, 0.14) !important;
+  color: #fcd34d !important;
+  border-color: rgba(245, 158, 11, 0.35) !important;
+}
+
+html.dark .themed-subpage .text-amber-950,
+html.dark .themed-subpage .text-amber-900,
+html.dark .themed-subpage .text-amber-800,
+html.dark .themed-subpage .text-amber-700 {
+  color: #fcd34d !important;
+}
+
+html.dark .themed-subpage .bg-sky-50,
+html.dark .themed-subpage .bg-indigo-50,
+html.dark .themed-subpage .bg-indigo-50\/40,
+html.dark .themed-subpage .bg-indigo-100 {
+  background-color: rgba(56, 189, 248, 0.14) !important;
+  color: #bae6fd !important;
+  border-color: rgba(56, 189, 248, 0.35) !important;
+}
+
+html.dark .themed-subpage .text-sky-950,
+html.dark .themed-subpage .text-sky-800,
+html.dark .themed-subpage .text-indigo-950,
+html.dark .themed-subpage .text-indigo-900,
+html.dark .themed-subpage .text-indigo-800 {
+  color: #c7d2fe !important;
+}
+
+html.dark .themed-subpage .bg-violet-50,
+html.dark .themed-subpage .bg-violet-50\/40,
+html.dark .themed-subpage .bg-violet-50\/60,
+html.dark .themed-subpage .bg-violet-50\/70,
+html.dark .themed-subpage .bg-violet-100 {
+  background-color: rgba(139, 92, 246, 0.16) !important;
+  color: #ddd6fe !important;
+  border-color: rgba(139, 92, 246, 0.35) !important;
+}
+
+html.dark .themed-subpage .text-violet-900,
+html.dark .themed-subpage .text-violet-800,
+html.dark .themed-subpage .text-violet-700 {
+  color: #ddd6fe !important;
+}
+
+html.dark .themed-subpage .bg-rose-50,
+html.dark .themed-subpage .bg-rose-50\/60,
+html.dark .themed-subpage .bg-rose-50\/70,
+html.dark .themed-subpage .bg-rose-100 {
+  background-color: rgba(244, 63, 94, 0.15) !important;
+  color: #fecdd3 !important;
+  border-color: rgba(244, 63, 94, 0.35) !important;
+}
+
+html.dark .themed-subpage .text-rose-900,
+html.dark .themed-subpage .text-rose-800,
+html.dark .themed-subpage .text-rose-700 {
+  color: #fda4af !important;
+}
+
+html.dark .themed-subpage .bg-teal-50,
+html.dark .themed-subpage .bg-teal-50\/60,
+html.dark .themed-subpage .bg-emerald-50,
+html.dark .themed-subpage .bg-emerald-50\/70,
+html.dark .themed-subpage .bg-emerald-100 {
+  background-color: rgba(16, 185, 129, 0.15) !important;
+  color: #a7f3d0 !important;
+  border-color: rgba(16, 185, 129, 0.35) !important;
+}
+
+html.dark .themed-subpage .text-teal-900,
+html.dark .themed-subpage .text-teal-800,
+html.dark .themed-subpage .text-emerald-800,
+html.dark .themed-subpage .text-emerald-900 {
+  color: #6ee7b7 !important;
+}
+
+html.dark .themed-subpage .bg-yellow-50\/70,
+html.dark .themed-subpage .bg-yellow-100,
+html.dark .themed-subpage .bg-orange-100 {
+  background-color: rgba(234, 179, 8, 0.16) !important;
+  color: #fde047 !important;
+  border-color: rgba(234, 179, 8, 0.35) !important;
+}
+
+html.dark .themed-subpage .text-yellow-950 {
+  color: #fef08a !important;
+}
+
+html.dark .themed-subpage select,
+html.dark .themed-subpage input {
+  background-color: #0f172a;
+  color: #f8fafc;
+  border-color: rgba(148, 163, 184, 0.3);
+}
+
+html.dark .themed-subpage button:hover.bg-stone-100,
+html.dark .themed-subpage .hover\:bg-stone-50:hover,
+html.dark .themed-subpage .hover\:bg-amber-50\/60:hover {
+  background-color: #1e293b !important;
+}
+
+/* Leaflet Popups remain legible against white Leaflet popup container */
+.leaflet-popup-content-wrapper .text-slate-900,
+.leaflet-tooltip .text-slate-900 {
+  color: #0f172a !important;
+}
+.leaflet-popup-content-wrapper .text-slate-600,
+.leaflet-tooltip .text-slate-600 {
+  color: #475569 !important;
 }
 
 .shadow-premium {
@@ -69,17 +256,23 @@ html:not(.dark) .glass-premium {
 }
 
 /* Leaflet Draw Overrides */
-.leaflet-draw-toolbar a {
+html.dark .leaflet-draw-toolbar a {
   background-color: #1e293b !important;
   border-color: #334155 !important;
   color: #10b981 !important;
 }
 
-.leaflet-draw-actions {
+html:not(.dark) .leaflet-draw-toolbar a {
+  background-color: #ffffff !important;
+  border-color: #cbd5e1 !important;
+  color: #059669 !important;
+}
+
+html.dark .leaflet-draw-actions {
   background-color: #1e293b !important;
 }
 
-.leaflet-draw-actions li a {
+html.dark .leaflet-draw-actions li a {
   background-color: #334155 !important;
   color: white !important;
 }
