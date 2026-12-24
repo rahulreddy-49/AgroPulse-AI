@@ -139,10 +139,15 @@ const PricePrediction: React.FC<{
           className="space-y-6 glass p-8 rounded-3xl shadow-premium"
         >
           <div className="space-y-2">
-            <label className="flex items-center gap-2 font-black text-slate-600 dark:text-slate-400 uppercase text-[10px] tracking-[0.2em]">
+            <label
+              htmlFor="pred-crop-select"
+              className="flex items-center gap-2 font-black text-slate-600 dark:text-slate-400 uppercase text-[10px] tracking-[0.2em]"
+            >
               <Box size={14} className="text-emerald-600 dark:text-emerald-500" /> Target Agricultural Crop
             </label>
             <select
+              id="pred-crop-select"
+              name="target_crop"
               value={formData.crop}
               onChange={(e) => {
                 const next = e.target.value;
@@ -160,7 +165,10 @@ const PricePrediction: React.FC<{
           </div>
 
           <div className="space-y-3">
-            <label className="flex items-center justify-between font-black text-slate-600 dark:text-slate-400 uppercase text-[10px] tracking-[0.2em]">
+            <label
+              htmlFor="pred-demand-slider"
+              className="flex items-center justify-between font-black text-slate-600 dark:text-slate-400 uppercase text-[10px] tracking-[0.2em]"
+            >
               <span className="flex items-center gap-2">
                 <Coins size={14} className="text-emerald-600 dark:text-emerald-500" /> Market Demand Index
               </span>
@@ -169,6 +177,8 @@ const PricePrediction: React.FC<{
               </span>
             </label>
             <input
+              id="pred-demand-slider"
+              name="demand_index"
               type="range"
               min="1"
               max="10"
@@ -179,12 +189,17 @@ const PricePrediction: React.FC<{
             />
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-2">
-              <label className="flex items-center gap-1.5 font-black text-slate-600 dark:text-slate-400 uppercase text-[10px] tracking-wider">
+              <label
+                htmlFor="pred-rainfall-input"
+                className="flex items-center gap-1.5 font-black text-slate-600 dark:text-slate-400 uppercase text-[10px] tracking-wider"
+              >
                 <Droplets size={13} className="text-emerald-600 dark:text-emerald-500" /> Rainfall (mm)
               </label>
               <input
+                id="pred-rainfall-input"
+                name="rainfall_mm"
                 type="number"
                 min="0"
                 max="5000"
@@ -194,10 +209,15 @@ const PricePrediction: React.FC<{
               />
             </div>
             <div className="space-y-2">
-              <label className="flex items-center gap-1.5 font-black text-slate-600 dark:text-slate-400 uppercase text-[10px] tracking-wider">
+              <label
+                htmlFor="pred-temp-input"
+                className="flex items-center gap-1.5 font-black text-slate-600 dark:text-slate-400 uppercase text-[10px] tracking-wider"
+              >
                 <Thermometer size={13} className="text-emerald-600 dark:text-emerald-500" /> Temp (°C)
               </label>
               <input
+                id="pred-temp-input"
+                name="temperature_c"
                 type="number"
                 min="-10"
                 max="60"
@@ -206,14 +226,19 @@ const PricePrediction: React.FC<{
                 className="w-full bg-white dark:bg-slate-900/70 text-slate-900 dark:text-white border border-slate-300 dark:border-white/10 p-3.5 rounded-2xl outline-none focus:border-emerald-500 font-bold"
               />
             </div>
-            <div className="space-y-2">
-              <label className="flex items-center gap-1.5 font-black text-slate-600 dark:text-slate-400 uppercase text-[10px] tracking-wider">
+            <div className="space-y-2 sm:col-span-2">
+              <label
+                htmlFor="pred-region-select"
+                className="flex items-center gap-1.5 font-black text-slate-600 dark:text-slate-400 uppercase text-[10px] tracking-wider"
+              >
                 Region Zone
               </label>
               <select
+                id="pred-region-select"
+                name="region_id"
                 value={formData.region_id}
                 onChange={(e) => setFormData({ ...formData, region_id: Number(e.target.value) })}
-                className="w-full bg-white dark:bg-slate-900/70 text-slate-900 dark:text-white border border-slate-300 dark:border-white/10 p-3.5 rounded-2xl outline-none focus:border-emerald-500 font-bold"
+                className="w-full bg-white dark:bg-slate-900/70 text-slate-900 dark:text-white border border-slate-300 dark:border-white/10 px-3 py-3.5 rounded-2xl outline-none focus:border-emerald-500 font-bold text-sm"
               >
                 <option value={0}>Zone 0 (Dryland)</option>
                 <option value={1}>Zone 1 (Deccan)</option>

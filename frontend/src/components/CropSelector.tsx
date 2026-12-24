@@ -21,6 +21,9 @@ interface CropSelectorProps {
   isDarkMode: boolean;
   verifiedCropStats?: Record<string, { obs: number; dates: number }>;
   benchmarkCropNames?: Set<string>;
+  inputId?: string;
+  name?: string;
+  ariaLabel?: string;
 }
 
 const CropSelector: React.FC<CropSelectorProps> = ({
@@ -29,6 +32,9 @@ const CropSelector: React.FC<CropSelectorProps> = ({
   isDarkMode,
   verifiedCropStats,
   benchmarkCropNames,
+  inputId = 'crop-selector-input',
+  name = 'crop',
+  ariaLabel = 'Select agricultural crop',
 }) => {
   const cropOptions: GroupedOption[] = useMemo(() => {
     const groups: GroupedOption[] = [];
@@ -164,6 +170,9 @@ const CropSelector: React.FC<CropSelectorProps> = ({
   return (
     <div className="w-full sm:w-64 min-w-0 max-w-full">
       <Select<CropOption, false, GroupedOption>
+        inputId={inputId}
+        name={name}
+        aria-label={ariaLabel}
         options={cropOptions}
         value={currentValue}
         placeholder="Search crop..."

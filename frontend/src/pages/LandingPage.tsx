@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Sprout, CloudRain, Play, ArrowRight, Sun, Moon, MapPin, Zap, ShieldCheck } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { Sprout, CloudRain, Play, ArrowRight, Sun, Moon, MapPin, Zap, ShieldCheck, BarChart3 } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
 
 const slogans = [
   'Precision agriculture for the next billion farmers.',
@@ -62,16 +62,22 @@ const LandingPage: React.FC<LandingPageProps> = ({ toggleDarkMode, isDarkMode })
       icon: Zap,
       title: 'Live Market Benchmarks (₹)',
       desc: 'Calibrated INR/quintal market curves, volatility scoring & cross-mandi arbitrage.',
+      to: '/dashboard',
+      cta: 'Open Market Dashboard',
     },
     {
-      icon: ShieldCheck,
-      title: 'ML Price Architect v2',
-      desc: 'RandomForest pricing regressor with confidence bands, feature weights & CSV retraining.',
+      icon: BarChart3,
+      title: 'Statistical Forecasts',
+      desc: 'Verified AGMARKNET series forecasting with multi-horizon baselines, intervals & ML Price Engine.',
+      to: '/forecasts',
+      cta: 'Open Forecasts',
     },
     {
       icon: CloudRain,
       title: 'Climate & Crop Health',
       desc: 'Live Open-Meteo & NASA POWER telemetry, true-color satellite mapping & heuristic leaf screening.',
+      to: '/dashboard',
+      cta: 'Open Climate & Health',
     },
   ];
 
@@ -121,7 +127,7 @@ const LandingPage: React.FC<LandingPageProps> = ({ toggleDarkMode, isDarkMode })
           <h1 className="text-[clamp(2rem,9.5vw,6rem)] font-black tracking-tight leading-none break-words max-w-full">
             AgroPulse<span className="text-emerald-500">-AI</span>
           </h1>
-          <div className="min-h-14 flex items-center justify-center px-1 sm:px-4 min-w-0">
+          <div className="h-20 sm:h-16 md:h-20 flex items-center justify-center px-1 sm:px-4 min-w-0 overflow-hidden">
             <AnimatePresence mode="wait">
               <motion.p
                 key={sloganIndex}
@@ -138,32 +144,43 @@ const LandingPage: React.FC<LandingPageProps> = ({ toggleDarkMode, isDarkMode })
         </header>
 
         {/* Actions */}
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3.5 sm:gap-4 mt-10 w-full max-w-3xl">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4 mt-10 w-full max-w-4xl">
           <motion.button
+            type="button"
             whileHover={{ scale: 1.03 }}
             whileTap={{ scale: 0.97 }}
             onClick={() => navigate('/dashboard')}
-            className="w-full sm:w-auto sm:flex-1 py-4 px-6 bg-emerald-500 hover:bg-emerald-600 text-white rounded-2xl font-black text-sm sm:text-base flex items-center justify-center gap-2.5 sm:whitespace-nowrap shadow-xl shadow-emerald-500/30 transition-all cursor-pointer group"
+            className="w-full py-4 px-5 bg-emerald-500 hover:bg-emerald-600 text-white rounded-2xl font-black text-sm sm:text-base flex items-center justify-center gap-2 sm:whitespace-nowrap shadow-xl shadow-emerald-500/30 transition-all cursor-pointer group"
           >
             ENTER DASHBOARD
             <ArrowRight size={18} className="group-hover:translate-x-1 transition-transform shrink-0" />
           </motion.button>
 
           <motion.button
+            type="button"
             whileHover={{ scale: 1.03 }}
             whileTap={{ scale: 0.97 }}
             onClick={() => navigate('/explorer')}
-            className="w-full sm:w-auto sm:flex-1 py-4 px-6 bg-amber-600 hover:bg-amber-700 text-white rounded-2xl font-black text-sm sm:text-base flex items-center justify-center gap-2.5 sm:whitespace-nowrap shadow-xl shadow-amber-600/20 transition-all cursor-pointer"
+            className="w-full py-4 px-5 bg-amber-600 hover:bg-amber-700 text-white rounded-2xl font-black text-sm sm:text-base flex items-center justify-center gap-2 sm:whitespace-nowrap shadow-xl shadow-amber-600/20 transition-all cursor-pointer"
           >
             GLOBAL EXPLORER
             <ArrowRight size={18} className="shrink-0" />
           </motion.button>
 
+          <Link
+            to="/forecasts"
+            className="w-full py-4 px-5 glass-premium rounded-2xl font-black text-sm sm:text-base flex items-center justify-center gap-2 sm:whitespace-nowrap border border-amber-500/30 hover:bg-amber-500/15 transition-all cursor-pointer"
+          >
+            <BarChart3 size={18} className="text-amber-500 shrink-0" />
+            <span>FORECASTS</span>
+          </Link>
+
           <motion.button
+            type="button"
             whileHover={{ scale: 1.03 }}
             whileTap={{ scale: 0.97 }}
             onClick={() => navigate('/dashboard?mode=demo')}
-            className="w-full sm:w-auto sm:flex-1 py-4 px-6 glass-premium rounded-2xl font-black text-sm sm:text-base flex items-center justify-center gap-2.5 sm:whitespace-nowrap hover:bg-emerald-500/10 transition-all cursor-pointer"
+            className="w-full py-4 px-5 glass-premium rounded-2xl font-black text-sm sm:text-base flex items-center justify-center gap-2 sm:whitespace-nowrap hover:bg-emerald-500/10 transition-all cursor-pointer"
           >
             <Play size={18} className="text-emerald-500 shrink-0" />
             LIVE DEMO
@@ -173,20 +190,20 @@ const LandingPage: React.FC<LandingPageProps> = ({ toggleDarkMode, isDarkMode })
         {/* Features */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6 mt-12 sm:mt-16 w-full min-w-0">
           {featureCards.map((item, idx) => (
-            <motion.div
+            <Link
               key={idx}
-              initial={{ opacity: 0, y: 16 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.1 * idx }}
-              whileHover={{ y: -6 }}
-              className="glass p-5 sm:p-7 rounded-3xl text-left group min-w-0"
+              to={item.to}
+              className="glass p-5 sm:p-7 rounded-3xl text-left group min-w-0 block hover:-translate-y-1 transition-all border border-transparent hover:border-emerald-500/30"
             >
               <div className="p-3.5 bg-emerald-500/15 rounded-2xl w-fit group-hover:bg-emerald-500 transition-colors">
                 <item.icon className="text-emerald-500 group-hover:text-white transition-colors" size={22} />
               </div>
               <h3 className="font-black text-base sm:text-lg mt-5 uppercase tracking-tight break-words">{item.title}</h3>
-              <p className="text-sm text-slate-400 font-medium mt-2 leading-relaxed break-words">{item.desc}</p>
-            </motion.div>
+              <p className="text-sm text-slate-600 dark:text-slate-400 font-medium mt-2 leading-relaxed break-words">{item.desc}</p>
+              <span className="mt-4 inline-flex items-center gap-1.5 text-xs font-black uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
+                {item.cta} <ArrowRight size={14} className="group-hover:translate-x-1 transition-transform shrink-0" />
+              </span>
+            </Link>
           ))}
         </div>
 

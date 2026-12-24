@@ -2,10 +2,11 @@ import React, { useState, useMemo } from 'react';
 import { motion } from 'framer-motion';
 import { Calculator, Wallet, BarChart3, TrendingUp, Truck, Package, IndianRupee, CheckCircle2, AlertTriangle } from 'lucide-react';
 import { resolveMarketProvenance, type ProvenanceFields } from '../utils/provenance';
+import { formatIndianNumber, formatInrCurrency } from '../utils/formatters';
 
 const ProfitSimulator: React.FC<{
   initialCrop?: string;
-  marketPrice?: number;
+  marketPrice?: number | null;
   priceProvenance?: ProvenanceFields | null;
   isDemo?: boolean;
 }> = ({
@@ -17,7 +18,7 @@ const ProfitSimulator: React.FC<{
   const [area, setArea] = useState(10);
   const [yieldPerAcre, setYieldPerAcre] = useState(20);
   const [transportCost, setTransportCost] = useState(18000);
-  const hasMarketPrice = marketPrice > 0;
+  const hasMarketPrice = typeof marketPrice === 'number' && Number.isFinite(marketPrice) && marketPrice > 0;
   const effectivePrice = hasMarketPrice ? marketPrice : 2500;
   const provenance = resolveMarketProvenance(
     hasMarketPrice ? priceProvenance : null,
@@ -41,7 +42,7 @@ const ProfitSimulator: React.FC<{
           <div>
             <h3 className="text-2xl font-black uppercase tracking-tight">Farmer Profit Simulator</h3>
             <p className="text-emerald-500/80 font-medium text-sm">
-              Illustrative arithmetic for {initialCrop} using {provenance.isSynthetic ? 'demo spot input' : 'price input'} of ₹{effectivePrice.toLocaleString()}/quintal
+              Illustrative arithmetic for {initialCrop} using {provenance.isSynthetic ? 'demo spot input' : 'price input'} of {formatInrCurrency(effectivePrice)}/quintal
             </p>
           </div>
         </div>
@@ -65,10 +66,12 @@ const ProfitSimulator: React.FC<{
 
           <div className="space-y-2">
             <div className="flex flex-wrap justify-between gap-2 text-xs font-black uppercase text-slate-600 dark:text-slate-400">
-              <label>Cultivated Area (Acres)</label>
-              <span className="text-emerald-700 dark:text-emerald-400 shrink-0">{area} Acres</span>
+              <label htmlFor="profit-sim-area">Cultivated Area (Acres)</label>
+              <span className="text-emerald-700 dark:text-emerald-400 shrink-0">{formatIndianNumber(area)} Acres</span>
             </div>
             <input
+              id="profit-sim-area"
+              name="cultivated_area_acres"
               type="range"
               min="1"
               max="100"
@@ -80,10 +83,12 @@ const ProfitSimulator: React.FC<{
 
           <div className="space-y-2">
             <div className="flex flex-wrap justify-between gap-2 text-xs font-black uppercase text-slate-600 dark:text-slate-400">
-              <label>Expected Yield (Quintals / Acre)</label>
-              <span className="text-emerald-700 dark:text-emerald-400 shrink-0">{yieldPerAcre} qtl/acre</span>
+              <label htmlFor="profit-sim-yield">Expected Yield (Quintals / Acre)</label>
+              <span className="text-emerald-700 dark:text-emerald-400 shrink-0">{formatIndianNumber(yieldPerAcre)} qtl/acre</span>
             </div>
             <input
+              id="profit-sim-yield"
+              name="expected_yield_qtl_per_acre"
               type="range"
               min="1"
               max="50"
@@ -95,10 +100,12 @@ const ProfitSimulator: React.FC<{
 
           <div className="space-y-2">
             <div className="flex flex-wrap justify-between gap-2 text-xs font-black uppercase text-slate-600 dark:text-slate-400">
-              <label>Input &amp; Freight Overhead (₹)</label>
-              <span className="text-amber-700 dark:text-amber-400 shrink-0">₹{transportCost.toLocaleString()}</span>
+              <label htmlFor="profit-sim-overhead">Input &amp; Freight Overhead (₹)</label>
+              <span className="text-amber-700 dark:text-amber-400 shrink-0">{formatInrCurrency(transportCost)}</span>
             </div>
             <input
+              id="profit-sim-overhead"
+              name="overhead_cost_inr"
               type="range"
               min="1000"
               max="200000"
@@ -114,7 +121,7 @@ const ProfitSimulator: React.FC<{
               <TrendingUp size={13} className="text-amber-600 dark:text-amber-400" />{' '}
               {provenance.isSynthetic ? 'Demo Spot Input' : 'Price Input'}
             </span>
-            <span className="text-amber-700 dark:text-amber-400 font-black">₹{effectivePrice.toLocaleString()} / quintal</span>
+            <span className="text-amber-700 dark:text-amber-400 font-black">{formatInrCurrency(effectivePrice)} / quintal</span>
           </div>
         </div>
 
@@ -123,7 +130,7 @@ const ProfitSimulator: React.FC<{
             <Package size={22} className="text-blue-600 dark:text-blue-400 mb-3" />
             <div>
               <p className="text-[10px] font-black uppercase tracking-widest text-blue-700 dark:text-blue-300">Total Output</p>
-              <p className="text-2xl font-black text-slate-900 dark:text-white mt-1">{simulation.totalProduction} qtl</p>
+              <p className="text-2xl font-black text-slate-900 dark:text-white mt-1">{formatIndianNumber(simulation.totalProduction)} qtl</p>
             </div>
           </div>
 
@@ -132,7 +139,7 @@ const ProfitSimulator: React.FC<{
             <div>
               <p className="text-[10px] font-black uppercase tracking-widest text-emerald-700 dark:text-emerald-300">Gross Revenue</p>
               <p className="text-2xl font-black text-slate-900 dark:text-white mt-1">
-                ₹{Math.round(simulation.totalRevenue).toLocaleString()}
+                {formatInrCurrency(simulation.totalRevenue)}
               </p>
             </div>
           </div>
@@ -142,7 +149,7 @@ const ProfitSimulator: React.FC<{
               <Truck size={22} className="text-amber-600 dark:text-amber-400" />
               <div>
                 <p className="text-[10px] font-black uppercase tracking-widest text-amber-800 dark:text-amber-300">Overhead Cost</p>
-                <p className="text-lg font-black text-slate-900 dark:text-white">₹{transportCost.toLocaleString()}</p>
+                <p className="text-lg font-black text-slate-900 dark:text-white">{formatInrCurrency(transportCost)}</p>
               </div>
             </div>
             <span className="text-xs font-bold text-slate-700 dark:text-slate-300">Logistics + Storage</span>
@@ -159,7 +166,7 @@ const ProfitSimulator: React.FC<{
               <CheckCircle2 size={14} className="shrink-0" /> <span>Illustrative Net Result (Demo Calculation)</span>
             </p>
             <h4 className="text-3xl sm:text-4xl font-black text-white relative z-10 break-words [overflow-wrap:anywhere]">
-              ₹{Math.round(simulation.totalProfit).toLocaleString()}
+              {formatInrCurrency(simulation.totalProfit)}
             </h4>
             <p className="text-[11px] text-white/75 font-medium mt-1.5">
               Calculated strictly from slider inputs and {provenance.sourceName} — no guaranteed profit.

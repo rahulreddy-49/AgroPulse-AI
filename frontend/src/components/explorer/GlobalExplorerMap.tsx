@@ -232,6 +232,7 @@ export const GlobalExplorerMap: React.FC<GlobalExplorerMapProps> = ({
           </label>
           <select
             id="map-adm-depth"
+            name="adm_depth"
             value={admLevelOverride}
             onChange={(e) => setAdmLevelOverride(e.target.value as any)}
             className="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-white border border-stone-200 text-slate-800 cursor-pointer max-w-full min-w-0"

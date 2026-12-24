@@ -38,6 +38,7 @@ interface LocationSelectorProps {
   onLocationChange: (location: LocationPayload) => void;
   currentLocation?: LocationPayload;
   isDarkMode?: boolean;
+  idPrefix?: string;
 }
 
 const buildSelectStyles = (isDarkMode: boolean): StylesConfig<Option, false> => ({
@@ -127,6 +128,7 @@ const LocationSelector: React.FC<LocationSelectorProps> = ({
   onLocationChange,
   currentLocation,
   isDarkMode = true,
+  idPrefix = "location",
 }) => {
   const [selectedCountry, setSelectedCountry] = useState<Option | null>(
     currentLocation?.country ? { value: currentLocation.country, label: currentLocation.country } : null
@@ -270,10 +272,16 @@ const LocationSelector: React.FC<LocationSelectorProps> = ({
   return (
     <div className="flex flex-col gap-3 min-w-0 w-full max-w-full">
       <div className="space-y-1 min-w-0 max-w-full">
-        <label className="flex items-center gap-1.5 text-emerald-500 text-[9px] font-black uppercase tracking-wider ml-1">
+        <label
+          htmlFor={`${idPrefix}-country-select`}
+          className="flex items-center gap-1.5 text-emerald-500 text-[9px] font-black uppercase tracking-wider ml-1"
+        >
           <MapPin size={10} /> Country
         </label>
         <Select
+          inputId={`${idPrefix}-country-select`}
+          name={`${idPrefix}_country`}
+          aria-label="Country"
           options={countryOptions}
           value={selectedCountry}
           onChange={handleCountryChange}
@@ -284,10 +292,16 @@ const LocationSelector: React.FC<LocationSelectorProps> = ({
       </div>
 
       <div className="space-y-1 min-w-0 max-w-full">
-        <label className="text-emerald-500 text-[9px] font-black uppercase tracking-wider ml-1">
+        <label
+          htmlFor={`${idPrefix}-state-select`}
+          className="text-emerald-500 text-[9px] font-black uppercase tracking-wider ml-1"
+        >
           State / Province
         </label>
         <Select
+          inputId={`${idPrefix}-state-select`}
+          name={`${idPrefix}_state`}
+          aria-label="State or Province"
           options={stateOptions}
           value={selectedState}
           onChange={handleStateChange}
@@ -299,10 +313,16 @@ const LocationSelector: React.FC<LocationSelectorProps> = ({
       </div>
 
       <div className="space-y-1 min-w-0 max-w-full">
-        <label className="text-emerald-500 text-[9px] font-black uppercase tracking-wider ml-1">
+        <label
+          htmlFor={`${idPrefix}-district-select`}
+          className="text-emerald-500 text-[9px] font-black uppercase tracking-wider ml-1"
+        >
           District / City
         </label>
         <Select
+          inputId={`${idPrefix}-district-select`}
+          name={`${idPrefix}_district`}
+          aria-label="District or City"
           options={districtOptions}
           value={selectedDistrict}
           onChange={handleDistrictChange}
@@ -314,10 +334,16 @@ const LocationSelector: React.FC<LocationSelectorProps> = ({
       </div>
 
       <div className="space-y-1 min-w-0 max-w-full">
-        <label className="text-emerald-500 text-[9px] font-black uppercase tracking-wider ml-1">
+        <label
+          htmlFor={`${idPrefix}-market-select`}
+          className="text-emerald-500 text-[9px] font-black uppercase tracking-wider ml-1"
+        >
           Market Center
         </label>
         <Select
+          inputId={`${idPrefix}-market-select`}
+          name={`${idPrefix}_market`}
+          aria-label="Market Center"
           options={marketOptions}
           value={selectedMarket}
           onChange={handleMarketChange}

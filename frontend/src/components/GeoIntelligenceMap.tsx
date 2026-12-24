@@ -452,7 +452,11 @@ const GeoIntelligenceMap: React.FC<GeoIntelligenceMapProps> = ({ location, crop,
             ].map((layer) => {
               const layerId = layer.id as keyof ActiveLayers;
               return (
-                <label key={layer.id} className="flex items-center justify-between cursor-pointer gap-2">
+                <label
+                  key={layer.id}
+                  htmlFor={`geo-layer-${layer.id}`}
+                  className="flex items-center justify-between cursor-pointer gap-2"
+                >
                   <div className="flex items-center gap-3 min-w-0">
                     <div
                       className={`p-2 rounded-lg shrink-0 ${
@@ -472,6 +476,8 @@ const GeoIntelligenceMap: React.FC<GeoIntelligenceMapProps> = ({ location, crop,
                     </span>
                   </div>
                   <input
+                    id={`geo-layer-${layer.id}`}
+                    name={`geo_layer_${layer.id}`}
                     type="checkbox"
                     checked={activeLayers[layerId]}
                     onChange={() => toggleLayer(layerId)}
@@ -482,14 +488,19 @@ const GeoIntelligenceMap: React.FC<GeoIntelligenceMapProps> = ({ location, crop,
             })}
 
             <div className="pt-3 border-t border-slate-200 dark:border-white/10 space-y-2.5">
-              <div className="flex items-center justify-between text-[11px] font-bold text-slate-700 dark:text-slate-300">
+              <label
+                htmlFor="geo-visual-sensitivity"
+                className="flex items-center justify-between text-[11px] font-bold text-slate-700 dark:text-slate-300"
+              >
                 <span className="flex items-center gap-1.5">
                   <Sliders size={12} className="text-emerald-600 dark:text-emerald-400" />
                   Visual Sensitivity
                 </span>
                 <span className="font-mono">{visualSensitivity.toFixed(1)}x</span>
-              </div>
+              </label>
               <input
+                id="geo-visual-sensitivity"
+                name="heatmap_visual_sensitivity"
                 type="range"
                 min={0.5}
                 max={2.0}
@@ -503,9 +514,14 @@ const GeoIntelligenceMap: React.FC<GeoIntelligenceMapProps> = ({ location, crop,
                 Adjusts heatmap visual intensity only; underlying NASA POWER mm/day values remain unchanged.
               </p>
 
-              <label className="flex items-center justify-between pt-2 text-[11px] font-bold text-slate-700 dark:text-slate-300 cursor-pointer">
+              <label
+                htmlFor="geo-state-filter"
+                className="flex items-center justify-between pt-2 text-[11px] font-bold text-slate-700 dark:text-slate-300 cursor-pointer"
+              >
                 <span>Filter to {location.state || 'State'} only</span>
                 <input
+                  id="geo-state-filter"
+                  name="geo_state_filter_only"
                   type="checkbox"
                   checked={stateFilterOnly}
                   onChange={(e) => setStateFilterOnly(e.target.checked)}

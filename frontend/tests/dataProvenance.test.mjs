@@ -27,6 +27,7 @@ function createComponentRequire(overrides = {}) {
     useEffect: () => {},
     useCallback: (fn) => fn,
     useMemo: (fn) => fn(),
+    useRef: (initial) => ({ current: initial }),
   };
   reactMock.default = reactMock;
 
@@ -53,12 +54,22 @@ function createComponentRequire(overrides = {}) {
     }
     if (id === '../utils/provenance') return provMod;
     if (id === '../utils/formatters') {
-      return { formatCurrency: (val) => `₹${Number(val || 0).toLocaleString()}` };
+      return {
+        formatCurrency: (val) => `₹${Number(val || 0).toLocaleString('en-IN')}`,
+        formatInrCurrency: (val) =>
+          typeof val === 'number' && Number.isFinite(val)
+            ? new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 2 }).format(val)
+            : 'Unavailable',
+        formatIndianNumber: (val) =>
+          typeof val === 'number' && Number.isFinite(val)
+            ? new Intl.NumberFormat('en-IN', { maximumFractionDigits: 2 }).format(val)
+            : 'Unavailable',
+      };
     }
     if (id === '../data/crops.json') {
       return { major_world_crops: ['Rice', 'Wheat'] };
     }
-    if (id === './WeatherGraphs') {
+    if (id === './WeatherGraphs' || id === './CropSelector') {
       return () => null;
     }
     if (id === '../utils/weatherIcons') {
@@ -220,6 +231,7 @@ test('frontend components render provenance labels and profit simulator disclaim
     useEffect: () => {},
     useCallback: (fn) => fn,
     useMemo: (fn) => fn(),
+    useRef: (initial) => ({ current: initial }),
   };
   liveReact.default = liveReact;
   const liveReq = await createComponentRequire({ react: liveReact })(prov);

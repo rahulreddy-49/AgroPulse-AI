@@ -65,6 +65,9 @@ const AITutor: React.FC<AITutorProps> = ({
   ]);
   const [isTyping, setIsTyping] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const inFlightRef = useRef(false);
+  const latestStateRef = useRef({ input: '', handleSend: (_override?: string) => {} });
 
   useEffect(() => {
     if (scrollRef.current) {
@@ -74,8 +77,9 @@ const AITutor: React.FC<AITutorProps> = ({
 
   const handleSend = async (overrideText?: string) => {
     const text = (overrideText ?? input).trim();
-    if (!text) return;
+    if (!text || isTyping || inFlightRef.current) return;
 
+    inFlightRef.current = true;
     setMessages((prev) => [...prev, { role: 'user', content: text }]);
     if (!overrideText) setInput('');
     setIsTyping(true);
@@ -90,6 +94,7 @@ const AITutor: React.FC<AITutorProps> = ({
         }
         setMessages((prev) => [...prev, { role: 'bot', content: botContent }]);
         setIsTyping(false);
+        inFlightRef.current = false;
       }, 500);
       return;
     }
@@ -111,6 +116,58 @@ const AITutor: React.FC<AITutorProps> = ({
       ]);
     } finally {
       setIsTyping(false);
+      inFlightRef.current = false;
+    }
+  };
+
+  latestStateRef.current = {
+    input,
+    handleSend: (override?: string) => {
+      void handleSend(override);
+    },
+  };
+
+  useEffect(() => {
+    const el = textareaRef.current;
+    if (!el) return;
+
+    const onNativeKeyDown = (e: KeyboardEvent) => {
+      if (document.activeElement !== el) return;
+      const isShift = e.shiftKey || e.getModifierState?.('Shift') || false;
+      const isEnter =
+        e.key === 'Enter' ||
+        e.key === '\r' ||
+        e.key === '\n' ||
+        e.code === 'Enter' ||
+        e.code === 'NumpadEnter' ||
+        e.keyCode === 13;
+      if (isEnter && !isShift && !e.isComposing) {
+        e.preventDefault();
+        e.stopPropagation();
+        latestStateRef.current.handleSend();
+      }
+    };
+
+    window.addEventListener('keydown', onNativeKeyDown, { capture: true });
+    return () => {
+      window.removeEventListener('keydown', onNativeKeyDown, { capture: true });
+    };
+  }, [mode, isOpen]);
+
+  const handleInputKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    const isShift = e.shiftKey || e.nativeEvent?.getModifierState?.('Shift') || false;
+    const isEnterKey =
+      e.key === 'Enter' ||
+      e.key === '\r' ||
+      e.key === '\n' ||
+      e.code === 'Enter' ||
+      e.code === 'NumpadEnter' ||
+      e.keyCode === 13 ||
+      e.which === 13;
+    if (isEnterKey && !isShift && !e.nativeEvent?.isComposing) {
+      e.preventDefault();
+      e.stopPropagation();
+      void handleSend();
     }
   };
 
@@ -151,16 +208,21 @@ const AITutor: React.FC<AITutorProps> = ({
         </div>
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
           <button
+            type="button"
             onClick={resetChat}
             title="Clear conversation"
-            className="p-2.5 bg-slate-100 dark:bg-white/5 hover:bg-slate-200 dark:hover:bg-white/10 rounded-xl transition-all border border-slate-200 dark:border-white/10 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white cursor-pointer"
+            aria-label="Clear conversation"
+            className="p-2.5 bg-slate-100 dark:bg-white/5 hover:bg-slate-200 dark:hover:bg-white/10 rounded-xl transition-all border border-slate-200 dark:border-white/10 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white cursor-pointer focus-visible:ring-2 focus-visible:ring-emerald-500"
           >
             <Trash2 size={16} />
           </button>
           {mode === 'floating' && (
             <button
+              type="button"
               onClick={() => setIsOpen(false)}
-              className="p-2.5 bg-slate-100 dark:bg-white/5 hover:bg-red-500/20 hover:text-red-500 rounded-xl transition-all border border-slate-200 dark:border-white/10 text-slate-600 dark:text-slate-300 cursor-pointer"
+              title="Close AI Tutor"
+              aria-label="Close AI Tutor"
+              className="p-2.5 bg-slate-100 dark:bg-white/5 hover:bg-red-500/20 hover:text-red-500 rounded-xl transition-all border border-slate-200 dark:border-white/10 text-slate-600 dark:text-slate-300 cursor-pointer focus-visible:ring-2 focus-visible:ring-emerald-500"
             >
               <X size={16} />
             </button>
@@ -169,19 +231,17 @@ const AITutor: React.FC<AITutorProps> = ({
       </div>
 
       {/* Quick Prompts */}
-      <div
-        className={`px-3.5 sm:px-5 py-2.5 sm:py-3 border-b border-slate-200 dark:border-white/5 flex gap-2 bg-slate-50/70 dark:bg-white/[0.02] ${
-          mode === 'floating' ? 'overflow-x-auto no-scrollbar sm:flex-wrap' : 'flex-wrap'
-        }`}
-      >
+      <div className="px-3.5 sm:px-5 py-2.5 sm:py-3 border-b border-slate-200 dark:border-white/5 flex flex-wrap gap-1.5 sm:gap-2 bg-slate-50/70 dark:bg-white/[0.02]">
         {STARTER_PROMPTS.map((q) => (
           <button
             key={q}
-            onClick={() => handleSend(q)}
-            className="text-[11px] font-bold px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/25 hover:bg-emerald-600 hover:text-white transition-all flex items-center gap-1 cursor-pointer shrink-0 sm:shrink"
+            type="button"
+            disabled={isTyping}
+            onClick={() => void handleSend(q)}
+            className="text-[11px] font-bold px-2.5 sm:px-3 py-1.5 rounded-xl sm:rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/25 hover:bg-emerald-600 hover:text-white disabled:opacity-50 disabled:cursor-not-allowed transition-all flex items-center gap-1 cursor-pointer text-left leading-snug whitespace-normal max-w-full focus-visible:ring-2 focus-visible:ring-emerald-500"
           >
             <Sparkles size={10} className="shrink-0" />
-            {q}
+            <span>{q}</span>
           </button>
         ))}
       </div>
@@ -198,7 +258,7 @@ const AITutor: React.FC<AITutorProps> = ({
             <div
               className={`max-w-[85%] px-4 py-3 rounded-2xl text-sm font-medium leading-relaxed shadow space-y-1 ${
                 msg.role === 'user'
-                  ? 'bg-emerald-600 text-white rounded-tr-none'
+                  ? 'bg-emerald-600 text-white rounded-tr-none whitespace-pre-wrap break-words'
                   : 'bg-slate-100 dark:bg-slate-900/70 border border-slate-200 dark:border-white/10 text-slate-800 dark:text-slate-200 rounded-tl-none'
               }`}
             >
@@ -218,25 +278,42 @@ const AITutor: React.FC<AITutorProps> = ({
       </div>
 
       {/* Input */}
-      <div className="p-4 bg-slate-50/90 dark:bg-slate-900/50 border-t border-slate-200 dark:border-white/10">
-        <div className="flex gap-2 p-1.5 bg-white dark:bg-white/5 border border-slate-300 dark:border-white/10 rounded-2xl focus-within:border-emerald-500/60">
-          <input
-            type="text"
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          void handleSend();
+        }}
+        className="p-4 bg-slate-50/90 dark:bg-slate-900/50 border-t border-slate-200 dark:border-white/10"
+      >
+        <div className="flex items-end gap-2 p-1.5 bg-white dark:bg-white/5 border border-slate-300 dark:border-white/10 rounded-2xl focus-within:border-emerald-500/60 focus-within:ring-2 focus-within:ring-emerald-500/30">
+          <label htmlFor={`ai-tutor-input-${mode}`} className="sr-only">
+            Ask AgroPulse AI Advisor
+          </label>
+          <textarea
+            ref={textareaRef}
+            id={`ai-tutor-input-${mode}`}
+            name="ai_tutor_message"
+            rows={1}
             value={input}
             onChange={(e) => setInput(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && handleSend()}
-            placeholder={`Ask about ${crop}, prices, weather, or soil...`}
-            className="flex-1 bg-transparent border-none outline-none px-3 py-2 text-sm font-semibold text-slate-900 dark:text-white placeholder:text-slate-500"
+            onKeyDown={handleInputKeyDown}
+            disabled={isTyping}
+            aria-label="Ask AgroPulse AI Advisor"
+            title="Press Enter to send, Shift+Enter for newline"
+            placeholder={`Ask about ${crop}, prices, or soil...`}
+            className="flex-1 bg-transparent border-none outline-none px-3 py-2 text-sm font-semibold text-slate-900 dark:text-white placeholder:text-slate-500 resize-none min-h-[40px] max-h-28 disabled:opacity-60"
           />
           <button
-            onClick={() => handleSend()}
+            type="submit"
             disabled={isTyping || !input.trim()}
-            className="p-3 bg-emerald-500 hover:bg-emerald-600 disabled:opacity-50 text-white rounded-xl shadow-lg shadow-emerald-500/25 transition-all"
+            aria-label="Send message"
+            title="Send message (Enter)"
+            className="p-3 bg-emerald-500 hover:bg-emerald-600 disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-xl shadow-lg shadow-emerald-500/25 transition-all cursor-pointer shrink-0 focus-visible:ring-2 focus-visible:ring-emerald-400"
           >
             <Send size={18} />
           </button>
         </div>
-      </div>
+      </form>
     </div>
   );
 

@@ -161,6 +161,8 @@ export const MarketIntelligencePanel: React.FC<MarketIntelligencePanelProps> = (
           <div className="relative min-w-0">
             <Search size={13} className="absolute left-3 top-2.5 text-slate-400" />
             <input
+              id="explorer-market-search"
+              name="explorer_market_search"
               type="text"
               value={search}
               onChange={(e) => {
@@ -174,6 +176,8 @@ export const MarketIntelligencePanel: React.FC<MarketIntelligencePanelProps> = (
           </div>
 
           <input
+            id="explorer-market-state"
+            name="explorer_market_state"
             type="text"
             value={admin1Filter}
             onChange={(e) => {
@@ -186,6 +190,8 @@ export const MarketIntelligencePanel: React.FC<MarketIntelligencePanelProps> = (
           />
 
           <select
+            id="explorer-market-crop"
+            name="explorer_market_crop"
             aria-label="Filter markets by observed crop"
             value={cropFilter}
             onChange={(e) => {
@@ -204,6 +210,8 @@ export const MarketIntelligencePanel: React.FC<MarketIntelligencePanelProps> = (
           </select>
 
           <select
+            id="explorer-market-coords"
+            name="explorer_market_coords"
             aria-label="Filter by coordinate availability"
             value={coordMode}
             onChange={(e) => {

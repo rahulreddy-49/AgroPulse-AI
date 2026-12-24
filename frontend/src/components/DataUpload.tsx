@@ -228,6 +228,9 @@ const DataUpload: React.FC<DataUploadProps> = ({ isDemo, onModelUpdated }) => {
                 </div>
                 {!isDemo && (
                   <input
+                    id="ml-csv-file-input"
+                    name="csv_file"
+                    aria-label="Upload CSV training dataset"
                     type="file"
                     accept=".csv"
                     onChange={(e) => selectFile(e.target.files?.[0] || null)}
@@ -263,10 +266,15 @@ const DataUpload: React.FC<DataUploadProps> = ({ isDemo, onModelUpdated }) => {
                 </div>
 
                 <div className="w-full space-y-2">
-                  <label className="block text-[10px] font-black uppercase tracking-widest text-slate-600 dark:text-slate-400">
+                  <label
+                    htmlFor="ml-admin-api-key"
+                    className="block text-[10px] font-black uppercase tracking-widest text-slate-600 dark:text-slate-400"
+                  >
                     Administrator API Key (Temporary Auth • Not Saved)
                   </label>
                   <input
+                    id="ml-admin-api-key"
+                    name="admin_api_key"
                     type="password"
                     autoComplete="off"
                     value={adminKey}

@@ -320,6 +320,8 @@ export const AdminHierarchyPanel: React.FC<AdminHierarchyPanelProps> = ({
         <div className="relative min-w-0">
           <Search size={14} className="absolute left-3 top-2.5 text-slate-400" />
           <input
+            id="explorer-country-search"
+            name="country_search"
             type="text"
             value={countrySearch}
             onChange={(e) => setCountrySearch(e.target.value)}
@@ -330,6 +332,8 @@ export const AdminHierarchyPanel: React.FC<AdminHierarchyPanelProps> = ({
         </div>
 
         <select
+          id="explorer-country-select"
+          name="country_iso2"
           aria-label="Select country"
           value={selectedCountryIso2}
           onChange={(e) => {
@@ -512,6 +516,8 @@ export const AdminHierarchyPanel: React.FC<AdminHierarchyPanelProps> = ({
               <div className="relative flex-1 basis-full sm:basis-[200px] min-w-0">
                 <Search size={13} className="absolute left-3 top-2.5 text-slate-400" />
                 <input
+                  id="explorer-area-search"
+                  name="area_search"
                   type="text"
                   value={areaSearch}
                   onChange={(e) => {
@@ -524,8 +530,13 @@ export const AdminHierarchyPanel: React.FC<AdminHierarchyPanelProps> = ({
                 />
               </div>
 
-              <label className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-700 px-3 py-1.5 rounded-xl border border-stone-200 bg-stone-50 cursor-pointer">
+              <label
+                htmlFor="explorer-boundary-only"
+                className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-700 px-3 py-1.5 rounded-xl border border-stone-200 bg-stone-50 cursor-pointer"
+              >
                 <input
+                  id="explorer-boundary-only"
+                  name="has_validated_polygon"
                   type="checkbox"
                   checked={boundaryOnly}
                   onChange={(e) => {
@@ -667,6 +678,9 @@ export const AdminHierarchyPanel: React.FC<AdminHierarchyPanelProps> = ({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 min-w-0">
             <input
+              id="electoral-state-filter"
+              name="electoral_state"
+              aria-label="Filter constituencies by state or region name"
               type="text"
               value={electoralState}
               onChange={(e) => {
@@ -677,6 +691,9 @@ export const AdminHierarchyPanel: React.FC<AdminHierarchyPanelProps> = ({
               className="w-full min-w-0 px-3 py-1.5 text-xs rounded-xl border border-stone-200 bg-white outline-none"
             />
             <select
+              id="electoral-type-filter"
+              name="electoral_type"
+              aria-label="Filter by constituency type"
               value={electoralType}
               onChange={(e) => {
                 setElectoralType(e.target.value);

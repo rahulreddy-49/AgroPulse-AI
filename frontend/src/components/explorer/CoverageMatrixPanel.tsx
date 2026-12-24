@@ -222,6 +222,8 @@ export const CoverageMatrixPanel: React.FC<CoverageMatrixPanelProps> = ({
           </div>
 
           <select
+            id="coverage-stage-filter"
+            name="coverage_stage"
             aria-label="Filter by coverage stage"
             value={stageFilter}
             onChange={(e) => {

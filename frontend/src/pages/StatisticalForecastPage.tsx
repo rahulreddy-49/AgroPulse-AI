@@ -416,8 +416,13 @@ export const StatisticalForecastPage: React.FC<StatisticalForecastPageProps> = (
             </p>
           </div>
 
-          <label className="inline-flex flex-wrap items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer select-none min-w-0 max-w-full">
+          <label
+            htmlFor="stat-eligible-only"
+            className="inline-flex flex-wrap items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer select-none min-w-0 max-w-full"
+          >
             <input
+              id="stat-eligible-only"
+              name="eligible_only"
               type="checkbox"
               checked={eligibleOnly}
               onChange={(e) => setEligibleOnly(e.target.checked)}
@@ -457,6 +462,7 @@ export const StatisticalForecastPage: React.FC<StatisticalForecastPageProps> = (
                 </label>
                 <select
                   id="stat-crop-select"
+                  name="canonical_crop"
                   value={selectedCropId}
                   onChange={(e) => handleCropChange(e.target.value)}
                   disabled={seriesLoading}
@@ -478,6 +484,7 @@ export const StatisticalForecastPage: React.FC<StatisticalForecastPageProps> = (
                 </label>
                 <select
                   id="stat-market-select"
+                  name="verified_market"
                   value={selectedMarketId}
                   onChange={(e) => handleMarketChange(e.target.value)}
                   disabled={!selectedCropId || seriesLoading}
@@ -500,6 +507,7 @@ export const StatisticalForecastPage: React.FC<StatisticalForecastPageProps> = (
                 </label>
                 <select
                   id="stat-subseries-select"
+                  name="variety_grade"
                   value={
                     selectedVariety !== null && selectedGrade !== null
                       ? `${selectedVariety}|||${selectedGrade}`

@@ -127,7 +127,13 @@ const DiseaseScanner: React.FC = () => {
                   : 'border-slate-300 dark:border-white/15 hover:border-emerald-500/50 bg-slate-100/80 dark:bg-slate-900/30'
               }`}
             >
-              <input {...getInputProps()} />
+              <input
+                {...getInputProps({
+                  id: 'disease-leaf-image-input',
+                  name: 'leaf_image',
+                  'aria-label': 'Upload leaf image for pathology screening',
+                })}
+              />
               <div className="w-16 h-16 bg-emerald-500/20 rounded-full flex items-center justify-center text-emerald-600 dark:text-emerald-500">
                 <Upload size={28} />
               </div>

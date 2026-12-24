@@ -649,6 +649,7 @@ const Dashboard: React.FC<DashboardProps> = ({ toggleDarkMode, isDarkMode }) => 
               </span>
             </div>
             <LocationSelector
+              idPrefix="sidebar-location"
               isDarkMode={isDarkMode}
               currentLocation={location}
               onLocationChange={handleManualLocationChange}
@@ -755,6 +756,8 @@ const Dashboard: React.FC<DashboardProps> = ({ toggleDarkMode, isDarkMode }) => 
                 >
                   <Search size={14} className="text-slate-400 shrink-0" />
                   <input
+                    id="dashboard-mobile-quick-search"
+                    name="mobile_quick_search"
                     type="text"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
@@ -844,6 +847,7 @@ const Dashboard: React.FC<DashboardProps> = ({ toggleDarkMode, isDarkMode }) => 
                   </span>
                 </div>
                 <LocationSelector
+                  idPrefix="drawer-location"
                   isDarkMode={isDarkMode}
                   currentLocation={location}
                   onLocationChange={handleManualLocationChange}
@@ -935,10 +939,13 @@ const Dashboard: React.FC<DashboardProps> = ({ toggleDarkMode, isDarkMode }) => 
               >
                 <Search size={15} className="text-slate-400" />
                 <input
+                  id="dashboard-quick-search"
+                  name="quick_search"
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Jump to crop or module..."
+                  aria-label="Jump to crop or module"
                   className="bg-transparent border-none outline-none text-xs w-48 font-semibold"
                 />
               </div>
@@ -1031,6 +1038,7 @@ const Dashboard: React.FC<DashboardProps> = ({ toggleDarkMode, isDarkMode }) => 
                         className="px-3.5 sm:px-4 pb-4 pt-1 border-t border-emerald-500/15 max-h-[65vh] overflow-y-auto overflow-x-hidden min-w-0 max-w-full"
                       >
                         <LocationSelector
+                          idPrefix="mobile-panel-location"
                           isDarkMode={isDarkMode}
                           currentLocation={location}
                           onLocationChange={handleManualLocationChange}
@@ -1184,6 +1192,9 @@ const Dashboard: React.FC<DashboardProps> = ({ toggleDarkMode, isDarkMode }) => 
                           </div>
                           <div className="w-full sm:w-auto max-w-full min-w-0 flex flex-wrap items-center gap-2">
                             <CropSelector
+                              inputId="overview-crop-select"
+                              name="overview_crop"
+                              ariaLabel="Select crop for market price curve"
                               selectedCrop={selectedCrop}
                               onChange={handleManualCropChange}
                               isDarkMode={isDarkMode}
@@ -1294,6 +1305,8 @@ const Dashboard: React.FC<DashboardProps> = ({ toggleDarkMode, isDarkMode }) => 
                                   Exact Variety / Grade Series ({marketData.available_series.length}):
                                 </span>
                                 <select
+                                  id="dashboard-variety-series-select"
+                                  name="variety_series"
                                   aria-label="Select exact variety and grade series"
                                   value={`${marketData.selected_variety ?? ''}|||${marketData.selected_grade ?? ''}`}
                                   onChange={(e) => {
@@ -1437,7 +1450,14 @@ const Dashboard: React.FC<DashboardProps> = ({ toggleDarkMode, isDarkMode }) => 
 
               {activeTab === 'arbitrage' && (
                 <Suspense fallback={<div className="h-64 flex items-center justify-center text-emerald-500 font-black">Scanning Mandis...</div>}>
-                  <ArbitragePanel crop={selectedCrop} onViewMap={() => setActiveTab('overview')} />
+                  <ArbitragePanel
+                    crop={selectedCrop}
+                    onCropChange={handleManualCropChange}
+                    isDarkMode={isDarkMode}
+                    verifiedCropStats={verifiedCropStats}
+                    benchmarkCropNames={benchmarkCropNames}
+                    onViewMap={() => setActiveTab('overview')}
+                  />
                 </Suspense>
               )}
 
@@ -1500,6 +1520,9 @@ const Dashboard: React.FC<DashboardProps> = ({ toggleDarkMode, isDarkMode }) => 
                       </p>
                     </div>
                     <CropSelector
+                      inputId="market-crop-select"
+                      name="market_crop"
+                      ariaLabel="Select crop for market analytics"
                       selectedCrop={selectedCrop}
                       onChange={handleManualCropChange}
                       isDarkMode={isDarkMode}

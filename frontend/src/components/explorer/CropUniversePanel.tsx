@@ -160,6 +160,8 @@ export const CropUniversePanel: React.FC<CropUniversePanelProps> = ({
               <div className="relative min-w-0">
                 <Search size={13} className="absolute left-3 top-2.5 text-slate-400" />
                 <input
+                  id="crop-universe-search"
+                  name="crop_universe_search"
                   type="text"
                   value={search}
                   onChange={(e) => {
@@ -173,6 +175,8 @@ export const CropUniversePanel: React.FC<CropUniversePanelProps> = ({
               </div>
 
               <select
+                id="crop-universe-category"
+                name="crop_universe_category"
                 aria-label="Filter crops by category"
                 value={category}
                 onChange={(e) => {
@@ -190,6 +194,8 @@ export const CropUniversePanel: React.FC<CropUniversePanelProps> = ({
               </select>
 
               <select
+                id="crop-universe-classification"
+                name="crop_universe_classification"
                 aria-label="Filter crops by mapping classification"
                 value={classification}
                 onChange={(e) => {
