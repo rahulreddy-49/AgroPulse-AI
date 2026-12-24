@@ -39,7 +39,7 @@ from services.market_ingest_service import (
     build_partition_key,
 )
 from services.market_price_service import MarketPriceService
-from services.market_repository import MarketRepository
+from services.market_repository import MarketRepository, _normalize_date_completeness_entries
 from services.market_validator import parse_market_date, validate_batch, validate_record
 
 
@@ -2618,6 +2618,211 @@ class Phase3C12ExplorerApiTests(unittest.TestCase):
         self.assertFalse(obs_in["items"][0]["is_synthetic"])
         obs_empty = self.client.get("/market/observations?state=Iowa&crop_id=turmeric").json()
         self.assertEqual(obs_empty["total"], 0)
+
+
+class Milestone1CoverageJsonNormalizationTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.repo = MarketRepository(db_path=Path(self.tmp.name) / "cov_norm.db")
+        self.orig_price_svc = app_main.market_price_service
+        app_main.market_price_service = MarketPriceService(repository=self.repo)
+        self.client = TestClient(app_main.app)
+
+    def tearDown(self):
+        app_main.market_price_service = self.orig_price_svc
+        self.tmp.cleanup()
+
+    def test_normalize_date_completeness_entries_variants(self):
+        obj_raw = json.dumps({"source_id": "global_ec_agrifood_cereal_prices", "status": "completed", "fetched": 100})
+        self.assertEqual(
+            _normalize_date_completeness_entries(obj_raw),
+            [{"source_id": "global_ec_agrifood_cereal_prices", "status": "completed", "fetched": 100}],
+        )
+
+        list_raw = json.dumps([
+            {"date": "2026-12-10", "status": "complete", "fetched": 12},
+            "ignored-scalar",
+            None,
+            {},
+            {"date": "2026-12-11", "status": "partial", "fetched": 3},
+        ])
+        self.assertEqual(
+            _normalize_date_completeness_entries(list_raw),
+            [
+                {"date": "2026-12-10", "status": "complete", "fetched": 12},
+                {"date": "2026-12-11", "status": "partial", "fetched": 3},
+            ],
+        )
+
+        for empty_or_invalid in (None, "", "   ", "null", "[]", "{}", '"text"', "123", "{malformed-json"):
+            self.assertEqual(_normalize_date_completeness_entries(empty_or_invalid), [])
+
+    def test_market_coverage_handles_mixed_object_list_null_and_malformed_json(self):
+        with self.repo._connect() as conn:
+            # 0. At least one verified observation on 2026-12-10 so availability_check inspects date_status_map
+            conn.execute(
+                """
+                INSERT INTO market_observations (
+                    arrival_date, state, district, market, commodity, variety, grade,
+                    canonical_crop_id, canonical_market_id, min_price, max_price, modal_price,
+                    price_unit, source_dataset_id, source_name, ingested_at, verification_status
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    "2026-12-10",
+                    "Uttar Pradesh",
+                    "Lucknow",
+                    "Banthara APMC",
+                    "Wheat",
+                    "Dara",
+                    "FAQ",
+                    "wheat",
+                    "IN_AGMARKNET_uttar_pradesh_lucknow_banthara_apmc",
+                    2400.0,
+                    2550.0,
+                    2500.0,
+                    "INR/quintal",
+                    DATA_GOV_RESOURCE_HISTORICAL,
+                    "AGMARKNET Historical",
+                    "2026-12-18T00:00:00Z",
+                    "verified_official",
+                ),
+            )
+            # 1. Valid JSON object representing external ingestion summary (dict, status='completed', no 'date')
+            conn.execute(
+                """
+                INSERT INTO ingestion_runs (
+                    source_dataset_id, source_name, started_at, finished_at, status,
+                    fetched_count, accepted_count, rejected_count, duplicate_count, quarantined_count,
+                    inserted_count, updated_count, date_from, date_to, window_complete, date_completeness_json, ordering_mode
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    "global_ec_agrifood_cereal_prices",
+                    "EC Agri-Food",
+                    "2026-12-18T00:00:00Z",
+                    "2026-12-18T00:01:00Z",
+                    "completed",
+                    2313,
+                    2312,
+                    1,
+                    43,
+                    0,
+                    2269,
+                    0,
+                    "2026-01-01",
+                    "2026-12-13",
+                    0,
+                    json.dumps({"source_id": "global_ec_agrifood_cereal_prices", "run_id": 17, "status": "completed", "fetched": 2313}),
+                    "external",
+                ),
+            )
+            # 2. Valid JSON object representing a single complete market date window
+            conn.execute(
+                """
+                INSERT INTO ingestion_runs (
+                    source_dataset_id, source_name, started_at, status,
+                    fetched_count, window_complete, date_completeness_json
+                ) VALUES (?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    DATA_GOV_RESOURCE_HISTORICAL,
+                    "AGMARKNET Historical",
+                    "2026-12-18T00:02:00Z",
+                    "success",
+                    42,
+                    1,
+                    json.dumps({"date": "2026-12-09", "status": "complete", "fetched": 42}),
+                ),
+            )
+            # 3. Valid JSON list of market date windows (partial + failed)
+            conn.execute(
+                """
+                INSERT INTO ingestion_runs (
+                    source_dataset_id, source_name, started_at, status,
+                    fetched_count, window_complete, date_completeness_json
+                ) VALUES (?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    DATA_GOV_RESOURCE_HISTORICAL,
+                    "AGMARKNET Historical",
+                    "2026-12-18T00:03:00Z",
+                    "partial",
+                    15,
+                    0,
+                    json.dumps([
+                        {"date": "2026-12-08", "status": "partial", "fetched": 15},
+                        {"date": "2026-12-07", "status": "failed", "fetched": 0},
+                    ]),
+                ),
+            )
+            # 4. Valid JSON object missing completeness status (must not invent status='partial'/'complete')
+            conn.execute(
+                """
+                INSERT INTO ingestion_runs (
+                    source_dataset_id, source_name, started_at, status,
+                    fetched_count, window_complete, date_completeness_json
+                ) VALUES (?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    DATA_GOV_RESOURCE_HISTORICAL,
+                    "AGMARKNET Legacy",
+                    "2026-12-18T00:04:00Z",
+                    "success",
+                    0,
+                    0,
+                    json.dumps({"date": "2026-12-06", "note": "legacy metadata without status"}),
+                ),
+            )
+            # 5. NULL, empty, and malformed JSON runs
+            for bad_raw in (None, "", "null", "{not valid json"):
+                conn.execute(
+                    """
+                    INSERT INTO ingestion_runs (
+                        source_dataset_id, source_name, started_at, status,
+                        fetched_count, window_complete, date_completeness_json
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        DATA_GOV_RESOURCE_HISTORICAL,
+                        "AGMARKNET Historical",
+                        "2026-12-18T00:05:00Z",
+                        "success",
+                        0,
+                        0,
+                        bad_raw,
+                    ),
+                )
+
+        resp = self.client.get("/market/coverage")
+        self.assertEqual(resp.status_code, 200)
+        data = resp.json()
+        dw = data["date_window_completeness"]
+
+        self.assertEqual(data["audit_counts"]["total_ingestion_runs"], 8)
+        self.assertEqual(dw["complete_windows_count"], 1)
+        self.assertEqual(dw["incomplete_windows_count"], 2)  # external summary + partial list entry
+        self.assertEqual(dw["failed_windows_count"], 1)
+        self.assertEqual(len(dw["windows"]), 5)  # 1 external dict + 1 single-date dict + 2 list dicts + 1 statusless dict
+
+        # Preserves historical metadata cleanly without inventing date statuses
+        # 2026-12-09 complete (from JSON dict), 2026-12-08 partial (from JSON list) + 2026-12-10 observed without window,
+        # 2026-12-07 failed (from JSON list), and 2026-12-06 statusless metadata is NOT invented.
+        self.assertEqual(dw["complete_dates_count"], 1)
+        self.assertEqual(dw["partial_dates_count"], 2)
+        self.assertEqual(dw["failed_dates_count"], 1)
+        self.assertTrue(any(w.get("source_id") == "global_ec_agrifood_cereal_prices" for w in dw["windows"]))
+        statusless_win = next(w for w in dw["windows"] if w.get("date") == "2026-12-06")
+        self.assertNotIn("status", statusless_win)
+
+        # check_date against JSON-object complete window and statusless window
+        cov_obj_date = self.client.get("/market/coverage", params={"check_date": "2026-12-09"})
+        self.assertEqual(cov_obj_date.status_code, 200)
+        self.assertEqual(cov_obj_date.json()["availability_check"]["availability_status"], "DATE_COLLECTED_COMMODITY_UNAVAILABLE")
+
+        cov_no_status = self.client.get("/market/coverage", params={"check_date": "2026-12-06"})
+        self.assertEqual(cov_no_status.status_code, 200)
+        self.assertEqual(cov_no_status.json()["availability_check"]["availability_status"], "DATE_NOT_COLLECTED")
 
 
 if __name__ == "__main__":

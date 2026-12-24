@@ -42,6 +42,31 @@ def _entry_is_subpartition_filtered(entry: dict) -> bool:
     return False
 
 
+def _normalize_date_completeness_entries(raw_value: Any) -> List[dict]:
+    """
+    Normalize ingestion_runs.date_completeness_json into a safe list of non-empty dicts.
+
+    Supports valid JSON objects (single metadata/window dict) and JSON lists of dicts,
+    ignores non-dict items inside lists, and returns [] cleanly for null, empty,
+    scalar, or malformed JSON without inventing missing completeness values.
+    """
+    if isinstance(raw_value, dict):
+        return [raw_value] if raw_value else []
+    if isinstance(raw_value, list):
+        return [item for item in raw_value if isinstance(item, dict) and item]
+    if not isinstance(raw_value, str) or not raw_value.strip():
+        return []
+    try:
+        parsed = json.loads(raw_value)
+    except (ValueError, TypeError):
+        return []
+    if isinstance(parsed, dict):
+        return [parsed] if parsed else []
+    if isinstance(parsed, list):
+        return [item for item in parsed if isinstance(item, dict) and item]
+    return []
+
+
 class MarketRepository:
     """SQLite-backed curated agricultural market-price repository with provenance audit trails."""
 
@@ -1262,25 +1287,15 @@ class MarketRepository:
             for run in conn.execute(
                 "SELECT id, source_dataset_id, date_completeness_json, window_complete, date_from, date_to FROM ingestion_runs ORDER BY id ASC"
             ).fetchall():
-                raw_dc = run["date_completeness_json"]
-                if raw_dc:
-                    try:
-                        parsed_dc = json.loads(raw_dc)
-                        if isinstance(parsed_dc, list):
-                            for entry in parsed_dc:
-                                dt = entry.get("date")
-                                if not dt:
-                                    continue
-                                is_filtered = _entry_is_subpartition_filtered(entry)
-                                eff_status = (
-                                    "partial"
-                                    if is_filtered and entry.get("status") == "complete"
-                                    else entry.get("status", "partial")
-                                )
-                                if date_status_map.get(dt, {}).get("status") != "complete":
-                                    date_status_map[dt] = {**entry, "status": eff_status}
-                    except ValueError:
-                        pass
+                for entry in _normalize_date_completeness_entries(run["date_completeness_json"]):
+                    dt = entry.get("date")
+                    raw_status = entry.get("status")
+                    if not dt or raw_status not in ("complete", "partial", "failed"):
+                        continue
+                    is_filtered = _entry_is_subpartition_filtered(entry)
+                    eff_status = "partial" if is_filtered and raw_status == "complete" else raw_status
+                    if date_status_map.get(dt, {}).get("status") != "complete":
+                        date_status_map[dt] = {**entry, "status": eff_status}
 
             if check_date:
                 date_obs_count = conn.execute(
@@ -1608,24 +1623,18 @@ class MarketRepository:
 
         for run in runs:
             rdict = dict(run)
-            dc_raw = rdict.get("date_completeness_json")
-            dc_list = []
-            if dc_raw:
-                try:
-                    dc_list = json.loads(dc_raw)
-                except ValueError:
-                    dc_list = []
+            dc_list = _normalize_date_completeness_entries(rdict.get("date_completeness_json"))
             for entry in dc_list:
                 date_window_records.append(entry)
-                st_val = entry.get("status", "partial")
+                st_val = entry.get("status")
                 if st_val == "complete":
                     complete_windows.append(entry)
                 elif st_val == "failed":
                     failed_windows.append(entry)
-                else:
+                elif isinstance(st_val, str) and st_val.strip():
                     incomplete_windows.append(entry)
                 dt_k = entry.get("date")
-                if dt_k:
+                if dt_k and st_val in status_rank:
                     is_filtered = _entry_is_subpartition_filtered(entry)
                     eff_day_status = "partial" if is_filtered and st_val == "complete" else st_val
                     prev_rank = status_rank.get(per_date_statuses.get(dt_k, ""), 0)
