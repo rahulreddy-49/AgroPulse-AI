@@ -92,21 +92,35 @@ class MarketPriceResponse(BaseModel):
     volatility: float
     demand_index: float
     trend: str
-    monthly_prices: List[Dict[str, Union[str, float]]]
+    monthly_prices: List[Dict[str, Union[str, float, int]]]
+    daily_series: List[Dict[str, Union[str, float, int, None]]] = Field(default_factory=list)
+    monthly_aggregation_method: Optional[str] = None
     data_classification: DataClassification = DataClassification.SYNTHETIC_DEMO_DATA
     provenance_status: str = "synthetic"
     is_verified_real_data: bool = False
     price_unit: str = "INR/quintal"
     canonical_crop_id: Optional[str] = None
     canonical_market_id: Optional[str] = None
+    selected_variety: Optional[str] = None
+    selected_grade: Optional[str] = None
+    series_disambiguation_required: Optional[bool] = None
+    available_series: List[Dict[str, Union[str, int, None]]] = Field(default_factory=list)
     source_name: str = "AgroPulse Formulaic Market Simulator"
     as_of_date: Optional[str] = None
+    earliest_date: Optional[str] = None
+    latest_date: Optional[str] = None
     is_synthetic: bool = True
     disclaimer: Optional[str] = SYNTHETIC_MARKET_DISCLAIMER
     exact_mandi_available: Optional[bool] = None
     is_state_aggregate: Optional[bool] = None
     state_aggregate_available: Optional[bool] = None
     observation_count: Optional[int] = None
+    total_observations: Optional[int] = None
+    returned_observations: Optional[int] = None
+    limit: Optional[int] = None
+    offset: Optional[int] = None
+    has_more: Optional[bool] = None
+    distinct_dates_count: Optional[int] = None
     distinct_months_count: Optional[int] = None
     demand_available: Optional[bool] = None
     volatility_available: Optional[bool] = None

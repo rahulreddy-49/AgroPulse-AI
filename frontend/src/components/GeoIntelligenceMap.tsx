@@ -276,7 +276,7 @@ const GeoIntelligenceMap: React.FC<GeoIntelligenceMapProps> = ({ location, crop 
         setCropObservations(obsRes.items || []);
       })
       .catch((err: any) => {
-        if (err?.name !== 'CanceledError' && err?.code !== 'ERR_CANCELED') {
+        if (err?.name !== 'AbortError' && err?.name !== 'CanceledError' && err?.code !== 'ERR_CANCELED') {
           setGeoError('Unable to load verified markets for the selected crop.');
         }
       })

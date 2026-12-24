@@ -384,6 +384,13 @@ def create_app() -> FastAPI:
         state: str = Query("Telangana"),
         district: str = Query("Hyderabad"),
         market: str = Query("Bowenpally Market"),
+        canonical_market_id: Optional[str] = Query(None, description="Optional exact canonical_market_id filter"),
+        variety: Optional[str] = Query(None, description="Optional exact variety filter"),
+        grade: Optional[str] = Query(None, description="Optional exact grade filter"),
+        date_from: Optional[str] = Query(None, description="Optional start date YYYY-MM-DD"),
+        date_to: Optional[str] = Query(None, description="Optional end date YYYY-MM-DD"),
+        limit: int = Query(500, ge=1, le=1000),
+        offset: int = Query(0, ge=0),
         allow_state_aggregate: bool = Query(True),
         allow_synthetic_fallback: bool = Query(True),
     ):
@@ -395,10 +402,19 @@ def create_app() -> FastAPI:
                 state=state,
                 district=district,
                 market=market,
+                canonical_market_id=canonical_market_id,
+                variety=variety,
+                grade=grade,
+                date_from=date_from,
+                date_to=date_to,
+                limit=limit,
+                offset=offset,
                 allow_state_aggregate=allow_state_aggregate,
                 allow_synthetic_fallback=allow_synthetic_fallback,
             )
             return MarketPriceResponse(**payload)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc))
         except Exception as e:
             logger.error(f"Market price resolution failure: {e}")
             raise HTTPException(status_code=500, detail="Market price calculation failed")

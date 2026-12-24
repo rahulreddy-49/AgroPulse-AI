@@ -29,6 +29,41 @@ export interface PredictionResult extends ProvenanceFields {
   training_source?: string;
 }
 
+export interface DailyMarketPoint {
+  arrival_date: string;
+  min_price: number;
+  modal_price: number;
+  max_price: number;
+  price_unit: string;
+  market: string;
+  variety: string;
+  grade: string;
+  source_dataset_id: string;
+  source_name: string;
+  data_classification: DataClassification | string;
+  observation_count: number;
+}
+
+export interface MonthlyMarketPoint {
+  month: string;
+  price_inr: number;
+  observation_count?: number;
+  distinct_dates?: number;
+  min_price?: number;
+  max_price?: number;
+  earliest_date?: string;
+  latest_date?: string;
+}
+
+export interface SeriesVariantOption {
+  variety: string;
+  grade: string;
+  observation_count: number;
+  date_count: number;
+  earliest_date: string;
+  latest_date: string;
+}
+
 export interface MarketPriceResult extends ProvenanceFields {
   crop: string;
   market: string;
@@ -38,14 +73,30 @@ export interface MarketPriceResult extends ProvenanceFields {
   volatility: number;
   demand_index: number;
   trend: string;
-  monthly_prices: Array<{ month: string; price_inr: number }>;
+  monthly_prices: MonthlyMarketPoint[];
+  daily_series?: DailyMarketPoint[];
+  monthly_aggregation_method?: string | null;
+  selected_variety?: string | null;
+  selected_grade?: string | null;
+  series_disambiguation_required?: boolean | null;
+  available_series?: SeriesVariantOption[];
+  earliest_date?: string | null;
+  latest_date?: string | null;
   exact_mandi_available?: boolean | null;
   is_state_aggregate?: boolean | null;
   state_aggregate_available?: boolean | null;
   observation_count?: number | null;
+  total_observations?: number | null;
+  returned_observations?: number | null;
+  limit?: number | null;
+  offset?: number | null;
+  has_more?: boolean | null;
+  distinct_dates_count?: number | null;
   distinct_months_count?: number | null;
   demand_available?: boolean | null;
   volatility_available?: boolean | null;
+  canonical_crop_id?: string | null;
+  canonical_market_id?: string | null;
 }
 
 export interface ArbitrageOpportunity {

@@ -36,6 +36,101 @@ const ArbitragePanel = lazy(() => import('../components/ArbitragePanel'));
 const ProfitSimulator = lazy(() => import('../components/ProfitSimulator'));
 const GlobalExplorerPage = lazy(() => import('../pages/GlobalExplorerPage'));
 const StatisticalForecastPage = lazy(() => import('../pages/StatisticalForecastPage'));
+const BenchmarkReferenceCards = lazy(() => import('../components/BenchmarkReferenceCards'));
+
+export interface VerifiedSeriesPreset {
+  id: string;
+  label: string;
+  crop: string;
+  country: string;
+  state: string;
+  district: string;
+  market: string;
+  canonicalMarketId: string;
+  variety: string;
+  grade: string;
+  lat: number;
+  lng: number;
+  summary: string;
+}
+
+export const VERIFIED_MARKET_PRESETS: VerifiedSeriesPreset[] = [
+  {
+    id: 'turmeric_nizamabad_finger',
+    label: 'Turmeric — Nizamabad',
+    crop: 'Turmeric',
+    country: 'India',
+    state: 'Telangana',
+    district: 'Nizamabad',
+    market: 'Nizamabad Turmeric Yard',
+    canonicalMarketId: 'india_telangana_nizamabad_nizamabad-turmeric-yard',
+    variety: 'Finger',
+    grade: 'Local',
+    lat: 18.6725,
+    lng: 78.0941,
+    summary: '219 dates (Finger / Local)',
+  },
+  {
+    id: 'wheat_banthara_dara',
+    label: 'Wheat — Banthara',
+    crop: 'Wheat',
+    country: 'India',
+    state: 'Uttar Pradesh',
+    district: 'Lucknow',
+    market: 'Banthara APMC',
+    canonicalMarketId: 'IN_AGMARKNET_uttar_pradesh_lucknow_banthara_apmc',
+    variety: 'Dara',
+    grade: 'FAQ',
+    lat: 26.8305,
+    lng: 80.88996,
+    summary: '376 dates (Dara / FAQ)',
+  },
+  {
+    id: 'wheat_bijawar_mill',
+    label: 'Wheat — Bijawar',
+    crop: 'Wheat',
+    country: 'India',
+    state: 'Madhya Pradesh',
+    district: 'Chhatarpur',
+    market: 'Bijawar APMC',
+    canonicalMarketId: 'IN_AGMARKNET_madhya_pradesh_chhatarpur_bijawar_apmc',
+    variety: 'Mill Quality',
+    grade: 'Non-FAQ',
+    lat: 24.759255,
+    lng: 79.71069,
+    summary: '287 dates (Mill Quality)',
+  },
+  {
+    id: 'wheat_abohar_other',
+    label: 'Wheat — Abohar',
+    crop: 'Wheat',
+    country: 'India',
+    state: 'Punjab',
+    district: 'Fazilka',
+    market: 'Abohar APMC',
+    canonicalMarketId: 'IN_AGMARKNET_punjab_fazilka_abohar_apmc',
+    variety: 'Other',
+    grade: 'FAQ',
+    lat: 30.375615,
+    lng: 74.19189,
+    summary: '95 dates (Other / FAQ)',
+  },
+  {
+    id: 'wheat_nawanshahar_medium',
+    label: 'Wheat — Nawanshahar',
+    crop: 'Wheat',
+    country: 'India',
+    state: 'Punjab',
+    district: 'Nawanshahr',
+    market: 'Nawanshahar APMC',
+    canonicalMarketId: 'IN_AGMARKNET_punjab_nawanshahr_nawanshahar_apmc',
+    variety: 'Medium',
+    grade: 'FAQ',
+    lat: 31.126875,
+    lng: 76.15331,
+    summary: '73 dates (Medium / FAQ)',
+  },
+];
 
 import { API_BASE_URL, getModelInfo, getSpecificMarketPrice } from '../api/service';
 import { getDemoMarketData } from '../services/demoService';
@@ -55,7 +150,12 @@ const Dashboard: React.FC<DashboardProps> = ({ toggleDarkMode, isDarkMode }) => 
 
   const [activeTab, setActiveTab] = useState('overview');
   const [isLoading, setIsLoading] = useState(true);
-  const [selectedCrop, setSelectedCrop] = useState('Rice');
+  const [selectedCrop, setSelectedCrop] = useState(VERIFIED_MARKET_PRESETS[0].crop);
+  const [selectedVariety, setSelectedVariety] = useState<string | null>(VERIFIED_MARKET_PRESETS[0].variety);
+  const [selectedGrade, setSelectedGrade] = useState<string | null>(VERIFIED_MARKET_PRESETS[0].grade);
+  const [selectedCanonicalMarketId, setSelectedCanonicalMarketId] = useState<string | null>(
+    VERIFIED_MARKET_PRESETS[0].canonicalMarketId
+  );
   const [viewScope, setViewScope] = useState<'exact' | 'state_aggregate'>('exact');
   const [lastUpdated, setLastUpdated] = useState(new Date());
   const [searchQuery, setSearchQuery] = useState('');
@@ -89,13 +189,49 @@ const Dashboard: React.FC<DashboardProps> = ({ toggleDarkMode, isDarkMode }) => 
   });
 
   const [location, setLocation] = useState({
-    country: 'India',
-    state: 'Telangana',
-    district: 'Hyderabad',
-    market: 'Bowenpally Market',
-    lat: 17.385,
-    lng: 78.4867,
+    country: VERIFIED_MARKET_PRESETS[0].country,
+    state: VERIFIED_MARKET_PRESETS[0].state,
+    district: VERIFIED_MARKET_PRESETS[0].district,
+    market: VERIFIED_MARKET_PRESETS[0].market,
+    lat: VERIFIED_MARKET_PRESETS[0].lat,
+    lng: VERIFIED_MARKET_PRESETS[0].lng,
   });
+
+  const applyVerifiedPreset = useCallback((preset: VerifiedSeriesPreset) => {
+    setSelectedCrop(preset.crop);
+    setSelectedVariety(preset.variety);
+    setSelectedGrade(preset.grade);
+    setSelectedCanonicalMarketId(preset.canonicalMarketId);
+    setViewScope('exact');
+    setLocation({
+      country: preset.country,
+      state: preset.state,
+      district: preset.district,
+      market: preset.market,
+      lat: preset.lat,
+      lng: preset.lng,
+    });
+  }, []);
+
+  const handleManualCropChange = useCallback((nextCrop: string) => {
+    setSelectedCrop(nextCrop);
+    setSelectedVariety(null);
+    setSelectedGrade(null);
+    setViewScope('exact');
+  }, []);
+
+  const handleManualLocationChange = useCallback((newLoc: any) => {
+    setSelectedVariety(null);
+    setSelectedGrade(null);
+    setSelectedCanonicalMarketId(null);
+    setViewScope('exact');
+    setLocation((prev) => ({
+      ...prev,
+      ...newLoc,
+      lat: newLoc.lat ?? prev.lat,
+      lng: newLoc.lng ?? prev.lng,
+    }));
+  }, []);
 
   const allCropNames = useMemo(() => {
     const names = new Set<string>();
@@ -156,10 +292,14 @@ const Dashboard: React.FC<DashboardProps> = ({ toggleDarkMode, isDarkMode }) => 
       const data = await getSpecificMarketPrice(
         location.country || 'India',
         location.state || 'Telangana',
-        location.district || 'Hyderabad',
-        location.market || 'Bowenpally Market',
+        location.district || 'Nizamabad',
+        location.market || 'Nizamabad Turmeric Yard',
         selectedCrop,
         {
+          canonical_market_id: selectedCanonicalMarketId,
+          variety: selectedVariety,
+          grade: selectedGrade,
+          limit: 500,
           allow_state_aggregate: viewScope === 'state_aggregate',
           allow_synthetic_fallback: false,
         }
@@ -179,11 +319,18 @@ const Dashboard: React.FC<DashboardProps> = ({ toggleDarkMode, isDarkMode }) => 
     } finally {
       setIsLoading(false);
     }
-  }, [isDemo, location.country, location.state, location.district, location.market, selectedCrop, viewScope]);
-
-  useEffect(() => {
-    setViewScope('exact');
-  }, [selectedCrop, location.country, location.state, location.district, location.market]);
+  }, [
+    isDemo,
+    location.country,
+    location.state,
+    location.district,
+    location.market,
+    selectedCrop,
+    selectedCanonicalMarketId,
+    selectedVariety,
+    selectedGrade,
+    viewScope,
+  ]);
 
   useEffect(() => {
     fetchMetrics();
@@ -211,7 +358,10 @@ const Dashboard: React.FC<DashboardProps> = ({ toggleDarkMode, isDarkMode }) => 
     marketData?.is_synthetic === false;
   const hasVolatilityHistory = marketProvenance.isSynthetic
     ? true
-    : Boolean(marketData?.volatility_available ?? ((marketData?.monthly_prices?.length ?? 0) >= 2));
+    : Boolean(
+        marketData?.volatility_available ??
+          ((marketData?.distinct_dates_count ?? marketData?.monthly_prices?.length ?? 0) >= 2)
+      );
   const hasDemandData = marketProvenance.isSynthetic
     ? true
     : Boolean(marketData?.demand_available && Number(marketData?.demand_index) > 0);
@@ -338,14 +488,7 @@ const Dashboard: React.FC<DashboardProps> = ({ toggleDarkMode, isDarkMode }) => 
             <LocationSelector
               isDarkMode={isDarkMode}
               currentLocation={location}
-              onLocationChange={(newLoc) => {
-                setLocation((prev) => ({
-                  ...prev,
-                  ...newLoc,
-                  lat: newLoc.lat ?? prev.lat,
-                  lng: newLoc.lng ?? prev.lng,
-                }));
-              }}
+              onLocationChange={handleManualLocationChange}
             />
           </div>
         </nav>
@@ -442,7 +585,7 @@ const Dashboard: React.FC<DashboardProps> = ({ toggleDarkMode, isDarkMode }) => 
                     <button
                       key={crop}
                       onClick={() => {
-                        setSelectedCrop(crop);
+                        handleManualCropChange(crop);
                         setSearchQuery('');
                       }}
                       className="w-full text-left px-3 py-2 rounded-xl text-xs font-bold hover:bg-emerald-500/15 flex items-center justify-between"
@@ -526,8 +669,8 @@ const Dashboard: React.FC<DashboardProps> = ({ toggleDarkMode, isDarkMode }) => 
                           : isNoVerifiedMarket
                           ? 'No verified observations'
                           : hasVolatilityHistory
-                          ? `Computed across ${marketData?.monthly_prices?.length ?? 0} observed months`
-                          : `Requires 2+ periods (${marketData?.monthly_prices?.length ?? 0} present)`
+                          ? `Across ${marketData?.distinct_dates_count ?? marketData?.monthly_prices?.length ?? 0} arrival dates`
+                          : `Requires 2+ dates (${marketData?.distinct_dates_count ?? marketData?.monthly_prices?.length ?? 0} present)`
                       }
                       colorClass="bg-amber-500"
                     />
@@ -606,8 +749,8 @@ const Dashboard: React.FC<DashboardProps> = ({ toggleDarkMode, isDarkMode }) => 
 
                   <div className="grid grid-cols-1 xl:grid-cols-3 gap-8">
                     <div className="xl:col-span-2 space-y-8">
-                      <div className="glass p-7 rounded-3xl shadow-premium">
-                        <div className="flex flex-wrap justify-between items-center gap-4 mb-6">
+                      <div className="glass p-7 rounded-3xl shadow-premium space-y-5">
+                        <div className="flex flex-wrap justify-between items-center gap-4">
                           <div>
                             <h3 className="text-xl font-black tracking-tight text-emerald-600 dark:text-emerald-400">
                               {marketProvenance.isSynthetic
@@ -616,20 +759,76 @@ const Dashboard: React.FC<DashboardProps> = ({ toggleDarkMode, isDarkMode }) => 
                             </h3>
                             <p className="text-[10px] font-bold text-amber-600 dark:text-amber-400 uppercase tracking-widest">
                               {marketProvenance.label}
-                              {marketProvenance.asOfDate ? ` • As of ${marketProvenance.asOfDate}` : ''} • Monthly Curve (₹/Quintal)
+                              {marketProvenance.asOfDate ? ` • As of ${marketProvenance.asOfDate}` : ''} • Daily / Monthly / Spread (₹/Quintal)
                             </p>
                           </div>
                           <CropSelector
                             selectedCrop={selectedCrop}
-                            onChange={setSelectedCrop}
+                            onChange={handleManualCropChange}
                             isDarkMode={isDarkMode}
                           />
                         </div>
+
+                        {!isDemo && (
+                          <div className="space-y-2.5">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="text-[10px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400 mr-1">
+                                Verified Presets:
+                              </span>
+                              {VERIFIED_MARKET_PRESETS.map((preset) => {
+                                const isActivePreset =
+                                  selectedCrop.toLowerCase() === preset.crop.toLowerCase() &&
+                                  location.market === preset.market;
+                                return (
+                                  <button
+                                    key={preset.id}
+                                    type="button"
+                                    onClick={() => applyVerifiedPreset(preset)}
+                                    title={preset.summary}
+                                    className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition-colors cursor-pointer ${
+                                      isActivePreset
+                                        ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm'
+                                        : 'bg-white/80 dark:bg-slate-900/60 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-white/10 hover:border-emerald-500/40'
+                                    }`}
+                                  >
+                                    {preset.label}
+                                  </button>
+                                );
+                              })}
+                            </div>
+
+                            {Array.isArray(marketData?.available_series) && marketData.available_series.length > 1 && (
+                              <div className="flex flex-wrap items-center gap-2 pt-1">
+                                <span className="text-[10px] font-black uppercase tracking-wider text-amber-700 dark:text-amber-400">
+                                  Exact Variety / Grade Series ({marketData.available_series.length}):
+                                </span>
+                                <select
+                                  aria-label="Select exact variety and grade series"
+                                  value={`${marketData.selected_variety ?? ''}|||${marketData.selected_grade ?? ''}`}
+                                  onChange={(e) => {
+                                    const [v, g] = e.target.value.split('|||');
+                                    setSelectedVariety(v);
+                                    setSelectedGrade(g);
+                                  }}
+                                  className="px-2.5 py-1 rounded-lg text-xs font-bold bg-white dark:bg-slate-900 border border-slate-300 dark:border-white/15 text-slate-900 dark:text-white cursor-pointer"
+                                >
+                                  {marketData.available_series.map((s: any) => (
+                                    <option key={`${s.variety}|||${s.grade}`} value={`${s.variety}|||${s.grade}`}>
+                                      {s.variety || 'Standard'} / {s.grade || 'Standard'} ({s.observation_count} obs • {s.earliest_date} to {s.latest_date})
+                                    </option>
+                                  ))}
+                                </select>
+                              </div>
+                            )}
+                          </div>
+                        )}
+
                         <Suspense fallback={<div className="h-64 flex items-center justify-center text-xs font-bold text-slate-400">Loading Price Curve...</div>}>
                           <MarketCharts
                             activeCrop={selectedCrop}
-                            onCropChange={setSelectedCrop}
+                            onCropChange={handleManualCropChange}
                             dataOverride={marketData?.monthly_prices ?? []}
+                            dailyOverride={marketData?.daily_series ?? []}
                             provenanceOverride={marketData}
                             isDemo={isDemo}
                             location={location}
@@ -637,13 +836,20 @@ const Dashboard: React.FC<DashboardProps> = ({ toggleDarkMode, isDarkMode }) => 
                         </Suspense>
                       </div>
 
+                      {!isDemo && (
+                        <Suspense fallback={null}>
+                          <BenchmarkReferenceCards
+                            cropName={selectedCrop}
+                            canonicalCropId={marketData?.canonical_crop_id}
+                          />
+                        </Suspense>
+                      )}
+
                       <Suspense fallback={<div className="h-64 flex items-center justify-center text-xs font-bold text-slate-400">Loading Location Map...</div>}>
                         <LocationMap
                           currentCoords={[location.lat, location.lng]}
                           districtName={`${location.district}, ${location.state}`}
-                          onLocationChange={(newLoc) => {
-                            setLocation((prev) => ({ ...prev, ...newLoc }));
-                          }}
+                          onLocationChange={handleManualLocationChange}
                         />
                       </Suspense>
 
@@ -775,7 +981,7 @@ const Dashboard: React.FC<DashboardProps> = ({ toggleDarkMode, isDarkMode }) => 
                         Compare 12-month price curves and monthly distribution for any crop
                       </p>
                     </div>
-                    <CropSelector selectedCrop={selectedCrop} onChange={setSelectedCrop} isDarkMode={isDarkMode} />
+                    <CropSelector selectedCrop={selectedCrop} onChange={handleManualCropChange} isDarkMode={isDarkMode} />
                   </div>
                   <Suspense fallback={<div className="h-72 flex items-center justify-center text-xs font-bold text-slate-400">Loading Market Analytics...</div>}>
                     {!isDemo && (isNoVerifiedMarket || viewScope === 'state_aggregate') && (
@@ -808,12 +1014,19 @@ const Dashboard: React.FC<DashboardProps> = ({ toggleDarkMode, isDarkMode }) => 
                     <MarketCharts
                       size="large"
                       activeCrop={selectedCrop}
-                      onCropChange={setSelectedCrop}
+                      onCropChange={handleManualCropChange}
                       dataOverride={marketData?.monthly_prices ?? []}
+                      dailyOverride={marketData?.daily_series ?? []}
                       provenanceOverride={marketData}
                       isDemo={isDemo}
                       location={location}
                     />
+                    {!isDemo && (
+                      <BenchmarkReferenceCards
+                        cropName={selectedCrop}
+                        canonicalCropId={marketData?.canonical_crop_id}
+                      />
+                    )}
                   </Suspense>
                 </div>
               )}

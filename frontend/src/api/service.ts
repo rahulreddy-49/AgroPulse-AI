@@ -84,6 +84,13 @@ export const getSpecificMarketPrice = async (
   market: string,
   crop: string,
   options?: {
+    canonical_market_id?: string | null;
+    variety?: string | null;
+    grade?: string | null;
+    date_from?: string | null;
+    date_to?: string | null;
+    limit?: number;
+    offset?: number;
     allow_state_aggregate?: boolean;
     allow_synthetic_fallback?: boolean;
   }
@@ -95,6 +102,13 @@ export const getSpecificMarketPrice = async (
       district,
       market,
       crop,
+      ...(options?.canonical_market_id ? { canonical_market_id: options.canonical_market_id } : {}),
+      ...(options?.variety !== undefined && options?.variety !== null ? { variety: options.variety } : {}),
+      ...(options?.grade !== undefined && options?.grade !== null ? { grade: options.grade } : {}),
+      ...(options?.date_from ? { date_from: options.date_from } : {}),
+      ...(options?.date_to ? { date_to: options.date_to } : {}),
+      ...(options?.limit !== undefined ? { limit: options.limit } : {}),
+      ...(options?.offset !== undefined ? { offset: options.offset } : {}),
       ...(options?.allow_state_aggregate !== undefined
         ? { allow_state_aggregate: options.allow_state_aggregate }
         : {}),
@@ -102,6 +116,39 @@ export const getSpecificMarketPrice = async (
         ? { allow_synthetic_fallback: options.allow_synthetic_fallback }
         : {}),
     },
+  });
+  return response.data;
+};
+
+export interface InternationalBenchmarkItem {
+  id: number;
+  source_id: string;
+  series_code: string;
+  original_product_name: string;
+  canonical_crop_id: string | null;
+  mapping_status: string;
+  country_code: string;
+  market_name: string;
+  observation_start_date: string;
+  observation_end_date: string;
+  reference_period: string;
+  price_value: number;
+  currency: string;
+  measurement_unit: string;
+  price_stage: string;
+  benchmark_type: string;
+  source_url: string;
+}
+
+export const fetchInternationalBenchmarks = async (
+  cropId: string,
+  limit: number = 40,
+  signal?: AbortSignal,
+  sourceId?: string
+): Promise<{ total: number; items: InternationalBenchmarkItem[] }> => {
+  const response = await api.get('/external/benchmarks', {
+    params: { crop_id: cropId, limit, ...(sourceId ? { source_id: sourceId } : {}) },
+    signal,
   });
   return response.data;
 };

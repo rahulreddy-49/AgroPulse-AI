@@ -966,7 +966,7 @@ class MarketRepository:
             "unmapped_markets_resolved": unmapped_resolved_removed,
         }
 
-    def get_exact_market_observations(
+    def _build_exact_market_filters(
         self,
         *,
         state: str,
@@ -975,8 +975,11 @@ class MarketRepository:
         canonical_crop_id: Optional[str] = None,
         commodity_names: Sequence[str] = (),
         canonical_market_id: Optional[str] = None,
-        limit: int = 365,
-    ) -> List[dict]:
+        variety: Optional[str] = None,
+        grade: Optional[str] = None,
+        date_from: Optional[str] = None,
+        date_to: Optional[str] = None,
+    ) -> Optional[tuple[str, List[object]]]:
         crop_clauses: List[str] = []
         params: List[object] = []
 
@@ -988,7 +991,7 @@ class MarketRepository:
             params.append(cname)
 
         if not crop_clauses:
-            return []
+            return None
         crop_sql = "(" + " OR ".join(crop_clauses) + ")"
 
         if canonical_market_id:
@@ -998,18 +1001,138 @@ class MarketRepository:
             geo_sql = "(LOWER(state) = LOWER(?) AND LOWER(district) = LOWER(?) AND LOWER(market) = LOWER(?))"
             geo_params = [state, district, market]
 
+        clauses = ["verification_status = 'verified_official'", geo_sql, crop_sql]
+        all_params: List[object] = [*geo_params, *params]
+
+        if variety is not None:
+            clauses.append("COALESCE(variety, '') = ?")
+            all_params.append(variety)
+        if grade is not None:
+            clauses.append("COALESCE(grade, '') = ?")
+            all_params.append(grade)
+        if date_from:
+            clauses.append("arrival_date >= ?")
+            all_params.append(date_from)
+        if date_to:
+            clauses.append("arrival_date <= ?")
+            all_params.append(date_to)
+
+        return " AND ".join(clauses), all_params
+
+    def get_exact_series_variants(
+        self,
+        *,
+        state: str,
+        district: str,
+        market: str,
+        canonical_crop_id: Optional[str] = None,
+        commodity_names: Sequence[str] = (),
+        canonical_market_id: Optional[str] = None,
+        date_from: Optional[str] = None,
+        date_to: Optional[str] = None,
+    ) -> List[dict]:
+        built = self._build_exact_market_filters(
+            state=state,
+            district=district,
+            market=market,
+            canonical_crop_id=canonical_crop_id,
+            commodity_names=commodity_names,
+            canonical_market_id=canonical_market_id,
+            date_from=date_from,
+            date_to=date_to,
+        )
+        if not built:
+            return []
+        where_sql, params = built
+        sql = f"""
+            SELECT COALESCE(variety, '') AS variety,
+                   COALESCE(grade, '') AS grade,
+                   COUNT(*) AS observation_count,
+                   COUNT(DISTINCT arrival_date) AS date_count,
+                   MIN(arrival_date) AS earliest_date,
+                   MAX(arrival_date) AS latest_date
+            FROM market_observations
+            WHERE {where_sql}
+            GROUP BY COALESCE(variety, ''), COALESCE(grade, '')
+            ORDER BY date_count DESC, observation_count DESC, variety ASC, grade ASC
+        """
+        with self._connect() as conn:
+            return [dict(r) for r in conn.execute(sql, params).fetchall()]
+
+    def count_exact_market_observations(
+        self,
+        *,
+        state: str,
+        district: str,
+        market: str,
+        canonical_crop_id: Optional[str] = None,
+        commodity_names: Sequence[str] = (),
+        canonical_market_id: Optional[str] = None,
+        variety: Optional[str] = None,
+        grade: Optional[str] = None,
+        date_from: Optional[str] = None,
+        date_to: Optional[str] = None,
+    ) -> int:
+        built = self._build_exact_market_filters(
+            state=state,
+            district=district,
+            market=market,
+            canonical_crop_id=canonical_crop_id,
+            commodity_names=commodity_names,
+            canonical_market_id=canonical_market_id,
+            variety=variety,
+            grade=grade,
+            date_from=date_from,
+            date_to=date_to,
+        )
+        if not built:
+            return 0
+        where_sql, params = built
+        with self._connect() as conn:
+            return int(conn.execute(f"SELECT COUNT(*) FROM market_observations WHERE {where_sql}", params).fetchone()[0])
+
+    def get_exact_market_observations(
+        self,
+        *,
+        state: str,
+        district: str,
+        market: str,
+        canonical_crop_id: Optional[str] = None,
+        commodity_names: Sequence[str] = (),
+        canonical_market_id: Optional[str] = None,
+        variety: Optional[str] = None,
+        grade: Optional[str] = None,
+        date_from: Optional[str] = None,
+        date_to: Optional[str] = None,
+        limit: int = 500,
+        offset: int = 0,
+    ) -> List[dict]:
+        built = self._build_exact_market_filters(
+            state=state,
+            district=district,
+            market=market,
+            canonical_crop_id=canonical_crop_id,
+            commodity_names=commodity_names,
+            canonical_market_id=canonical_market_id,
+            variety=variety,
+            grade=grade,
+            date_from=date_from,
+            date_to=date_to,
+        )
+        if not built:
+            return []
+        where_sql, params = built
+
         sql = f"""
             SELECT * FROM market_observations
-            WHERE verification_status = 'verified_official'
-              AND {geo_sql}
-              AND {crop_sql}
+            WHERE {where_sql}
             ORDER BY arrival_date DESC,
                      CASE WHEN source_dataset_id = '9ef84268-d588-465a-a308-a864a43d0070' THEN 0 ELSE 1 END,
                      id DESC
-            LIMIT ?
+            LIMIT ? OFFSET ?
         """
         with self._connect() as conn:
-            rows = conn.execute(sql, [*geo_params, *params, limit]).fetchall()
+            rows = conn.execute(sql, [*params, limit, offset]).fetchall()
             return [dict(r) for r in rows]
 
     def get_state_observations(
@@ -1018,7 +1141,10 @@ class MarketRepository:
         state: str,
         canonical_crop_id: Optional[str] = None,
         commodity_names: Sequence[str] = (),
-        limit: int = 365,
+        date_from: Optional[str] = None,
+        date_to: Optional[str] = None,
+        limit: int = 500,
+        offset: int = 0,
     ) -> List[dict]:
         crop_clauses: List[str] = []
         params: List[object] = [state]
@@ -1033,19 +1159,25 @@ class MarketRepository:
         if not crop_clauses:
             return []
         crop_sql = "(" + " OR ".join(crop_clauses) + ")"
+        clauses = ["verification_status = 'verified_official'", "LOWER(state) = LOWER(?)", crop_sql]
+        if date_from:
+            clauses.append("arrival_date >= ?")
+            params.append(date_from)
+        if date_to:
+            clauses.append("arrival_date <= ?")
+            params.append(date_to)
+        where_sql = " AND ".join(clauses)
 
         sql = f"""
             SELECT * FROM market_observations
-            WHERE verification_status = 'verified_official'
-              AND LOWER(state) = LOWER(?)
-              AND {crop_sql}
+            WHERE {where_sql}
             ORDER BY arrival_date DESC,
                      CASE WHEN source_dataset_id = '9ef84268-d588-465a-a308-a864a43d0070' THEN 0 ELSE 1 END,
                      id DESC
-            LIMIT ?
+            LIMIT ? OFFSET ?
         """
         with self._connect() as conn:
-            rows = conn.execute(sql, [*params, limit]).fetchall()
+            rows = conn.execute(sql, [*params, limit, offset]).fetchall()
             return [dict(r) for r in rows]
 
     def get_stats(self) -> dict:
