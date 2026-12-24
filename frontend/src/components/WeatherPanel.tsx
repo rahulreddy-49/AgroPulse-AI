@@ -5,16 +5,21 @@ import { CloudRain, Wind, Droplets, Info, Sunrise, Sunset, AlertTriangle, Refres
 import { getWeather, getAdvice, fetchWeatherHistory } from '../api/service';
 import { getDemoWeatherData, getDemoAdvice } from '../services/demoService';
 import { resolveWeatherProvenance, type WeatherHistoryResponse, type WeatherResult } from '../utils/provenance';
+import { WeatherConditionIcon } from '../utils/weatherIcons';
 import WeatherGraphs from './WeatherGraphs';
 
-const WeatherStat = ({ icon, label, value, color }: any) => (
-  <div className="flex items-center gap-3 group">
-    <div className={`p-3 rounded-2xl bg-slate-100 dark:bg-white/5 ${color} group-hover:scale-110 transition-transform`}>
+export const WeatherStat = ({ icon, label, value, color }: any) => (
+  <div className="flex items-start gap-2.5 min-w-0 p-2 rounded-xl bg-white/70 dark:bg-slate-900/50 border border-slate-200/70 dark:border-white/5">
+    <div className={`p-2 rounded-xl bg-slate-100 dark:bg-white/5 shrink-0 ${color}`}>
       {icon}
     </div>
-    <div>
-      <p className="text-[10px] uppercase font-black text-slate-600 dark:text-slate-400 tracking-widest mb-0.5">{label}</p>
-      <p className="text-sm font-black tracking-tight text-slate-900 dark:text-white">{value}</p>
+    <div className="min-w-0 flex-1">
+      <p className="text-[10px] uppercase font-black text-slate-600 dark:text-slate-400 tracking-wider leading-tight break-words mb-0.5">
+        {label}
+      </p>
+      <p className="text-sm font-black tracking-tight text-slate-900 dark:text-white leading-snug break-words">
+        {value ?? 'N/A'}
+      </p>
     </div>
   </div>
 );
@@ -152,25 +157,29 @@ const WeatherPanel: React.FC<{
     <motion.div
       initial={{ opacity: 0, y: 16 }}
       animate={{ opacity: 1, y: 0 }}
-      className={`glass p-7 rounded-3xl relative overflow-hidden flex flex-col gap-6 shadow-premium border border-slate-200 dark:border-white/10 ${
+      className={`@container glass p-4 sm:p-6 lg:p-7 rounded-3xl relative overflow-hidden flex flex-col gap-5 sm:gap-6 shadow-premium border border-slate-200 dark:border-white/10 min-w-0 ${
         fullPage ? 'min-h-[540px]' : ''
       }`}
     >
-      <div className="flex flex-wrap justify-between items-center gap-3 relative z-10">
-        <div className="flex items-center gap-3.5">
-          <div className="p-3 bg-emerald-500 rounded-2xl shadow-lg shadow-emerald-500/20">
+      <div className="flex flex-wrap justify-between items-start gap-2.5 relative z-10 min-w-0">
+        <div className="flex items-center gap-3 min-w-[190px] flex-1">
+          <div className="p-2.5 sm:p-3 bg-emerald-500 rounded-2xl shadow-lg shadow-emerald-500/20 shrink-0">
             <CloudRain size={20} className="text-white" />
           </div>
-          <div>
-            <h3 className="font-black text-lg tracking-tight uppercase leading-none mb-1 text-slate-900 dark:text-white">Climate Intelligence</h3>
-            <p className="text-[10px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-widest flex items-center gap-1.5">
-              <RefreshCcw size={10} className={isLoading ? 'animate-spin' : ''} />
-              {data.location} • {lastRefreshed.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+          <div className="min-w-0 flex-1">
+            <h3 className="font-black text-base sm:text-lg tracking-tight uppercase leading-tight mb-1 text-slate-900 dark:text-white">
+              Climate Intelligence
+            </h3>
+            <p className="text-[10px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider flex items-center gap-1.5 min-w-0 break-words">
+              <RefreshCcw size={10} className={`shrink-0 ${isLoading ? 'animate-spin' : ''}`} />
+              <span className="min-w-0 break-words">
+                {data.location} • {lastRefreshed.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+              </span>
             </p>
           </div>
         </div>
         <div
-          className={`text-[10px] font-black px-3.5 py-1.5 rounded-full border uppercase tracking-widest ${
+          className={`text-[10px] font-black px-3 py-1.5 rounded-full border uppercase tracking-wider shrink-0 max-w-full text-center whitespace-normal leading-tight ${
             data.risk_level === 'High'
               ? 'bg-red-500/15 text-red-700 dark:text-red-400 border-red-500/30'
               : data.risk_level === 'Medium'
@@ -182,46 +191,69 @@ const WeatherPanel: React.FC<{
         </div>
       </div>
 
-      <div className="flex flex-col sm:flex-row items-center justify-between gap-6 py-2 relative z-10">
-        <div className="flex items-center gap-5">
-          <img
-            src={`https://openweathermap.org/img/wn/${data.condition_icon}@4x.png`}
-            alt={data.condition}
-            onError={(e) => {
-              (e.target as HTMLImageElement).src = 'https://cdn-icons-png.flaticon.com/512/869/869869.png';
-            }}
-            className="w-20 h-20 drop-shadow-xl"
+      <div className="flex flex-col @[500px]:flex-row items-stretch @[500px]:items-center justify-between gap-4 sm:gap-5 py-1 relative z-10 min-w-0">
+        <div className="flex items-center gap-4 min-w-0 shrink-0">
+          <WeatherConditionIcon
+            weatherCode={data.forecast_daily?.[0]?.weather_code ?? null}
+            conditionIcon={data.condition_icon}
+            condition={data.condition}
           />
-          <div>
+          <div className="min-w-0">
             <div className="flex items-baseline gap-1">
-              <span className="text-5xl font-black tracking-tight leading-none text-slate-900 dark:text-white">{Math.round(data.temperature)}°</span>
-              <span className="text-xl font-black text-slate-500 dark:text-slate-400">C</span>
+              <span className="text-4xl sm:text-5xl font-black tracking-tight leading-none text-slate-900 dark:text-white">
+                {typeof data.temperature === 'number' && Number.isFinite(data.temperature)
+                  ? `${Math.round(data.temperature)}°`
+                  : 'N/A'}
+              </span>
+              <span className="text-lg sm:text-xl font-black text-slate-500 dark:text-slate-400">C</span>
             </div>
-            <p className="text-lg font-black text-emerald-600 dark:text-emerald-400 tracking-tight uppercase mt-1">{data.condition}</p>
+            <p className="text-base sm:text-lg font-black text-emerald-600 dark:text-emerald-400 tracking-tight uppercase mt-1 break-words">
+              {data.condition || 'Unknown'}
+            </p>
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-x-6 gap-y-4 w-full sm:w-auto p-4 bg-slate-100/90 dark:bg-white/5 rounded-2xl border border-slate-200 dark:border-white/10">
-          <WeatherStat icon={<Droplets size={18} />} label="Humidity" value={`${Math.round(data.humidity)}%`} color="text-emerald-600 dark:text-emerald-400" />
-          <WeatherStat icon={<Wind size={18} />} label="Wind" value={`${data.wind_speed.toFixed(1)} km/h`} color="text-amber-600 dark:text-amber-400" />
-          <WeatherStat icon={<CloudRain size={18} />} label="Rainfall" value={`${data.rainfall_forecast.toFixed(1)} mm`} color="text-sky-600 dark:text-sky-400" />
-          <WeatherStat icon={<AlertTriangle size={18} />} label="UV Index" value={data.uv_index || 4} color="text-orange-600 dark:text-orange-400" />
+        <div className="grid grid-cols-1 @[260px]:grid-cols-2 gap-2.5 sm:gap-3 w-full @[500px]:flex-1 min-w-0 p-3 sm:p-4 bg-slate-100/90 dark:bg-white/5 rounded-2xl border border-slate-200 dark:border-white/10">
+          <WeatherStat
+            icon={<Droplets size={18} />}
+            label="Humidity"
+            value={typeof data.humidity === 'number' ? `${Math.round(data.humidity)}%` : 'N/A'}
+            color="text-emerald-600 dark:text-emerald-400"
+          />
+          <WeatherStat
+            icon={<Wind size={18} />}
+            label="Wind"
+            value={typeof data.wind_speed === 'number' ? `${data.wind_speed.toFixed(1)} km/h` : 'N/A'}
+            color="text-amber-600 dark:text-amber-400"
+          />
+          <WeatherStat
+            icon={<CloudRain size={18} />}
+            label="Rainfall"
+            value={typeof data.rainfall_forecast === 'number' ? `${data.rainfall_forecast.toFixed(1)} mm` : 'N/A'}
+            color="text-sky-600 dark:text-sky-400"
+          />
+          <WeatherStat
+            icon={<AlertTriangle size={18} />}
+            label="UV Index"
+            value={data.uv_index ?? 'N/A'}
+            color="text-orange-600 dark:text-orange-400"
+          />
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-4 relative z-10">
-        <div className="flex items-center gap-3 p-4 bg-slate-100/90 dark:bg-white/5 rounded-2xl border border-slate-200 dark:border-white/10">
-          <Sunrise className="text-amber-600 dark:text-amber-400" size={22} />
-          <div>
+      <div className="grid grid-cols-1 @[260px]:grid-cols-2 gap-3 sm:gap-4 relative z-10 min-w-0">
+        <div className="flex items-center gap-3 p-3.5 sm:p-4 bg-slate-100/90 dark:bg-white/5 rounded-2xl border border-slate-200 dark:border-white/10 min-w-0">
+          <Sunrise className="text-amber-600 dark:text-amber-400 shrink-0" size={20} />
+          <div className="min-w-0">
             <p className="text-[10px] font-black text-slate-600 dark:text-slate-400 uppercase tracking-widest">Sunrise</p>
-            <p className="font-black text-sm text-slate-900 dark:text-white">{data.sunrise}</p>
+            <p className="font-black text-sm text-slate-900 dark:text-white break-words">{data.sunrise}</p>
           </div>
         </div>
-        <div className="flex items-center gap-3 p-4 bg-slate-100/90 dark:bg-white/5 rounded-2xl border border-slate-200 dark:border-white/10">
-          <Sunset className="text-orange-600 dark:text-orange-400" size={22} />
-          <div>
+        <div className="flex items-center gap-3 p-3.5 sm:p-4 bg-slate-100/90 dark:bg-white/5 rounded-2xl border border-slate-200 dark:border-white/10 min-w-0">
+          <Sunset className="text-orange-600 dark:text-orange-400 shrink-0" size={20} />
+          <div className="min-w-0">
             <p className="text-[10px] font-black text-slate-600 dark:text-slate-400 uppercase tracking-widest">Sunset</p>
-            <p className="font-black text-sm text-slate-900 dark:text-white">{data.sunset}</p>
+            <p className="font-black text-sm text-slate-900 dark:text-white break-words">{data.sunset}</p>
           </div>
         </div>
       </div>
@@ -282,18 +314,18 @@ const WeatherPanel: React.FC<{
           </div>
         )}
 
-        <div className="grid grid-cols-3 gap-4 pt-4 border-t border-emerald-200 dark:border-emerald-500/15">
-          <div>
+        <div className="grid grid-cols-1 @[340px]:grid-cols-3 gap-3 sm:gap-4 pt-4 border-t border-emerald-200 dark:border-emerald-500/15 min-w-0">
+          <div className="min-w-0">
             <p className="text-[9px] font-black text-slate-600 dark:text-slate-400 uppercase tracking-widest">Best Crop Fit</p>
-            <p className="text-xs font-black text-emerald-700 dark:text-emerald-400 mt-0.5">{adviceData.best_crop}</p>
+            <p className="text-xs font-black text-emerald-700 dark:text-emerald-400 mt-0.5 break-words">{adviceData.best_crop}</p>
           </div>
-          <div>
+          <div className="min-w-0">
             <p className="text-[9px] font-black text-slate-600 dark:text-slate-400 uppercase tracking-widest">Yield Risk</p>
-            <p className="text-xs font-black text-amber-700 dark:text-amber-400 mt-0.5">{adviceData.risk_indicator}</p>
+            <p className="text-xs font-black text-amber-700 dark:text-amber-400 mt-0.5 break-words">{adviceData.risk_indicator}</p>
           </div>
-          <div>
+          <div className="min-w-0">
             <p className="text-[9px] font-black text-slate-600 dark:text-slate-400 uppercase tracking-widest">ROI Outlook</p>
-            <p className="text-xs font-black text-emerald-700 dark:text-emerald-400 mt-0.5">{adviceData.profit_estimation}</p>
+            <p className="text-xs font-black text-emerald-700 dark:text-emerald-400 mt-0.5 break-words">{adviceData.profit_estimation}</p>
           </div>
         </div>
       </div>

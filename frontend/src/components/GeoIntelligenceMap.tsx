@@ -396,17 +396,17 @@ const GeoIntelligenceMap: React.FC<GeoIntelligenceMapProps> = ({ location, crop 
     <motion.div
       initial={{ opacity: 0, y: 16 }}
       animate={{ opacity: 1, y: 0 }}
-      className="glass border border-emerald-500/20 rounded-3xl p-8 shadow-premium overflow-hidden relative"
+      className="glass border border-emerald-500/20 rounded-3xl p-4 sm:p-6 lg:p-8 shadow-premium overflow-hidden relative min-w-0"
     >
-      <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-6 mb-8">
-        <div>
-          <div className="flex items-center gap-3 mb-1.5">
-            <div className="w-10 h-10 bg-emerald-500/15 rounded-2xl flex items-center justify-center text-emerald-500">
+      <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 sm:gap-6 mb-6 sm:mb-8 min-w-0">
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-3 mb-1.5 min-w-0">
+            <div className="w-10 h-10 bg-emerald-500/15 rounded-2xl flex items-center justify-center text-emerald-500 shrink-0">
               <Maximize size={20} />
             </div>
-            <h3 className="text-2xl font-black tracking-tight uppercase">GeoSpatial Intelligence Center</h3>
+            <h3 className="text-lg sm:text-2xl font-black tracking-tight uppercase break-words">GeoSpatial Intelligence Center</h3>
           </div>
-          <p className="text-emerald-600 dark:text-emerald-400 font-medium text-sm">
+          <p className="text-emerald-600 dark:text-emerald-400 font-medium text-xs sm:text-sm break-words">
             Verified AGMARKNET market coordinates, NASA POWER gridded rainfall &amp; polygon area calculator for {location.district}, {location.state}
           </p>
         </div>
@@ -432,9 +432,9 @@ const GeoIntelligenceMap: React.FC<GeoIntelligenceMapProps> = ({ location, crop 
         </div>
       </div>
 
-      <div className="grid grid-cols-1 xl:grid-cols-4 gap-8">
-        <div className="space-y-6">
-          <div className="p-6 rounded-3xl bg-white/80 dark:bg-slate-900/60 border border-slate-200 dark:border-white/10 space-y-4">
+      <div className="grid grid-cols-1 xl:grid-cols-4 gap-6 sm:gap-8 min-w-0">
+        <div className="space-y-6 min-w-0">
+          <div className="p-4 sm:p-6 rounded-3xl bg-white/80 dark:bg-slate-900/60 border border-slate-200 dark:border-white/10 space-y-4 min-w-0">
             <h4 className="text-[10px] font-black text-emerald-600 dark:text-emerald-400 uppercase tracking-[0.2em] flex items-center gap-2">
               <Layers size={12} /> Verified Map Layers
             </h4>
@@ -458,7 +458,7 @@ const GeoIntelligenceMap: React.FC<GeoIntelligenceMapProps> = ({ location, crop 
                       <layer.icon size={14} />
                     </div>
                     <span
-                      className={`text-xs font-bold truncate ${
+                      className={`text-xs font-bold leading-snug break-words ${
                         activeLayers[layerId] ? 'text-slate-900 dark:text-white' : 'text-slate-500 dark:text-slate-400'
                       }`}
                     >
@@ -509,27 +509,27 @@ const GeoIntelligenceMap: React.FC<GeoIntelligenceMapProps> = ({ location, crop 
             </div>
           </div>
 
-          <div className="p-6 rounded-3xl bg-emerald-50/90 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-500/20">
+          <div className="p-4 sm:p-6 rounded-3xl bg-emerald-50/90 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-500/20 min-w-0">
             <h4 className="text-[10px] font-black text-emerald-700 dark:text-emerald-400 uppercase tracking-[0.2em] mb-4 flex items-center gap-2">
               <Activity size={12} /> Verified Geo Summary
             </h4>
-            <div className="space-y-4">
-              <div>
+            <div className="space-y-4 min-w-0">
+              <div className="min-w-0">
                 <p className="text-[10px] text-slate-600 dark:text-slate-400 font-bold uppercase mb-1">Active Crop Filter</p>
-                <p className="text-base font-black text-slate-900 dark:text-white">
+                <p className="text-base font-black text-slate-900 dark:text-white break-words">
                   {crop} {resolvedCropId ? `(${resolvedCropId})` : ''}
                 </p>
               </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 min-w-0">
+                <div className="min-w-0">
                   <p className="text-[10px] text-slate-600 dark:text-slate-400 font-bold uppercase mb-1">Mapped Markets</p>
                   <p className="text-sm font-black text-emerald-700 dark:text-emerald-400">
                     {loadingGeoData ? 'Loading...' : `${verifiedMarketPins.length} verified`}
                   </p>
                 </div>
-                <div>
+                <div className="min-w-0">
                   <p className="text-[10px] text-slate-600 dark:text-slate-400 font-bold uppercase mb-1">Top Observed Hub</p>
-                  <p className="text-xs font-black text-amber-700 dark:text-amber-400 truncate">
+                  <p className="text-xs font-black text-amber-700 dark:text-amber-400 break-words leading-snug">
                     {topObservedMarket
                       ? `${topObservedMarket.market.market_name} (₹${topObservedMarket.observation!.modal_price.toLocaleString()})`
                       : 'No price quote in view'}
@@ -560,8 +560,38 @@ const GeoIntelligenceMap: React.FC<GeoIntelligenceMapProps> = ({ location, crop 
           </div>
         </div>
 
-        <div className="xl:col-span-3 h-[480px] rounded-3xl overflow-hidden border border-slate-200 dark:border-white/10 shadow-2xl relative">
-          <MapContainer center={center} zoom={5} style={{ height: '480px', width: '100%' }} className="z-0">
+        <div className="xl:col-span-3 space-y-3 min-w-0">
+          <div className="flex flex-wrap items-center gap-2 min-w-0">
+            <div className="bg-slate-900/90 text-white px-3 py-1.5 rounded-full border border-white/15 flex items-center gap-2 max-w-full">
+              {loadingGeoData ? (
+                <Loader2 size={12} className="animate-spin text-emerald-400 shrink-0" />
+              ) : (
+                <div className="w-2 h-2 rounded-full bg-emerald-400 shrink-0" />
+              )}
+              <span className="text-[10px] font-black uppercase tracking-wider break-words">
+                {verifiedMarketPins.length} {crop} Markets • {rainfallAnchors.length} NASA Anchors
+              </span>
+            </div>
+
+            {geoError && (
+              <div className="bg-rose-950/90 text-rose-200 px-3 py-1.5 rounded-full border border-rose-500/40 text-[10px] font-bold flex items-center gap-1.5 max-w-full break-words">
+                <AlertCircle size={12} className="shrink-0" /> <span>{geoError}</span>
+              </div>
+            )}
+
+            {!loadingGeoData && !geoError && verifiedMarketPins.length === 0 && (
+              <div className="bg-amber-950/90 text-amber-200 px-3 py-1.5 rounded-full border border-amber-500/40 text-[10px] font-bold flex items-center gap-1.5 max-w-full break-words">
+                <AlertCircle size={12} className="shrink-0" />
+                <span>
+                  No coordinate-verified markets found for {crop}
+                  {stateFilterOnly && location.state ? ` in ${location.state}` : ''}
+                </span>
+              </div>
+            )}
+          </div>
+
+          <div className="h-[360px] sm:h-[480px] rounded-3xl overflow-hidden border border-slate-200 dark:border-white/10 shadow-2xl relative">
+            <MapContainer center={center} zoom={5} style={{ height: '100%', width: '100%' }} className="z-0">
             {mapMode === 'osm' ? (
               <TileLayer
                 url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
@@ -693,31 +723,6 @@ const GeoIntelligenceMap: React.FC<GeoIntelligenceMapProps> = ({ location, crop 
               />
             </FeatureGroup>
           </MapContainer>
-
-          <div className="absolute top-4 left-4 z-[400] flex flex-wrap items-center gap-2">
-            <div className="bg-slate-950/80 backdrop-blur-md px-3 py-1.5 rounded-full border border-white/15 flex items-center gap-2">
-              {loadingGeoData ? (
-                <Loader2 size={12} className="animate-spin text-emerald-400" />
-              ) : (
-                <div className="w-2 h-2 rounded-full bg-emerald-400" />
-              )}
-              <span className="text-[10px] font-black uppercase text-white tracking-wider">
-                {verifiedMarketPins.length} {crop} Markets • {rainfallAnchors.length} NASA Anchors
-              </span>
-            </div>
-
-            {geoError && (
-              <div className="bg-rose-950/90 text-rose-200 px-3 py-1.5 rounded-full border border-rose-500/40 text-[10px] font-bold flex items-center gap-1.5">
-                <AlertCircle size={12} /> {geoError}
-              </div>
-            )}
-
-            {!loadingGeoData && !geoError && verifiedMarketPins.length === 0 && (
-              <div className="bg-amber-950/90 text-amber-200 px-3 py-1.5 rounded-full border border-amber-500/40 text-[10px] font-bold flex items-center gap-1.5">
-                <AlertCircle size={12} /> No coordinate-verified markets found for {crop}
-                {stateFilterOnly && location.state ? ` in ${location.state}` : ''}
-              </div>
-            )}
           </div>
         </div>
       </div>

@@ -296,11 +296,11 @@ const PricePrediction: React.FC<{
                 </div>
 
                 <div>
-                  <div className="flex items-baseline gap-3">
-                    <span className="text-5xl md:text-6xl font-black text-emerald-600 dark:text-emerald-400 tracking-tight">
+                  <div className="flex flex-wrap items-baseline gap-2 sm:gap-3">
+                    <span className="text-4xl sm:text-5xl md:text-6xl font-black text-emerald-600 dark:text-emerald-400 tracking-tight break-words [overflow-wrap:anywhere]">
                       {formatCurrency(prediction.predicted_price_inr)}
                     </span>
-                    <span className="text-lg text-slate-600 dark:text-slate-400 font-black uppercase">/ Quintal</span>
+                    <span className="text-base sm:text-lg text-slate-600 dark:text-slate-400 font-black uppercase">/ Quintal</span>
                   </div>
                   {prediction.price_range_min && prediction.price_range_max ? (
                     <p className="text-xs font-bold text-slate-600 dark:text-slate-400 mt-2">
@@ -310,7 +310,7 @@ const PricePrediction: React.FC<{
                   ) : null}
                 </div>
 
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 min-w-0">
                   <div className="p-4 bg-slate-100/90 dark:bg-white/5 rounded-2xl border border-slate-200 dark:border-white/10">
                     <p className="text-[10px] font-black text-slate-600 dark:text-slate-400 uppercase tracking-widest mb-1">
                       RF Tree Agreement

@@ -90,22 +90,22 @@ export const BenchmarkReferenceCards: React.FC<BenchmarkReferenceCardsProps> = (
   }, [items]);
 
   return (
-    <div className="glass p-6 rounded-3xl border border-sky-500/20 shadow-premium space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-xl bg-sky-500/15 text-sky-600 dark:text-sky-400 flex items-center justify-center">
+    <div className="glass p-4 sm:p-6 rounded-3xl border border-sky-500/20 shadow-premium space-y-4 min-w-0">
+      <div className="flex flex-wrap items-center justify-between gap-2.5 min-w-0">
+        <div className="flex items-start sm:items-center gap-2.5 min-w-[200px] flex-1">
+          <div className="w-8 h-8 rounded-xl bg-sky-500/15 text-sky-600 dark:text-sky-400 flex items-center justify-center shrink-0">
             <Globe size={16} />
           </div>
-          <div>
-            <h4 className="text-xs font-black uppercase tracking-widest text-slate-900 dark:text-white">
+          <div className="min-w-0 flex-1">
+            <h4 className="text-xs font-black uppercase tracking-wider text-slate-900 dark:text-white break-words">
               International Reference Benchmarks ({cropName})
             </h4>
-            <p className="text-[11px] text-slate-600 dark:text-slate-400">
+            <p className="text-[11px] text-slate-600 dark:text-slate-400 break-words">
               Original currency and units preserved (never converted or mixed into INR/quintal mandi prices)
             </p>
           </div>
         </div>
-        <span className="px-2.5 py-1 rounded-full bg-sky-500/10 border border-sky-500/25 text-[10px] font-bold text-sky-700 dark:text-sky-300 uppercase">
+        <span className="px-2.5 py-1 rounded-full bg-sky-500/10 border border-sky-500/25 text-[10px] font-bold text-sky-700 dark:text-sky-300 uppercase max-w-full whitespace-normal leading-tight">
           World Bank &amp; EC Agri-Food
         </span>
       </div>

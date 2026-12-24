@@ -96,7 +96,9 @@ const AITutor: React.FC<AITutorProps> = ({
   const ChatContent = (
     <div
       className={`glass rounded-3xl shadow-premium overflow-hidden flex flex-col border border-emerald-500/20 ${
-        mode === 'embedded' ? 'w-full max-w-4xl mx-auto h-[640px]' : 'mb-5 w-[380px] sm:w-[410px] h-[540px]'
+        mode === 'embedded'
+          ? 'w-full max-w-4xl mx-auto h-[min(640px,calc(100vh-8rem))]'
+          : 'mb-4 w-[calc(100vw-2rem)] sm:w-[400px] max-w-[400px] h-[min(520px,calc(100vh-7rem))]'
       }`}
     >
       {/* Header */}
@@ -209,7 +211,7 @@ const AITutor: React.FC<AITutorProps> = ({
   }
 
   return (
-    <div className="fixed bottom-6 right-6 z-50 flex flex-col items-end">
+    <div className="fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-50 flex flex-col items-end">
       <AnimatePresence>
         {isOpen && (
           <motion.div
@@ -227,7 +229,7 @@ const AITutor: React.FC<AITutorProps> = ({
         whileTap={{ scale: 0.94 }}
         onClick={() => setIsOpen(!isOpen)}
         aria-label="Toggle AI Tutor"
-        className="w-16 h-16 bg-emerald-500 hover:bg-emerald-600 text-white rounded-2xl shadow-2xl shadow-emerald-500/40 flex items-center justify-center relative"
+        className="w-14 h-14 sm:w-16 sm:h-16 bg-emerald-500 hover:bg-emerald-600 text-white rounded-2xl shadow-2xl shadow-emerald-500/40 flex items-center justify-center relative cursor-pointer"
       >
         {isOpen ? <X size={26} /> : <Bot size={28} />}
         {!isOpen && (

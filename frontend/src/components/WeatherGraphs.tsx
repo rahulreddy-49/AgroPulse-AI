@@ -71,39 +71,39 @@ export const WeatherGraphs: React.FC<WeatherGraphsProps> = ({
     !isDemo && weather.forecast_status === 'LIVE_FORECAST' && forecastSeries.length > 0;
 
   return (
-    <div className="space-y-4 pt-4 border-t border-slate-200 dark:border-white/10">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h4 className="text-xs font-black uppercase tracking-widest text-slate-900 dark:text-white">
+    <div className="space-y-4 pt-4 border-t border-slate-200 dark:border-white/10 min-w-0">
+      <div className="flex flex-col @[640px]:flex-row @[640px]:items-center @[640px]:justify-between gap-2.5 min-w-0">
+        <div className="min-w-0">
+          <h4 className="text-xs font-black uppercase tracking-wider text-slate-900 dark:text-white break-words">
             Agro-Weather Time Series (Historical vs Forecast Separated)
           </h4>
-          <p className="text-[10px] font-semibold text-slate-600 dark:text-slate-400">
+          <p className="text-[10px] font-semibold text-slate-600 dark:text-slate-400 break-words">
             NASA POWER historical records and Open-Meteo 7-day forecasts are kept strictly independent.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1 bg-slate-100 dark:bg-white/5 p-1 rounded-xl border border-slate-200 dark:border-white/10">
+        <div className="flex flex-wrap items-center gap-1 bg-slate-100 dark:bg-white/5 p-1 rounded-xl border border-slate-200 dark:border-white/10 w-full @[640px]:w-auto max-w-full shrink-0">
           <button
             type="button"
             onClick={() => setActiveView('historical')}
-            className={`px-3 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-wider transition-all cursor-pointer flex items-center gap-1.5 ${
+            className={`flex-1 sm:flex-initial justify-center px-2.5 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-wider transition-all cursor-pointer flex items-center gap-1.5 min-w-0 whitespace-normal leading-tight text-center ${
               activeView === 'historical'
                 ? 'bg-emerald-600 text-white shadow-sm'
                 : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
             }`}
           >
-            <Satellite size={12} /> Historical (NASA POWER)
+            <Satellite size={12} className="shrink-0" /> <span>Historical (NASA POWER)</span>
           </button>
           <button
             type="button"
             onClick={() => setActiveView('forecast')}
-            className={`px-3 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-wider transition-all cursor-pointer flex items-center gap-1.5 ${
+            className={`flex-1 sm:flex-initial justify-center px-2.5 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-wider transition-all cursor-pointer flex items-center gap-1.5 min-w-0 whitespace-normal leading-tight text-center ${
               activeView === 'forecast'
                 ? 'bg-sky-600 text-white shadow-sm'
                 : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
             }`}
           >
-            <SunMedium size={12} /> 7-Day Forecast (Open-Meteo)
+            <SunMedium size={12} className="shrink-0" /> <span>7-Day Forecast (Open-Meteo)</span>
           </button>
         </div>
       </div>
@@ -208,12 +208,12 @@ export const WeatherGraphs: React.FC<WeatherGraphsProps> = ({
               {(!fullPage || metricGroup === 'temp_rain') ? (
                 <div className={`grid gap-4 ${fullPage ? 'grid-cols-1 lg:grid-cols-2' : 'grid-cols-1'}`}>
                   {/* Historical Temperature */}
-                  <div className="p-4 rounded-2xl bg-white/80 dark:bg-slate-900/60 border border-slate-200 dark:border-white/10 space-y-2">
-                    <div className="flex items-center justify-between gap-2">
-                      <p className="text-[11px] font-black uppercase tracking-wider text-slate-800 dark:text-slate-100">
+                  <div className="p-3 sm:p-4 rounded-2xl bg-white/80 dark:bg-slate-900/60 border border-slate-200 dark:border-white/10 space-y-2 min-w-0">
+                    <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
+                      <p className="text-[11px] font-black uppercase tracking-wider text-slate-800 dark:text-slate-100 break-words">
                         Historical Daily Temperature (°C)
                       </p>
-                      <div className="flex items-center gap-2.5 text-[10px] font-bold text-slate-600 dark:text-slate-300">
+                      <div className="flex flex-wrap items-center gap-2 text-[10px] font-bold text-slate-600 dark:text-slate-300 shrink-0">
                         <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-amber-500 inline-block" /> Max</span>
                         <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-emerald-500 inline-block" /> Mean</span>
                         <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-sky-400 inline-block" /> Min</span>
@@ -238,12 +238,12 @@ export const WeatherGraphs: React.FC<WeatherGraphsProps> = ({
                   </div>
 
                   {/* Historical Rainfall */}
-                  <div className="p-4 rounded-2xl bg-white/80 dark:bg-slate-900/60 border border-slate-200 dark:border-white/10 space-y-2">
-                    <div className="flex items-center justify-between gap-2">
-                      <p className="text-[11px] font-black uppercase tracking-wider text-slate-800 dark:text-slate-100">
+                  <div className="p-3 sm:p-4 rounded-2xl bg-white/80 dark:bg-slate-900/60 border border-slate-200 dark:border-white/10 space-y-2 min-w-0">
+                    <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
+                      <p className="text-[11px] font-black uppercase tracking-wider text-slate-800 dark:text-slate-100 break-words">
                         Historical Daily Rainfall (mm/day)
                       </p>
-                      <span className="text-[10px] font-bold text-sky-600 dark:text-sky-400">PRECTOTCORR</span>
+                      <span className="text-[10px] font-bold text-sky-600 dark:text-sky-400 shrink-0">PRECTOTCORR</span>
                     </div>
                     <div style={{ width: '100%', height: chartHeight }}>
                       <ResponsiveContainer width="100%" height={chartHeight} minWidth={0} initialDimension={{ width: 520, height: chartHeight }}>

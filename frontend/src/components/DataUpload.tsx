@@ -356,7 +356,7 @@ const DataUpload: React.FC<DataUploadProps> = ({ isDemo, onModelUpdated }) => {
                   )}
                 </div>
                 {metrics && (
-                  <div className="grid grid-cols-3 gap-3 w-full">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 w-full min-w-0">
                     <div className="p-3 bg-slate-100 dark:bg-white/5 rounded-xl border border-slate-200 dark:border-white/10">
                       <p className="text-[10px] uppercase text-slate-500 dark:text-slate-400 font-bold">Holdout R²</p>
                       <p className="text-base font-black text-emerald-600 dark:text-emerald-400">{metrics.r2?.toFixed(3)}</p>

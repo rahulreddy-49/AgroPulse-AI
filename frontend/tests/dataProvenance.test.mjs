@@ -61,6 +61,9 @@ function createComponentRequire(overrides = {}) {
     if (id === './WeatherGraphs') {
       return () => null;
     }
+    if (id === '../utils/weatherIcons') {
+      return { WeatherConditionIcon: () => null, resolveWeatherIconKind: () => 'cloud' };
+    }
     if (id === '../api/service') {
       return {
         getPrediction: async () => ({}),

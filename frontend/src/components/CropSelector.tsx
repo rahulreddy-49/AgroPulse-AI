@@ -98,7 +98,7 @@ const CropSelector: React.FC<CropSelectorProps> = ({ selectedCrop, onChange, isD
   }, [cropOptions, selectedCrop]);
 
   return (
-    <div className="w-64 min-w-50">
+    <div className="w-full sm:w-64 min-w-0 max-w-full">
       <Select<CropOption, false, GroupedOption>
         options={cropOptions}
         value={currentValue}

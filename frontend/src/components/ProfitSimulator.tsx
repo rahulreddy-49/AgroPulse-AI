@@ -64,9 +64,9 @@ const ProfitSimulator: React.FC<{
           </h4>
 
           <div className="space-y-2">
-            <div className="flex justify-between text-xs font-black uppercase text-slate-600 dark:text-slate-400">
+            <div className="flex flex-wrap justify-between gap-2 text-xs font-black uppercase text-slate-600 dark:text-slate-400">
               <label>Cultivated Area (Acres)</label>
-              <span className="text-emerald-700 dark:text-emerald-400">{area} Acres</span>
+              <span className="text-emerald-700 dark:text-emerald-400 shrink-0">{area} Acres</span>
             </div>
             <input
               type="range"
@@ -79,9 +79,9 @@ const ProfitSimulator: React.FC<{
           </div>
 
           <div className="space-y-2">
-            <div className="flex justify-between text-xs font-black uppercase text-slate-600 dark:text-slate-400">
+            <div className="flex flex-wrap justify-between gap-2 text-xs font-black uppercase text-slate-600 dark:text-slate-400">
               <label>Expected Yield (Quintals / Acre)</label>
-              <span className="text-emerald-700 dark:text-emerald-400">{yieldPerAcre} qtl/acre</span>
+              <span className="text-emerald-700 dark:text-emerald-400 shrink-0">{yieldPerAcre} qtl/acre</span>
             </div>
             <input
               type="range"
@@ -94,9 +94,9 @@ const ProfitSimulator: React.FC<{
           </div>
 
           <div className="space-y-2">
-            <div className="flex justify-between text-xs font-black uppercase text-slate-600 dark:text-slate-400">
-              <label>Input & Freight Overhead (₹)</label>
-              <span className="text-amber-700 dark:text-amber-400">₹{transportCost.toLocaleString()}</span>
+            <div className="flex flex-wrap justify-between gap-2 text-xs font-black uppercase text-slate-600 dark:text-slate-400">
+              <label>Input &amp; Freight Overhead (₹)</label>
+              <span className="text-amber-700 dark:text-amber-400 shrink-0">₹{transportCost.toLocaleString()}</span>
             </div>
             <input
               type="range"
@@ -150,15 +150,15 @@ const ProfitSimulator: React.FC<{
 
           <motion.div
             layout
-            className="sm:col-span-2 p-6 rounded-3xl bg-linear-to-br from-emerald-500 to-emerald-800 shadow-premium relative overflow-hidden"
+            className="sm:col-span-2 p-5 sm:p-6 rounded-3xl bg-linear-to-br from-emerald-500 to-emerald-800 shadow-premium relative overflow-hidden min-w-0"
           >
-            <div className="absolute top-3 right-4 opacity-20">
-              <Wallet size={64} />
+            <div className="hidden sm:block bottom-3 right-4 absolute opacity-15 pointer-events-none">
+              <Wallet size={56} />
             </div>
-            <p className="text-white/80 font-black uppercase text-xs tracking-widest mb-1 flex items-center gap-1.5">
-              <CheckCircle2 size={14} /> Illustrative Net Result (Demo Calculation)
+            <p className="text-white/85 font-black uppercase text-xs tracking-wider mb-1 flex items-center gap-1.5 relative z-10 pr-2">
+              <CheckCircle2 size={14} className="shrink-0" /> <span>Illustrative Net Result (Demo Calculation)</span>
             </p>
-            <h4 className="text-4xl font-black text-white">
+            <h4 className="text-3xl sm:text-4xl font-black text-white relative z-10 break-words [overflow-wrap:anywhere]">
               ₹{Math.round(simulation.totalProfit).toLocaleString()}
             </h4>
             <p className="text-[11px] text-white/75 font-medium mt-1.5">

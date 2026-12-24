@@ -216,10 +216,10 @@ const MarketCharts: React.FC<MarketChartsProps> = ({
   };
 
   return (
-    <div className="w-full space-y-5">
-      <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
-        <div className="min-w-0 space-y-1">
-          <h3 className="text-lg font-black tracking-tight leading-tight text-slate-900 dark:text-white">
+    <div className="w-full space-y-5 min-w-0">
+      <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-3 sm:gap-4 min-w-0">
+        <div className="min-w-0 space-y-1 flex-1 w-full">
+          <h3 className="text-base sm:text-lg font-black tracking-tight leading-tight text-slate-900 dark:text-white break-words">
             {provenance.isSynthetic
               ? 'Simulated Seasonal Price Curve'
               : isSinglePoint
@@ -257,7 +257,7 @@ const MarketCharts: React.FC<MarketChartsProps> = ({
           ) : null}
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5 bg-slate-100 dark:bg-white/5 p-1 rounded-xl border border-slate-200 dark:border-white/10 shrink-0">
+        <div className="flex flex-wrap items-center gap-1.5 bg-slate-100 dark:bg-white/5 p-1 rounded-xl border border-slate-200 dark:border-white/10 max-w-full">
           <button
             type="button"
             disabled={!hasDaily || isEmpty}

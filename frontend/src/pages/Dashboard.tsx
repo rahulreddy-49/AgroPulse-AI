@@ -389,36 +389,38 @@ const Dashboard: React.FC<DashboardProps> = ({ toggleDarkMode, isDarkMode }) => 
   const MetricCard = ({ title, value, icon: Icon, colorClass, isCurrency = false, subLabel, detailText }: any) => (
     <motion.div
       whileHover={{ y: -3 }}
-      className="glass p-6 rounded-3xl shadow-premium relative overflow-hidden transition-all"
+      className="glass p-4 sm:p-5 rounded-3xl shadow-premium relative overflow-hidden transition-all min-w-0"
     >
-      <div className={`absolute -right-4 -top-4 w-24 h-24 blur-3xl opacity-15 ${colorClass}`} />
-      <div className="flex justify-between items-start relative z-10">
-        <div className="space-y-2.5">
-          <p className="text-[10px] font-black tracking-widest text-slate-500 dark:text-slate-400 uppercase">{title}</p>
-          <div className="flex flex-col gap-1.5">
-            <h2 className="text-xl xl:text-2xl font-black tracking-tight leading-tight">
-              {isLoading && metrics.avg_price_inr === 0 && !marketData ? (
-                <span className="animate-pulse">Loading...</span>
-              ) : isCurrency ? (
-                formatCurrency(value)
-              ) : (
-                value
-              )}
-            </h2>
-            {subLabel && (
-              <span className="inline-flex w-fit items-center px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-amber-500/15 text-amber-700 dark:text-amber-400 border border-amber-500/25">
-                {subLabel}
-              </span>
-            )}
-            {detailText && (
-              <p className="text-[11px] font-medium text-slate-600 dark:text-slate-400">
-                {detailText}
-              </p>
-            )}
+      <div className={`absolute -right-4 -top-4 w-24 h-24 blur-3xl opacity-15 pointer-events-none ${colorClass}`} />
+      <div className="space-y-2.5 relative z-10 min-w-0">
+        <div className="flex items-start justify-between gap-2.5 min-w-0">
+          <p className="text-[10px] font-black tracking-widest text-slate-500 dark:text-slate-400 uppercase break-words min-w-0 flex-1 pt-0.5">
+            {title}
+          </p>
+          <div className={`p-2.5 rounded-xl ${colorClass.replace('bg-', 'text-')} bg-emerald-500/10 shrink-0`}>
+            <Icon size={18} />
           </div>
         </div>
-        <div className={`p-3.5 rounded-2xl ${colorClass.replace('bg-', 'text-')} bg-emerald-500/10 shrink-0`}>
-          <Icon size={20} />
+        <div className="flex flex-col gap-1.5 min-w-0">
+          <h2 className="text-lg sm:text-xl font-black tracking-tight leading-tight break-words">
+            {isLoading && metrics.avg_price_inr === 0 && !marketData ? (
+              <span className="animate-pulse">Loading...</span>
+            ) : isCurrency ? (
+              formatCurrency(value)
+            ) : (
+              value
+            )}
+          </h2>
+          {subLabel && (
+            <span className="inline-flex w-fit max-w-full items-center px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider leading-snug whitespace-normal bg-amber-500/15 text-amber-700 dark:text-amber-400 border border-amber-500/25">
+              {subLabel}
+            </span>
+          )}
+          {detailText && (
+            <p className="text-[11px] font-medium text-slate-600 dark:text-slate-400 break-words">
+              {detailText}
+            </p>
+          )}
         </div>
       </div>
     </motion.div>
@@ -432,18 +434,18 @@ const Dashboard: React.FC<DashboardProps> = ({ toggleDarkMode, isDarkMode }) => 
     >
       {/* Sidebar */}
       <aside
-        className={`w-20 lg:w-72 border-r transition-colors flex flex-col p-4 lg:p-6 z-20 shrink-0 ${
+        className={`w-14 sm:w-16 xl:w-68 border-r transition-colors flex flex-col p-2 sm:p-3 xl:p-5 z-20 shrink-0 sticky top-0 max-h-screen overflow-y-auto no-scrollbar ${
           isDarkMode ? 'bg-slate-900/60 border-slate-800' : 'bg-white border-slate-200'
         }`}
       >
         <button
           onClick={() => navigate('/')}
-          className="flex items-center gap-3.5 mb-8 px-1 text-left cursor-pointer"
+          className="flex items-center justify-center xl:justify-start gap-3 mb-6 px-1 text-left cursor-pointer"
         >
-          <div className="w-11 h-11 bg-linear-to-tr from-emerald-600 to-emerald-400 rounded-2xl flex items-center justify-center shadow-lg shadow-emerald-500/25 shrink-0">
-            <Sprout className="text-white" size={22} />
+          <div className="w-10 h-10 sm:w-11 sm:h-11 bg-linear-to-tr from-emerald-600 to-emerald-400 rounded-2xl flex items-center justify-center shadow-lg shadow-emerald-500/25 shrink-0">
+            <Sprout className="text-white" size={20} />
           </div>
-          <span className="hidden lg:block font-black text-xl tracking-tight text-emerald-500">
+          <span className="hidden xl:block font-black text-xl tracking-tight text-emerald-500">
             AgroPulse AI
           </span>
         </button>
@@ -452,31 +454,32 @@ const Dashboard: React.FC<DashboardProps> = ({ toggleDarkMode, isDarkMode }) => 
           {menuItems.map((item) => (
             <button
               key={item.id}
+              title={item.label}
               onClick={() => setActiveTab(item.id)}
-              className={`w-full flex items-center justify-center lg:justify-start gap-3.5 p-3.5 rounded-2xl transition-all cursor-pointer ${
+              className={`w-full flex items-center justify-center xl:justify-start gap-3 p-2.5 sm:p-3 rounded-2xl transition-all cursor-pointer ${
                 activeTab === item.id
                   ? 'bg-emerald-500 text-white shadow-lg shadow-emerald-500/25'
                   : 'text-slate-600 dark:text-slate-400 hover:bg-emerald-500/10 hover:text-emerald-600 dark:hover:text-emerald-400'
               }`}
             >
-              <item.icon size={20} className="shrink-0" />
-              <div className="hidden lg:flex flex-col items-start overflow-hidden">
-                <span className="font-black text-xs tracking-tight uppercase whitespace-nowrap">
+              <item.icon size={19} className="shrink-0" />
+              <div className="hidden xl:flex flex-col items-start overflow-hidden min-w-0">
+                <span className="font-black text-xs tracking-tight uppercase truncate max-w-full">
                   {item.label}
                 </span>
                 <span
-                  className={`text-[9px] font-bold uppercase tracking-wider ${
+                  className={`text-[9px] font-bold uppercase tracking-wider truncate max-w-full ${
                     activeTab === item.id ? 'text-white/75' : 'text-slate-500'
                   }`}
                 >
                   {item.sub}
                 </span>
               </div>
-              {activeTab === item.id && <ChevronRight size={14} className="ml-auto hidden lg:block" />}
+              {activeTab === item.id && <ChevronRight size={14} className="ml-auto hidden xl:block shrink-0" />}
             </button>
           ))}
 
-          <div className="mt-6 pt-6 border-t border-emerald-500/15 hidden lg:block">
+          <div className="mt-5 pt-5 border-t border-emerald-500/15 hidden xl:block">
             <div className="flex items-center justify-between mb-3 px-1">
               <h4 className="text-[10px] font-black uppercase tracking-widest text-slate-600 dark:text-slate-400">
                 Location Target
@@ -494,7 +497,7 @@ const Dashboard: React.FC<DashboardProps> = ({ toggleDarkMode, isDarkMode }) => 
         </nav>
 
         <div
-          className={`mt-4 p-4 rounded-2xl hidden lg:block border ${
+          className={`mt-4 p-4 rounded-2xl hidden xl:block border ${
             isDarkMode ? 'bg-slate-800/50 border-white/5' : 'bg-slate-100 border-slate-200'
           }`}
         >
@@ -531,7 +534,7 @@ const Dashboard: React.FC<DashboardProps> = ({ toggleDarkMode, isDarkMode }) => 
 
         {/* Top Header */}
         <header
-          className={`sticky top-0 z-10 px-6 lg:px-8 py-4 flex items-center justify-between gap-4 backdrop-blur-xl border-b ${
+          className={`sticky top-0 z-10 px-3 sm:px-6 lg:px-8 py-3 sm:py-4 flex items-center justify-between gap-2 sm:gap-4 backdrop-blur-xl border-b min-w-0 ${
             isDarkMode ? 'bg-slate-950/85 border-white/5' : 'bg-slate-50/90 border-slate-200'
           }`}
         >
@@ -610,7 +613,7 @@ const Dashboard: React.FC<DashboardProps> = ({ toggleDarkMode, isDarkMode }) => 
           </div>
         </header>
 
-        <div className="p-6 lg:p-8 space-y-8 flex-1">
+        <div className="p-3 sm:p-6 lg:p-8 space-y-6 sm:space-y-8 flex-1 min-w-0">
           <AnimatePresence mode="wait">
             <motion.div
               key={activeTab}
@@ -618,17 +621,32 @@ const Dashboard: React.FC<DashboardProps> = ({ toggleDarkMode, isDarkMode }) => 
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -10 }}
               transition={{ duration: 0.2 }}
+              className="min-w-0"
             >
               {activeTab === 'overview' && (
-                <div className="space-y-8">
+                <div className="space-y-6 sm:space-y-8 min-w-0">
                   {error && (
                     <div className="bg-red-500/10 border border-red-500/25 text-red-700 dark:text-red-400 p-4 rounded-2xl flex items-center gap-3 font-bold text-sm">
-                      <AlertTriangle size={18} />
-                      {error}
+                      <AlertTriangle size={18} className="shrink-0" />
+                      <span className="break-words">{error}</span>
                     </div>
                   )}
 
-                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
+                  <details className="xl:hidden glass p-4 rounded-2xl border border-emerald-500/20">
+                    <summary className="text-xs font-black uppercase tracking-wider text-slate-800 dark:text-slate-100 cursor-pointer flex items-center justify-between gap-2">
+                      <span>Location Target: {location.market}, {location.district}</span>
+                      <span className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400">Change</span>
+                    </summary>
+                    <div className="mt-3">
+                      <LocationSelector
+                        isDarkMode={isDarkMode}
+                        currentLocation={location}
+                        onLocationChange={handleManualLocationChange}
+                      />
+                    </div>
+                  </details>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 lg:gap-5">
                     <MetricCard
                       title={
                         marketProvenance.isSynthetic
@@ -747,26 +765,28 @@ const Dashboard: React.FC<DashboardProps> = ({ toggleDarkMode, isDarkMode }) => 
                     </div>
                   )}
 
-                  <div className="grid grid-cols-1 xl:grid-cols-3 gap-8">
-                    <div className="xl:col-span-2 space-y-8">
-                      <div className="glass p-7 rounded-3xl shadow-premium space-y-5">
-                        <div className="flex flex-wrap justify-between items-center gap-4">
-                          <div>
-                            <h3 className="text-xl font-black tracking-tight text-emerald-600 dark:text-emerald-400">
+                  <div className="grid grid-cols-1 xl:grid-cols-3 gap-6 sm:gap-8 min-w-0">
+                    <div className="xl:col-span-2 space-y-6 sm:space-y-8 min-w-0">
+                      <div className="glass p-4 sm:p-6 lg:p-7 rounded-3xl shadow-premium space-y-5 min-w-0 overflow-hidden">
+                        <div className="flex flex-wrap justify-between items-center gap-3 sm:gap-4 min-w-0">
+                          <div className="min-w-0 flex-1">
+                            <h3 className="text-lg sm:text-xl font-black tracking-tight text-emerald-600 dark:text-emerald-400 break-words">
                               {marketProvenance.isSynthetic
                                 ? 'Simulated Market Price Vectors'
                                 : 'Verified Market Price Vectors'}
                             </h3>
-                            <p className="text-[10px] font-bold text-amber-600 dark:text-amber-400 uppercase tracking-widest">
+                            <p className="text-[10px] font-bold text-amber-600 dark:text-amber-400 uppercase tracking-wider break-words">
                               {marketProvenance.label}
                               {marketProvenance.asOfDate ? ` • As of ${marketProvenance.asOfDate}` : ''} • Daily / Monthly / Spread (₹/Quintal)
                             </p>
                           </div>
-                          <CropSelector
-                            selectedCrop={selectedCrop}
-                            onChange={handleManualCropChange}
-                            isDarkMode={isDarkMode}
-                          />
+                          <div className="w-full sm:w-auto max-w-full min-w-0">
+                            <CropSelector
+                              selectedCrop={selectedCrop}
+                              onChange={handleManualCropChange}
+                              isDarkMode={isDarkMode}
+                            />
+                          </div>
                         </div>
 
                         {!isDemo && (
@@ -798,8 +818,8 @@ const Dashboard: React.FC<DashboardProps> = ({ toggleDarkMode, isDarkMode }) => 
                             </div>
 
                             {Array.isArray(marketData?.available_series) && marketData.available_series.length > 1 && (
-                              <div className="flex flex-wrap items-center gap-2 pt-1">
-                                <span className="text-[10px] font-black uppercase tracking-wider text-amber-700 dark:text-amber-400">
+                              <div className="flex flex-col sm:flex-row sm:items-center gap-2 pt-1 min-w-0">
+                                <span className="text-[10px] font-black uppercase tracking-wider text-amber-700 dark:text-amber-400 shrink-0">
                                   Exact Variety / Grade Series ({marketData.available_series.length}):
                                 </span>
                                 <select
@@ -810,7 +830,7 @@ const Dashboard: React.FC<DashboardProps> = ({ toggleDarkMode, isDarkMode }) => 
                                     setSelectedVariety(v);
                                     setSelectedGrade(g);
                                   }}
-                                  className="px-2.5 py-1 rounded-lg text-xs font-bold bg-white dark:bg-slate-900 border border-slate-300 dark:border-white/15 text-slate-900 dark:text-white cursor-pointer"
+                                  className="w-full sm:w-auto max-w-full min-w-0 truncate px-2.5 py-1.5 rounded-lg text-xs font-bold bg-white dark:bg-slate-900 border border-slate-300 dark:border-white/15 text-slate-900 dark:text-white cursor-pointer"
                                 >
                                   {marketData.available_series.map((s: any) => (
                                     <option key={`${s.variety}|||${s.grade}`} value={`${s.variety}|||${s.grade}`}>
@@ -853,43 +873,43 @@ const Dashboard: React.FC<DashboardProps> = ({ toggleDarkMode, isDarkMode }) => 
                         />
                       </Suspense>
 
-                      <div className="p-7 rounded-3xl glass border border-emerald-500/20 shadow-premium space-y-6">
-                        <div className="flex justify-between items-center">
-                          <div className="flex items-center gap-3">
-                            <div className="w-1.5 h-7 bg-emerald-500 rounded-full" />
-                            <h4 className="text-xs font-black uppercase tracking-widest text-emerald-500">
+                      <div className="p-4 sm:p-6 lg:p-7 rounded-3xl glass border border-emerald-500/20 shadow-premium space-y-5 sm:space-y-6 min-w-0">
+                        <div className="flex flex-wrap justify-between items-center gap-2 min-w-0">
+                          <div className="flex items-center gap-3 min-w-0">
+                            <div className="w-1.5 h-7 bg-emerald-500 rounded-full shrink-0" />
+                            <h4 className="text-xs font-black uppercase tracking-wider text-emerald-500 break-words">
                               {marketProvenance.isSynthetic
                                 ? 'Market Posture Summary (Demo Simulation)'
                                 : 'Market Posture Summary'}
                             </h4>
                           </div>
-                          <span className="bg-amber-500/15 text-amber-800 dark:text-amber-400 border border-amber-500/25 text-[10px] font-black px-3.5 py-1 rounded-full uppercase">
+                          <span className="bg-amber-500/15 text-amber-800 dark:text-amber-400 border border-amber-500/25 text-[10px] font-black px-3 py-1 rounded-full uppercase max-w-full whitespace-normal leading-tight">
                             {marketProvenance.label}
                           </span>
                         </div>
-                        <p className="text-base font-bold leading-relaxed italic">
+                        <p className="text-sm sm:text-base font-bold leading-relaxed italic break-words">
                           {marketProvenance.disclaimer}
                         </p>
-                        <div className="grid grid-cols-3 gap-6 pt-5 border-t border-slate-200 dark:border-white/10">
-                          <div>
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-6 pt-5 border-t border-slate-200 dark:border-white/10 min-w-0">
+                          <div className="min-w-0">
                             <p className="text-[10px] font-black text-slate-500 dark:text-slate-400 uppercase tracking-widest">Active Crop</p>
-                            <p className="text-sm font-black text-emerald-600 dark:text-emerald-400 mt-1">{selectedCrop}</p>
+                            <p className="text-sm font-black text-emerald-600 dark:text-emerald-400 mt-1 break-words">{selectedCrop}</p>
                           </div>
-                          <div>
+                          <div className="min-w-0">
                             <p className="text-[10px] font-black text-slate-500 dark:text-slate-400 uppercase tracking-widest">
                               {marketProvenance.isSynthetic ? 'Simulated 12M Range' : 'Observed Price Range'}
                             </p>
-                            <p className="text-sm font-black text-amber-600 dark:text-amber-400 mt-1">
+                            <p className="text-sm font-black text-amber-600 dark:text-amber-400 mt-1 break-words [overflow-wrap:anywhere]">
                               {isNoVerifiedMarket
                                 ? 'Unavailable'
                                 : `${formatCurrency(metrics.lowest_price_inr)} – ${formatCurrency(metrics.highest_price_inr)}`}
                             </p>
                           </div>
-                          <div>
+                          <div className="min-w-0">
                             <p className="text-[10px] font-black text-slate-500 dark:text-slate-400 uppercase tracking-widest">
                               {marketProvenance.isSynthetic ? 'Simulated Trend' : 'Observed Trend'}
                             </p>
-                            <p className="text-sm font-black text-amber-600 dark:text-amber-400 mt-1">
+                            <p className="text-sm font-black text-amber-600 dark:text-amber-400 mt-1 break-words">
                               {isNoVerifiedMarket ? 'Unavailable' : marketData?.trend || 'Unavailable'}
                               {marketProvenance.isSynthetic
                                 ? ' (Demo)'

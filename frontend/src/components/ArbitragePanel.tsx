@@ -88,22 +88,22 @@ const ArbitragePanel: React.FC<{ crop: string; onViewMap?: () => void }> = ({ cr
   const provenance = resolveMarketProvenance(data, isDemo);
 
   return (
-    <div className="space-y-8">
-      <div className="glass border border-emerald-500/20 rounded-3xl p-8 shadow-premium">
-        <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
-          <div className="flex items-center gap-4">
-            <div className="w-12 h-12 bg-emerald-500/15 rounded-2xl flex items-center justify-center text-emerald-500">
-              <TrendingUp size={24} />
+    <div className="space-y-6 sm:space-y-8 min-w-0">
+      <div className="glass border border-emerald-500/20 rounded-3xl p-4 sm:p-6 lg:p-8 shadow-premium min-w-0">
+        <div className="flex flex-wrap items-center justify-between gap-3 sm:gap-4 mb-6 min-w-0">
+          <div className="flex items-center gap-3 sm:gap-4 min-w-[210px] flex-1">
+            <div className="w-11 h-11 sm:w-12 sm:h-12 bg-emerald-500/15 rounded-2xl flex items-center justify-center text-emerald-500 shrink-0">
+              <TrendingUp size={22} />
             </div>
-            <div>
-              <h3 className="text-2xl font-black uppercase tracking-tight">Market Arbitrage Finder</h3>
-              <p className="text-emerald-500/80 font-medium text-sm">
+            <div className="min-w-0 flex-1">
+              <h3 className="text-lg sm:text-2xl font-black uppercase tracking-tight break-words">Market Arbitrage Finder</h3>
+              <p className="text-emerald-500/80 font-medium text-xs sm:text-sm break-words">
                 Simulated cross-mandi spread analysis net of estimated freight for {crop}
               </p>
             </div>
           </div>
           <div
-            className={`px-4 py-1.5 rounded-full text-[10px] font-black uppercase tracking-widest border ${
+            className={`px-3 sm:px-4 py-1.5 rounded-full text-[10px] font-black uppercase tracking-wider border max-w-full whitespace-normal text-center leading-tight ${
               provenance.isSynthetic
                 ? 'bg-amber-500/15 text-amber-800 dark:text-amber-400 border-amber-500/25'
                 : 'bg-emerald-500 text-white border-emerald-500'
@@ -126,13 +126,13 @@ const ArbitragePanel: React.FC<{ crop: string; onViewMap?: () => void }> = ({ cr
               animate={{ opacity: 1, y: 0 }}
               className="grid grid-cols-1 md:grid-cols-3 gap-6 items-center"
             >
-              <div className="p-6 bg-slate-100/90 dark:bg-slate-900/60 rounded-3xl border border-slate-200 dark:border-white/10 space-y-2 relative overflow-hidden">
+              <div className="p-4 sm:p-6 bg-slate-100/90 dark:bg-slate-900/60 rounded-3xl border border-slate-200 dark:border-white/10 space-y-2 relative overflow-hidden min-w-0">
                 <div className="absolute top-0 left-0 w-1 h-full bg-emerald-500" />
                 <div className="flex items-center gap-2 text-slate-600 dark:text-slate-400 text-[10px] font-black uppercase tracking-widest">
-                  <MapPin size={12} /> Source Market
+                  <MapPin size={12} className="shrink-0" /> Source Market
                 </div>
-                <h4 className="text-lg font-black text-slate-900 dark:text-white truncate">{data.buy_market}</h4>
-                <p className="text-3xl font-black text-slate-900 dark:text-white">₹{data.buy_price.toLocaleString()}</p>
+                <h4 className="text-base sm:text-lg font-black text-slate-900 dark:text-white break-words leading-snug">{data.buy_market}</h4>
+                <p className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white">₹{data.buy_price.toLocaleString()}</p>
                 <p className="text-[11px] text-amber-700 dark:text-amber-400 font-bold">Simulated Low Hub / qtl</p>
               </div>
 
@@ -153,13 +153,13 @@ const ArbitragePanel: React.FC<{ crop: string; onViewMap?: () => void }> = ({ cr
                 </div>
               </div>
 
-              <div className="p-6 bg-slate-100/90 dark:bg-slate-900/60 rounded-3xl border border-slate-200 dark:border-white/10 space-y-2 relative overflow-hidden">
+              <div className="p-4 sm:p-6 bg-slate-100/90 dark:bg-slate-900/60 rounded-3xl border border-slate-200 dark:border-white/10 space-y-2 relative overflow-hidden min-w-0">
                 <div className="absolute top-0 right-0 w-1 h-full bg-amber-500" />
                 <div className="flex items-center gap-2 text-slate-600 dark:text-slate-400 text-[10px] font-black uppercase tracking-widest">
-                  <TrendingUp size={12} /> Destination Market
+                  <TrendingUp size={12} className="shrink-0" /> Destination Market
                 </div>
-                <h4 className="text-lg font-black text-slate-900 dark:text-white truncate">{data.sell_market}</h4>
-                <p className="text-3xl font-black text-amber-700 dark:text-amber-400">₹{data.sell_price.toLocaleString()}</p>
+                <h4 className="text-base sm:text-lg font-black text-slate-900 dark:text-white break-words leading-snug">{data.sell_market}</h4>
+                <p className="text-2xl sm:text-3xl font-black text-amber-700 dark:text-amber-400">₹{data.sell_price.toLocaleString()}</p>
                 <p className="text-[11px] text-amber-700 dark:text-amber-400 font-bold">Simulated High Hub / qtl</p>
               </div>
             </motion.div>
@@ -203,12 +203,12 @@ const ArbitragePanel: React.FC<{ crop: string; onViewMap?: () => void }> = ({ cr
 
       {/* Additional Routes Table */}
       {data?.opportunities && data.opportunities.length > 1 && (
-        <div className="glass rounded-3xl p-6 border border-slate-200 dark:border-white/10">
+        <div className="glass rounded-3xl p-4 sm:p-6 border border-slate-200 dark:border-white/10 min-w-0">
           <h4 className="text-xs font-black uppercase tracking-widest text-slate-600 dark:text-slate-400 mb-4">
             Alternative Regional Mandi Routes ({crop})
           </h4>
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
+          <div className="overflow-x-auto w-full">
+            <table className="w-full min-w-[540px] text-left text-sm">
               <thead>
                 <tr className="text-[10px] uppercase tracking-wider text-slate-600 dark:text-slate-400 border-b border-slate-200 dark:border-white/10">
                   <th className="py-3 pr-4">Buy Hub</th>
