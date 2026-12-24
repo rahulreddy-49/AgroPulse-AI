@@ -10,6 +10,36 @@ interface AITutorProps {
   locationName?: string;
 }
 
+function renderInlineMarkdown(text: string): React.ReactNode {
+  const lines = text.split('\n');
+  return lines.map((line, lineIdx) => {
+    const trimmed = line.trim();
+    if (/^[-*_]{3,}$/.test(trimmed)) {
+      return <span key={lineIdx} className="block border-t border-slate-300/60 dark:border-white/10 my-1.5" />;
+    }
+    let cleanLine = line.replace(/^#{1,4}\s+/, '').trimEnd();
+    cleanLine = cleanLine.replace(/^\*\s+/, '• ');
+    const parts = cleanLine.split(/(\*\*[^*]+\*\*)/g);
+    const renderedParts = parts.map((part, partIdx) => {
+      if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
+        return (
+          <strong key={partIdx} className="font-black text-slate-900 dark:text-white">
+            {part.slice(2, -2)}
+          </strong>
+        );
+      }
+      // Strip any unmatched stray '**' markers if a streamed/truncated reply ended mid-bold
+      const safeSegment = part.replace(/\*\*/g, '');
+      return <React.Fragment key={partIdx}>{safeSegment}</React.Fragment>;
+    });
+    return (
+      <span key={lineIdx} className="block">
+        {renderedParts.length > 0 ? renderedParts : '\u00A0'}
+      </span>
+    );
+  });
+}
+
 const STARTER_PROMPTS = [
   'Best time to sell my harvest?',
   'Irrigation advice for current weather',
@@ -162,13 +192,13 @@ const AITutor: React.FC<AITutorProps> = ({
             className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}
           >
             <div
-              className={`max-w-[85%] px-4 py-3 rounded-2xl text-sm font-medium leading-relaxed whitespace-pre-line shadow ${
+              className={`max-w-[85%] px-4 py-3 rounded-2xl text-sm font-medium leading-relaxed shadow space-y-1 ${
                 msg.role === 'user'
                   ? 'bg-emerald-600 text-white rounded-tr-none'
                   : 'bg-slate-100 dark:bg-slate-900/70 border border-slate-200 dark:border-white/10 text-slate-800 dark:text-slate-200 rounded-tl-none'
               }`}
             >
-              {msg.content}
+              {msg.role === 'user' ? msg.content : renderInlineMarkdown(msg.content)}
             </div>
           </motion.div>
         ))}

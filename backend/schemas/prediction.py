@@ -262,3 +262,4 @@ class ModelInfoResponse(BaseModel):
     disclaimer: Optional[str] = (
         "ML Prediction — Trained on Synthetic Data. Model metrics reflect synthetic baseline fit, not real-world market accuracy."
     )
+    upload_auth_configured: bool = False

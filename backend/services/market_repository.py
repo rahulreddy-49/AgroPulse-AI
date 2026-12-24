@@ -1884,6 +1884,182 @@ class MarketRepository:
             "items": items,
         }
 
+    def get_recommended_series(
+        self,
+        *,
+        crops,
+        crop: Optional[str] = None,
+        limit: int = 8,
+    ) -> dict:
+        """
+        Return verified crop->market coverage and exact best verified market series from
+        genuine verified_official observations (plus benchmark crop IDs). Never synthesizes
+        data for missing crops or markets.
+        """
+        bounded_limit = max(1, min(int(limit), 25))
+        with self._connect() as conn:
+            has_ag_markets = bool(
+                conn.execute(
+                    "SELECT 1 FROM sqlite_master WHERE type='table' AND name='agricultural_markets'"
+                ).fetchone()
+            )
+            join_sql = "LEFT JOIN agricultural_markets m ON m.market_id = o.canonical_market_id" if has_ag_markets else ""
+            lat_col = "m.lat" if has_ag_markets else "NULL"
+            lng_col = "m.lng" if has_ag_markets else "NULL"
+
+            bench_rows = []
+            try:
+                bench_rows = [
+                    str(r[0])
+                    for r in conn.execute(
+                        "SELECT DISTINCT canonical_crop_id FROM international_commodity_benchmarks WHERE canonical_crop_id IS NOT NULL ORDER BY 1"
+                    ).fetchall()
+                    if r[0]
+                ]
+            except sqlite3.OperationalError:
+                bench_rows = []
+
+            if crop and crop.strip():
+                match_crop = crops.resolve_crop(crop.strip())
+                cid = match_crop.crop_id if match_crop else None
+                cnames = (
+                    list(
+                        dict.fromkeys(
+                            [match_crop.display_name, *match_crop.aliases, *match_crop.official_agmarknet_names]
+                        )
+                    )
+                    if match_crop
+                    else [crop.strip()]
+                )
+                crop_clauses: List[str] = []
+                params: List[object] = []
+                if cid:
+                    crop_clauses.append("o.canonical_crop_id = ?")
+                    params.append(cid)
+                for cname in cnames:
+                    crop_clauses.append("LOWER(o.commodity) = LOWER(?)")
+                    params.append(cname)
+                where_crop = "(" + " OR ".join(crop_clauses) + ")"
+                rows = conn.execute(
+                    f"""
+                    SELECT COALESCE(o.canonical_crop_id, LOWER(o.commodity)) AS crop_key,
+                           o.commodity,
+                           o.state,
+                           o.district,
+                           o.market,
+                           o.canonical_market_id,
+                           COALESCE(o.variety, '') AS variety,
+                           COALESCE(o.grade, '') AS grade,
+                           COUNT(*) AS observation_count,
+                           COUNT(DISTINCT o.arrival_date) AS distinct_dates,
+                           MIN(o.arrival_date) AS earliest_date,
+                           MAX(o.arrival_date) AS latest_date,
+                           {lat_col} AS lat,
+                           {lng_col} AS lng
+                    FROM market_observations o
+                    {join_sql}
+                    WHERE o.verification_status = 'verified_official'
+                      AND {where_crop}
+                    GROUP BY crop_key, o.commodity, o.state, o.district, o.market, o.canonical_market_id, COALESCE(o.variety, ''), COALESCE(o.grade, '')
+                    ORDER BY distinct_dates DESC, observation_count DESC, latest_date DESC
+                    LIMIT ?
+                    """,
+                    [*params, bounded_limit],
+                ).fetchall()
+                matches = [
+                    {
+                        "canonical_crop_id": r["crop_key"],
+                        "display_crop": match_crop.display_name if match_crop else r["commodity"],
+                        "commodity": r["commodity"],
+                        "country": "India",
+                        "state": r["state"],
+                        "district": r["district"],
+                        "market": r["market"],
+                        "canonical_market_id": r["canonical_market_id"],
+                        "variety": r["variety"],
+                        "grade": r["grade"],
+                        "observation_count": int(r["observation_count"]),
+                        "distinct_dates": int(r["distinct_dates"]),
+                        "earliest_date": r["earliest_date"],
+                        "latest_date": r["latest_date"],
+                        "lat": float(r["lat"]) if r["lat"] is not None else None,
+                        "lng": float(r["lng"]) if r["lng"] is not None else None,
+                    }
+                    for r in rows
+                ]
+                return {
+                    "query_crop": crop.strip(),
+                    "canonical_crop_id": cid,
+                    "display_crop": match_crop.display_name if match_crop else crop.strip(),
+                    "has_verified_data": len(matches) > 0,
+                    "has_international_benchmarks": bool(cid and cid in bench_rows),
+                    "matches": matches,
+                }
+
+            all_rows = conn.execute(
+                f"""
+                WITH ranked AS (
+                    SELECT COALESCE(o.canonical_crop_id, LOWER(o.commodity)) AS crop_key,
+                           o.commodity,
+                           o.state,
+                           o.district,
+                           o.market,
+                           o.canonical_market_id,
+                           COALESCE(o.variety, '') AS variety,
+                           COALESCE(o.grade, '') AS grade,
+                           COUNT(*) AS observation_count,
+                           COUNT(DISTINCT o.arrival_date) AS distinct_dates,
+                           MIN(o.arrival_date) AS earliest_date,
+                           MAX(o.arrival_date) AS latest_date,
+                           {lat_col} AS lat,
+                           {lng_col} AS lng,
+                           SUM(COUNT(*)) OVER (PARTITION BY COALESCE(o.canonical_crop_id, LOWER(o.commodity))) AS total_observations,
+                           COUNT(*) OVER (PARTITION BY COALESCE(o.canonical_crop_id, LOWER(o.commodity))) AS variant_count,
+                           ROW_NUMBER() OVER (
+                               PARTITION BY COALESCE(o.canonical_crop_id, LOWER(o.commodity))
+                               ORDER BY COUNT(DISTINCT o.arrival_date) DESC, COUNT(*) DESC, MAX(o.arrival_date) DESC
+                           ) AS rn
+                    FROM market_observations o
+                    {join_sql}
+                    WHERE o.verification_status = 'verified_official'
+                    GROUP BY crop_key, o.commodity, o.state, o.district, o.market, o.canonical_market_id, COALESCE(o.variety, ''), COALESCE(o.grade, '')
+                )
+                SELECT * FROM ranked WHERE rn = 1
+                ORDER BY total_observations DESC, distinct_dates DESC, crop_key ASC
+                """
+            ).fetchall()
+
+            verified_crops = []
+            for r in all_rows:
+                crop_obj = crops.get_crop(r["crop_key"])
+                verified_crops.append(
+                    {
+                        "canonical_crop_id": r["crop_key"],
+                        "display_crop": crop_obj.display_name if crop_obj else r["commodity"],
+                        "total_observations": int(r["total_observations"]),
+                        "best_series": {
+                            "country": "India",
+                            "state": r["state"],
+                            "district": r["district"],
+                            "market": r["market"],
+                            "canonical_market_id": r["canonical_market_id"],
+                            "variety": r["variety"],
+                            "grade": r["grade"],
+                            "observation_count": int(r["observation_count"]),
+                            "distinct_dates": int(r["distinct_dates"]),
+                            "earliest_date": r["earliest_date"],
+                            "latest_date": r["latest_date"],
+                            "lat": float(r["lat"]) if r["lat"] is not None else None,
+                            "lng": float(r["lng"]) if r["lng"] is not None else None,
+                        },
+                    }
+                )
+            return {
+                "verified_crop_count": len(verified_crops),
+                "verified_crops": verified_crops,
+                "benchmark_crop_ids": bench_rows,
+            }
+
     def link_verified_agricultural_markets(self, specs: Sequence[dict]) -> dict:
         """
         Deterministically link exact (state, district, market) AGMARKNET records to existing

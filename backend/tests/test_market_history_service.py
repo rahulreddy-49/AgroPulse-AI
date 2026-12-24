@@ -281,6 +281,35 @@ class MarketHistoryServiceTests(unittest.TestCase):
         )
         self.assertEqual(reversed_range_resp.status_code, 400)
 
+    def test_recommended_series_discovery_and_chat_replies(self):
+        all_rec = self.client.get("/market/recommended-series")
+        self.assertEqual(all_rec.status_code, 200)
+        body = all_rec.json()
+        self.assertGreaterEqual(body["verified_crop_count"], 2)
+        cids = [c["canonical_crop_id"] for c in body["verified_crops"]]
+        self.assertIn("turmeric", cids)
+        self.assertIn("rice", cids)
+
+        rice_rec = self.client.get("/market/recommended-series", params={"crop": "Rice"})
+        self.assertEqual(rice_rec.status_code, 200)
+        rice_body = rice_rec.json()
+        self.assertTrue(rice_body["has_verified_data"])
+        self.assertEqual(rice_body["matches"][0]["market"], "Huzurnagar APMC")
+
+        none_rec = self.client.get("/market/recommended-series", params={"crop": "Rhodes Grass"})
+        self.assertEqual(none_rec.status_code, 200)
+        self.assertFalse(none_rec.json()["has_verified_data"])
+        self.assertEqual(none_rec.json()["matches"], [])
+
+        from services.groq_service import GroqService, _clean_llm_output
+        svc = GroqService()
+        self.assertEqual(_clean_llm_output("<think>internal</think>Final crop answer."), "Final crop answer.")
+        hi_reply = svc._local_chat_reply("hi", {"crop": "Turmeric", "location": "Nizamabad"})
+        best_crop_reply = svc._local_chat_reply("which is best crop to produce", {"crop": "Turmeric", "location": "Nizamabad"})
+        self.assertNotEqual(hi_reply, best_crop_reply)
+        self.assertIn("Hello", hi_reply)
+        self.assertIn("Choosing the Best Crop", best_crop_reply)
+
 
 if __name__ == "__main__":
     unittest.main()

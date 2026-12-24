@@ -87,7 +87,7 @@ const WeatherPanel: React.FC<{
   const [isLoading, setIsLoading] = useState(true);
   const [lastRefreshed, setLastRefreshed] = useState(new Date());
 
-  const fetchWeather = useCallback(async () => {
+  const fetchWeather = useCallback(async (signal?: AbortSignal) => {
     const loc = selectedLocation || 'Hyderabad';
     setIsLoading(true);
     try {
@@ -97,18 +97,32 @@ const WeatherPanel: React.FC<{
             lat: marketLat,
             lng: marketLng,
             coordinateSource,
+            signal,
           });
+      if (signal?.aborted) return;
       setData((prev) => ({ ...prev, ...weather }));
-
-      const advice = isDemo
-        ? getDemoAdvice(weather, demandScore, trend)
-        : await getAdvice(loc, demandScore, trend);
-      setAdviceData(advice);
       setLastRefreshed(new Date());
-    } catch (err) {
-      console.error('Weather Engine Error:', err);
+
+      try {
+        const advice = isDemo
+          ? getDemoAdvice(weather, demandScore, trend)
+          : await getAdvice(loc, demandScore, trend, signal);
+        if (!signal?.aborted) {
+          setAdviceData(advice);
+        }
+      } catch (advErr: any) {
+        if (advErr?.name !== 'AbortError' && advErr?.name !== 'CanceledError' && advErr?.code !== 'ERR_CANCELED') {
+          console.warn('Advisory fetch skipped:', advErr?.message || advErr);
+        }
+      }
+    } catch (err: any) {
+      if (err?.name !== 'AbortError' && err?.name !== 'CanceledError' && err?.code !== 'ERR_CANCELED') {
+        console.warn('Weather Engine warning:', err?.message || err);
+      }
     } finally {
-      setIsLoading(false);
+      if (!signal?.aborted) {
+        setIsLoading(false);
+      }
     }
   }, [demandScore, trend, isDemo, selectedLocation, marketLat, marketLng, coordinateSource]);
 
@@ -146,9 +160,13 @@ const WeatherPanel: React.FC<{
   }, [canonicalMarketId, fullPage, isDemo]);
 
   useEffect(() => {
-    fetchWeather();
-    const interval = setInterval(fetchWeather, isDemo ? 15000 : 300000);
-    return () => clearInterval(interval);
+    const controller = new AbortController();
+    fetchWeather(controller.signal);
+    const interval = setInterval(() => fetchWeather(), isDemo ? 15000 : 300000);
+    return () => {
+      controller.abort();
+      clearInterval(interval);
+    };
   }, [fetchWeather, isDemo]);
 
   const weatherProvenance = resolveWeatherProvenance(data, isDemo);

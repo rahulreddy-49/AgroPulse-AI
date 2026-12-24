@@ -13,7 +13,7 @@ import {
   Tooltip,
   ResponsiveContainer,
 } from 'recharts';
-import { getSpecificMarketPrice } from '../api/service';
+import { getSpecificMarketPrice, type VerifiedSeriesMatch } from '../api/service';
 import { getDemoMarketData } from '../services/demoService';
 import { formatCurrency } from '../utils/formatters';
 import {
@@ -39,6 +39,8 @@ interface MarketChartsProps {
     district: string;
     market: string;
   };
+  recommendedMarkets?: VerifiedSeriesMatch[];
+  onSelectRecommendedMarket?: (match: VerifiedSeriesMatch) => void;
 }
 
 type ChartMode = 'daily' | 'monthly' | 'spread';
@@ -52,6 +54,8 @@ const MarketCharts: React.FC<MarketChartsProps> = ({
   provenanceOverride,
   isDemo = false,
   location,
+  recommendedMarkets = [],
+  onSelectRecommendedMarket,
 }) => {
   const hasOverride = Array.isArray(dataOverride);
   const [monthlyData, setMonthlyData] = useState<MonthlyMarketPoint[]>([]);
@@ -312,13 +316,36 @@ const MarketCharts: React.FC<MarketChartsProps> = ({
             <div className="w-9 h-9 border-4 border-emerald-500/20 border-t-emerald-500 rounded-full animate-spin" />
           </div>
         ) : isEmpty ? (
-          <div className="h-full w-full rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/40 flex flex-col items-center justify-center p-6 text-center space-y-2">
+          <div className="min-h-full w-full rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/40 flex flex-col items-center justify-center p-5 text-center space-y-3">
             <p className="text-sm font-bold text-slate-800 dark:text-slate-200">
               {`No verified price observations to plot for ${activeCrop} at ${location?.market || 'this market'}.`}
             </p>
             <p className="text-xs text-slate-600 dark:text-slate-400 max-w-md">
               {provenance.disclaimer}
             </p>
+            {recommendedMarkets.length > 0 && onSelectRecommendedMarket ? (
+              <div className="pt-1 space-y-1.5 max-w-lg">
+                <p className="text-[10px] font-black uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
+                  Switch to a Verified {activeCrop} Market:
+                </p>
+                <div className="flex flex-wrap items-center justify-center gap-1.5">
+                  {recommendedMarkets.slice(0, 3).map((m) => (
+                    <button
+                      key={`${m.market}-${m.variety}-${m.grade}`}
+                      type="button"
+                      onClick={() => onSelectRecommendedMarket(m)}
+                      className="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-emerald-600 hover:bg-emerald-700 text-white transition-colors cursor-pointer"
+                    >
+                      {`${m.market} (${m.state}) • ${m.distinct_dates}d`}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              <p className="text-[11px] font-semibold text-amber-700 dark:text-amber-400">
+                Tip: Crops tagged with green day counts (e.g., 219d, 376d, 11d) in the Crop Selector have verified AGMARKNET history.
+              </p>
+            )}
           </div>
         ) : (
           <ResponsiveContainer

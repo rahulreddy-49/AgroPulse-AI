@@ -331,6 +331,8 @@ def create_app() -> FastAPI:
         meta = crop_model.metadata or {}
         source = crop_model.get_training_source()
         provenance = crop_model.get_provenance(for_model_info=True)
+        configured_key = os.getenv("ADMIN_API_KEY", "").strip()
+        upload_auth_ok = bool(configured_key and configured_key.lower() not in PLACEHOLDER_ADMIN_KEYS)
         return ModelInfoResponse(
             version=str(meta.get("version", crop_model.version)),
             mae=float(meta.get("MAE", 0.0)),
@@ -350,6 +352,7 @@ def create_app() -> FastAPI:
                 str(provenance["model_updated_at"]) if provenance["model_updated_at"] else None
             ),
             disclaimer=str(provenance["disclaimer"]),
+            upload_auth_configured=upload_auth_ok,
         )
 
     @application.post("/predict", response_model=PredictionOutput)
@@ -573,8 +576,10 @@ def create_app() -> FastAPI:
         """Fetch contextual weather, market, and AI farming strategy."""
         weather = await fetch_weather_data(location)
         advice = get_farming_advice(weather, demand_score, trend)
-        ai_suggestion = await groq_service.get_farming_advice(weather, demand_score, trend)
-        gemini_suggestion = await gemini_service.get_farming_advice(weather, demand_score, trend)
+        ai_suggestion, gemini_suggestion = await asyncio.gather(
+            groq_service.get_farming_advice(weather, demand_score, trend),
+            gemini_service.get_farming_advice(weather, demand_score, trend),
+        )
 
         return FarmingAdvice(
             **advice,
@@ -627,6 +632,18 @@ def create_app() -> FastAPI:
             district=district or None,
             market=market or None,
             check_date=check_date or None,
+        )
+
+    @application.get("/market/recommended-series")
+    def get_recommended_market_series(
+        crop: str = Query("", description="Optional crop name/ID to fetch top verified AGMARKNET market series"),
+        limit: int = Query(8, ge=1, le=25),
+    ):
+        """Discover verified AGMARKNET crops and their top populated exact market series."""
+        return market_price_service.repository.get_recommended_series(
+            crops=crop_registry,
+            crop=crop.strip() or None,
+            limit=limit,
         )
 
     @application.get("/market/universal-coverage")

@@ -5,6 +5,9 @@ import cropsData from '../data/crops.json';
 interface CropOption {
   value: string;
   label: string;
+  verifiedDates?: number;
+  verifiedObs?: number;
+  hasBenchmark?: boolean;
 }
 
 interface GroupedOption {
@@ -16,18 +19,79 @@ interface CropSelectorProps {
   selectedCrop: string;
   onChange: (crop: string) => void;
   isDarkMode: boolean;
+  verifiedCropStats?: Record<string, { obs: number; dates: number }>;
+  benchmarkCropNames?: Set<string>;
 }
 
-const CropSelector: React.FC<CropSelectorProps> = ({ selectedCrop, onChange, isDarkMode }) => {
+const CropSelector: React.FC<CropSelectorProps> = ({
+  selectedCrop,
+  onChange,
+  isDarkMode,
+  verifiedCropStats,
+  benchmarkCropNames,
+}) => {
   const cropOptions: GroupedOption[] = useMemo(() => {
-    return Object.entries(cropsData).map(([category, crops]) => ({
-      label: category.replace(/_/g, ' ').toUpperCase(),
-      options: crops.map((crop: string) => ({
-        value: crop,
-        label: crop,
-      })),
-    }));
-  }, []);
+    const groups: GroupedOption[] = [];
+    const seenVerified = new Set<string>();
+    const verifiedOpts: CropOption[] = [];
+
+    if (verifiedCropStats) {
+      Object.values(cropsData).forEach((crops) => {
+        crops.forEach((crop: string) => {
+          const stat = verifiedCropStats[crop.toLowerCase()];
+          if (stat && stat.obs > 0 && !seenVerified.has(crop.toLowerCase())) {
+            seenVerified.add(crop.toLowerCase());
+            verifiedOpts.push({
+              value: crop,
+              label: crop,
+              verifiedDates: stat.dates,
+              verifiedObs: stat.obs,
+              hasBenchmark: benchmarkCropNames?.has(crop.toLowerCase()),
+            });
+          }
+        });
+      });
+      verifiedOpts.sort((a, b) => (b.verifiedObs || 0) - (a.verifiedObs || 0));
+      if (verifiedOpts.length > 0) {
+        groups.push({
+          label: `VERIFIED INDIA AGMARKNET CROPS (${verifiedOpts.length})`,
+          options: verifiedOpts,
+        });
+      }
+    }
+
+    Object.entries(cropsData).forEach(([category, crops]) => {
+      groups.push({
+        label: category.replace(/_/g, ' ').toUpperCase(),
+        options: crops.map((crop: string) => {
+          const stat = verifiedCropStats?.[crop.toLowerCase()];
+          return {
+            value: crop,
+            label: crop,
+            verifiedDates: stat?.dates,
+            verifiedObs: stat?.obs,
+            hasBenchmark: benchmarkCropNames?.has(crop.toLowerCase()),
+          };
+        }),
+      });
+    });
+    return groups;
+  }, [verifiedCropStats, benchmarkCropNames]);
+
+  const formatOptionLabel = (opt: CropOption) => (
+    <div className="flex items-center justify-between gap-2 min-w-0">
+      <span className="truncate">{opt.label}</span>
+      {opt.verifiedObs ? (
+        <span className="text-[10px] font-black px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 shrink-0">
+          {opt.verifiedDates || opt.verifiedObs}d
+        </span>
+      ) : opt.hasBenchmark ? (
+        <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-700 dark:text-sky-300 shrink-0">
+          Global
+        </span>
+      ) : null}
+    </div>
+  );
 
   const customStyles: StylesConfig<CropOption, false, GroupedOption> = {
     control: (base) => ({
@@ -103,6 +167,7 @@ const CropSelector: React.FC<CropSelectorProps> = ({ selectedCrop, onChange, isD
         options={cropOptions}
         value={currentValue}
         placeholder="Search crop..."
+        formatOptionLabel={formatOptionLabel}
         onChange={(newValue) => newValue && onChange(newValue.value)}
         styles={customStyles}
         components={{

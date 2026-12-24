@@ -159,6 +159,53 @@ export const getSpecificMarketPrice = async (
   return response.data;
 };
 
+export interface VerifiedSeriesMatch {
+  canonical_crop_id: string;
+  display_crop: string;
+  commodity?: string;
+  country: string;
+  state: string;
+  district: string;
+  market: string;
+  canonical_market_id?: string | null;
+  variety: string;
+  grade: string;
+  observation_count: number;
+  distinct_dates: number;
+  earliest_date: string;
+  latest_date: string;
+  lat?: number | null;
+  lng?: number | null;
+}
+
+export interface VerifiedCropSummaryItem {
+  canonical_crop_id: string;
+  display_crop: string;
+  total_observations: number;
+  best_series: Omit<VerifiedSeriesMatch, 'canonical_crop_id' | 'display_crop' | 'commodity'>;
+}
+
+export const fetchRecommendedSeries = async (
+  crop?: string,
+  limit: number = 8,
+  signal?: AbortSignal
+): Promise<{
+  verified_crop_count?: number;
+  verified_crops?: VerifiedCropSummaryItem[];
+  benchmark_crop_ids?: string[];
+  query_crop?: string;
+  canonical_crop_id?: string | null;
+  display_crop?: string;
+  has_verified_data?: boolean;
+  has_international_benchmarks?: boolean;
+  matches?: VerifiedSeriesMatch[];
+}> => {
+  const params: Record<string, any> = { limit };
+  if (crop && crop.trim()) params.crop = crop.trim();
+  const response = await api.get('/market/recommended-series', { params, signal });
+  return response.data;
+};
+
 export interface InternationalBenchmarkItem {
   id: number;
   source_id: string;
@@ -192,9 +239,15 @@ export const fetchInternationalBenchmarks = async (
   return response.data;
 };
 
-export const getAdvice = async (location: string, demand: number, trend: string) => {
+export const getAdvice = async (
+  location: string,
+  demand: number,
+  trend: string,
+  signal?: AbortSignal
+) => {
   const response = await api.get('/advice', {
     params: { location, demand_score: demand, trend },
+    signal,
   });
   return response.data;
 };

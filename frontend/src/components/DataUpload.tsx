@@ -371,12 +371,27 @@ const DataUpload: React.FC<DataUploadProps> = ({ isDemo, onModelUpdated }) => {
                     </div>
                   </div>
                 )}
-                <button
-                  onClick={resetState}
-                  className="px-8 py-3 bg-slate-200 dark:bg-white/10 hover:bg-slate-300 dark:hover:bg-white/15 text-slate-900 dark:text-white rounded-xl font-black uppercase text-xs tracking-widest transition-all cursor-pointer"
-                >
-                  Upload Another CSV
-                </button>
+                <div className="flex flex-wrap items-center justify-center gap-3">
+                  {file && status === 'error' && classifiedError?.kind !== 'admin_setup_required' && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setStatus('idle');
+                        setMessage('');
+                        setClassifiedError(null);
+                      }}
+                      className="px-6 py-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-black uppercase text-xs tracking-widest transition-all cursor-pointer"
+                    >
+                      Retry With Key
+                    </button>
+                  )}
+                  <button
+                    onClick={resetState}
+                    className="px-8 py-3 bg-slate-200 dark:bg-white/10 hover:bg-slate-300 dark:hover:bg-white/15 text-slate-900 dark:text-white rounded-xl font-black uppercase text-xs tracking-widest transition-all cursor-pointer"
+                  >
+                    Upload Another CSV
+                  </button>
+                </div>
               </motion.div>
             )}
           </AnimatePresence>

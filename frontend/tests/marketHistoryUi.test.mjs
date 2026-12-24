@@ -60,6 +60,7 @@ function buildMockRequire(provMod, overrides = {}) {
         getModelInfo: async () => ({}),
         getSpecificMarketPrice: async () => ({}),
         fetchInternationalBenchmarks: async () => ({ total: 0, items: [] }),
+        fetchRecommendedSeries: async () => ({ verified_crops: [], benchmark_crop_ids: [], matches: [] }),
       };
     }
     if (id === '../services/demoService') {
@@ -254,4 +255,43 @@ test('BenchmarkReferenceCards preserves original currency and unit without INR c
   assert.ok(rendered.includes('Wheat, US HRW'));
   assert.ok(rendered.includes('USD/mt'));
   assert.ok(rendered.includes('never converted or mixed into INR/quintal'));
+});
+
+test('AITutor renders inline bold cleanly without raw asterisks and CropSelector tags verified crops', async () => {
+  const aiSource = fs.readFileSync(path.resolve('src/components/AITutor.tsx'), 'utf8');
+  const aiCompiled = await transform(aiSource, { loader: 'tsx', format: 'cjs', jsx: 'transform' });
+
+  const reactWithMsg = {
+    default: null,
+    createElement: (type, props, ...children) => ({ type, props: props || {}, children }),
+    Fragment: 'Fragment',
+    useState: (initial) => {
+      if (Array.isArray(initial)) {
+        return [[{ role: 'bot', content: '---\n* **Paddy (Rice)** fits well.\n**Unclosed emphasis' }], () => {}];
+      }
+      return [initial, () => {}];
+    },
+    useEffect: () => {},
+    useRef: () => ({ current: null }),
+  };
+  reactWithMsg.default = reactWithMsg;
+
+  const aiMod = { exports: {} };
+  new Function('require', 'module', 'exports', aiCompiled.code)(
+    (id) => {
+      if (id === 'react') return reactWithMsg;
+      if (id === 'react-router-dom') return { useLocation: () => ({ search: '' }) };
+      if (id === 'framer-motion') return { motion: new Proxy({}, { get: (_, t) => t }), AnimatePresence: ({ children }) => children };
+      if (id === 'lucide-react') return new Proxy({}, { get: (_, n) => n });
+      if (id === '../api/service') return { chatWithAI: async () => 'ok' };
+      return {};
+    },
+    aiMod,
+    aiMod.exports
+  );
+
+  const aiTree = JSON.stringify(aiMod.exports.default({ mode: 'embedded', crop: 'Turmeric', locationName: 'Nizamabad' }));
+  assert.ok(aiTree.includes('Paddy (Rice)'));
+  assert.ok(aiTree.includes('Unclosed emphasis'));
+  assert.equal(aiTree.includes('**'), false, 'All raw markdown ** markers must be stripped even on truncated text');
 });

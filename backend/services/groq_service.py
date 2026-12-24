@@ -1,12 +1,24 @@
 import asyncio
 import os
+from pathlib import Path
+import re
+import sqlite3
 from dotenv import load_dotenv
 from groq import Groq
 from loguru import logger
 
 load_dotenv()
 
-DEFAULT_GROQ_MODEL = os.getenv("GROQ_MODEL", "openai/gpt-oss-120b")
+DEFAULT_GROQ_MODEL = os.getenv("GROQ_MODEL", "qwen/qwen3.8-27b")
+FALLBACK_GROQ_MODELS = ["qwen/qwen3.8-27b", "allam-2-7b", "openai/gpt-oss-120b"]
+_THINK_TAG_RE = re.compile(r"<think>[\s\S]*?</think>", re.IGNORECASE)
+
+
+def _clean_llm_output(text: str | None) -> str:
+    if not text:
+        return ""
+    cleaned = _THINK_TAG_RE.sub("", text).strip()
+    return cleaned
 
 
 def build_local_strategy(weather_data: dict, demand_score: float, trend: str) -> str:
@@ -56,73 +68,147 @@ class GroqService:
             ctx_line = ""
             if context:
                 ctx_line = f" Context: crop={context.get('crop', 'General')}, location={context.get('location', 'India')}."
-            try:
-                completion = await asyncio.to_thread(
-                    self.client.chat.completions.create,
-                    model=DEFAULT_GROQ_MODEL,
-                    messages=[
-                        {
-                            "role": "system",
-                            "content": (
-                                "You are AgroPulse AI, an expert agricultural economist and agronomist for Indian and global farmers. "
-                                "Give practical, concise, actionable guidance with bullet points." + ctx_line
-                            ),
-                        },
-                        {"role": "user", "content": message},
-                    ],
-                    temperature=0.6,
-                    max_tokens=600,
-                )
-                return completion.choices[0].message.content or self._local_chat_reply(message, context)
-            except Exception as e:
-                err_str = str(e)
-                if "401" in err_str or "invalid_api_key" in err_str:
-                    self._disabled_due_to_auth = True
-                    logger.warning("Groq API key rejected (401); switching to built-in AgroPulse Agronomic Engine.")
-                else:
-                    logger.warning(f"Groq chat error: {err_str}")
+            candidate_models: list[str] = []
+            for m in [DEFAULT_GROQ_MODEL, *FALLBACK_GROQ_MODELS]:
+                if m and m not in candidate_models:
+                    candidate_models.append(m)
+
+            for model_name in candidate_models:
+                try:
+                    completion = await asyncio.to_thread(
+                        self.client.chat.completions.create,
+                        model=model_name,
+                        messages=[
+                            {
+                                "role": "system",
+                                "content": (
+                                    "You are AgroPulse AI, an expert agricultural economist and agronomist for Indian and global farmers. "
+                                    "Give practical, concise, complete guidance (around 120-200 words) tailored directly to the user's question. "
+                                    "Finish every sentence and never leave formatting incomplete." + ctx_line
+                                ),
+                            },
+                            {"role": "user", "content": message},
+                        ],
+                        temperature=0.6,
+                        max_tokens=1600,
+                    )
+                    cleaned = _clean_llm_output(completion.choices[0].message.content)
+                    if cleaned:
+                        return cleaned
+                except Exception as e:
+                    err_str = str(e)
+                    if "401" in err_str or "invalid_api_key" in err_str:
+                        self._disabled_due_to_auth = True
+                        logger.warning("Groq API key rejected (401); switching to built-in AgroPulse Agronomic Engine.")
+                        break
+                    logger.warning(f"Groq model '{model_name}' unavailable: {err_str[:180]}")
+
+        try:
+            from services.gemini_service import gemini_service
+            gem_reply = await gemini_service.chat_reply(message, context=context)
+            if gem_reply:
+                return gem_reply
+        except Exception as e:
+            logger.debug(f"Gemini chat fallback skipped: {e}")
 
         return self._local_chat_reply(message, context)
 
+    def _query_verified_crop_highlights(self) -> list[str]:
+        try:
+            from services.market_repository import get_market_db_path
+            db_path = Path(get_market_db_path())
+            if not db_path.exists():
+                return []
+            conn = sqlite3.connect(f"file:{db_path.as_posix()}?mode=ro", uri=True, timeout=1.5)
+            try:
+                rows = conn.execute(
+                    """
+                    SELECT COALESCE(canonical_crop_id, commodity) AS cid,
+                           commodity,
+                           COUNT(*) AS obs,
+                           ROUND(AVG(modal_price), 0) AS avg_modal
+                    FROM market_observations
+                    WHERE verification_status = 'verified_official'
+                      AND modal_price > 0
+                    GROUP BY cid
+                    ORDER BY obs DESC
+                    LIMIT 5
+                    """
+                ).fetchall()
+                return [
+                    f"{r[1]} (₹{int(r[3]):,}/qtl avg across {r[2]} obs)"
+                    for r in rows
+                    if r[1] and r[3]
+                ]
+            finally:
+                conn.close()
+        except Exception:
+            return []
+
     def _local_chat_reply(self, message: str, context: dict | None = None) -> str:
-        q = message.lower()
+        q = message.lower().strip()
         crop = (context or {}).get("crop") or "your crop"
         loc = (context or {}).get("location") or "your region"
+
+        if re.fullmatch(r"(hi+|hello+|hey+|namaste|hlo+|good\s+(morning|afternoon|evening))[\s!?.]*", q):
+            return (
+                f"👋 Hello! I'm your AgroPulse Agronomic Advisor (focused on {crop} around {loc}).\n"
+                f"How can I help today? You can ask me:\n"
+                f"• Which crops fit your region & soil season best\n"
+                f"• When to sell {crop} or how nearby APMC mandis compare\n"
+                f"• Irrigation timing, NPK dosing, or leaf disease treatment"
+            )
+
+        if any(w in q for w in ["best crop", "which crop", "what crop", "produce", "grow", "sow", "recommend", "profitable", "kharif", "rabi", "zaid"]):
+            highlights = self._query_verified_crop_highlights()
+            top_line = (
+                f"• **Verified Active Crops in Database:** {', '.join(highlights[:4])}.\n"
+                if highlights
+                else ""
+            )
+            return (
+                f"🌱 **Choosing the Best Crop for {loc}:**\n"
+                f"The most profitable crop depends on your season, soil moisture, and irrigation access:\n"
+                f"{top_line}"
+                f"• **Rabi (Cool/Dry):** Wheat, Chickpea (Chana), Mustard, or Potato offer lower pest risk under moderate water.\n"
+                f"• **Kharif / Assured Water:** Paddy (Rice), Maize, Soybean, Groundnut, or Pigeon Pea (Tur) match monsoon humidity; Turmeric thrives in fertile loamy soils with 8–9 month horizons.\n"
+                f"• **Tip:** Share your **soil type (black cotton / red loamy / sandy)**, **season**, and **water availability** so I can narrow the exact top 2 crops, or test returns in **Profit Simulator**."
+            )
 
         if any(w in q for w in ["price", "sell", "market", "mandi", "arbitrage", "profit", "rate", "quintal"]):
             return (
                 f"📊 **Market Strategy for {crop} ({loc}):**\n"
-                f"1. **Compare Nearby APMC Mandis:** Check the Market Arbitrage tab to spot ₹200–₹800/quintal spread across regional yards before dispatching.\n"
+                f"1. **Compare Nearby APMC Mandis:** Check the Market Arbitrage tab to spot spread opportunities across regional yards before dispatching.\n"
                 f"2. **Moisture & Grading:** Drying produce to standard mandi moisture (<12% for grains) typically eliminates 4–8% buyer deductions.\n"
-                f"3. **Staggered Selling:** If demand index is above 7.0 and the 12-month curve is rising, sell 40% at harvest to cover input costs and hold 60% for peak window."
+                f"3. **Staggered Selling:** When observed trends are rising and demand is strong, splitting harvest sales across 2–3 tranches reduces timing risk."
             )
         if any(w in q for w in ["rain", "weather", "heat", "drought", "irrigat", "water", "climate", "monsoon"]):
             return (
                 f"🌦️ **Climate & Irrigation Guidance ({loc}):**\n"
                 f"• **Irrigation Timing:** Water early morning (5:30–8:00 AM) to cut evaporation loss by up to 30%.\n"
                 f"• **Pre-Rain Protocol:** Avoid urea or pesticide spraying when >10 mm rain is forecast within 24 hours to prevent runoff.\n"
-                f"• **Drainage Check:** Keep peripheral field channels clear during monsoon spells to prevent root hypoxia in {crop}."
+                f"• **Drainage Check:** Keep peripheral field channels clear during heavy showers to prevent root stress in {crop}."
             )
         if any(w in q for w in ["disease", "leaf", "rust", "blight", "pest", "fungus", "yellow", "spot", "mildew"]):
             return (
                 f"🔬 **Crop Health & Integrated Pest Management ({crop}):**\n"
-                f"• **Quick Diagnosis:** Upload a clear leaf photo in the **AI Crop Health** module for instant lesion classification and treatment protocol.\n"
-                f"• **Early Action:** Remove severely infected lower leaves first and avoid overhead sprinkler irrigation in high humidity.\n"
-                f"• **Targeted Control:** Rotate fungicide modes of action (e.g., preventive copper/sulfur vs. curative triazoles) and follow label pre-harvest intervals."
+                f"• **Quick Diagnosis:** Upload a clear leaf photo in the **AI Crop Health** module for lesion screening and treatment protocol.\n"
+                f"• **Early Action:** Remove severely infected lower leaves first and avoid overhead sprinkler irrigation during humid evenings.\n"
+                f"• **Targeted Control:** Rotate fungicide modes of action and observe label pre-harvest intervals."
             )
-        if any(w in q for w in ["fertilizer", "soil", "npk", "urea", "nitrogen", "yield", "sow", "plant", "seed"]):
+        if any(w in q for w in ["fertilizer", "soil", "npk", "urea", "nitrogen", "yield", "plant", "seed"]):
             return (
                 f"🌱 **Soil & Yield Optimization for {crop}:**\n"
-                f"• **Split Nitrogen:** Apply nitrogen in 3 split doses (basal, active vegetative, and pre-flowering) rather than a single heavy broadcast.\n"
-                f"• **Soil Carbon & Micronutrients:** Incorporate compost/vermicompost plus zinc/boron based on soil test values to boost grain/fruit fill.\n"
-                f"• **ROI Modeling:** Use the **ML Price Engine** and **Profit Simulator** tabs to test yield-per-acre vs. logistics cost before scaling acreage."
+                f"• **Split Nitrogen:** Apply nitrogen in 3 split doses (basal, active vegetative, and pre-flowering) rather than a single broadcast.\n"
+                f"• **Micronutrients & Organic Matter:** Incorporate compost plus soil-tested zinc/boron to improve grain or rhizome fill.\n"
+                f"• **ROI Modeling:** Use the **ML Price Engine** and **Profit Simulator** tabs to test yield-per-acre against transport overhead."
             )
         return (
-            f"🌾 **AgroPulse Agronomic Advisor ({crop} — {loc}):**\n"
-            f"I can help you optimize harvest timing, mandi arbitrage, irrigation scheduling, fertilizer splits, and leaf disease management.\n"
-            f"• Ask about **current {crop} price trends & when to sell**\n"
-            f"• Ask about **irrigation & weather risk in {loc}**\n"
-            f"• Ask about **leaf disease symptoms or NPK dosing**"
+            f"🌾 **Agronomic Guidance ({crop} — {loc}):**\n"
+            f"For \"{message}\", check these exact modules in AgroPulse-AI:\n"
+            f"• **Market Prices:** Check Verified Market Price Vectors for {crop} daily modal prices & spread.\n"
+            f"• **Weather Risk:** Review NASA POWER history and Open-Meteo 7-day forecast in Climate Intelligence.\n"
+            f"• Ask me specifically about sowing seasons, irrigation timing, pest symptoms, or mandi selling strategy!"
         )
 
     async def get_farming_advice(self, weather_data: dict, demand_score: float, trend: str) -> str:
@@ -137,26 +223,34 @@ class GroqService:
             f"Give 3 concise actionable bullet points for a farmer."
         )
 
-        try:
-            completion = await asyncio.to_thread(
-                self.client.chat.completions.create,
-                model=DEFAULT_GROQ_MODEL,
-                messages=[
-                    {"role": "system", "content": "You are a concise, data-driven agricultural consultant."},
-                    {"role": "user", "content": prompt},
-                ],
-                temperature=0.6,
-                max_tokens=350,
-            )
-            return completion.choices[0].message.content or build_local_strategy(weather_data, demand_score, trend)
-        except Exception as e:
-            err_str = str(e)
-            if "401" in err_str or "invalid_api_key" in err_str:
-                self._disabled_due_to_auth = True
-                logger.warning("Groq API key rejected (401); using local agronomic advice synthesizer.")
-            else:
-                logger.warning(f"Error calling Groq API: {err_str}")
-            return build_local_strategy(weather_data, demand_score, trend)
+        for model_name in [DEFAULT_GROQ_MODEL, *FALLBACK_GROQ_MODELS]:
+            if not model_name:
+                continue
+            try:
+                completion = await asyncio.wait_for(
+                    asyncio.to_thread(
+                        self.client.chat.completions.create,
+                        model=model_name,
+                        messages=[
+                            {"role": "system", "content": "You are a concise, data-driven agricultural consultant."},
+                            {"role": "user", "content": prompt},
+                        ],
+                        temperature=0.6,
+                        max_tokens=600,
+                    ),
+                    timeout=5.5,
+                )
+                cleaned = _clean_llm_output(completion.choices[0].message.content)
+                if cleaned:
+                    return cleaned
+            except Exception as e:
+                err_str = str(e)
+                if "401" in err_str or "invalid_api_key" in err_str:
+                    self._disabled_due_to_auth = True
+                    logger.warning("Groq API key rejected (401); using local agronomic advice synthesizer.")
+                    break
+                logger.warning(f"Error calling Groq API ({model_name}): {err_str[:180]}")
+        return build_local_strategy(weather_data, demand_score, trend)
 
 
 groq_service = GroqService()

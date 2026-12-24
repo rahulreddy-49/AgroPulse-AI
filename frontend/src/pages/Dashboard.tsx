@@ -132,7 +132,14 @@ export const VERIFIED_MARKET_PRESETS: VerifiedSeriesPreset[] = [
   },
 ];
 
-import { API_BASE_URL, getModelInfo, getSpecificMarketPrice } from '../api/service';
+import {
+  API_BASE_URL,
+  fetchRecommendedSeries,
+  getModelInfo,
+  getSpecificMarketPrice,
+  type VerifiedCropSummaryItem,
+  type VerifiedSeriesMatch,
+} from '../api/service';
 import { getDemoMarketData } from '../services/demoService';
 import { formatCurrency } from '../utils/formatters';
 import { resolveMarketProvenance, resolvePredictionProvenance } from '../utils/provenance';
@@ -157,6 +164,11 @@ const Dashboard: React.FC<DashboardProps> = ({ toggleDarkMode, isDarkMode }) => 
     VERIFIED_MARKET_PRESETS[0].canonicalMarketId
   );
   const [viewScope, setViewScope] = useState<'exact' | 'state_aggregate'>('exact');
+  const [locationLockedByUser, setLocationLockedByUser] = useState(false);
+  const [verifiedCropsSummary, setVerifiedCropsSummary] = useState<VerifiedCropSummaryItem[]>([]);
+  const [benchmarkCropIds, setBenchmarkCropIds] = useState<string[]>([]);
+  const [recommendedMarketsForCrop, setRecommendedMarketsForCrop] = useState<VerifiedSeriesMatch[]>([]);
+  const [autoMatchedNote, setAutoMatchedNote] = useState<string | null>(null);
   const [lastUpdated, setLastUpdated] = useState(new Date());
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -198,6 +210,8 @@ const Dashboard: React.FC<DashboardProps> = ({ toggleDarkMode, isDarkMode }) => 
   });
 
   const applyVerifiedPreset = useCallback((preset: VerifiedSeriesPreset) => {
+    setLocationLockedByUser(false);
+    setAutoMatchedNote(null);
     setSelectedCrop(preset.crop);
     setSelectedVariety(preset.variety);
     setSelectedGrade(preset.grade);
@@ -213,14 +227,107 @@ const Dashboard: React.FC<DashboardProps> = ({ toggleDarkMode, isDarkMode }) => 
     });
   }, []);
 
+  const applyRecommendedSeriesMatch = useCallback((match: VerifiedSeriesMatch, reason?: string) => {
+    setSelectedCrop(match.display_crop || selectedCrop);
+    setSelectedVariety(match.variety ?? null);
+    setSelectedGrade(match.grade ?? null);
+    setSelectedCanonicalMarketId(match.canonical_market_id ?? null);
+    setViewScope('exact');
+    setAutoMatchedNote(
+      reason ||
+        `Matched to verified AGMARKNET market ${match.market} (${match.district}, ${match.state}) — ${match.observation_count} obs.`
+    );
+    setLocation((prev) => ({
+      country: match.country || 'India',
+      state: match.state,
+      district: match.district,
+      market: match.market,
+      lat: typeof match.lat === 'number' ? match.lat : prev.lat,
+      lng: typeof match.lng === 'number' ? match.lng : prev.lng,
+    }));
+  }, [selectedCrop]);
+
+  const verifiedCropStats = useMemo(() => {
+    const map: Record<string, { obs: number; dates: number; summary: VerifiedCropSummaryItem }> = {};
+    for (const item of verifiedCropsSummary) {
+      const payload = {
+        obs: item.total_observations,
+        dates: item.best_series.distinct_dates,
+        summary: item,
+      };
+      if (item.display_crop) map[item.display_crop.toLowerCase()] = payload;
+      if (item.canonical_crop_id) map[item.canonical_crop_id.toLowerCase()] = payload;
+    }
+    return map;
+  }, [verifiedCropsSummary]);
+
+  const benchmarkCropNames = useMemo(() => {
+    const set = new Set<string>();
+    for (const cid of benchmarkCropIds) {
+      set.add(cid.toLowerCase());
+      const entry = verifiedCropStats[cid.toLowerCase()];
+      if (entry?.summary?.display_crop) set.add(entry.summary.display_crop.toLowerCase());
+    }
+    return set;
+  }, [benchmarkCropIds, verifiedCropStats]);
+
   const handleManualCropChange = useCallback((nextCrop: string) => {
     setSelectedCrop(nextCrop);
+    setViewScope('exact');
+    setAutoMatchedNote(null);
+
+    if (!isDemo && !locationLockedByUser) {
+      const presetMatch = VERIFIED_MARKET_PRESETS.find(
+        (p) => p.crop.toLowerCase() === nextCrop.trim().toLowerCase()
+      );
+      if (presetMatch) {
+        setSelectedVariety(presetMatch.variety);
+        setSelectedGrade(presetMatch.grade);
+        setSelectedCanonicalMarketId(presetMatch.canonicalMarketId);
+        setAutoMatchedNote(
+          `Showing verified market ${presetMatch.market} (${presetMatch.district}, ${presetMatch.state}) for ${nextCrop}.`
+        );
+        setLocation({
+          country: presetMatch.country,
+          state: presetMatch.state,
+          district: presetMatch.district,
+          market: presetMatch.market,
+          lat: presetMatch.lat,
+          lng: presetMatch.lng,
+        });
+        return;
+      }
+
+      const norm = nextCrop.trim().toLowerCase().replace(/[^a-z0-9]+/g, '_');
+      const matched =
+        verifiedCropStats[nextCrop.trim().toLowerCase()] || verifiedCropStats[norm];
+      if (matched?.summary?.best_series) {
+        const bs = matched.summary.best_series;
+        setSelectedVariety(bs.variety ?? null);
+        setSelectedGrade(bs.grade ?? null);
+        setSelectedCanonicalMarketId(bs.canonical_market_id ?? null);
+        setAutoMatchedNote(
+          `Showing verified AGMARKNET market ${bs.market} (${bs.district}, ${bs.state}) — ${bs.observation_count} obs for ${nextCrop}.`
+        );
+        setLocation((prev) => ({
+          country: bs.country || 'India',
+          state: bs.state,
+          district: bs.district,
+          market: bs.market,
+          lat: typeof bs.lat === 'number' ? bs.lat : prev.lat,
+          lng: typeof bs.lng === 'number' ? bs.lng : prev.lng,
+        }));
+        return;
+      }
+    }
+
     setSelectedVariety(null);
     setSelectedGrade(null);
-    setViewScope('exact');
-  }, []);
+  }, [isDemo, locationLockedByUser, verifiedCropStats]);
 
   const handleManualLocationChange = useCallback((newLoc: any) => {
+    setLocationLockedByUser(true);
+    setAutoMatchedNote(null);
     setSelectedVariety(null);
     setSelectedGrade(null);
     setSelectedCanonicalMarketId(null);
@@ -261,6 +368,38 @@ const Dashboard: React.FC<DashboardProps> = ({ toggleDarkMode, isDarkMode }) => 
   useEffect(() => {
     refreshModelInfo();
   }, [refreshModelInfo]);
+
+  useEffect(() => {
+    if (isDemo) return;
+    const controller = new AbortController();
+    fetchRecommendedSeries(undefined, 25, controller.signal)
+      .then((res) => {
+        if (!controller.signal.aborted) {
+          setVerifiedCropsSummary(res.verified_crops || []);
+          setBenchmarkCropIds(res.benchmark_crop_ids || []);
+        }
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [isDemo]);
+
+  useEffect(() => {
+    if (isDemo || !selectedCrop) {
+      setRecommendedMarketsForCrop([]);
+      return;
+    }
+    const controller = new AbortController();
+    fetchRecommendedSeries(selectedCrop, 6, controller.signal)
+      .then((res) => {
+        if (!controller.signal.aborted) {
+          setRecommendedMarketsForCrop(res.matches || []);
+        }
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setRecommendedMarketsForCrop([]);
+      });
+    return () => controller.abort();
+  }, [isDemo, selectedCrop]);
 
   const fetchMetrics = useCallback(async () => {
     setIsLoading(true);
@@ -743,6 +882,15 @@ const Dashboard: React.FC<DashboardProps> = ({ toggleDarkMode, isDarkMode }) => 
                         </p>
                       </div>
                       <div className="flex flex-wrap gap-2">
+                        {viewScope === 'exact' && recommendedMarketsForCrop.length > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => applyRecommendedSeriesMatch(recommendedMarketsForCrop[0])}
+                            className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer transition-colors"
+                          >
+                            Switch to Verified {selectedCrop} Mandi ({recommendedMarketsForCrop[0].market})
+                          </button>
+                        )}
                         {viewScope === 'exact' && marketData?.state_aggregate_available && (
                           <button
                             type="button"
@@ -780,14 +928,39 @@ const Dashboard: React.FC<DashboardProps> = ({ toggleDarkMode, isDarkMode }) => 
                               {marketProvenance.asOfDate ? ` • As of ${marketProvenance.asOfDate}` : ''} • Daily / Monthly / Spread (₹/Quintal)
                             </p>
                           </div>
-                          <div className="w-full sm:w-auto max-w-full min-w-0">
+                          <div className="w-full sm:w-auto max-w-full min-w-0 flex flex-wrap items-center gap-2">
                             <CropSelector
                               selectedCrop={selectedCrop}
                               onChange={handleManualCropChange}
                               isDarkMode={isDarkMode}
+                              verifiedCropStats={verifiedCropStats}
+                              benchmarkCropNames={benchmarkCropNames}
                             />
+                            {locationLockedByUser && (
+                              <button
+                                type="button"
+                                onClick={() => setLocationLockedByUser(false)}
+                                title="Enable automatic jump to verified AGMARKNET mandis when changing crop"
+                                className="px-2.5 py-1.5 rounded-lg text-[10px] font-black uppercase bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 text-slate-600 dark:text-slate-300 hover:border-emerald-500/40 cursor-pointer"
+                              >
+                                Unlock Mandi Auto-Match
+                              </button>
+                            )}
                           </div>
                         </div>
+
+                        {!isDemo && autoMatchedNote && (
+                          <div className="px-3 py-1.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300 flex flex-wrap items-center justify-between gap-2">
+                            <span>{autoMatchedNote}</span>
+                            <button
+                              type="button"
+                              onClick={() => setAutoMatchedNote(null)}
+                              className="text-[10px] font-black uppercase opacity-75 hover:opacity-100 cursor-pointer"
+                            >
+                              Dismiss
+                            </button>
+                          </div>
+                        )}
 
                         {!isDemo && (
                           <div className="space-y-2.5">
@@ -816,6 +989,50 @@ const Dashboard: React.FC<DashboardProps> = ({ toggleDarkMode, isDarkMode }) => 
                                 );
                               })}
                             </div>
+
+                            {verifiedCropsSummary.length > 0 && (
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span className="text-[10px] font-black uppercase tracking-wider text-emerald-700 dark:text-emerald-400 mr-1">
+                                  Other Verified Crops:
+                                </span>
+                                {verifiedCropsSummary
+                                  .filter(
+                                    (vc) =>
+                                      vc.canonical_crop_id !== 'wheat' &&
+                                      vc.canonical_crop_id !== 'turmeric'
+                                  )
+                                  .slice(0, 8)
+                                  .map((vc) => {
+                                    const isActiveCrop =
+                                      selectedCrop.toLowerCase() === vc.display_crop.toLowerCase() &&
+                                      location.market === vc.best_series.market;
+                                    return (
+                                      <button
+                                        key={vc.canonical_crop_id}
+                                        type="button"
+                                        onClick={() =>
+                                          applyRecommendedSeriesMatch(
+                                            {
+                                              canonical_crop_id: vc.canonical_crop_id,
+                                              display_crop: vc.display_crop,
+                                              ...vc.best_series,
+                                            },
+                                            `Selected verified crop ${vc.display_crop} at ${vc.best_series.market} (${vc.best_series.district}, ${vc.best_series.state}).`
+                                          )
+                                        }
+                                        title={`${vc.best_series.market}, ${vc.best_series.state} (${vc.best_series.distinct_dates}d)`}
+                                        className={`px-2 py-0.5 rounded-lg text-[10px] font-bold border transition-colors cursor-pointer ${
+                                          isActiveCrop
+                                            ? 'bg-emerald-600 text-white border-emerald-600'
+                                            : 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/25 hover:bg-emerald-500/20'
+                                        }`}
+                                      >
+                                        {vc.display_crop} ({vc.best_series.distinct_dates}d)
+                                      </button>
+                                    );
+                                  })}
+                              </div>
+                            )}
 
                             {Array.isArray(marketData?.available_series) && marketData.available_series.length > 1 && (
                               <div className="flex flex-col sm:flex-row sm:items-center gap-2 pt-1 min-w-0">
@@ -852,6 +1069,8 @@ const Dashboard: React.FC<DashboardProps> = ({ toggleDarkMode, isDarkMode }) => 
                             provenanceOverride={marketData}
                             isDemo={isDemo}
                             location={location}
+                            recommendedMarkets={recommendedMarketsForCrop}
+                            onSelectRecommendedMarket={(m) => applyRecommendedSeriesMatch(m)}
                           />
                         </Suspense>
                       </div>
@@ -1011,7 +1230,13 @@ const Dashboard: React.FC<DashboardProps> = ({ toggleDarkMode, isDarkMode }) => 
                         Compare 12-month price curves and monthly distribution for any crop
                       </p>
                     </div>
-                    <CropSelector selectedCrop={selectedCrop} onChange={handleManualCropChange} isDarkMode={isDarkMode} />
+                    <CropSelector
+                      selectedCrop={selectedCrop}
+                      onChange={handleManualCropChange}
+                      isDarkMode={isDarkMode}
+                      verifiedCropStats={verifiedCropStats}
+                      benchmarkCropNames={benchmarkCropNames}
+                    />
                   </div>
                   <Suspense fallback={<div className="h-72 flex items-center justify-center text-xs font-bold text-slate-400">Loading Market Analytics...</div>}>
                     {!isDemo && (isNoVerifiedMarket || viewScope === 'state_aggregate') && (
@@ -1019,7 +1244,16 @@ const Dashboard: React.FC<DashboardProps> = ({ toggleDarkMode, isDarkMode }) => 
                         <p className="text-xs text-slate-700 dark:text-slate-300 font-medium">
                           {marketProvenance.disclaimer}
                         </p>
-                        <div className="flex gap-2">
+                        <div className="flex flex-wrap gap-2">
+                          {viewScope === 'exact' && recommendedMarketsForCrop.length > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => applyRecommendedSeriesMatch(recommendedMarketsForCrop[0])}
+                              className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer"
+                            >
+                              Switch to Verified {selectedCrop} Mandi ({recommendedMarketsForCrop[0].market})
+                            </button>
+                          )}
                           {viewScope === 'exact' && marketData?.state_aggregate_available && (
                             <button
                               type="button"
@@ -1050,6 +1284,8 @@ const Dashboard: React.FC<DashboardProps> = ({ toggleDarkMode, isDarkMode }) => 
                       provenanceOverride={marketData}
                       isDemo={isDemo}
                       location={location}
+                      recommendedMarkets={recommendedMarketsForCrop}
+                      onSelectRecommendedMarket={(m) => applyRecommendedSeriesMatch(m)}
                     />
                     {!isDemo && (
                       <BenchmarkReferenceCards

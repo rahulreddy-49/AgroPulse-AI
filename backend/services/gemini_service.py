@@ -5,7 +5,8 @@ import google.generativeai as genai
 
 load_dotenv()
 
-DEFAULT_GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.8-flash")
+DEFAULT_GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-flash-latest")
+FALLBACK_GEMINI_MODELS = ["gemini-flash-latest", "gemma-4-31b-it"]
 
 
 def _local_agronomic_synthesis(weather_data: dict, demand_score: float, trend: str) -> str:
@@ -41,20 +42,44 @@ class GeminiService:
             f"- Market Demand: {demand_score}/10, Price Trend: {trend}"
         )
 
-        try:
-            model = genai.GenerativeModel(DEFAULT_GEMINI_MODEL)
-            response = await model.generate_content_async(prompt)
-            return response.text or _local_agronomic_synthesis(weather_data, demand_score, trend)
-        except Exception as e:
-            err_str = str(e)
-            if "API_KEY_INVALID" in err_str or "API key not valid" in err_str or "400" in err_str:
-                self._disabled_due_to_auth = True
-                logger.warning("Gemini API key invalid; switching to built-in agronomic synthesis.")
-            elif "429" in err_str:
-                logger.warning("Gemini API quota exceeded; using built-in synthesis.")
-            else:
-                logger.warning(f"Gemini API error: {err_str}")
-            return _local_agronomic_synthesis(weather_data, demand_score, trend)
+        for model_name in list(dict.fromkeys([DEFAULT_GEMINI_MODEL, *FALLBACK_GEMINI_MODELS])):
+            try:
+                model = genai.GenerativeModel(model_name)
+                response = await model.generate_content_async(prompt)
+                if getattr(response, "text", None):
+                    return response.text.strip()
+            except Exception as e:
+                err_str = str(e)
+                if "API_KEY_INVALID" in err_str or "API key not valid" in err_str or "400" in err_str:
+                    self._disabled_due_to_auth = True
+                    logger.warning("Gemini API key invalid; switching to built-in agronomic synthesis.")
+                    break
+                logger.warning(f"Gemini model '{model_name}' unavailable: {err_str[:160]}")
+        return _local_agronomic_synthesis(weather_data, demand_score, trend)
+
+    async def chat_reply(self, message: str, context: dict | None = None) -> str | None:
+        if not self.api_key or self._disabled_due_to_auth:
+            return None
+        crop = (context or {}).get("crop") or "General"
+        location = (context or {}).get("location") or "India"
+        prompt = (
+            f"You are AgroPulse AI, an expert agricultural economist and agronomist (Context: crop={crop}, location={location}). "
+            f"Answer the farmer's question directly and concisely:\n{message}"
+        )
+        for model_name in list(dict.fromkeys([DEFAULT_GEMINI_MODEL, *FALLBACK_GEMINI_MODELS])):
+            try:
+                model = genai.GenerativeModel(model_name)
+                response = await model.generate_content_async(prompt)
+                txt = (getattr(response, "text", None) or "").strip()
+                if txt:
+                    return txt
+            except Exception as e:
+                err_str = str(e)
+                if "API_KEY_INVALID" in err_str or "API key not valid" in err_str:
+                    self._disabled_due_to_auth = True
+                    break
+                logger.debug(f"Gemini chat model '{model_name}' unavailable: {err_str[:120]}")
+        return None
 
 
 gemini_service = GeminiService()
