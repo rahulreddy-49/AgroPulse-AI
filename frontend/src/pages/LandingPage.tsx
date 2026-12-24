@@ -77,7 +77,7 @@ const LandingPage: React.FC<LandingPageProps> = ({ toggleDarkMode, isDarkMode })
 
   return (
     <div
-      className={`relative min-h-screen w-full flex items-center justify-center overflow-hidden transition-colors duration-500 ${
+      className={`relative min-h-screen w-full flex items-center justify-center overflow-x-hidden transition-colors duration-500 ${
         isDarkMode ? 'bg-slate-950 text-white' : 'bg-slate-50 text-slate-900'
       }`}
     >
@@ -88,39 +88,40 @@ const LandingPage: React.FC<LandingPageProps> = ({ toggleDarkMode, isDarkMode })
       </div>
 
       {/* Theme Toggle */}
-      <div className="absolute top-6 right-6 z-20">
+      <div className="absolute top-3 right-3 sm:top-6 sm:right-6 z-30">
         <button
+          type="button"
           onClick={toggleDarkMode}
           aria-label="Toggle theme"
-          className="p-3.5 glass rounded-2xl hover:scale-105 transition-transform cursor-pointer"
+          className="p-2.5 sm:p-3.5 glass rounded-2xl hover:scale-105 transition-transform cursor-pointer"
         >
           {isDarkMode ? <Sun size={20} className="text-amber-400" /> : <Moon size={20} className="text-slate-700" />}
         </button>
       </div>
 
       {/* Main Hero */}
-      <div className="z-10 w-full max-w-6xl px-4 sm:px-6 py-12 sm:py-16 flex flex-col items-center text-center">
+      <div className="z-10 w-full max-w-6xl min-w-0 px-3 sm:px-6 pt-16 pb-12 sm:py-16 flex flex-col items-center text-center">
         <motion.div
           initial={{ opacity: 0, y: -16 }}
           animate={{ opacity: 1, y: 0 }}
-          className="mb-8 flex flex-col items-center max-w-full"
+          className="mb-8 flex flex-col items-center w-full max-w-full min-w-0"
         >
           <div className="w-16 h-16 bg-linear-to-tr from-emerald-600 to-emerald-400 rounded-2xl flex items-center justify-center shadow-2xl shadow-emerald-500/30 rotate-3">
             <Sprout size={34} className="text-white" />
           </div>
-          <div className="mt-6 px-3 sm:px-4 py-1.5 glass-premium rounded-full flex items-center gap-2 max-w-full">
+          <div className="mt-6 px-3 sm:px-4 py-1.5 glass-premium rounded-full flex flex-wrap items-center justify-center gap-2 max-w-full min-w-0">
             <div className="w-2 h-2 rounded-full bg-emerald-500 animate-ping shrink-0" />
-            <span className="text-[10px] font-black uppercase tracking-widest text-emerald-500 break-words">
+            <span className="text-[10px] font-black uppercase tracking-wider sm:tracking-widest text-emerald-500 break-words text-center">
               AgroPulse AI v2.0 • Smart Agriculture OS
             </span>
           </div>
         </motion.div>
 
         <header className="space-y-4 max-w-4xl w-full min-w-0">
-          <h1 className="text-[clamp(2.2rem,10.5vw,6rem)] font-black tracking-tight leading-none break-words">
+          <h1 className="text-[clamp(2rem,9.5vw,6rem)] font-black tracking-tight leading-none break-words max-w-full">
             AgroPulse<span className="text-emerald-500">-AI</span>
           </h1>
-          <div className="min-h-14 flex items-center justify-center px-2 sm:px-4">
+          <div className="min-h-14 flex items-center justify-center px-1 sm:px-4 min-w-0">
             <AnimatePresence mode="wait">
               <motion.p
                 key={sloganIndex}
@@ -170,7 +171,7 @@ const LandingPage: React.FC<LandingPageProps> = ({ toggleDarkMode, isDarkMode })
         </div>
 
         {/* Features */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mt-16 w-full">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6 mt-12 sm:mt-16 w-full min-w-0">
           {featureCards.map((item, idx) => (
             <motion.div
               key={idx}
@@ -178,20 +179,20 @@ const LandingPage: React.FC<LandingPageProps> = ({ toggleDarkMode, isDarkMode })
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: 0.1 * idx }}
               whileHover={{ y: -6 }}
-              className="glass p-7 rounded-3xl text-left group"
+              className="glass p-5 sm:p-7 rounded-3xl text-left group min-w-0"
             >
               <div className="p-3.5 bg-emerald-500/15 rounded-2xl w-fit group-hover:bg-emerald-500 transition-colors">
                 <item.icon className="text-emerald-500 group-hover:text-white transition-colors" size={22} />
               </div>
-              <h3 className="font-black text-lg mt-5 uppercase tracking-tight">{item.title}</h3>
-              <p className="text-sm text-slate-400 font-medium mt-2 leading-relaxed">{item.desc}</p>
+              <h3 className="font-black text-base sm:text-lg mt-5 uppercase tracking-tight break-words">{item.title}</h3>
+              <p className="text-sm text-slate-400 font-medium mt-2 leading-relaxed break-words">{item.desc}</p>
             </motion.div>
           ))}
         </div>
 
-        <div className="mt-14 flex items-center gap-2 py-2 px-4 glass rounded-full text-[11px] font-bold text-slate-400">
-          <MapPin size={13} className="text-emerald-500" />
-          <span>Detected Node: {userLocation}</span>
+        <div className="mt-10 sm:mt-14 flex flex-wrap items-center justify-center gap-2 py-2 px-4 glass rounded-full text-[11px] font-bold text-slate-400 max-w-full">
+          <MapPin size={13} className="text-emerald-500 shrink-0" />
+          <span className="break-words">Detected Node: {userLocation}</span>
         </div>
       </div>
     </div>

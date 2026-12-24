@@ -153,11 +153,11 @@ export const CropUniversePanel: React.FC<CropUniversePanelProps> = ({
       </div>
 
       {subTab === 'catalog' ? (
-        <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
+        <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 min-w-0">
           {/* Left: Searchable Crop List */}
-          <div className="xl:col-span-7 bg-white border border-stone-200 rounded-2xl shadow-sm p-4 space-y-3">
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-              <div className="relative">
+          <div className="xl:col-span-7 bg-white border border-stone-200 rounded-2xl shadow-sm p-3.5 sm:p-4 space-y-3 min-w-0">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 min-w-0">
+              <div className="relative min-w-0">
                 <Search size={13} className="absolute left-3 top-2.5 text-slate-400" />
                 <input
                   type="text"
@@ -168,7 +168,7 @@ export const CropUniversePanel: React.FC<CropUniversePanelProps> = ({
                   }}
                   placeholder="Search crop, alias, AGMARKNET name..."
                   aria-label="Search crop registry"
-                  className="w-full pl-8 pr-3 py-1.5 text-xs rounded-xl border border-stone-200 bg-stone-50 focus:bg-white outline-none"
+                  className="w-full min-w-0 pl-8 pr-3 py-1.5 text-xs rounded-xl border border-stone-200 bg-stone-50 focus:bg-white outline-none"
                 />
               </div>
 
@@ -179,7 +179,7 @@ export const CropUniversePanel: React.FC<CropUniversePanelProps> = ({
                   setCategory(e.target.value);
                   setOffset(0);
                 }}
-                className="px-3 py-1.5 text-xs rounded-xl border border-stone-200 bg-white font-semibold"
+                className="w-full min-w-0 max-w-full px-3 py-1.5 text-xs rounded-xl border border-stone-200 bg-white font-semibold"
               >
                 <option value="">All Categories</option>
                 {categories.map((cat) => (
@@ -196,7 +196,7 @@ export const CropUniversePanel: React.FC<CropUniversePanelProps> = ({
                   setClassification(e.target.value);
                   setOffset(0);
                 }}
-                className="px-3 py-1.5 text-xs rounded-xl border border-stone-200 bg-white font-semibold"
+                className="w-full min-w-0 max-w-full px-3 py-1.5 text-xs rounded-xl border border-stone-200 bg-white font-semibold"
               >
                 <option value="">All Classifications</option>
                 <option value="VERIFIED_CROP">VERIFIED_CROP</option>

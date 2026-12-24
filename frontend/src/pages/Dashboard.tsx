@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, lazy, Suspense, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, lazy, Suspense, useMemo, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
@@ -19,6 +19,8 @@ import {
   AlertTriangle,
   Sparkles,
   Globe,
+  Menu,
+  X,
 } from 'lucide-react';
 import LocationSelector from '../components/LocationSelector';
 import CropSelector from '../components/CropSelector';
@@ -156,6 +158,10 @@ const Dashboard: React.FC<DashboardProps> = ({ toggleDarkMode, isDarkMode }) => 
   const isDemo = searchParams.get('mode') === 'demo';
 
   const [activeTab, setActiveTab] = useState('overview');
+  const [isMobileNavOpen, setIsMobileNavOpen] = useState(false);
+  const [isMobileLocationOpen, setIsMobileLocationOpen] = useState(false);
+  const mobileMenuButtonRef = useRef<HTMLButtonElement | null>(null);
+  const mobileDrawerCloseRef = useRef<HTMLButtonElement | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [selectedCrop, setSelectedCrop] = useState(VERIFIED_MARKET_PRESETS[0].crop);
   const [selectedVariety, setSelectedVariety] = useState<string | null>(VERIFIED_MARKET_PRESETS[0].variety);
@@ -477,6 +483,20 @@ const Dashboard: React.FC<DashboardProps> = ({ toggleDarkMode, isDarkMode }) => 
     return () => clearInterval(interval);
   }, [fetchMetrics, isDemo]);
 
+  useEffect(() => {
+    if (!isMobileNavOpen) return;
+    mobileDrawerCloseRef.current?.focus();
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setIsMobileNavOpen(false);
+        mobileMenuButtonRef.current?.focus();
+      }
+    };
+    document.addEventListener('keydown', handleKeyDown, true);
+    return () => document.removeEventListener('keydown', handleKeyDown, true);
+  }, [isMobileNavOpen]);
+
   const menuItems = [
     { id: 'overview', icon: LayoutDashboard, label: 'Enterprise Overview', sub: 'Market & Weather' },
     { id: 'global-explorer', icon: Globe, label: 'Global Explorer', sub: 'Geo, LGD & 198 Crops' },
@@ -571,9 +591,10 @@ const Dashboard: React.FC<DashboardProps> = ({ toggleDarkMode, isDarkMode }) => 
         isDarkMode ? 'bg-slate-950 text-slate-50' : 'bg-slate-50 text-slate-900'
       }`}
     >
-      {/* Sidebar */}
+      {/* Desktop / Tablet Sidebar */}
       <aside
-        className={`w-14 sm:w-16 xl:w-68 border-r transition-colors flex flex-col p-2 sm:p-3 xl:p-5 z-20 shrink-0 sticky top-0 max-h-screen overflow-y-auto no-scrollbar ${
+        aria-label="Primary dashboard navigation"
+        className={`hidden md:flex md:w-16 xl:w-68 border-r transition-colors flex-col md:p-3 xl:p-5 z-20 shrink-0 sticky top-0 max-h-screen overflow-y-auto no-scrollbar ${
           isDarkMode ? 'bg-slate-900/60 border-slate-800' : 'bg-white border-slate-200'
         }`}
       >
@@ -660,12 +681,213 @@ const Dashboard: React.FC<DashboardProps> = ({ toggleDarkMode, isDarkMode }) => 
         </div>
       </aside>
 
+      {/* Mobile Navigation Drawer (< md) */}
+      <AnimatePresence>
+        {isMobileNavOpen && (
+          <div className="fixed inset-0 z-50 md:hidden flex">
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => {
+                setIsMobileNavOpen(false);
+                mobileMenuButtonRef.current?.focus();
+              }}
+              aria-hidden="true"
+              className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs"
+            />
+            <motion.aside
+              id="mobile-dashboard-nav"
+              role="dialog"
+              aria-modal="true"
+              aria-label="Mobile dashboard navigation"
+              tabIndex={-1}
+              onKeyDown={(e) => {
+                if (e.key === 'Escape') {
+                  e.stopPropagation();
+                  setIsMobileNavOpen(false);
+                  mobileMenuButtonRef.current?.focus();
+                }
+              }}
+              initial={{ x: '-100%' }}
+              animate={{ x: 0 }}
+              exit={{ x: '-100%' }}
+              transition={{ type: 'tween', duration: 0.2 }}
+              className={`relative w-[min(86vw,320px)] max-w-full h-full border-r flex flex-col p-4 overflow-y-auto shadow-2xl z-10 ${
+                isDarkMode ? 'bg-slate-900 border-slate-800 text-slate-50' : 'bg-white border-slate-200 text-slate-900'
+              }`}
+            >
+              <div className="flex items-center justify-between gap-3 mb-5 pb-3 border-b border-slate-200 dark:border-slate-800">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsMobileNavOpen(false);
+                    navigate('/');
+                  }}
+                  className="flex items-center gap-2.5 text-left cursor-pointer min-w-0"
+                >
+                  <div className="w-9 h-9 bg-linear-to-tr from-emerald-600 to-emerald-400 rounded-xl flex items-center justify-center shadow-md shadow-emerald-500/25 shrink-0">
+                    <Sprout className="text-white" size={18} />
+                  </div>
+                  <span className="font-black text-lg tracking-tight text-emerald-500 truncate">
+                    AgroPulse AI
+                  </span>
+                </button>
+                <button
+                  ref={mobileDrawerCloseRef}
+                  type="button"
+                  aria-label="Close navigation menu"
+                  onClick={() => {
+                    setIsMobileNavOpen(false);
+                    mobileMenuButtonRef.current?.focus();
+                  }}
+                  className="p-2 rounded-xl border border-slate-200 dark:border-white/10 hover:bg-slate-100 dark:hover:bg-white/10 cursor-pointer shrink-0"
+                >
+                  <X size={18} />
+                </button>
+              </div>
+
+              <div className="mb-4 relative">
+                <div
+                  className={`flex items-center gap-2 px-3 py-2 rounded-xl border ${
+                    isDarkMode ? 'bg-slate-950 border-white/10' : 'bg-slate-50 border-slate-200'
+                  }`}
+                >
+                  <Search size={14} className="text-slate-400 shrink-0" />
+                  <input
+                    type="text"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Jump to crop or module..."
+                    aria-label="Jump to crop or module"
+                    className="bg-transparent border-none outline-none text-xs w-full min-w-0 font-semibold"
+                  />
+                </div>
+                {searchQuery.trim() && (searchMatches.tabs.length > 0 || searchMatches.crops.length > 0) && (
+                  <div className="mt-2 glass-premium rounded-xl p-2 shadow-lg space-y-1">
+                    {searchMatches.tabs.map((tab) => (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        onClick={() => {
+                          setActiveTab(tab.id);
+                          setSearchQuery('');
+                          setIsMobileNavOpen(false);
+                        }}
+                        className="w-full text-left px-3 py-2 rounded-lg text-xs font-bold hover:bg-emerald-500/15 flex items-center justify-between gap-2"
+                      >
+                        <span className="truncate">{tab.label}</span>
+                        <span className="text-[9px] uppercase text-emerald-400 shrink-0">Module</span>
+                      </button>
+                    ))}
+                    {searchMatches.crops.map((crop) => (
+                      <button
+                        key={crop}
+                        type="button"
+                        onClick={() => {
+                          handleManualCropChange(crop);
+                          setSearchQuery('');
+                          setIsMobileNavOpen(false);
+                        }}
+                        className="w-full text-left px-3 py-2 rounded-lg text-xs font-bold hover:bg-emerald-500/15 flex items-center justify-between gap-2"
+                      >
+                        <span className="truncate">{crop}</span>
+                        <span className="text-[9px] uppercase text-amber-400 shrink-0">Crop</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <nav className="space-y-1.5" aria-label="Mobile sections">
+                {menuItems.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => {
+                      setActiveTab(item.id);
+                      setIsMobileNavOpen(false);
+                    }}
+                    className={`w-full flex items-center justify-between gap-3 p-2.5 rounded-2xl transition-all cursor-pointer ${
+                      activeTab === item.id
+                        ? 'bg-emerald-500 text-white shadow-md shadow-emerald-500/25'
+                        : 'text-slate-600 dark:text-slate-300 hover:bg-emerald-500/10'
+                    }`}
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <item.icon size={18} className="shrink-0" />
+                      <div className="flex flex-col items-start min-w-0 text-left">
+                        <span className="font-black text-xs tracking-tight uppercase truncate max-w-full">
+                          {item.label}
+                        </span>
+                        <span
+                          className={`text-[9px] font-bold uppercase tracking-wider truncate max-w-full ${
+                            activeTab === item.id ? 'text-white/80' : 'text-slate-500'
+                          }`}
+                        >
+                          {item.sub}
+                        </span>
+                      </div>
+                    </div>
+                    {activeTab === item.id && <ChevronRight size={14} className="shrink-0" />}
+                  </button>
+                ))}
+              </nav>
+
+              <div className="mt-5 pt-4 border-t border-emerald-500/15">
+                <div className="flex items-center justify-between mb-3 px-1 gap-2">
+                  <h4 className="text-[10px] font-black uppercase tracking-widest text-slate-600 dark:text-slate-400">
+                    Location Target
+                  </h4>
+                  <span className="text-[9px] bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 px-2 py-0.5 rounded-full font-bold truncate">
+                    {location.district}
+                  </span>
+                </div>
+                <LocationSelector
+                  isDarkMode={isDarkMode}
+                  currentLocation={location}
+                  onLocationChange={handleManualLocationChange}
+                />
+              </div>
+
+              <div
+                className={`mt-5 p-3.5 rounded-2xl border ${
+                  isDarkMode ? 'bg-slate-800/50 border-white/5' : 'bg-slate-100 border-slate-200'
+                }`}
+              >
+                <div className="flex items-center gap-3 mb-2.5">
+                  <div className="w-8 h-8 bg-emerald-500/20 rounded-full flex items-center justify-center font-black text-emerald-500 text-xs shrink-0">
+                    AP
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-xs font-black truncate">AgroPulse Operator</p>
+                    <p className="text-[10px] text-emerald-500 font-bold uppercase tracking-wider">
+                      ML v{modelHealth.version}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsMobileNavOpen(false);
+                    navigate('/');
+                  }}
+                  className="w-full flex items-center justify-center gap-2 p-2 text-[10px] font-black uppercase tracking-widest text-red-400 hover:bg-red-500/10 rounded-xl transition-all cursor-pointer"
+                >
+                  <LogOut size={12} /> Exit to Home
+                </button>
+              </div>
+            </motion.aside>
+          </div>
+        )}
+      </AnimatePresence>
+
       {/* Main Content */}
-      <main className="flex-1 overflow-y-auto relative flex flex-col min-w-0">
+      <main className="flex-1 overflow-x-hidden overflow-y-auto relative flex flex-col min-w-0">
         {isDemo && (
-          <div className="bg-amber-500/15 border-b border-amber-500/25 px-6 py-2.5 flex items-center justify-center gap-3">
-            <Zap size={14} className="text-amber-500" />
-            <span className="text-[10px] font-black uppercase tracking-[0.2em] text-amber-500">
+          <div className="bg-amber-500/15 border-b border-amber-500/25 px-3 sm:px-6 py-2.5 flex items-center justify-center gap-2 text-center">
+            <Zap size={14} className="text-amber-500 shrink-0" />
+            <span className="text-[10px] font-black uppercase tracking-[0.14em] sm:tracking-[0.2em] text-amber-600 dark:text-amber-400 break-words">
               DEMO MODE ACTIVE — Simulated Telemetry (Switch to Live Dashboard for Backend API)
             </span>
           </div>
@@ -677,8 +899,21 @@ const Dashboard: React.FC<DashboardProps> = ({ toggleDarkMode, isDarkMode }) => 
             isDarkMode ? 'bg-slate-950/85 border-white/5' : 'bg-slate-50/90 border-slate-200'
           }`}
         >
-          <div className="flex items-center gap-4 min-w-0">
-            <h1 className="text-lg lg:text-xl font-black uppercase tracking-tight truncate">
+          <div className="flex items-center gap-2 sm:gap-4 min-w-0 flex-1">
+            <button
+              ref={mobileMenuButtonRef}
+              type="button"
+              onClick={() => setIsMobileNavOpen(true)}
+              aria-label="Open navigation menu"
+              aria-expanded={isMobileNavOpen}
+              aria-controls="mobile-dashboard-nav"
+              className={`md:hidden p-2 rounded-xl border cursor-pointer shrink-0 ${
+                isDarkMode ? 'bg-white/5 border-white/10 text-slate-200' : 'bg-white border-slate-200 text-slate-800'
+              }`}
+            >
+              <Menu size={18} />
+            </button>
+            <h1 className="text-sm sm:text-lg lg:text-xl font-black uppercase tracking-tight leading-tight break-words min-w-0">
               {menuItems.find((m) => m.id === activeTab)?.label || activeTab}
             </h1>
             <button
@@ -690,7 +925,7 @@ const Dashboard: React.FC<DashboardProps> = ({ toggleDarkMode, isDarkMode }) => 
             </button>
           </div>
 
-          <div className="flex items-center gap-3 relative">
+          <div className="flex items-center gap-2 sm:gap-3 relative shrink-0">
             {/* Functional Quick Search */}
             <div className="relative hidden md:block">
               <div
@@ -752,7 +987,11 @@ const Dashboard: React.FC<DashboardProps> = ({ toggleDarkMode, isDarkMode }) => 
           </div>
         </header>
 
-        <div className="p-3 sm:p-6 lg:p-8 space-y-6 sm:space-y-8 flex-1 min-w-0">
+        <div
+          className={`p-3 sm:p-6 lg:p-8 ${
+            activeTab !== 'tutor' ? 'pb-24 sm:pb-24 lg:pb-10' : ''
+          } space-y-6 sm:space-y-8 flex-1 min-w-0`}
+        >
           <AnimatePresence mode="wait">
             <motion.div
               key={activeTab}
@@ -771,19 +1010,34 @@ const Dashboard: React.FC<DashboardProps> = ({ toggleDarkMode, isDarkMode }) => 
                     </div>
                   )}
 
-                  <details className="xl:hidden glass p-4 rounded-2xl border border-emerald-500/20">
-                    <summary className="text-xs font-black uppercase tracking-wider text-slate-800 dark:text-slate-100 cursor-pointer flex items-center justify-between gap-2">
-                      <span>Location Target: {location.market}, {location.district}</span>
-                      <span className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400">Change</span>
-                    </summary>
-                    <div className="mt-3">
-                      <LocationSelector
-                        isDarkMode={isDarkMode}
-                        currentLocation={location}
-                        onLocationChange={handleManualLocationChange}
-                      />
-                    </div>
-                  </details>
+                  <div className="xl:hidden glass rounded-2xl border border-emerald-500/20 overflow-visible">
+                    <button
+                      type="button"
+                      onClick={() => setIsMobileLocationOpen((prev) => !prev)}
+                      aria-expanded={isMobileLocationOpen}
+                      aria-controls="mobile-location-target-panel"
+                      className="w-full p-3.5 sm:p-4 text-left text-xs font-black uppercase tracking-wider text-slate-800 dark:text-slate-100 cursor-pointer flex items-center justify-between gap-2 min-w-0"
+                    >
+                      <span className="min-w-0 flex-1 break-words leading-snug">
+                        Location Target: {location.market}, {location.district}
+                      </span>
+                      <span className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 shrink-0 px-2 py-1 rounded-lg bg-emerald-500/10 border border-emerald-500/20">
+                        {isMobileLocationOpen ? 'Hide' : 'Change'}
+                      </span>
+                    </button>
+                    {isMobileLocationOpen && (
+                      <div
+                        id="mobile-location-target-panel"
+                        className="px-3.5 sm:px-4 pb-4 pt-1 border-t border-emerald-500/15 max-h-[65vh] overflow-y-auto overflow-x-hidden min-w-0 max-w-full"
+                      >
+                        <LocationSelector
+                          isDarkMode={isDarkMode}
+                          currentLocation={location}
+                          onLocationChange={handleManualLocationChange}
+                        />
+                      </div>
+                    )}
+                  </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 lg:gap-5">
                     <MetricCard

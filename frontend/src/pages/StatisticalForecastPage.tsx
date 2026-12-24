@@ -322,11 +322,11 @@ export const StatisticalForecastPage: React.FC<StatisticalForecastPageProps> = (
     <div
       className={`${
         embedded ? '' : 'min-h-screen'
-      } themed-subpage bg-[#FAF9F6] dark:bg-slate-950 text-slate-900 dark:text-slate-100 p-4 sm:p-6 space-y-5 overflow-x-hidden`}
+      } themed-subpage bg-[#FAF9F6] dark:bg-slate-950 text-slate-900 dark:text-slate-100 p-3 sm:p-6 space-y-5 overflow-x-hidden min-w-0`}
     >
       {/* Header / Page Introduction */}
-      <header className="bg-white border border-stone-200 rounded-2xl shadow-sm p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div className="space-y-1.5">
+      <header className="bg-white border border-stone-200 rounded-2xl shadow-sm p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 min-w-0">
+        <div className="space-y-1.5 min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             {!embedded && (
               <button
@@ -337,19 +337,19 @@ export const StatisticalForecastPage: React.FC<StatisticalForecastPageProps> = (
                 <ArrowLeft size={13} /> Dashboard
               </button>
             )}
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-teal-50 text-teal-800 border border-teal-200 text-[11px] font-bold">
-              <ShieldCheck size={12} /> Verified Official AGMARKNET Baselines
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-teal-50 text-teal-800 border border-teal-200 text-[11px] font-bold max-w-full">
+              <ShieldCheck size={12} className="shrink-0" /> Verified Official AGMARKNET Baselines
             </span>
-            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-50 text-amber-900 border border-amber-200 text-[11px] font-bold">
+            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-50 text-amber-900 border border-amber-200 text-[11px] font-bold max-w-full">
               Separate from Synthetic ML Demo
             </span>
           </div>
 
-          <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-slate-900 flex items-center gap-2">
+          <h1 className="text-lg sm:text-2xl font-extrabold tracking-tight text-slate-900 flex items-center gap-2 break-words">
             <TrendingUp className="text-indigo-700 shrink-0" size={22} />
-            Statistical Crop Price Forecasting
+            <span>Statistical Crop Price Forecasting</span>
           </h1>
-          <p className="text-xs sm:text-sm text-slate-600 max-w-3xl leading-relaxed">
+          <p className="text-xs sm:text-sm text-slate-600 max-w-3xl leading-relaxed break-words">
             Forecasts are calculated exclusively from verified historical AGMARKNET agricultural market observations
             using causal past-only statistical baselines (<code className="font-mono">naive_last</code> vs{' '}
             <code className="font-mono">rolling_mean_3</code>). Series without sufficient continuous verified history
@@ -357,7 +357,7 @@ export const StatisticalForecastPage: React.FC<StatisticalForecastPageProps> = (
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 self-start lg:self-auto">
+        <div className="flex flex-wrap items-center gap-2 self-start lg:self-auto shrink-0 max-w-full">
           {!embedded && (
             <>
               {toggleDarkMode && (
@@ -403,29 +403,31 @@ export const StatisticalForecastPage: React.FC<StatisticalForecastPageProps> = (
       {/* Series & Horizon Controls */}
       <section
         aria-label="Exact market series and horizon selection"
-        className="bg-white border border-stone-200 rounded-2xl p-5 shadow-sm space-y-4"
+        className="bg-white border border-stone-200 rounded-2xl p-4 sm:p-5 shadow-sm space-y-4 min-w-0"
       >
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-stone-100 pb-3.5">
-          <div>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-stone-100 pb-3.5 min-w-0">
+          <div className="min-w-0 flex-1">
             <h2 className="text-sm font-extrabold text-slate-900 flex items-center gap-1.5">
-              <BarChart2 size={16} className="text-rose-600" />
+              <BarChart2 size={16} className="text-rose-600 shrink-0" />
               Exact Series &amp; Horizon Selection
             </h2>
-            <p className="text-xs text-slate-600 mt-0.5">
+            <p className="text-xs text-slate-600 mt-0.5 break-words">
               Choose an exact crop, verified market, variety, and grade. No fuzzy market substitution is performed.
             </p>
           </div>
 
-          <label className="inline-flex items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer select-none">
+          <label className="inline-flex flex-wrap items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer select-none min-w-0 max-w-full">
             <input
               type="checkbox"
               checked={eligibleOnly}
               onChange={(e) => setEligibleOnly(e.target.checked)}
-              className="rounded border-stone-300 text-indigo-700 focus:ring-indigo-500"
+              className="rounded border-stone-300 text-indigo-700 focus:ring-indigo-500 shrink-0"
             />
-            <Filter size={13} className="text-slate-500" />
-            Show forecast-eligible series only ({allSeries.filter((s) => s.overall_eligible).length} of{' '}
-            {allSeries.length})
+            <Filter size={13} className="text-slate-500 shrink-0" />
+            <span>
+              Show forecast-eligible series only ({allSeries.filter((s) => s.overall_eligible).length} of{' '}
+              {allSeries.length})
+            </span>
           </label>
         </div>
 
@@ -447,9 +449,9 @@ export const StatisticalForecastPage: React.FC<StatisticalForecastPageProps> = (
           </div>
         ) : (
           <>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 min-w-0">
               {/* Crop Selector */}
-              <div className="space-y-1.5">
+              <div className="space-y-1.5 min-w-0">
                 <label htmlFor="stat-crop-select" className="block text-xs font-bold text-slate-700">
                   Canonical Crop
                 </label>
@@ -458,7 +460,7 @@ export const StatisticalForecastPage: React.FC<StatisticalForecastPageProps> = (
                   value={selectedCropId}
                   onChange={(e) => handleCropChange(e.target.value)}
                   disabled={seriesLoading}
-                  className="w-full rounded-xl border border-stone-300 bg-white px-3 py-2.5 text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  className="w-full min-w-0 max-w-full rounded-xl border border-stone-300 bg-white px-3 py-2.5 text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
                 >
                   <option value="">Select a crop...</option>
                   {cropOptions.map((c) => (
@@ -470,7 +472,7 @@ export const StatisticalForecastPage: React.FC<StatisticalForecastPageProps> = (
               </div>
 
               {/* Market Selector */}
-              <div className="space-y-1.5">
+              <div className="space-y-1.5 min-w-0">
                 <label htmlFor="stat-market-select" className="block text-xs font-bold text-slate-700">
                   Verified Market (APMC)
                 </label>
@@ -479,7 +481,7 @@ export const StatisticalForecastPage: React.FC<StatisticalForecastPageProps> = (
                   value={selectedMarketId}
                   onChange={(e) => handleMarketChange(e.target.value)}
                   disabled={!selectedCropId || seriesLoading}
-                  className="w-full rounded-xl border border-stone-300 bg-white px-3 py-2.5 text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:bg-stone-100"
+                  className="w-full min-w-0 max-w-full rounded-xl border border-stone-300 bg-white px-3 py-2.5 text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:bg-stone-100"
                 >
                   <option value="">Select a market...</option>
                   {marketOptions.map((m) => (
@@ -492,7 +494,7 @@ export const StatisticalForecastPage: React.FC<StatisticalForecastPageProps> = (
               </div>
 
               {/* Variety / Grade Exact Selector */}
-              <div className="space-y-1.5">
+              <div className="space-y-1.5 min-w-0">
                 <label htmlFor="stat-subseries-select" className="block text-xs font-bold text-slate-700">
                   Exact Variety &amp; Grade Series
                 </label>
@@ -514,7 +516,7 @@ export const StatisticalForecastPage: React.FC<StatisticalForecastPageProps> = (
                     setSelectedGrade(g);
                   }}
                   disabled={!selectedMarketId || subSeriesOptions.length === 0}
-                  className="w-full rounded-xl border border-stone-300 bg-white px-3 py-2.5 text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:bg-stone-100"
+                  className="w-full min-w-0 max-w-full rounded-xl border border-stone-300 bg-white px-3 py-2.5 text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:bg-stone-100"
                 >
                   <option value="">
                     {subSeriesOptions.length > 1
@@ -548,7 +550,7 @@ export const StatisticalForecastPage: React.FC<StatisticalForecastPageProps> = (
                     </p>
                   </div>
                 </div>
-                <div className="flex flex-wrap gap-2">
+                <div className="flex flex-wrap gap-2 min-w-0">
                   {subSeriesOptions.map((s) => {
                     const h1Status = s.horizon_statuses['h=1'] || 'INSUFFICIENT_DATA';
                     const meta = ELIGIBILITY_STATUS_META[h1Status];
@@ -557,12 +559,12 @@ export const StatisticalForecastPage: React.FC<StatisticalForecastPageProps> = (
                         key={s.series_id}
                         type="button"
                         onClick={() => handleSelectSubSeries(s)}
-                        className="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-white hover:bg-stone-50 border border-amber-300 text-xs font-bold text-slate-900 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                        className="inline-flex flex-wrap items-center gap-2 max-w-full text-left px-3 py-2 rounded-xl bg-white hover:bg-stone-50 border border-amber-300 text-xs font-bold text-slate-900 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
                       >
-                        <span>
+                        <span className="break-words">
                           {s.variety || 'Standard'} / {s.grade || 'Standard'} ({s.valid_observation_count} obs)
                         </span>
-                        <span className={`px-2 py-0.5 rounded-full border text-[10px] ${meta.badgeClass}`}>
+                        <span className={`px-2 py-0.5 rounded-full border text-[10px] shrink-0 ${meta.badgeClass}`}>
                           {h1Status}
                         </span>
                       </button>
@@ -573,19 +575,19 @@ export const StatisticalForecastPage: React.FC<StatisticalForecastPageProps> = (
             )}
 
             {/* Selected Series Banner + Horizon Switcher */}
-            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pt-2 border-t border-stone-100">
-              <div className="text-xs text-slate-700">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pt-2 border-t border-stone-100 min-w-0">
+              <div className="text-xs text-slate-700 min-w-0 flex-1">
                 {exactSelectedSeries ? (
-                  <div className="space-y-0.5">
-                    <p>
+                  <div className="space-y-0.5 min-w-0">
+                    <p className="break-words">
                       Selected exact series:{' '}
                       <strong className="text-slate-900">
                         {exactSelectedSeries.crop_name} &bull; {exactSelectedSeries.market_name} (
                         {exactSelectedSeries.variety || 'Standard'} / {exactSelectedSeries.grade || 'Standard'})
                       </strong>
                     </p>
-                    <p className="text-[11px] text-slate-500">
-                      ID: <code className="font-mono">{exactSelectedSeries.series_id}</code> &bull;{' '}
+                    <p className="text-[11px] text-slate-500 break-words">
+                      ID: <code className="font-mono break-all">{exactSelectedSeries.series_id}</code> &bull;{' '}
                       {exactSelectedSeries.valid_observation_count} verified observations (
                       {exactSelectedSeries.first_observation_date} to {exactSelectedSeries.last_observation_date})
                     </p>
@@ -600,8 +602,8 @@ export const StatisticalForecastPage: React.FC<StatisticalForecastPageProps> = (
               </div>
 
               {/* Horizon Switcher */}
-              <div className="space-y-1">
-                <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Forecast horizon steps">
+              <div className="space-y-1 min-w-0 max-w-full">
+                <div className="flex flex-wrap items-center gap-2 min-w-0" role="group" aria-label="Forecast horizon steps">
                   <span className="text-xs font-bold text-slate-700 mr-1">Horizon:</span>
                   {SUPPORTED_STATISTICAL_HORIZONS.map((h) => {
                     const active = selectedHorizon === h;

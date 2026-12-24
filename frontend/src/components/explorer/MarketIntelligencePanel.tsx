@@ -142,23 +142,23 @@ export const MarketIntelligencePanel: React.FC<MarketIntelligencePanelProps> = (
   }, [selectedMarket, cropFilter, obsOffset]);
 
   return (
-    <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
+    <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 min-w-0">
       {/* Left: Market Browser Table */}
-      <div className="xl:col-span-6 bg-white border border-stone-200 rounded-2xl shadow-sm p-4 space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-stone-200">
-          <div>
-            <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-              <Store size={16} className="text-rose-600" />
+      <div className="xl:col-span-6 bg-white border border-stone-200 rounded-2xl shadow-sm p-3.5 sm:p-4 space-y-3 min-w-0">
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-stone-200 min-w-0">
+          <div className="min-w-0 flex-1">
+            <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2 break-words">
+              <Store size={16} className="text-rose-600 shrink-0" />
               Agricultural Markets Registry ({total.toLocaleString()})
             </h3>
-            <p className="text-[11px] text-slate-600">
+            <p className="text-[11px] text-slate-600 break-words">
               Distinguishes verified observed AGMARKNET mandis from seeded trading hubs
             </p>
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-          <div className="relative">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 min-w-0">
+          <div className="relative min-w-0">
             <Search size={13} className="absolute left-3 top-2.5 text-slate-400" />
             <input
               type="text"
@@ -169,7 +169,7 @@ export const MarketIntelligencePanel: React.FC<MarketIntelligencePanelProps> = (
               }}
               placeholder="Search market, district, state..."
               aria-label="Search markets"
-              className="w-full pl-8 pr-3 py-1.5 text-xs rounded-xl border border-stone-200 bg-stone-50 focus:bg-white outline-none"
+              className="w-full min-w-0 pl-8 pr-3 py-1.5 text-xs rounded-xl border border-stone-200 bg-stone-50 focus:bg-white outline-none"
             />
           </div>
 
@@ -182,7 +182,7 @@ export const MarketIntelligencePanel: React.FC<MarketIntelligencePanelProps> = (
             }}
             placeholder="Filter State / Province..."
             aria-label="Filter market state"
-            className="px-3 py-1.5 text-xs rounded-xl border border-stone-200 bg-stone-50 focus:bg-white outline-none"
+            className="w-full min-w-0 px-3 py-1.5 text-xs rounded-xl border border-stone-200 bg-stone-50 focus:bg-white outline-none"
           />
 
           <select
@@ -193,7 +193,7 @@ export const MarketIntelligencePanel: React.FC<MarketIntelligencePanelProps> = (
               setOffset(0);
               setObsOffset(0);
             }}
-            className="px-3 py-1.5 text-xs rounded-xl border border-stone-200 bg-white font-semibold"
+            className="w-full min-w-0 max-w-full px-3 py-1.5 text-xs rounded-xl border border-stone-200 bg-white font-semibold"
           >
             <option value="">All Observed &amp; Registered Crops</option>
             {crops.map((c) => (
@@ -210,7 +210,7 @@ export const MarketIntelligencePanel: React.FC<MarketIntelligencePanelProps> = (
               setCoordMode(e.target.value as any);
               setOffset(0);
             }}
-            className="px-3 py-1.5 text-xs rounded-xl border border-stone-200 bg-white font-semibold"
+            className="w-full min-w-0 max-w-full px-3 py-1.5 text-xs rounded-xl border border-stone-200 bg-white font-semibold"
           >
             <option value="all">All Markets (Mapped + Unmapped Coords)</option>
             <option value="true">Verified Coordinates Only (On Map)</option>

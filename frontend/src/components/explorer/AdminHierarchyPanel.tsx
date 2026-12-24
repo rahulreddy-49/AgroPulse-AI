@@ -275,20 +275,20 @@ export const AdminHierarchyPanel: React.FC<AdminHierarchyPanelProps> = ({
   );
 
   return (
-    <div className="bg-white border border-stone-200 rounded-2xl shadow-sm p-4 space-y-4">
+    <div className="bg-white border border-stone-200 rounded-2xl shadow-sm p-3.5 sm:p-4 space-y-4 min-w-0">
       {/* Header + Country Quick Switch */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-stone-200">
-        <div>
-          <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-            <Globe size={16} className="text-amber-600" />
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-stone-200 min-w-0">
+        <div className="min-w-0 flex-1">
+          <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2 break-words">
+            <Globe size={16} className="text-amber-600 shrink-0" />
             Country &amp; Administrative Hierarchy Navigator
           </h3>
-          <p className="text-[11px] text-slate-600">
+          <p className="text-[11px] text-slate-600 break-words">
             Schema adapts dynamically to the selected country ({selectedCountryIso2}); electoral layer strictly separated
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
           <button
             type="button"
             onClick={() => setSubMode('admin')}
@@ -316,8 +316,8 @@ export const AdminHierarchyPanel: React.FC<AdminHierarchyPanelProps> = ({
       </div>
 
       {/* Country Search & Selector */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-        <div className="relative">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-3 min-w-0">
+        <div className="relative min-w-0">
           <Search size={14} className="absolute left-3 top-2.5 text-slate-400" />
           <input
             type="text"
@@ -325,7 +325,7 @@ export const AdminHierarchyPanel: React.FC<AdminHierarchyPanelProps> = ({
             onChange={(e) => setCountrySearch(e.target.value)}
             placeholder="Search 252 countries or ISO2 (IN, US, BR...)"
             aria-label="Search country registry"
-            className="w-full pl-8 pr-3 py-2 text-xs rounded-xl border border-stone-200 bg-stone-50 focus:bg-white focus:border-amber-500 outline-none text-slate-900"
+            className="w-full min-w-0 pl-8 pr-3 py-2 text-xs rounded-xl border border-stone-200 bg-stone-50 focus:bg-white focus:border-amber-500 outline-none text-slate-900"
           />
         </div>
 
@@ -336,7 +336,7 @@ export const AdminHierarchyPanel: React.FC<AdminHierarchyPanelProps> = ({
             const found = countries.find((c) => c.country_iso2 === e.target.value);
             if (found) onSelectCountry(found);
           }}
-          className="px-3 py-2 text-xs font-semibold rounded-xl border border-stone-200 bg-white text-slate-900 cursor-pointer"
+          className="w-full min-w-0 max-w-full px-3 py-2 text-xs font-semibold rounded-xl border border-stone-200 bg-white text-slate-900 cursor-pointer"
         >
           {activeCountry && !countries.some((c) => c.country_iso2 === activeCountry.country_iso2) && (
             <option value={activeCountry.country_iso2}>
@@ -350,7 +350,7 @@ export const AdminHierarchyPanel: React.FC<AdminHierarchyPanelProps> = ({
           ))}
         </select>
 
-        <div className="flex flex-wrap items-center gap-1.5 px-3 py-1.5 rounded-xl bg-stone-50 border border-stone-200 text-[11px] text-slate-700">
+        <div className="flex flex-wrap items-center gap-1.5 min-w-0 px-3 py-1.5 rounded-xl bg-stone-50 border border-stone-200 text-[11px] text-slate-700">
           {loadingCountries ? (
             <Loader2 size={12} className="animate-spin text-amber-600" />
           ) : activeCountry ? (
@@ -508,8 +508,8 @@ export const AdminHierarchyPanel: React.FC<AdminHierarchyPanelProps> = ({
 
           {/* Filter Row */}
           {orderedLevels.length > 0 && (
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="relative flex-1 min-w-[200px]">
+            <div className="flex flex-wrap items-center gap-2 min-w-0">
+              <div className="relative flex-1 basis-full sm:basis-[200px] min-w-0">
                 <Search size={13} className="absolute left-3 top-2.5 text-slate-400" />
                 <input
                   type="text"
@@ -665,7 +665,7 @@ export const AdminHierarchyPanel: React.FC<AdminHierarchyPanelProps> = ({
             <strong>Strict Layer Isolation:</strong> Electoral constituencies (Parliamentary &amp; Assembly) are stored separately from administrative hierarchy tables (`electoral_constituencies`) and never conflated with districts or mandis.
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 min-w-0">
             <input
               type="text"
               value={electoralState}
@@ -674,7 +674,7 @@ export const AdminHierarchyPanel: React.FC<AdminHierarchyPanelProps> = ({
                 setElectoralOffset(0);
               }}
               placeholder="Filter by state / region name..."
-              className="px-3 py-1.5 text-xs rounded-xl border border-stone-200 bg-white outline-none"
+              className="w-full min-w-0 px-3 py-1.5 text-xs rounded-xl border border-stone-200 bg-white outline-none"
             />
             <select
               value={electoralType}
@@ -682,7 +682,7 @@ export const AdminHierarchyPanel: React.FC<AdminHierarchyPanelProps> = ({
                 setElectoralType(e.target.value);
                 setElectoralOffset(0);
               }}
-              className="px-3 py-1.5 text-xs rounded-xl border border-stone-200 bg-white font-semibold"
+              className="w-full min-w-0 max-w-full px-3 py-1.5 text-xs rounded-xl border border-stone-200 bg-white font-semibold"
             >
               <option value="">All Constituency Types</option>
               <option value="parliamentary">Parliamentary</option>

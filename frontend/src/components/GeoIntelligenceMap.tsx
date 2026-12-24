@@ -396,22 +396,22 @@ const GeoIntelligenceMap: React.FC<GeoIntelligenceMapProps> = ({ location, crop 
     <motion.div
       initial={{ opacity: 0, y: 16 }}
       animate={{ opacity: 1, y: 0 }}
-      className="glass border border-emerald-500/20 rounded-3xl p-4 sm:p-6 lg:p-8 shadow-premium overflow-hidden relative min-w-0"
+      className="glass border border-emerald-500/20 rounded-3xl p-3.5 sm:p-6 lg:p-8 shadow-premium overflow-hidden relative min-w-0 max-w-full"
     >
       <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 sm:gap-6 mb-6 sm:mb-8 min-w-0">
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-1 max-w-full">
           <div className="flex items-center gap-3 mb-1.5 min-w-0">
             <div className="w-10 h-10 bg-emerald-500/15 rounded-2xl flex items-center justify-center text-emerald-500 shrink-0">
               <Maximize size={20} />
             </div>
-            <h3 className="text-lg sm:text-2xl font-black tracking-tight uppercase break-words">GeoSpatial Intelligence Center</h3>
+            <h3 className="text-base sm:text-2xl font-black tracking-tight uppercase break-words min-w-0">GeoSpatial Intelligence Center</h3>
           </div>
           <p className="text-emerald-600 dark:text-emerald-400 font-medium text-xs sm:text-sm break-words">
             Verified AGMARKNET market coordinates, NASA POWER gridded rainfall &amp; polygon area calculator for {location.district}, {location.state}
           </p>
         </div>
 
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-2 max-w-full">
           {([
             { id: 'osm', label: 'OSM Map' },
             { id: 'satellite', label: 'Satellite (Esri)' },
@@ -509,9 +509,9 @@ const GeoIntelligenceMap: React.FC<GeoIntelligenceMapProps> = ({ location, crop 
             </div>
           </div>
 
-          <div className="p-4 sm:p-6 rounded-3xl bg-emerald-50/90 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-500/20 min-w-0">
-            <h4 className="text-[10px] font-black text-emerald-700 dark:text-emerald-400 uppercase tracking-[0.2em] mb-4 flex items-center gap-2">
-              <Activity size={12} /> Verified Geo Summary
+          <div className="p-3.5 sm:p-6 rounded-3xl bg-emerald-50/90 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-500/20 min-w-0 max-w-full">
+            <h4 className="text-[10px] font-black text-emerald-700 dark:text-emerald-400 uppercase tracking-[0.14em] sm:tracking-[0.2em] mb-4 flex items-center gap-2 break-words">
+              <Activity size={12} className="shrink-0" /> <span>Verified Geo Summary</span>
             </h4>
             <div className="space-y-4 min-w-0">
               <div className="min-w-0">
@@ -537,22 +537,22 @@ const GeoIntelligenceMap: React.FC<GeoIntelligenceMapProps> = ({ location, crop 
                 </div>
               </div>
 
-              <div className="pt-3 border-t border-emerald-200 dark:border-white/10 text-[10px] text-slate-600 dark:text-slate-400 leading-relaxed space-y-1">
-                <p>
+              <div className="pt-3 border-t border-emerald-200 dark:border-white/10 text-[10px] text-slate-600 dark:text-slate-400 leading-relaxed space-y-1 min-w-0">
+                <p className="break-words">
                   <strong>Weather Provenance:</strong> Gridded satellite/model-derived NASA POWER agroclimatology anchored to verified market coordinates (not mandi sensors).
                 </p>
-                <p>
+                <p className="break-words">
                   <strong>NDVI Status:</strong> Disabled until a genuine spectral NDVI raster feed is configured; satellite overlay is true-color only.
                 </p>
               </div>
 
               {farmArea !== null ? (
-                <div className="pt-3 border-t border-emerald-200 dark:border-white/10">
+                <div className="pt-3 border-t border-emerald-200 dark:border-white/10 min-w-0">
                   <p className="text-[10px] text-slate-600 dark:text-slate-400 font-bold uppercase mb-1">Measured Farmland</p>
                   <p className="text-sm font-black text-emerald-700 dark:text-emerald-400">{farmArea} Hectares</p>
                 </div>
               ) : (
-                <p className="text-[11px] text-slate-600 dark:text-slate-400 pt-2 border-t border-emerald-200 dark:border-white/10">
+                <p className="text-[11px] text-slate-600 dark:text-slate-400 pt-2 border-t border-emerald-200 dark:border-white/10 break-words">
                   Tip: Use the polygon tool on the top-right of the map to measure farm hectares.
                 </p>
               )}
@@ -560,8 +560,8 @@ const GeoIntelligenceMap: React.FC<GeoIntelligenceMapProps> = ({ location, crop 
           </div>
         </div>
 
-        <div className="xl:col-span-3 space-y-3 min-w-0">
-          <div className="flex flex-wrap items-center gap-2 min-w-0">
+        <div className="xl:col-span-3 space-y-3 min-w-0 max-w-full">
+          <div className="flex flex-wrap items-center gap-2 min-w-0 max-w-full">
             <div className="bg-slate-900/90 text-white px-3 py-1.5 rounded-full border border-white/15 flex items-center gap-2 max-w-full">
               {loadingGeoData ? (
                 <Loader2 size={12} className="animate-spin text-emerald-400 shrink-0" />
@@ -590,7 +590,7 @@ const GeoIntelligenceMap: React.FC<GeoIntelligenceMapProps> = ({ location, crop 
             )}
           </div>
 
-          <div className="h-[360px] sm:h-[480px] rounded-3xl overflow-hidden border border-slate-200 dark:border-white/10 shadow-2xl relative">
+          <div className="h-[320px] sm:h-[480px] w-full max-w-full rounded-3xl overflow-hidden border border-slate-200 dark:border-white/10 shadow-2xl relative">
             <MapContainer center={center} zoom={5} style={{ height: '100%', width: '100%' }} className="z-0">
             {mapMode === 'osm' ? (
               <TileLayer

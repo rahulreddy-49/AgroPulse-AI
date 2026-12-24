@@ -128,28 +128,28 @@ const AITutor: React.FC<AITutorProps> = ({
       className={`glass rounded-3xl shadow-premium overflow-hidden flex flex-col border border-emerald-500/20 ${
         mode === 'embedded'
           ? 'w-full max-w-4xl mx-auto h-[min(640px,calc(100vh-8rem))]'
-          : 'mb-4 w-[calc(100vw-2rem)] sm:w-[400px] max-w-[400px] h-[min(520px,calc(100vh-7rem))]'
+          : 'mb-3 w-[calc(100vw-1.5rem)] sm:w-[400px] max-w-[400px] h-[min(500px,calc(100dvh-6rem))]'
       }`}
     >
       {/* Header */}
-      <div className="bg-linear-to-r from-emerald-600/20 to-emerald-400/5 p-5 flex justify-between items-center border-b border-slate-200 dark:border-white/10">
-        <div className="flex items-center gap-3.5">
-          <div className="p-3 bg-emerald-500 rounded-2xl shadow-lg shadow-emerald-500/30">
-            <Bot className="text-white" size={22} />
+      <div className="bg-linear-to-r from-emerald-600/20 to-emerald-400/5 p-3.5 sm:p-5 flex justify-between items-center gap-2 border-b border-slate-200 dark:border-white/10">
+        <div className="flex items-center gap-2.5 sm:gap-3.5 min-w-0">
+          <div className="p-2.5 sm:p-3 bg-emerald-500 rounded-2xl shadow-lg shadow-emerald-500/30 shrink-0">
+            <Bot className="text-white" size={20} />
           </div>
-          <div>
-            <h3 className="text-lg font-black tracking-tight leading-none mb-1 uppercase text-slate-900 dark:text-white">
+          <div className="min-w-0">
+            <h3 className="text-sm sm:text-lg font-black tracking-tight leading-none mb-1 uppercase text-slate-900 dark:text-white truncate">
               AgroPulse AI Advisor
             </h3>
-            <div className="flex items-center gap-1.5">
-              <span className="w-2 h-2 bg-emerald-500 rounded-full animate-pulse" />
-              <p className="text-emerald-700 dark:text-emerald-400 text-[10px] font-black uppercase tracking-widest">
+            <div className="flex items-center gap-1.5 min-w-0">
+              <span className="w-2 h-2 bg-emerald-500 rounded-full animate-pulse shrink-0" />
+              <p className="text-emerald-700 dark:text-emerald-400 text-[10px] font-black uppercase tracking-widest truncate">
                 {crop} • {locationName}
               </p>
             </div>
           </div>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
           <button
             onClick={resetChat}
             title="Clear conversation"
@@ -169,14 +169,18 @@ const AITutor: React.FC<AITutorProps> = ({
       </div>
 
       {/* Quick Prompts */}
-      <div className="px-5 py-3 border-b border-slate-200 dark:border-white/5 flex flex-wrap gap-2 bg-slate-50/70 dark:bg-white/[0.02]">
+      <div
+        className={`px-3.5 sm:px-5 py-2.5 sm:py-3 border-b border-slate-200 dark:border-white/5 flex gap-2 bg-slate-50/70 dark:bg-white/[0.02] ${
+          mode === 'floating' ? 'overflow-x-auto no-scrollbar sm:flex-wrap' : 'flex-wrap'
+        }`}
+      >
         {STARTER_PROMPTS.map((q) => (
           <button
             key={q}
             onClick={() => handleSend(q)}
-            className="text-[11px] font-bold px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/25 hover:bg-emerald-600 hover:text-white transition-all flex items-center gap-1 cursor-pointer"
+            className="text-[11px] font-bold px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/25 hover:bg-emerald-600 hover:text-white transition-all flex items-center gap-1 cursor-pointer shrink-0 sm:shrink"
           >
-            <Sparkles size={10} />
+            <Sparkles size={10} className="shrink-0" />
             {q}
           </button>
         ))}
@@ -241,7 +245,7 @@ const AITutor: React.FC<AITutorProps> = ({
   }
 
   return (
-    <div className="fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-50 flex flex-col items-end">
+    <div className="fixed bottom-3 right-3 sm:bottom-6 sm:right-6 z-40 flex flex-col items-end">
       <AnimatePresence>
         {isOpen && (
           <motion.div
@@ -259,11 +263,11 @@ const AITutor: React.FC<AITutorProps> = ({
         whileTap={{ scale: 0.94 }}
         onClick={() => setIsOpen(!isOpen)}
         aria-label="Toggle AI Tutor"
-        className="w-14 h-14 sm:w-16 sm:h-16 bg-emerald-500 hover:bg-emerald-600 text-white rounded-2xl shadow-2xl shadow-emerald-500/40 flex items-center justify-center relative cursor-pointer"
+        className="w-12 h-12 sm:w-16 sm:h-16 bg-emerald-500 hover:bg-emerald-600 text-white rounded-2xl shadow-2xl shadow-emerald-500/40 flex items-center justify-center relative cursor-pointer"
       >
-        {isOpen ? <X size={26} /> : <Bot size={28} />}
+        {isOpen ? <X size={22} className="sm:w-[26px] sm:h-[26px]" /> : <Bot size={24} className="sm:w-[28px] sm:h-[28px]" />}
         {!isOpen && (
-          <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-amber-400 border-2 border-slate-950 animate-pulse" />
+          <span className="absolute -top-1 -right-1 w-3.5 h-3.5 sm:w-4 sm:h-4 rounded-full bg-amber-400 border-2 border-slate-950 animate-pulse" />
         )}
       </motion.button>
     </div>

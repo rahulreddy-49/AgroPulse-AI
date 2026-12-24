@@ -41,6 +41,12 @@ interface LocationSelectorProps {
 }
 
 const buildSelectStyles = (isDarkMode: boolean): StylesConfig<Option, false> => ({
+  container: (provided) => ({
+    ...provided,
+    width: "100%",
+    minWidth: 0,
+    maxWidth: "100%",
+  }),
   control: (provided, state) => ({
     ...provided,
     backgroundColor: isDarkMode ? "rgba(15, 23, 42, 0.75)" : "#f8fafc",
@@ -48,6 +54,9 @@ const buildSelectStyles = (isDarkMode: boolean): StylesConfig<Option, false> => 
     borderRadius: "0.75rem",
     padding: "1px",
     minHeight: "34px",
+    minWidth: 0,
+    width: "100%",
+    maxWidth: "100%",
     boxShadow: "none",
     "&:hover": {
       borderColor: "#10b981",
@@ -56,6 +65,8 @@ const buildSelectStyles = (isDarkMode: boolean): StylesConfig<Option, false> => 
   valueContainer: (provided) => ({
     ...provided,
     padding: "0 8px",
+    minWidth: 0,
+    overflow: "hidden",
   }),
   menu: (provided) => ({
     ...provided,
@@ -63,6 +74,8 @@ const buildSelectStyles = (isDarkMode: boolean): StylesConfig<Option, false> => 
     borderRadius: "0.75rem",
     border: isDarkMode ? "1px solid rgba(255, 255, 255, 0.1)" : "1px solid #e2e8f0",
     zIndex: 100,
+    width: "100%",
+    maxWidth: "100%",
     overflow: "hidden",
     boxShadow: "0 20px 40px -12px rgba(0, 0, 0, 0.35)",
   }),
@@ -77,12 +90,17 @@ const buildSelectStyles = (isDarkMode: boolean): StylesConfig<Option, false> => 
     padding: "8px 12px",
     fontSize: "0.75rem",
     cursor: "pointer",
+    wordBreak: "break-word",
   }),
   singleValue: (provided) => ({
     ...provided,
     color: isDarkMode ? "#f8fafc" : "#0f172a",
     fontSize: "0.75rem",
     fontWeight: "600",
+    maxWidth: "100%",
+    overflow: "hidden",
+    textOverflow: "ellipsis",
+    whiteSpace: "nowrap",
   }),
   placeholder: (provided) => ({
     ...provided,
@@ -250,8 +268,8 @@ const LocationSelector: React.FC<LocationSelectorProps> = ({
   const styles = useMemo(() => buildSelectStyles(isDarkMode), [isDarkMode]);
 
   return (
-    <div className="flex flex-col gap-3">
-      <div className="space-y-1">
+    <div className="flex flex-col gap-3 min-w-0 w-full max-w-full">
+      <div className="space-y-1 min-w-0 max-w-full">
         <label className="flex items-center gap-1.5 text-emerald-500 text-[9px] font-black uppercase tracking-wider ml-1">
           <MapPin size={10} /> Country
         </label>
@@ -265,7 +283,7 @@ const LocationSelector: React.FC<LocationSelectorProps> = ({
         />
       </div>
 
-      <div className="space-y-1">
+      <div className="space-y-1 min-w-0 max-w-full">
         <label className="text-emerald-500 text-[9px] font-black uppercase tracking-wider ml-1">
           State / Province
         </label>
@@ -280,7 +298,7 @@ const LocationSelector: React.FC<LocationSelectorProps> = ({
         />
       </div>
 
-      <div className="space-y-1">
+      <div className="space-y-1 min-w-0 max-w-full">
         <label className="text-emerald-500 text-[9px] font-black uppercase tracking-wider ml-1">
           District / City
         </label>
@@ -295,7 +313,7 @@ const LocationSelector: React.FC<LocationSelectorProps> = ({
         />
       </div>
 
-      <div className="space-y-1">
+      <div className="space-y-1 min-w-0 max-w-full">
         <label className="text-emerald-500 text-[9px] font-black uppercase tracking-wider ml-1">
           Market Center
         </label>

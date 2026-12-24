@@ -183,24 +183,24 @@ export const GlobalExplorerMap: React.FC<GlobalExplorerMapProps> = ({
   const unmappedCoordsCount = Math.max(0, totalMarketsUnfiltered - mappableMarkets.length);
 
   return (
-    <div className="bg-white border border-stone-200 rounded-2xl shadow-sm overflow-hidden flex flex-col">
+    <div className="bg-white border border-stone-200 rounded-2xl shadow-sm overflow-hidden flex flex-col min-w-0 max-w-full">
       {/* Map Toolbar */}
-      <div className="px-4 py-3 border-b border-stone-200 bg-stone-50/70 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center">
+      <div className="px-3.5 sm:px-4 py-3 border-b border-stone-200 bg-stone-50/70 flex flex-wrap items-center justify-between gap-3 min-w-0">
+        <div className="flex items-start sm:items-center gap-2.5 min-w-0 flex-1">
+          <div className="w-8 h-8 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
             <Layers size={16} />
           </div>
-          <div>
-            <h3 className="text-sm font-bold text-slate-900">
+          <div className="min-w-0 flex-1">
+            <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2 min-w-0 break-words">
               Interactive Geographic &amp; Market Explorer Map
             </h3>
-            <p className="text-[11px] text-slate-600">
+            <p className="text-[11px] text-slate-600 break-words">
               Zoom-aware WGS84 boundaries + verified-coordinate markets (markets without coordinates are excluded from map pins)
             </p>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 min-w-0">
           {/* Layer toggles */}
           <button
             type="button"
@@ -234,7 +234,7 @@ export const GlobalExplorerMap: React.FC<GlobalExplorerMapProps> = ({
             id="map-adm-depth"
             value={admLevelOverride}
             onChange={(e) => setAdmLevelOverride(e.target.value as any)}
-            className="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-white border border-stone-200 text-slate-800 cursor-pointer"
+            className="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-white border border-stone-200 text-slate-800 cursor-pointer max-w-full min-w-0"
           >
             <option value="AUTO">Zoom-Auto Level</option>
             <option value="ADM0">Country (ADM0)</option>
@@ -267,7 +267,7 @@ export const GlobalExplorerMap: React.FC<GlobalExplorerMapProps> = ({
       </div>
 
       {/* Map Canvas */}
-      <div className="relative h-[470px] w-full bg-stone-100">
+      <div className="relative h-[320px] sm:h-[420px] lg:h-[470px] w-full bg-stone-100">
         <MapContainer
           center={focusCoords || [20.5937, 78.9629]}
           zoom={focusZoom || 4}

@@ -114,18 +114,18 @@ export const StatisticalHistoryChart: React.FC<StatisticalHistoryChartProps> = (
   return (
     <section
       aria-label="Verified historical modal prices and statistical baseline forecast chart"
-      className="bg-white border border-stone-200 rounded-2xl p-5 shadow-sm space-y-4"
+      className="bg-white border border-stone-200 rounded-2xl p-4 sm:p-5 shadow-sm space-y-4 min-w-0"
     >
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <div className="p-2 rounded-xl bg-indigo-50 text-indigo-700 border border-indigo-200">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 min-w-0">
+        <div className="flex items-start sm:items-center gap-2 min-w-0 flex-1">
+          <div className="p-2 rounded-xl bg-indigo-50 text-indigo-700 border border-indigo-200 shrink-0">
             <Activity size={16} />
           </div>
-          <div>
-            <h3 className="text-sm font-extrabold text-slate-900">
+          <div className="min-w-0 flex-1">
+            <h3 className="text-sm font-extrabold text-slate-900 break-words">
               Historical Verified Modal Prices ({payload.priceUnit})
             </h3>
-            <p className="text-xs text-slate-600">
+            <p className="text-xs text-slate-600 break-words">
               Original arrival-date spacing preserved ({payload.historicalPoints.length} verified records
               {observationMeta
                 ? observationMeta.isComplete

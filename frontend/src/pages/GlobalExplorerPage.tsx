@@ -144,11 +144,11 @@ export const GlobalExplorerPage: React.FC<GlobalExplorerPageProps> = ({
     <div
       className={`${
         embedded ? '' : 'min-h-screen'
-      } themed-subpage bg-[#FAF9F6] dark:bg-slate-950 text-slate-900 dark:text-slate-100 p-4 sm:p-6 space-y-5`}
+      } themed-subpage bg-[#FAF9F6] dark:bg-slate-950 text-slate-900 dark:text-slate-100 p-3 sm:p-6 space-y-5 overflow-x-hidden min-w-0`}
     >
       {/* Top Explorer Banner */}
-      <div className="bg-white border border-stone-200 rounded-2xl shadow-sm p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div className="space-y-1">
+      <div className="bg-white border border-stone-200 rounded-2xl shadow-sm p-3.5 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 min-w-0">
+        <div className="space-y-1 min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             {!embedded && (
               <>
@@ -179,20 +179,20 @@ export const GlobalExplorerPage: React.FC<GlobalExplorerPageProps> = ({
                 )}
               </>
             )}
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-100 text-amber-900 border border-amber-300 text-[11px] font-bold">
-              <Globe size={12} /> Unified Live Geographic &amp; Market Backend
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-100 text-amber-900 border border-amber-300 text-[11px] font-bold max-w-full break-words">
+              <Globe size={12} className="shrink-0" /> Unified Live Geographic &amp; Market Backend
             </span>
           </div>
-          <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight text-slate-900">
+          <h2 className="text-lg sm:text-2xl font-extrabold tracking-tight text-slate-900 break-words">
             Global Agricultural Intelligence Explorer
           </h2>
-          <p className="text-xs text-slate-600">
+          <p className="text-xs text-slate-600 break-words">
             Navigate 252 countries/territories, imported WGS84 boundaries, India LGD hierarchies, verified markets, all 198 canonical crops, and honest data coverage.
           </p>
         </div>
 
         {/* Multi-colour Section Tabs */}
-        <nav aria-label="Explorer sections" className="flex flex-wrap gap-2">
+        <nav aria-label="Explorer sections" className="flex flex-wrap gap-2 min-w-0">
           {sectionTabs.map((tab) => {
             const Icon = tab.icon;
             const isActive = activeSection === tab.id;
@@ -201,13 +201,13 @@ export const GlobalExplorerPage: React.FC<GlobalExplorerPageProps> = ({
                 key={tab.id}
                 type="button"
                 onClick={() => setActiveSection(tab.id)}
-                className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-xl text-[11px] sm:text-xs font-bold border transition-all cursor-pointer max-w-full ${
                   isActive
                     ? `${tab.activeClass} shadow-sm`
                     : 'bg-white text-slate-700 border-stone-200 hover:bg-stone-50'
                 }`}
               >
-                <Icon size={14} />
+                <Icon size={14} className="shrink-0" />
                 {tab.label}
               </button>
             );
@@ -217,8 +217,8 @@ export const GlobalExplorerPage: React.FC<GlobalExplorerPageProps> = ({
 
       {/* Section Content */}
       {activeSection === 'map' && (
-        <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
-          <div className="xl:col-span-7 space-y-4">
+        <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start min-w-0">
+          <div className="xl:col-span-7 space-y-4 min-w-0">
             <GlobalExplorerMap
               selectedCountryIso2={selectedCountryIso2}
               selectedAreaId={selectedArea?.area_id || null}
@@ -238,7 +238,7 @@ export const GlobalExplorerPage: React.FC<GlobalExplorerPageProps> = ({
             />
           </div>
 
-          <div className="xl:col-span-5">
+          <div className="xl:col-span-5 min-w-0">
             <AdminHierarchyPanel
               selectedCountryIso2={selectedCountryIso2}
               totalMarketsForCountry={totalMarketsUnfiltered}

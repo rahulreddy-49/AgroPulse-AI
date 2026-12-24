@@ -131,3 +131,28 @@ test('WeatherPanel removes external weather images and renders WeatherStat with 
   assert.ok(nullStatTree.includes('N/A'));
   assert.ok(nullStatTree.includes('dark:text-white'));
 });
+
+test('Milestone 2 responsive hardening across Dashboard, Landing, Explorer, Forecasts, LocationSelector, and GeoMap', () => {
+  const dashboardSrc = fs.readFileSync(path.resolve('src/pages/Dashboard.tsx'), 'utf8');
+  assert.ok(dashboardSrc.includes('hidden md:flex md:w-16 xl:w-68'), 'Desktop sidebar rail must hide below md breakpoint');
+  assert.ok(dashboardSrc.includes('id="mobile-dashboard-nav"'), 'Mobile navigation drawer must exist');
+  assert.ok(dashboardSrc.includes('aria-controls="mobile-location-target-panel"'), 'Mobile Location Target toggle must be explicit button');
+  assert.ok(dashboardSrc.includes("activeTab !== 'tutor' ? 'pb-24"), 'Main content must reserve clearance for floating AI Tutor FAB');
+
+  const landingSrc = fs.readFileSync(path.resolve('src/pages/LandingPage.tsx'), 'utf8');
+  assert.ok(landingSrc.includes('overflow-x-hidden'), 'Landing page must prevent horizontal overflow');
+  assert.ok(landingSrc.includes('clamp(2rem,9.5vw,6rem)'), 'Landing headline must scale down safely for 320px viewports');
+
+  const locationSrc = fs.readFileSync(path.resolve('src/components/LocationSelector.tsx'), 'utf8');
+  assert.ok(locationSrc.includes('minWidth: 0'), 'LocationSelector react-select styles must allow shrinking below intrinsic content width');
+  assert.ok(locationSrc.includes("textOverflow: \"ellipsis\""), 'LocationSelector singleValue must truncate safely inside narrow screens');
+
+  const explorerSrc = fs.readFileSync(path.resolve('src/pages/GlobalExplorerPage.tsx'), 'utf8');
+  const adminSrc = fs.readFileSync(path.resolve('src/components/explorer/AdminHierarchyPanel.tsx'), 'utf8');
+  assert.ok(explorerSrc.includes('overflow-x-hidden min-w-0'));
+  assert.ok(adminSrc.includes('w-full min-w-0 max-w-full'), 'Country selector must constrain width on narrow viewports');
+
+  const forecastSrc = fs.readFileSync(path.resolve('src/pages/StatisticalForecastPage.tsx'), 'utf8');
+  assert.ok(forecastSrc.includes('space-y-1.5 min-w-0'), 'Forecast grid items must set min-w-0 so selects do not overflow 1024px');
+  assert.ok(forecastSrc.includes('break-all'), 'Long series IDs must wrap cleanly on narrow screens');
+});

@@ -138,27 +138,27 @@ export const StatisticalForecastResultCard: React.FC<StatisticalForecastResultCa
   return (
     <section
       aria-label="Statistical baseline forecast result"
-      className="bg-white border border-stone-200 rounded-2xl p-5 sm:p-6 shadow-sm space-y-5"
+      className="bg-white border border-stone-200 rounded-2xl p-4 sm:p-6 shadow-sm space-y-5 min-w-0"
     >
       {/* Header & Provenance Badges */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-100 pb-4">
-        <div className="space-y-1">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-100 pb-4 min-w-0">
+        <div className="space-y-1 min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <span
-              className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border text-[11px] font-extrabold ${statusMeta.badgeClass}`}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border text-[11px] font-extrabold max-w-full break-all ${statusMeta.badgeClass}`}
             >
-              <CheckCircle2 size={12} /> {forecast.status}
+              <CheckCircle2 size={12} className="shrink-0" /> {forecast.status}
             </span>
-            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-800 border border-indigo-200 text-[11px] font-bold">
+            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-800 border border-indigo-200 text-[11px] font-bold max-w-full break-words">
               {forecast.source_provenance.data_classification} &bull; Real AGMARKNET
             </span>
           </div>
-          <h3 className="text-lg font-extrabold text-slate-900">
+          <h3 className="text-lg font-extrabold text-slate-900 break-words">
             {forecast.crop_name} — {forecast.market_name} ({forecast.variety || 'Standard'} / {forecast.grade || 'Standard'})
           </h3>
         </div>
 
-        <div className="text-left sm:text-right text-xs text-slate-600">
+        <div className="text-left sm:text-right text-xs text-slate-600 shrink-0">
           <p>
             Origin date: <strong className="text-slate-900">{forecast.forecast_origin_date}</strong>
           </p>
@@ -169,8 +169,8 @@ export const StatisticalForecastResultCard: React.FC<StatisticalForecastResultCa
       </div>
 
       {/* Prominent Forecast Metric + Horizon Clarifier */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
-        <div className="lg:col-span-5 rounded-2xl border border-indigo-200 dark:border-indigo-500/35 bg-indigo-50/40 dark:bg-indigo-950/45 p-4 sm:p-5 flex flex-col justify-between">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch min-w-0">
+        <div className="lg:col-span-5 rounded-2xl border border-indigo-200 dark:border-indigo-500/35 bg-indigo-50/40 dark:bg-indigo-950/45 p-4 sm:p-5 flex flex-col justify-between min-w-0">
           <div>
             <p className="text-[11px] font-bold uppercase tracking-wider text-indigo-800 dark:text-indigo-300">
               Statistical Baseline Point Estimate (h={forecast.horizon_steps} obs{' '}
@@ -190,18 +190,18 @@ export const StatisticalForecastResultCard: React.FC<StatisticalForecastResultCa
         </div>
 
         {/* Method & Walk-Forward Validation Evidence */}
-        <div className="lg:col-span-7 rounded-2xl border border-stone-200 dark:border-slate-700 bg-stone-50/60 dark:bg-slate-800/80 p-4 sm:p-5 space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
+        <div className="lg:col-span-7 rounded-2xl border border-stone-200 dark:border-slate-700 bg-stone-50/60 dark:bg-slate-800/80 p-4 sm:p-5 space-y-3 min-w-0">
+          <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
+            <div className="min-w-0">
               <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                 Selected Statistical Method
               </p>
-              <p className="text-sm font-extrabold text-slate-900 dark:text-white mt-0.5">
+              <p className="text-sm font-extrabold text-slate-900 dark:text-white mt-0.5 break-words">
                 {methodInfo ? methodInfo.title : forecast.selected_method}
               </p>
             </div>
             <span
-              className={`px-2.5 py-1 rounded-lg border text-[11px] font-bold ${
+              className={`px-2.5 py-1 rounded-lg border text-[11px] font-bold max-w-full break-all ${
                 isFallback
                   ? 'bg-amber-50 dark:bg-amber-950/60 text-amber-900 dark:text-amber-300 border-amber-300 dark:border-amber-500/40'
                   : 'bg-violet-50 dark:bg-violet-950/60 text-violet-900 dark:text-violet-300 border-violet-200 dark:border-violet-500/40'
@@ -273,7 +273,7 @@ export const StatisticalForecastResultCard: React.FC<StatisticalForecastResultCa
           <h4 className="text-xs font-extrabold uppercase tracking-wider text-slate-800">
             Empirical Historical Forecast-Error Range (p10 – p90)
           </h4>
-          <span className="px-2.5 py-0.5 rounded-full bg-white border border-stone-200 text-[11px] font-bold text-slate-700">
+          <span className="px-2.5 py-0.5 rounded-full bg-white border border-stone-200 text-[11px] font-bold text-slate-700 max-w-full break-all">
             {forecast.prediction_interval_status}
           </span>
         </div>
