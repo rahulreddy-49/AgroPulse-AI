@@ -39,10 +39,10 @@ from services.ai_service import router as ai_router
 from services.crop_discovery_service import CropDiscoveryService
 from services.crop_registry import crop_registry
 from services.external_data_repository import ExternalDataRepository
-from services.gemini_service import gemini_service
+from services.gemini_service import _local_agronomic_synthesis, gemini_service
 from services.geo_and_crop_store import GeoAndCropStore
 from services.global_geo_registry import GlobalGeographyRegistry
-from services.groq_service import groq_service
+from services.groq_service import build_local_strategy, groq_service
 from services.mandi_registry import mandi_registry
 from services.market_ingest_service import (
     DATA_GOV_RESOURCE_DAILY,
@@ -583,14 +583,36 @@ def create_app() -> FastAPI:
         trend: str = Query("Unavailable", description="Observed market price trend or Unavailable"),
         crop: Optional[str] = Query(None, description="Optional active crop filter"),
     ):
-        """Fetch contextual weather, market, and AI farming strategy."""
+        """Fetch contextual weather, market, and bounded AI farming strategy."""
         weather = await fetch_weather_data(location)
         advice = get_farming_advice(weather, demand_score, trend, crop=crop)
         best_crop_fit = advice.get("best_crop")
-        ai_suggestion, gemini_suggestion = await asyncio.gather(
-            groq_service.get_farming_advice(weather, demand_score, trend, crop=crop, best_crop=best_crop_fit),
-            gemini_service.get_farming_advice(weather, demand_score, trend, crop=crop, best_crop=best_crop_fit),
-        )
+
+        async def _safe_groq_advice() -> str:
+            try:
+                res = await asyncio.wait_for(
+                    groq_service.get_farming_advice(weather, demand_score, trend, crop=crop, best_crop=best_crop_fit),
+                    timeout=6.0,
+                )
+                if isinstance(res, str) and res.strip():
+                    return res.strip()
+            except Exception as exc:
+                logger.warning(f"Groq advice boundary fallback triggered ({type(exc).__name__}).")
+            return build_local_strategy(weather, demand_score, trend, crop=crop, best_crop=best_crop_fit)
+
+        async def _safe_gemini_advice() -> str:
+            try:
+                res = await asyncio.wait_for(
+                    gemini_service.get_farming_advice(weather, demand_score, trend, crop=crop, best_crop=best_crop_fit),
+                    timeout=6.0,
+                )
+                if isinstance(res, str) and res.strip():
+                    return res.strip()
+            except Exception as exc:
+                logger.warning(f"Gemini advice boundary fallback triggered ({type(exc).__name__}).")
+            return _local_agronomic_synthesis(weather, demand_score, trend, crop=crop, best_crop=best_crop_fit)
+
+        ai_suggestion, gemini_suggestion = await asyncio.gather(_safe_groq_advice(), _safe_gemini_advice())
 
         return FarmingAdvice(
             **advice,
@@ -600,22 +622,72 @@ def create_app() -> FastAPI:
 
     @application.post("/chat")
     async def chat_with_ai(request: Request):
-        """Interactive agricultural advisor chat endpoint."""
+        """Interactive agricultural advisor chat endpoint with guaranteed error boundary."""
         try:
             body = await request.json()
         except Exception:
             raise HTTPException(status_code=400, detail="Invalid JSON payload")
 
-        user_message = str(body.get("message", "")).strip()
+        if not isinstance(body, dict):
+            raise HTTPException(status_code=400, detail="Request payload must be a JSON object")
+
+        raw_msg = body.get("message")
+        user_message = str(raw_msg or "").strip() if raw_msg is not None else ""
         if not user_message:
             raise HTTPException(status_code=400, detail="Message is required")
 
         context = {
-            "crop": body.get("crop"),
-            "location": body.get("location"),
+            "crop": str(body["crop"]).strip() if body.get("crop") is not None else None,
+            "location": str(body["location"]).strip() if body.get("location") is not None else None,
         }
-        response_text = await groq_service.chat(user_message, context=context)
-        return {"response": response_text}
+
+        provider = "rule_based_fallback"
+        fallback_used = True
+        response_text = ""
+
+        try:
+            if hasattr(groq_service, "chat_with_provider"):
+                result = await asyncio.wait_for(
+                    groq_service.chat_with_provider(user_message, context=context),
+                    timeout=11.0,
+                )
+                if isinstance(result, tuple) and len(result) == 2:
+                    response_text, provider = str(result[0] or "").strip(), str(result[1] or "rule_based_fallback")
+                else:
+                    response_text = str(result or "").strip()
+            else:
+                response_text = str(
+                    await asyncio.wait_for(groq_service.chat(user_message, context=context), timeout=11.0) or ""
+                ).strip()
+            fallback_used = provider == "rule_based_fallback"
+        except asyncio.TimeoutError:
+            logger.warning("/chat provider orchestration timed out (11s); degrading to local fallback.")
+        except Exception as exc:
+            logger.warning(f"/chat provider exception safely caught ({type(exc).__name__}); degrading to local fallback.")
+
+        if not response_text:
+            provider = "rule_based_fallback"
+            fallback_used = True
+            try:
+                response_text = str(groq_service._local_chat_reply(user_message, context) or "").strip()
+            except Exception as exc:
+                logger.error(f"/chat local fallback failed ({type(exc).__name__}).")
+                raise HTTPException(
+                    status_code=503,
+                    detail="Agricultural advisor is temporarily unavailable. Please try again.",
+                )
+
+        if not response_text:
+            raise HTTPException(
+                status_code=503,
+                detail="Agricultural advisor is temporarily unavailable. Please try again.",
+            )
+
+        return {
+            "response": response_text,
+            "provider": provider,
+            "fallback_used": fallback_used,
+        }
 
     @application.get("/registry/summary")
     def get_registry_summary():

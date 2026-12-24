@@ -60,14 +60,28 @@ class Phase3E13StagingReadinessTests(unittest.TestCase):
                 self.assertEqual(client.get("/openapi.json").status_code, 404)
 
     def test_model_storage_path_env_override_loads_without_mutating_repo_artifacts(self) -> None:
+        import hashlib
+        import joblib
+
         with patch.dict(os.environ, {"MODEL_STORAGE_PATH": ""}, clear=False):
             self.assertEqual(get_model_storage_dir(), MODEL_DIR)
 
+        prod_hashes = {
+            fname: hashlib.sha256((MODEL_DIR / fname).read_bytes()).hexdigest()
+            for fname in ("crop_price_v2.joblib", "scaler_v2.joblib", "metadata_v2.joblib")
+        }
+
+        isolated_version = "9.9.9-isolated-test"
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmpdir:
             custom_dir = Path(tmpdir) / "models"
             custom_dir.mkdir(parents=True, exist_ok=True)
-            for fname in ("crop_price_v2.joblib", "scaler_v2.joblib", "metadata_v2.joblib"):
-                shutil.copy2(MODEL_DIR / fname, custom_dir / fname)
+
+            # Seed an isolated synthetic baseline inside tmpdir rather than copying or assuming production version
+            seeded = CropPriceModel(model_dir=custom_dir, auto_init=True)
+            seeded_meta = dict(seeded.metadata)
+            seeded_meta["version"] = isolated_version
+            seeded_meta["samples"] = 42
+            joblib.dump(seeded_meta, custom_dir / "metadata_v2.joblib")
 
             with patch.dict(os.environ, {"MODEL_STORAGE_PATH": str(custom_dir)}, clear=False):
                 self.assertEqual(get_model_storage_dir(), custom_dir)
@@ -75,7 +89,16 @@ class Phase3E13StagingReadinessTests(unittest.TestCase):
                 m.load_all()
                 self.assertEqual(m.model_dir, custom_dir)
                 self.assertIsNotNone(m.model)
-                self.assertEqual(m.version, "2.0.0")
+                self.assertIsNotNone(m.scaler)
+                self.assertEqual(m.version, isolated_version)
+                self.assertEqual(int(m.metadata["samples"]), 42)
+                pred = m.predict(crop_name="Wheat", rainfall=650.0, temperature=24.0, demand=7.0, region_id=12)
+                self.assertGreater(pred["predicted_price_inr"], 0.0)
+
+        # Verify repository production model artifacts remained completely unmodified
+        for fname, before_sha in prod_hashes.items():
+            after_sha = hashlib.sha256((MODEL_DIR / fname).read_bytes()).hexdigest()
+            self.assertEqual(after_sha, before_sha, f"Production artifact {fname} was unexpectedly mutated")
 
 
 if __name__ == "__main__":

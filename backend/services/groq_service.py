@@ -3,6 +3,8 @@ import os
 from pathlib import Path
 import re
 import sqlite3
+import time
+from typing import Any
 from dotenv import load_dotenv
 from groq import Groq
 from loguru import logger
@@ -15,10 +17,20 @@ _THINK_TAG_RE = re.compile(r"<think>[\s\S]*?</think>", re.IGNORECASE)
 
 
 def _clean_llm_output(text: str | None) -> str:
-    if not text:
+    if not isinstance(text, str) or not text:
         return ""
     cleaned = _THINK_TAG_RE.sub("", text).strip()
     return cleaned
+
+
+def _extract_groq_content(completion: Any) -> str:
+    """Safely extract and clean text content from a Groq completion response."""
+    choices = getattr(completion, "choices", None)
+    if not isinstance(choices, list) or not choices:
+        return ""
+    msg = getattr(choices[0], "message", None)
+    content = getattr(msg, "content", None)
+    return _clean_llm_output(content)
 
 
 def build_local_strategy(
@@ -73,65 +85,117 @@ def build_local_strategy(
 
 
 class GroqService:
-    def __init__(self):
-        self.api_key = os.getenv("GROQ_API_KEY")
+    def __init__(
+        self,
+        *,
+        request_timeout: float = 4.5,
+        total_budget_seconds: float = 9.0,
+        quota_cooldown_seconds: float = 60.0,
+    ):
+        self.api_key = (os.getenv("GROQ_API_KEY") or "").strip()
+        self.request_timeout = float(request_timeout)
+        self.total_budget_seconds = float(total_budget_seconds)
+        self.quota_cooldown_seconds = float(quota_cooldown_seconds)
         self._disabled_due_to_auth = False
+        self._quota_cooldown_until = 0.0
         if not self.api_key:
             logger.info("GROQ_API_KEY not configured; using built-in AgroPulse Strategy Synthesizer.")
             self.client = None
         else:
-            self.client = Groq(api_key=self.api_key)
+            self.client = Groq(api_key=self.api_key, timeout=self.request_timeout, max_retries=0)
             logger.info("Groq client initialized.")
 
-    async def chat(self, message: str, context: dict | None = None) -> str:
-        if self.client and not self._disabled_due_to_auth:
+    def _candidate_models(self) -> list[str]:
+        candidate_models: list[str] = []
+        for m in (DEFAULT_GROQ_MODEL, *FALLBACK_GROQ_MODELS):
+            clean = (m or "").strip()
+            if clean and clean not in candidate_models:
+                candidate_models.append(clean)
+        return candidate_models
+
+    def _classify_exception(self, exc: Exception) -> str:
+        err_str = str(exc)
+        err_lower = err_str.lower()
+        status_code = getattr(exc, "status_code", None)
+        if status_code in (401, 403) or "401" in err_str or "403" in err_str or "invalid_api_key" in err_lower or "authentication" in err_lower:
+            return "auth"
+        if status_code == 429 or "429" in err_str or "rate_limit" in err_lower or "quota" in err_lower:
+            return "quota"
+        return "other"
+
+    async def chat_with_provider(self, message: str, context: dict | None = None) -> tuple[str, str]:
+        """Run bounded Groq chat -> bounded Gemini fallback -> deterministic local fallback."""
+        deadline = time.monotonic() + self.total_budget_seconds
+
+        if self.client and not self._disabled_due_to_auth and time.monotonic() >= self._quota_cooldown_until:
             ctx_line = ""
             if context:
                 ctx_line = f" Context: crop={context.get('crop', 'General')}, location={context.get('location', 'India')}."
-            candidate_models: list[str] = []
-            for m in [DEFAULT_GROQ_MODEL, *FALLBACK_GROQ_MODELS]:
-                if m and m not in candidate_models:
-                    candidate_models.append(m)
 
-            for model_name in candidate_models:
+            for model_name in self._candidate_models():
+                remaining = deadline - time.monotonic()
+                if remaining <= 0.5:
+                    break
+                call_timeout = min(self.request_timeout, remaining)
                 try:
-                    completion = await asyncio.to_thread(
-                        self.client.chat.completions.create,
-                        model=model_name,
-                        messages=[
-                            {
-                                "role": "system",
-                                "content": (
-                                    "You are AgroPulse AI, an expert agricultural economist and agronomist for Indian and global farmers. "
-                                    "Give practical, concise, complete guidance (around 120-200 words) tailored directly to the user's question. "
-                                    "Finish every sentence and never leave formatting incomplete." + ctx_line
-                                ),
-                            },
-                            {"role": "user", "content": message},
-                        ],
-                        temperature=0.6,
-                        max_tokens=1600,
+                    completion = await asyncio.wait_for(
+                        asyncio.to_thread(
+                            self.client.chat.completions.create,
+                            model=model_name,
+                            messages=[
+                                {
+                                    "role": "system",
+                                    "content": (
+                                        "You are AgroPulse AI, an expert agricultural economist and agronomist for Indian and global farmers. "
+                                        "Give practical, concise, complete guidance (around 120-200 words) tailored directly to the user's question. "
+                                        "Finish every sentence and never leave formatting incomplete." + ctx_line
+                                    ),
+                                },
+                                {"role": "user", "content": message},
+                            ],
+                            temperature=0.6,
+                            max_tokens=1600,
+                        ),
+                        timeout=call_timeout,
                     )
-                    cleaned = _clean_llm_output(completion.choices[0].message.content)
+                    cleaned = _extract_groq_content(completion)
                     if cleaned:
-                        return cleaned
-                except Exception as e:
-                    err_str = str(e)
-                    if "401" in err_str or "invalid_api_key" in err_str:
+                        return cleaned, "groq"
+                    logger.debug(f"Groq model '{model_name}' returned empty/unusable content.")
+                except asyncio.TimeoutError:
+                    logger.warning(f"Groq request timed out for model '{model_name}' ({call_timeout:.1f}s).")
+                    break
+                except Exception as exc:
+                    kind = self._classify_exception(exc)
+                    if kind == "auth":
                         self._disabled_due_to_auth = True
-                        logger.warning("Groq API key rejected (401); switching to built-in AgroPulse Agronomic Engine.")
+                        logger.warning("Groq API key rejected; switching to built-in AgroPulse Agronomic Engine.")
                         break
-                    logger.warning(f"Groq model '{model_name}' unavailable: {err_str[:180]}")
+                    if kind == "quota":
+                        self._quota_cooldown_until = time.monotonic() + self.quota_cooldown_seconds
+                        logger.warning("Groq quota/rate-limit reached; skipping retries and falling back.")
+                        break
+                    logger.warning(f"Groq model '{model_name}' unavailable ({type(exc).__name__}): {str(exc)[:140]}")
 
-        try:
-            from services.gemini_service import gemini_service
-            gem_reply = await gemini_service.chat_reply(message, context=context)
-            if gem_reply:
-                return gem_reply
-        except Exception as e:
-            logger.debug(f"Gemini chat fallback skipped: {e}")
+        remaining_for_gemini = deadline - time.monotonic()
+        if remaining_for_gemini > 0.5:
+            try:
+                from services.gemini_service import gemini_service
+                gem_reply = await gemini_service.chat_reply(
+                    message,
+                    context=context,
+                    timeout=min(4.5, remaining_for_gemini),
+                )
+                if isinstance(gem_reply, str) and gem_reply.strip():
+                    return gem_reply.strip(), "gemini"
+            except Exception as exc:
+                logger.debug(f"Gemini chat fallback skipped ({type(exc).__name__}).")
 
-        return self._local_chat_reply(message, context)
+        return self._local_chat_reply(message, context), "rule_based_fallback"
+
+    async def chat(self, message: str, context: dict | None = None) -> str:
+        text, _provider = await self.chat_with_provider(message, context=context)
+        return text
 
     def _query_verified_crop_highlights(self) -> list[str]:
         try:
@@ -239,7 +303,7 @@ class GroqService:
         crop: str | None = None,
         best_crop: str | None = None,
     ) -> str:
-        if not self.client or self._disabled_due_to_auth:
+        if not self.client or self._disabled_due_to_auth or time.monotonic() < self._quota_cooldown_until:
             return build_local_strategy(weather_data, demand_score, trend, crop=crop, best_crop=best_crop)
 
         demand_line = (
@@ -262,9 +326,7 @@ class GroqService:
             f"Give 3 concise actionable plain-text bullet points focusing on irrigation, disease scouting, and harvest grading/selling. Avoid recommending unrelated alternative crop species."
         )
 
-        for model_name in [DEFAULT_GROQ_MODEL, *FALLBACK_GROQ_MODELS]:
-            if not model_name:
-                continue
+        for model_name in self._candidate_models():
             try:
                 completion = await asyncio.wait_for(
                     asyncio.to_thread(
@@ -277,18 +339,25 @@ class GroqService:
                         temperature=0.5,
                         max_tokens=600,
                     ),
-                    timeout=5.5,
+                    timeout=self.request_timeout,
                 )
-                cleaned = _clean_llm_output(completion.choices[0].message.content)
+                cleaned = _extract_groq_content(completion)
                 if cleaned:
                     return cleaned
-            except Exception as e:
-                err_str = str(e)
-                if "401" in err_str or "invalid_api_key" in err_str:
+            except asyncio.TimeoutError:
+                logger.warning(f"Groq advice request timed out ({model_name}).")
+                break
+            except Exception as exc:
+                kind = self._classify_exception(exc)
+                if kind == "auth":
                     self._disabled_due_to_auth = True
-                    logger.warning("Groq API key rejected (401); using local agronomic advice synthesizer.")
+                    logger.warning("Groq API key rejected; using local agronomic advice synthesizer.")
                     break
-                logger.warning(f"Error calling Groq API ({model_name}): {err_str[:180]}")
+                if kind == "quota":
+                    self._quota_cooldown_until = time.monotonic() + self.quota_cooldown_seconds
+                    logger.warning("Groq quota/rate-limit reached on advice; skipping retries.")
+                    break
+                logger.warning(f"Error calling Groq API ({model_name}): {str(exc)[:140]}")
         return build_local_strategy(weather_data, demand_score, trend, crop=crop, best_crop=best_crop)
 
 

@@ -13,4 +13,3 @@ pydantic-settings==2.14.0
 loguru==0.7.3
 cachetools==7.1.1
 groq==1.2.0
-google-generativeai==0.8.6
