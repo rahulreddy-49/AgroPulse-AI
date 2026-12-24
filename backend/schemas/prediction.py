@@ -57,6 +57,16 @@ class PredictionOutput(BaseModel):
     )
 
 
+class ForecastDailyPoint(BaseModel):
+    date: str
+    temp_max_c: Optional[float] = None
+    temp_min_c: Optional[float] = None
+    precipitation_mm: Optional[float] = None
+    weather_code: Optional[int] = None
+    condition: str = "Unknown"
+    uv_index_max: Optional[float] = None
+
+
 class WeatherData(BaseModel):
     location: str
     temperature: float
@@ -76,6 +86,65 @@ class WeatherData(BaseModel):
     as_of_date: Optional[str] = None
     is_synthetic: bool = True
     disclaimer: Optional[str] = SYNTHETIC_WEATHER_DISCLAIMER
+    resolved_latitude: Optional[float] = None
+    resolved_longitude: Optional[float] = None
+    timezone: Optional[str] = None
+    coordinate_source: Optional[str] = None
+    forecast_status: str = "SYNTHETIC_DEMO_DATA"
+    forecast_error: Optional[str] = None
+    forecast_daily: List[ForecastDailyPoint] = []
+    units: Dict[str, str] = {
+        "temperature": "C",
+        "precipitation": "mm/day",
+        "wind_speed": "km/h",
+    }
+
+
+class WeatherHistoryPoint(BaseModel):
+    date: str
+    temp_avg_c: Optional[float] = None
+    temp_max_c: Optional[float] = None
+    temp_min_c: Optional[float] = None
+    rainfall_mm: Optional[float] = None
+    humidity_pct: Optional[float] = None
+    wind_ms: Optional[float] = None
+    root_wetness: Optional[float] = None
+
+
+class WeatherHistoryDateRange(BaseModel):
+    start: Optional[str] = None
+    end: Optional[str] = None
+
+
+class WeatherHistoryPagination(BaseModel):
+    limit: int
+    offset: int
+    total_dates: int
+    returned_dates: int
+    has_more: bool
+
+
+class WeatherHistoryResponse(BaseModel):
+    canonical_market_id: str
+    market_name: Optional[str] = None
+    admin_level_1: Optional[str] = None
+    admin_level_2: Optional[str] = None
+    latitude: Optional[float] = None
+    longitude: Optional[float] = None
+    coordinate_source: Optional[str] = None
+    coordinate_disclosure: Optional[str] = None
+    source_id: str = "climate_nasa_power_agroclimatology"
+    source_name: str = "NASA POWER Agroclimatology Daily"
+    source_type: str = "gridded_satellite_model_agroclimatology"
+    is_direct_station_measurement: bool = False
+    observation_count: int = 0
+    returned_dates: int = 0
+    date_range: WeatherHistoryDateRange
+    pagination: WeatherHistoryPagination
+    units: Dict[str, str]
+    daily_series: List[WeatherHistoryPoint]
+    empty_reason: Optional[str] = None
+    disclaimer: str
 
 
 class HistoricalPrice(BaseModel):

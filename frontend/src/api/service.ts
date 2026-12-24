@@ -5,6 +5,7 @@ import type {
   MarketPriceResult,
   PredictionResult,
   ProvenanceFields,
+  WeatherHistoryResponse,
   WeatherResult,
 } from '../utils/provenance';
 import { resolveApiConfig } from '../utils/apiConfig';
@@ -66,8 +67,46 @@ export const getPrediction = async (data: {
   return response.data;
 };
 
-export const getWeather = async (location: string): Promise<WeatherResult> => {
-  const response = await api.get(`/weather?location=${encodeURIComponent(location)}`);
+export const getWeather = async (
+  location: string,
+  options?: {
+    lat?: number | null;
+    lng?: number | null;
+    coordinateSource?: string | null;
+    signal?: AbortSignal;
+  }
+): Promise<WeatherResult> => {
+  const params: Record<string, any> = { location };
+  if (
+    typeof options?.lat === 'number' &&
+    Number.isFinite(options.lat) &&
+    typeof options?.lng === 'number' &&
+    Number.isFinite(options.lng)
+  ) {
+    params.lat = options.lat;
+    params.lng = options.lng;
+    if (options.coordinateSource) params.coordinate_source = options.coordinateSource;
+  }
+  const response = await api.get('/weather', { params, signal: options?.signal });
+  return response.data;
+};
+
+export const fetchWeatherHistory = async (
+  marketId: string,
+  options?: {
+    dateFrom?: string;
+    dateTo?: string;
+    limit?: number;
+    offset?: number;
+    signal?: AbortSignal;
+  }
+): Promise<WeatherHistoryResponse> => {
+  const params: Record<string, any> = { market_id: marketId };
+  if (options?.dateFrom) params.date_from = options.dateFrom;
+  if (options?.dateTo) params.date_to = options.dateTo;
+  if (typeof options?.limit === 'number') params.limit = options.limit;
+  if (typeof options?.offset === 'number') params.offset = options.offset;
+  const response = await api.get('/weather/history', { params, signal: options?.signal });
   return response.data;
 };
 

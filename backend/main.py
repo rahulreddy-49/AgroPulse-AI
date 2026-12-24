@@ -28,6 +28,7 @@ from schemas.prediction import (
     SYNTHETIC_MARKET_DISCLAIMER,
     UploadResponse,
     WeatherData,
+    WeatherHistoryResponse,
 )
 from schemas.statistical_forecast import (
     StatisticalCoverageResponse,
@@ -368,14 +369,48 @@ def create_app() -> FastAPI:
             raise HTTPException(status_code=500, detail="Intelligence Engine Error")
 
     @application.get("/weather", response_model=WeatherData)
-    async def get_weather(location: str = Query("Hyderabad", description="City or district name")):
-        """Fetch 10-minute cached live weather intelligence."""
+    async def get_weather(
+        location: str = Query("Hyderabad", description="City or district name"),
+        lat: Optional[float] = Query(None, ge=-90, le=90, description="Optional verified coordinate latitude"),
+        lng: Optional[float] = Query(None, ge=-180, le=180, description="Optional verified coordinate longitude"),
+        coordinate_source: Optional[str] = Query(None, description="Coordinate origin metadata (e.g. district_centroid)"),
+    ):
+        """Fetch 10-minute cached live weather & 7-day forecast intelligence."""
         try:
-            data = await fetch_weather_data(location)
+            data = await fetch_weather_data(
+                location,
+                lat=lat,
+                lng=lng,
+                coordinate_source=coordinate_source,
+            )
             return WeatherData(**data)
         except Exception as e:
             logger.error(f"Weather fetch failure for {location}: {e}")
             raise HTTPException(status_code=500, detail=f"Weather data unavailable for '{location}'")
+
+    @application.get("/weather/history", response_model=WeatherHistoryResponse)
+    async def get_weather_history(
+        market_id: str = Query(..., description="Exact canonical_market_id for NASA POWER historical observations"),
+        date_from: Optional[str] = Query(None, description="Optional start date YYYY-MM-DD"),
+        date_to: Optional[str] = Query(None, description="Optional end date YYYY-MM-DD"),
+        limit: int = Query(365, ge=1, le=500),
+        offset: int = Query(0, ge=0),
+    ):
+        """Return pivoted daily NASA POWER agroclimatology history strictly for the exact verified market_id."""
+        try:
+            result = external_data_repository.query_weather_history_series(
+                market_id=market_id,
+                date_from=date_from,
+                date_to=date_to,
+                limit=limit,
+                offset=offset,
+            )
+            return WeatherHistoryResponse(**result)
+        except ValueError as e:
+            raise HTTPException(status_code=400, detail=str(e))
+        except Exception as e:
+            logger.error(f"Weather history failure for {market_id}: {e}")
+            raise HTTPException(status_code=500, detail="Historical weather lookup failed")
 
     @application.get("/market-price", response_model=MarketPriceResponse)
     async def get_market_price(

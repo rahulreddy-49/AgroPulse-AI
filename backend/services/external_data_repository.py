@@ -2,6 +2,7 @@ from contextlib import contextmanager
 from datetime import datetime, timezone
 import json
 from pathlib import Path
+import re
 import sqlite3
 import threading
 from typing import Any, Dict, Iterator, List, Optional, Sequence
@@ -16,6 +17,26 @@ NASA_DATA_REPRESENTATION = (
 )
 NASA_OBSERVATION_METHOD = "NASA POWER Daily Point API (AG Community gridded agroclimatology)"
 NASA_IS_DIRECT_STATION_MEASUREMENT = False
+_ISO_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+
+NASA_HISTORY_PARAMETER_MAP = {
+    "T2M": "temp_avg_c",
+    "T2M_MAX": "temp_max_c",
+    "T2M_MIN": "temp_min_c",
+    "PRECTOTCORR": "rainfall_mm",
+    "RH2M": "humidity_pct",
+    "WS10M": "wind_ms",
+    "GWETROOT": "root_wetness",
+}
+NASA_HISTORY_UNITS = {
+    "temp_avg_c": "°C",
+    "temp_max_c": "°C",
+    "temp_min_c": "°C",
+    "rainfall_mm": "mm/day",
+    "humidity_pct": "%",
+    "wind_ms": "m/s",
+    "root_wetness": "index (0-1)",
+}
 
 
 class ExternalDataRepository:
@@ -993,6 +1014,206 @@ class ExternalDataRepository:
                 "coordinate_note": "Point queries anchor strictly to verified market coordinates (e.g. district_centroid) and do not indicate an on-site mandi weather station sensor.",
             },
             "items": items,
+        }
+
+    def query_weather_history_series(
+        self,
+        *,
+        market_id: str,
+        date_from: Optional[str] = None,
+        date_to: Optional[str] = None,
+        limit: int = 365,
+        offset: int = 0,
+    ) -> dict:
+        clean_market_id = (market_id or "").strip()
+        if not clean_market_id:
+            raise ValueError("market_id must be a non-empty verified canonical market identifier.")
+
+        clean_from = date_from.strip() if isinstance(date_from, str) and date_from.strip() else None
+        clean_to = date_to.strip() if isinstance(date_to, str) and date_to.strip() else None
+        if clean_from and not _ISO_DATE_RE.match(clean_from):
+            raise ValueError("date_from must follow YYYY-MM-DD format.")
+        if clean_to and not _ISO_DATE_RE.match(clean_to):
+            raise ValueError("date_to must follow YYYY-MM-DD format.")
+        if clean_from and clean_to and clean_from > clean_to:
+            raise ValueError("date_from must not be later than date_to.")
+
+        bounded_limit = max(1, min(int(limit), 500))
+        bounded_offset = max(0, int(offset))
+
+        with self._connect() as conn:
+            mkt_row = conn.execute(
+                """
+                SELECT market_id, market_name, admin_level_1, admin_level_2,
+                       lat, lng, coordinate_granularity
+                FROM agricultural_markets
+                WHERE market_id = ?
+                LIMIT 1
+                """,
+                (clean_market_id,),
+            ).fetchone()
+
+            clauses = ["market_id = ?"]
+            params: List[Any] = [clean_market_id]
+            if clean_from:
+                clauses.append("observation_date >= ?")
+                params.append(clean_from)
+            if clean_to:
+                clauses.append("observation_date <= ?")
+                params.append(clean_to)
+            where_sql = " AND ".join(clauses)
+
+            stats_row = conn.execute(
+                f"""
+                SELECT COUNT(DISTINCT observation_date) AS total_dates,
+                       MIN(observation_date) AS min_date,
+                       MAX(observation_date) AS max_date
+                FROM weather_daily_observations
+                WHERE {where_sql}
+                """,
+                params,
+            ).fetchone()
+
+            total_dates = int(stats_row["total_dates"] or 0) if stats_row else 0
+            min_date = stats_row["min_date"] if stats_row else None
+            max_date = stats_row["max_date"] if stats_row else None
+
+            date_rows = conn.execute(
+                f"""
+                SELECT DISTINCT observation_date
+                FROM weather_daily_observations
+                WHERE {where_sql}
+                ORDER BY observation_date DESC
+                LIMIT ? OFFSET ?
+                """,
+                [*params, bounded_limit, bounded_offset],
+            ).fetchall()
+            selected_dates = [r["observation_date"] for r in date_rows]
+
+            detail_rows = []
+            if selected_dates:
+                placeholders = ",".join("?" for _ in selected_dates)
+                detail_rows = conn.execute(
+                    f"""
+                    SELECT observation_date, parameter_name, value, latitude, longitude, coordinate_provenance
+                    FROM weather_daily_observations
+                    WHERE market_id = ?
+                      AND observation_date IN ({placeholders})
+                    ORDER BY observation_date ASC, parameter_name ASC
+                    """,
+                    [clean_market_id, *selected_dates],
+                ).fetchall()
+
+        pivoted: Dict[str, Dict[str, Any]] = {}
+        obs_lat: Optional[float] = None
+        obs_lng: Optional[float] = None
+        obs_coord_prov: Optional[str] = None
+
+        for r in detail_rows:
+            d = r["observation_date"]
+            if d not in pivoted:
+                pivoted[d] = {
+                    "date": d,
+                    "temp_avg_c": None,
+                    "temp_max_c": None,
+                    "temp_min_c": None,
+                    "rainfall_mm": None,
+                    "humidity_pct": None,
+                    "wind_ms": None,
+                    "root_wetness": None,
+                }
+            if obs_lat is None and r["latitude"] is not None:
+                obs_lat = float(r["latitude"])
+            if obs_lng is None and r["longitude"] is not None:
+                obs_lng = float(r["longitude"])
+            if not obs_coord_prov and r["coordinate_provenance"]:
+                obs_coord_prov = str(r["coordinate_provenance"])
+
+            field = NASA_HISTORY_PARAMETER_MAP.get(str(r["parameter_name"] or "").upper())
+            if field and r["value"] is not None:
+                pivoted[d][field] = round(float(r["value"]), 3)
+
+        daily_series = [pivoted[d] for d in sorted(pivoted.keys())]
+
+        lat = obs_lat if obs_lat is not None else (float(mkt_row["lat"]) if mkt_row and mkt_row["lat"] is not None else None)
+        lng = obs_lng if obs_lng is not None else (float(mkt_row["lng"]) if mkt_row and mkt_row["lng"] is not None else None)
+
+        raw_coord = (
+            obs_coord_prov.split("|")[0].strip()
+            if obs_coord_prov
+            else (str(mkt_row["coordinate_granularity"] or "").strip() if mkt_row else "")
+        )
+        coord_source = raw_coord or ("verified_market_coordinates" if lat is not None and lng is not None else "none")
+        if coord_source == "district_centroid":
+            coord_disclosure = (
+                "Anchored to verified district centroid coordinates; NASA POWER gridded agroclimatology "
+                "(not an on-site mandi weather station sensor)."
+            )
+        elif lat is not None and lng is not None:
+            coord_disclosure = (
+                f"Anchored to {coord_source}; NASA POWER gridded satellite/reanalysis agroclimatology "
+                "(not a direct weather station measurement)."
+            )
+        else:
+            coord_disclosure = "No verified geographic coordinates are attached to this market record."
+
+        market_name = mkt_row["market_name"] if mkt_row else None
+        admin_l1 = mkt_row["admin_level_1"] if mkt_row else None
+        admin_l2 = mkt_row["admin_level_2"] if mkt_row else None
+
+        empty_reason: Optional[str] = None
+        if len(daily_series) == 0:
+            if not mkt_row:
+                empty_reason = (
+                    f"No verified market or NASA POWER weather anchor exists for market_id '{clean_market_id}'. "
+                    "Nearby markets are never substituted."
+                )
+            elif total_dates > 0:
+                empty_reason = (
+                    f"No NASA POWER historical weather observations exist inside the requested pagination slice/filter "
+                    f"for {market_name or clean_market_id}."
+                )
+            elif clean_from or clean_to:
+                empty_reason = (
+                    f"No verified NASA POWER historical weather observations exist for {market_name or clean_market_id} "
+                    f"between {clean_from or 'start'} and {clean_to or 'end'}. Nearby markets are never substituted."
+                )
+            else:
+                empty_reason = (
+                    f"No verified NASA POWER historical weather observations are stored for "
+                    f"{market_name or clean_market_id} ({clean_market_id}). Nearby markets are never substituted."
+                )
+
+        return {
+            "canonical_market_id": clean_market_id,
+            "market_name": market_name,
+            "admin_level_1": admin_l1,
+            "admin_level_2": admin_l2,
+            "latitude": lat,
+            "longitude": lng,
+            "coordinate_source": coord_source,
+            "coordinate_disclosure": coord_disclosure,
+            "source_id": "climate_nasa_power_agroclimatology",
+            "source_name": "NASA POWER Agroclimatology Daily",
+            "source_type": "gridded_satellite_model_agroclimatology",
+            "is_direct_station_measurement": NASA_IS_DIRECT_STATION_MEASUREMENT,
+            "observation_count": total_dates,
+            "returned_dates": len(daily_series),
+            "date_range": {"start": min_date, "end": max_date},
+            "pagination": {
+                "limit": bounded_limit,
+                "offset": bounded_offset,
+                "total_dates": total_dates,
+                "returned_dates": len(daily_series),
+                "has_more": (bounded_offset + len(daily_series)) < total_dates,
+            },
+            "units": dict(NASA_HISTORY_UNITS),
+            "daily_series": daily_series,
+            "empty_reason": empty_reason,
+            "disclaimer": (
+                "Historical Weather — NASA POWER Gridded Satellite/Reanalysis Agroclimatology. "
+                "Is not a direct physical mandi station measurement; missing values remain null and are never filled with zero."
+            ),
         }
 
     def get_source_ingestion_status(self) -> dict:

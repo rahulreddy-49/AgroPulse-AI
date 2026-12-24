@@ -2,9 +2,10 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { useLocation } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { CloudRain, Wind, Droplets, Info, Sunrise, Sunset, AlertTriangle, RefreshCcw, Sparkles } from 'lucide-react';
-import { getWeather, getAdvice } from '../api/service';
+import { getWeather, getAdvice, fetchWeatherHistory } from '../api/service';
 import { getDemoWeatherData, getDemoAdvice } from '../services/demoService';
-import { resolveWeatherProvenance, type WeatherResult } from '../utils/provenance';
+import { resolveWeatherProvenance, type WeatherHistoryResponse, type WeatherResult } from '../utils/provenance';
+import WeatherGraphs from './WeatherGraphs';
 
 const WeatherStat = ({ icon, label, value, color }: any) => (
   <div className="flex items-center gap-3 group">
@@ -23,7 +24,22 @@ const WeatherPanel: React.FC<{
   demandScore?: number;
   trend?: string;
   selectedLocation?: string;
-}> = ({ fullPage, demandScore = 7.5, trend = 'Rising', selectedLocation = 'Hyderabad' }) => {
+  canonicalMarketId?: string | null;
+  marketName?: string | null;
+  marketLat?: number | null;
+  marketLng?: number | null;
+  coordinateSource?: string | null;
+}> = ({
+  fullPage,
+  demandScore = 7.5,
+  trend = 'Rising',
+  selectedLocation = 'Hyderabad',
+  canonicalMarketId = null,
+  marketName = null,
+  marketLat = null,
+  marketLng = null,
+  coordinateSource = null,
+}) => {
   const locationPath = useLocation();
   const isDemo = new URLSearchParams(locationPath.search).get('mode') === 'demo';
 
@@ -46,6 +62,8 @@ const WeatherPanel: React.FC<{
     as_of_date: null,
     is_synthetic: true,
     disclaimer: 'Weather Fallback — Estimated Demo Data.',
+    forecast_status: 'SYNTHETIC_DEMO_DATA',
+    forecast_daily: [],
   });
 
   const [adviceData, setAdviceData] = useState<any>({
@@ -57,6 +75,10 @@ const WeatherPanel: React.FC<{
     gemini_insight: '',
   });
 
+  const [historyData, setHistoryData] = useState<WeatherHistoryResponse | null>(null);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [historyError, setHistoryError] = useState<string | null>(null);
+
   const [isLoading, setIsLoading] = useState(true);
   const [lastRefreshed, setLastRefreshed] = useState(new Date());
 
@@ -64,7 +86,13 @@ const WeatherPanel: React.FC<{
     const loc = selectedLocation || 'Hyderabad';
     setIsLoading(true);
     try {
-      const weather = isDemo ? getDemoWeatherData(loc) : await getWeather(loc);
+      const weather = isDemo
+        ? getDemoWeatherData(loc)
+        : await getWeather(loc, {
+            lat: marketLat,
+            lng: marketLng,
+            coordinateSource,
+          });
       setData((prev) => ({ ...prev, ...weather }));
 
       const advice = isDemo
@@ -77,7 +105,40 @@ const WeatherPanel: React.FC<{
     } finally {
       setIsLoading(false);
     }
-  }, [demandScore, trend, isDemo, selectedLocation]);
+  }, [demandScore, trend, isDemo, selectedLocation, marketLat, marketLng, coordinateSource]);
+
+  useEffect(() => {
+    if (isDemo || !canonicalMarketId) {
+      setHistoryData(null);
+      setHistoryError(null);
+      setHistoryLoading(false);
+      return;
+    }
+    const controller = new AbortController();
+    setHistoryLoading(true);
+    setHistoryError(null);
+    fetchWeatherHistory(canonicalMarketId, {
+      limit: fullPage ? 450 : 120,
+      signal: controller.signal,
+    })
+      .then((res) => {
+        if (!controller.signal.aborted) {
+          setHistoryData(res);
+        }
+      })
+      .catch((err: any) => {
+        if (err?.name !== 'AbortError' && err?.name !== 'CanceledError' && err?.code !== 'ERR_CANCELED') {
+          setHistoryError('Unable to load verified NASA POWER historical weather from backend.');
+          setHistoryData(null);
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) {
+          setHistoryLoading(false);
+        }
+      });
+    return () => controller.abort();
+  }, [canonicalMarketId, fullPage, isDemo]);
 
   useEffect(() => {
     fetchWeather();
@@ -164,6 +225,17 @@ const WeatherPanel: React.FC<{
           </div>
         </div>
       </div>
+
+      <WeatherGraphs
+        history={historyData}
+        historyLoading={historyLoading}
+        historyError={historyError}
+        canonicalMarketId={canonicalMarketId}
+        marketName={marketName}
+        weather={data}
+        isDemo={isDemo}
+        fullPage={fullPage}
+      />
 
       {/* Strategic Advisory */}
       <div className="p-6 bg-emerald-50/80 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-500/25 rounded-3xl relative overflow-hidden space-y-4">

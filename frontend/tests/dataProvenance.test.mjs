@@ -58,6 +58,9 @@ function createComponentRequire(overrides = {}) {
     if (id === '../data/crops.json') {
       return { major_world_crops: ['Rice', 'Wheat'] };
     }
+    if (id === './WeatherGraphs') {
+      return () => null;
+    }
     if (id === '../api/service') {
       return {
         getPrediction: async () => ({}),
@@ -65,6 +68,7 @@ function createComponentRequire(overrides = {}) {
         getMarketArbitrage: async () => ({}),
         getWeather: async () => ({}),
         getAdvice: async () => ({}),
+        fetchWeatherHistory: async () => ({ daily_series: [] }),
       };
     }
     if (id === '../services/demoService') {

@@ -906,6 +906,11 @@ const Dashboard: React.FC<DashboardProps> = ({ toggleDarkMode, isDarkMode }) => 
                       <Suspense fallback={<div className="h-64 flex items-center justify-center text-xs font-bold text-slate-400">Loading Weather Panel...</div>}>
                         <WeatherPanel
                           selectedLocation={location.district}
+                          canonicalMarketId={selectedCanonicalMarketId || marketData?.canonical_market_id || null}
+                          marketName={location.market}
+                          marketLat={location.lat}
+                          marketLng={location.lng}
+                          coordinateSource={selectedCanonicalMarketId ? 'district_centroid' : undefined}
                           demandScore={metrics.demand_score || 7.5}
                           trend={marketData?.trend || 'Rising'}
                         />
@@ -960,11 +965,16 @@ const Dashboard: React.FC<DashboardProps> = ({ toggleDarkMode, isDarkMode }) => 
               )}
 
               {activeTab === 'weather' && (
-                <div className="max-w-4xl mx-auto">
+                <div className="max-w-6xl mx-auto">
                   <Suspense fallback={<div className="h-64 flex items-center justify-center text-xs font-bold text-slate-400">Loading Weather Panel...</div>}>
                     <WeatherPanel
                       fullPage={true}
                       selectedLocation={location.district}
+                      canonicalMarketId={selectedCanonicalMarketId || marketData?.canonical_market_id || null}
+                      marketName={location.market}
+                      marketLat={location.lat}
+                      marketLng={location.lng}
+                      coordinateSource={selectedCanonicalMarketId ? 'district_centroid' : undefined}
                       demandScore={metrics.demand_score || 7.5}
                       trend={marketData?.trend || 'Rising'}
                     />

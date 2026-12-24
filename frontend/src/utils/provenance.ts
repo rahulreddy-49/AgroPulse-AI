@@ -125,6 +125,56 @@ export interface ArbitrageData extends ProvenanceFields {
   opportunities: ArbitrageOpportunity[];
 }
 
+export interface ForecastDailyPoint {
+  date: string;
+  temp_max_c?: number | null;
+  temp_min_c?: number | null;
+  precipitation_mm?: number | null;
+  weather_code?: number | null;
+  condition: string;
+  uv_index_max?: number | null;
+}
+
+export interface WeatherHistoryPoint {
+  date: string;
+  temp_avg_c?: number | null;
+  temp_max_c?: number | null;
+  temp_min_c?: number | null;
+  rainfall_mm?: number | null;
+  humidity_pct?: number | null;
+  wind_ms?: number | null;
+  root_wetness?: number | null;
+}
+
+export interface WeatherHistoryResponse {
+  canonical_market_id: string;
+  market_name?: string | null;
+  admin_level_1?: string | null;
+  admin_level_2?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
+  coordinate_source?: string | null;
+  coordinate_disclosure?: string | null;
+  source_id: string;
+  source_name: string;
+  source_type: string;
+  is_direct_station_measurement: boolean;
+  observation_count: number;
+  returned_dates: number;
+  date_range: { start?: string | null; end?: string | null };
+  pagination: {
+    limit: number;
+    offset: number;
+    total_dates: number;
+    returned_dates: number;
+    has_more: boolean;
+  };
+  units: Record<string, string>;
+  daily_series: WeatherHistoryPoint[];
+  empty_reason?: string | null;
+  disclaimer: string;
+}
+
 export interface WeatherResult extends ProvenanceFields {
   location: string;
   temperature: number;
@@ -139,6 +189,14 @@ export interface WeatherResult extends ProvenanceFields {
   sunset: string;
   last_updated: string;
   source?: string;
+  resolved_latitude?: number | null;
+  resolved_longitude?: number | null;
+  timezone?: string | null;
+  coordinate_source?: string | null;
+  forecast_status?: string;
+  forecast_error?: string | null;
+  forecast_daily?: ForecastDailyPoint[];
+  units?: Record<string, string>;
 }
 
 export interface ResolvedProvenance {
