@@ -271,6 +271,7 @@ export const GlobalExplorerPage: React.FC<GlobalExplorerPageProps> = ({
 
       {activeSection === 'coverage' && (
         <CoverageMatrixPanel
+          selectedCountryIso2={selectedCountryIso2}
           onSelectCountryIso2={(iso2) => {
             handleSelectCountryIso2(iso2);
             setActiveSection('map');

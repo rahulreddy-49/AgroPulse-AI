@@ -11,21 +11,30 @@ import {
   fetchGeoHierarchy,
   fetchGeoMarkets,
   fetchUniversalCropCoverage,
+  fetchVerifiedObservations,
 } from '../../api/geoService';
 import type { CountryCoverageStageItem } from '../../types/geoExplorer';
 import { getStageMeta } from '../../utils/explorerHelpers';
 
 interface CoverageMatrixPanelProps {
+  selectedCountryIso2?: string;
   onSelectCountryIso2: (iso2: string) => void;
 }
 
 export const CoverageMatrixPanel: React.FC<CoverageMatrixPanelProps> = ({
+  selectedCountryIso2 = 'IN',
   onSelectCountryIso2,
 }) => {
   const [hierarchy, setHierarchy] = useState<any>(null);
   const [cropSummary, setCropSummary] = useState<any>(null);
-  const [mappedCoordsTotal, setMappedCoordsTotal] = useState<number>(0);
-  const [unmappedCoordsTotal, setUnmappedCoordsTotal] = useState<number>(0);
+  const [mappedCoordsTotal, setMappedCoordsTotal] = useState<number | null>(null);
+  const [unmappedCoordsTotal, setUnmappedCoordsTotal] = useState<number | null>(null);
+  const [globalLoading, setGlobalLoading] = useState(true);
+
+  const [countryWithCoords, setCountryWithCoords] = useState<number | null>(null);
+  const [countryWithoutCoords, setCountryWithoutCoords] = useState<number | null>(null);
+  const [countryObservedCount, setCountryObservedCount] = useState<number | null>(null);
+  const [countryLoading, setCountryLoading] = useState(true);
 
   const [stageFilter, setStageFilter] = useState('');
   const [stagesData, setStagesData] = useState<CountryCoverageStageItem[]>([]);
@@ -36,21 +45,48 @@ export const CoverageMatrixPanel: React.FC<CoverageMatrixPanelProps> = ({
 
   useEffect(() => {
     const controller = new AbortController();
-    Promise.all([
+    setGlobalLoading(true);
+    Promise.allSettled([
       fetchGeoHierarchy(controller.signal),
       fetchUniversalCropCoverage(controller.signal),
       fetchGeoMarkets({ has_coordinates: 'true', limit: 1 }, controller.signal),
       fetchGeoMarkets({ has_coordinates: 'false', limit: 1 }, controller.signal),
     ])
-      .then(([hier, univ, mWith, mWithout]) => {
-        setHierarchy(hier);
-        setCropSummary(univ?.summary || null);
-        setMappedCoordsTotal(mWith?.total || 0);
-        setUnmappedCoordsTotal(mWithout?.total || 0);
+      .then(([hierRes, univRes, mWithRes, mWithoutRes]) => {
+        if (controller.signal.aborted) return;
+        if (hierRes.status === 'fulfilled') setHierarchy(hierRes.value);
+        if (univRes.status === 'fulfilled') setCropSummary(univRes.value?.summary || null);
+        if (mWithRes.status === 'fulfilled') setMappedCoordsTotal(mWithRes.value?.total ?? 0);
+        if (mWithoutRes.status === 'fulfilled') setUnmappedCoordsTotal(mWithoutRes.value?.total ?? 0);
       })
-      .catch(() => {});
+      .finally(() => {
+        if (!controller.signal.aborted) setGlobalLoading(false);
+      });
     return () => controller.abort();
   }, []);
+
+  useEffect(() => {
+    const iso = (selectedCountryIso2 || 'IN').toUpperCase();
+    const controller = new AbortController();
+    setCountryLoading(true);
+    Promise.allSettled([
+      fetchGeoMarkets({ country_iso2: iso, has_coordinates: 'true', limit: 1 }, controller.signal),
+      fetchGeoMarkets({ country_iso2: iso, has_coordinates: 'false', limit: 1 }, controller.signal),
+      iso === 'IN'
+        ? fetchVerifiedObservations({ limit: 1 }, controller.signal)
+        : Promise.resolve({ total: 0 }),
+    ])
+      .then(([cWithRes, cWithoutRes, obsRes]) => {
+        if (controller.signal.aborted) return;
+        if (cWithRes.status === 'fulfilled') setCountryWithCoords(cWithRes.value?.total ?? 0);
+        if (cWithoutRes.status === 'fulfilled') setCountryWithoutCoords(cWithoutRes.value?.total ?? 0);
+        if (obsRes.status === 'fulfilled') setCountryObservedCount((obsRes.value as any)?.total ?? 0);
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setCountryLoading(false);
+      });
+    return () => controller.abort();
+  }, [selectedCountryIso2]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -72,29 +108,50 @@ export const CoverageMatrixPanel: React.FC<CoverageMatrixPanelProps> = ({
   const validatedCountryCount =
     (stageDist.GEOMETRY_VALIDATED || 0) + (stageDist.SPATIALLY_LINKED || 0);
 
+  const totalGlobalMarkets =
+    mappedCoordsTotal !== null && unmappedCoordsTotal !== null
+      ? mappedCoordsTotal + unmappedCoordsTotal
+      : null;
+
+  const totalCountryMarkets =
+    countryWithCoords !== null && countryWithoutCoords !== null
+      ? countryWithCoords + countryWithoutCoords
+      : null;
+
+  const activeIsoUpper = (selectedCountryIso2 || 'IN').toUpperCase();
+
   const kpis = [
     {
-      label: 'Countries & Territories',
+      label: 'Global Countries & Territories',
       value: hierarchy?.world_countries_count ?? 252,
       sub: `${validatedCountryCount} validated polygons • ${stageDist.SPATIALLY_LINKED || 0} spatially linked`,
       accent: 'border-amber-300 bg-amber-50/70 text-amber-900',
     },
     {
-      label: 'Imported Boundary Polygons',
+      label: 'Global Boundary Polygons',
       value: hierarchy?.validated_boundary_polygons?.total ?? 5714,
       sub: `ADM0 + ADM1 + IND-ADM2 (metadata only excluded)`,
       accent: 'border-violet-300 bg-violet-50/70 text-violet-900',
     },
     {
-      label: 'Agricultural Markets Registered',
-      value: mappedCoordsTotal + unmappedCoordsTotal,
-      sub: `${mappedCoordsTotal} verified coords • ${unmappedCoordsTotal.toLocaleString()} without coords`,
+      label: 'Global Markets Registered',
+      value: totalGlobalMarkets !== null ? totalGlobalMarkets : globalLoading ? '...' : 'N/A',
+      sub:
+        totalGlobalMarkets !== null
+          ? `${mappedCoordsTotal} verified coords • ${unmappedCoordsTotal?.toLocaleString()} without coords`
+          : globalLoading
+          ? 'Loading global market totals...'
+          : 'Market summary unavailable',
       accent: 'border-rose-300 bg-rose-50/70 text-rose-900',
     },
     {
-      label: 'Canonical Crops & Observations',
+      label: 'Global Canonical Crops & Observations',
       value: cropSummary?.total_registered_crops ?? 198,
-      sub: `${cropSummary?.crops_with_observed_data ?? 0} observed • ${cropSummary?.needs_review_count ?? 0} unresolved`,
+      sub: cropSummary
+        ? `${cropSummary.crops_with_observed_data ?? 0} observed • ${cropSummary.needs_review_count ?? 0} unresolved`
+        : globalLoading
+        ? 'Loading crop matrix...'
+        : 'Crop summary unavailable',
       accent: 'border-yellow-400 bg-yellow-50/70 text-yellow-950',
     },
   ];
@@ -107,9 +164,34 @@ export const CoverageMatrixPanel: React.FC<CoverageMatrixPanelProps> = ({
         <div className="space-y-1">
           <p className="font-bold">Geographic Geometry Availability ≠ Agricultural Price Coverage</p>
           <p>
-            Importing an <code>ADM0</code> or <code>ADM1</code> polygon confirms only that verified geometric outlines are loaded for that territory. Currently, verified live &amp; historical price observations (`market_observations`) cover Indian AGMARKNET mandis only; international hubs carry seeded demo coordinates with{' '}
+            Importing an <code>ADM0</code> or <code>ADM1</code> polygon confirms only that verified geometric outlines are loaded for that territory. Currently, verified live &amp; historical price observations (<code>market_observations</code>) cover Indian AGMARKNET mandis only; international hubs carry seeded demo coordinates with{' '}
             <code>NO_SOURCE_DATA_FOUND</code> for real price quotes.
           </p>
+        </div>
+      </div>
+
+      {/* Selected Country Reconciliation Strip */}
+      <div className="p-4 rounded-2xl bg-white border border-stone-200 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+        <div>
+          <p className="font-extrabold text-slate-900 uppercase tracking-wider text-[11px]">
+            Active Country Filter ({activeIsoUpper}) Market &amp; Price Coverage
+          </p>
+          <p className="text-slate-600 mt-0.5">
+            {countryLoading
+              ? `Loading authoritative registry counts for ${activeIsoUpper}...`
+              : totalCountryMarkets !== null
+              ? `${totalCountryMarkets.toLocaleString()} registered market${totalCountryMarkets === 1 ? '' : 's'} in ${activeIsoUpper} (${countryWithCoords} verified coords • ${countryWithoutCoords?.toLocaleString()} without coords)`
+              : `Market totals unavailable for ${activeIsoUpper}`}
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <span className="px-2.5 py-1 rounded-full bg-rose-50 text-rose-800 border border-rose-200 font-bold">
+            Markets ({activeIsoUpper}): {countryLoading ? '...' : totalCountryMarkets?.toLocaleString() ?? 'N/A'}
+          </span>
+          <span className="px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-800 border border-indigo-200 font-bold">
+            Verified Price Obs ({activeIsoUpper}):{' '}
+            {countryLoading ? '...' : activeIsoUpper === 'IN' ? (countryObservedCount ?? 0).toLocaleString() : '0 (NO_SOURCE_DATA_FOUND)'}
+          </span>
         </div>
       </div>
 
@@ -118,7 +200,9 @@ export const CoverageMatrixPanel: React.FC<CoverageMatrixPanelProps> = ({
         {kpis.map((k, idx) => (
           <div key={idx} className={`rounded-2xl border p-4 shadow-sm ${k.accent}`}>
             <p className="text-[11px] font-bold uppercase tracking-wider opacity-80">{k.label}</p>
-            <p className="text-2xl font-extrabold mt-1">{Number(k.value).toLocaleString()}</p>
+            <p className="text-2xl font-extrabold mt-1">
+              {typeof k.value === 'number' ? k.value.toLocaleString() : k.value}
+            </p>
             <p className="text-[11px] mt-1 font-medium opacity-85">{k.sub}</p>
           </div>
         ))}

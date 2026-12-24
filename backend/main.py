@@ -572,13 +572,24 @@ def create_app() -> FastAPI:
         )
 
     @application.get("/advice", response_model=FarmingAdvice)
-    async def fetch_agri_advice(location: str = "Hyderabad", demand_score: float = 7.5, trend: str = "Rising"):
+    async def fetch_agri_advice(
+        location: str = "Hyderabad",
+        demand_score: Optional[float] = Query(
+            None,
+            ge=0,
+            le=10,
+            description="Optional verified buyer demand score (0-10); omit when unavailable",
+        ),
+        trend: str = Query("Unavailable", description="Observed market price trend or Unavailable"),
+        crop: Optional[str] = Query(None, description="Optional active crop filter"),
+    ):
         """Fetch contextual weather, market, and AI farming strategy."""
         weather = await fetch_weather_data(location)
-        advice = get_farming_advice(weather, demand_score, trend)
+        advice = get_farming_advice(weather, demand_score, trend, crop=crop)
+        best_crop_fit = advice.get("best_crop")
         ai_suggestion, gemini_suggestion = await asyncio.gather(
-            groq_service.get_farming_advice(weather, demand_score, trend),
-            gemini_service.get_farming_advice(weather, demand_score, trend),
+            groq_service.get_farming_advice(weather, demand_score, trend, crop=crop, best_crop=best_crop_fit),
+            gemini_service.get_farming_advice(weather, demand_score, trend, crop=crop, best_crop=best_crop_fit),
         )
 
         return FarmingAdvice(

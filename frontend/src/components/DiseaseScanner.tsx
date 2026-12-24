@@ -12,6 +12,13 @@ interface ScanResult {
   symptoms: string;
   recommended_treatment: string;
   preventive_measures: string;
+  data_classification?: string;
+  provenance_status?: string;
+  detection_method?: string;
+  is_synthetic?: boolean;
+  is_verified_vision_model?: boolean;
+  source_name?: string;
+  disclaimer?: string;
 }
 
 const DiseaseScanner: React.FC = () => {
@@ -55,6 +62,14 @@ const DiseaseScanner: React.FC = () => {
           symptoms: 'Scattered orange-brown pustules clustered across leaf blades.',
           recommended_treatment: 'Apply Propiconazole 25% EC @ 1 ml/L within 48 hours.',
           preventive_measures: 'Use rust-resistant cultivars and maintain row airflow.',
+          data_classification: 'SYNTHETIC_DEMO_DATA',
+          provenance_status: 'heuristic_simulation',
+          detection_method: 'demo_placeholder',
+          is_synthetic: true,
+          is_verified_vision_model: false,
+          source_name: 'AgroPulse Demo Mode Foliage Simulator',
+          disclaimer:
+            'Heuristic / Simulated Screening Only — Demo Mode placeholder output, not a verified plant-pathology diagnosis.',
         });
       } else {
         const res = await detectCropDisease(file);
@@ -76,17 +91,29 @@ const DiseaseScanner: React.FC = () => {
   };
 
   return (
-    <div className="glass border border-emerald-500/20 rounded-3xl p-8 shadow-premium">
-      <div className="flex items-center gap-4 mb-8">
-        <div className="w-12 h-12 bg-emerald-500/15 rounded-2xl flex items-center justify-center text-emerald-500">
-          <Camera size={24} />
+    <div className="glass border border-emerald-500/20 rounded-3xl p-5 sm:p-8 shadow-premium space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-4 min-w-0">
+          <div className="w-12 h-12 bg-emerald-500/15 rounded-2xl flex items-center justify-center text-emerald-500 shrink-0">
+            <Camera size={24} />
+          </div>
+          <div className="min-w-0">
+            <h3 className="text-xl sm:text-2xl font-black uppercase tracking-tight">AI Crop Health Scanner</h3>
+            <p className="text-emerald-600 dark:text-emerald-400/80 font-medium text-xs sm:text-sm">
+              Simulated/heuristic leaf screening &amp; educational treatment reference (not a trained CV model)
+            </p>
+          </div>
         </div>
-        <div>
-          <h3 className="text-2xl font-black uppercase tracking-tight">AI Crop Health Scanner</h3>
-          <p className="text-emerald-500/80 font-medium text-sm">
-            Upload a leaf photo for pathology screening, severity scoring & treatment protocol
-          </p>
-        </div>
+        <span className="px-3 py-1 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30 text-[10px] font-black uppercase tracking-wider">
+          Heuristic Simulation • No Vision Model
+        </span>
+      </div>
+
+      <div className="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-900 dark:text-amber-200 flex items-start gap-2.5">
+        <AlertCircle size={16} className="text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+        <p className="leading-relaxed">
+          <strong>Important Disclosure:</strong> This scanner is a deterministic filename/hash heuristic simulator for UI demonstration. It does <strong>not</strong> run a genuine computer-vision pathology model — never treat outputs as verified clinical diagnosis.
+        </p>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
@@ -157,26 +184,32 @@ const DiseaseScanner: React.FC = () => {
                 animate={{ opacity: 1, x: 0 }}
                 className="space-y-4"
               >
-                <div className="p-5 bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/25 rounded-3xl relative">
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="text-[10px] font-black text-emerald-700 dark:text-emerald-400 uppercase tracking-widest">
-                      Diagnosis Result • Severity: {result.severity}
+                <div className="p-5 bg-amber-50/80 dark:bg-amber-950/30 border border-amber-300 dark:border-amber-500/35 rounded-3xl relative space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-[10px] font-black text-amber-800 dark:text-amber-300 uppercase tracking-widest">
+                      Simulated Heuristic Output • Severity: {result.severity}
                     </span>
-                    <CheckCircle2 className="text-emerald-600 dark:text-emerald-500" size={22} />
+                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-500/30 text-[10px] font-black uppercase">
+                      <CheckCircle2 size={12} /> Not Verified CV Diagnosis
+                    </span>
                   </div>
-                  <h4 className="text-2xl font-black mb-2 text-slate-900 dark:text-white">{result.disease}</h4>
+                  <h4 className="text-2xl font-black text-slate-900 dark:text-white">{result.disease}</h4>
                   <div className="flex items-center gap-3">
                     <div className="h-2 w-36 bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden">
                       <motion.div
                         initial={{ width: 0 }}
                         animate={{ width: `${result.confidence * 100}%` }}
-                        className="h-full bg-emerald-500"
+                        className="h-full bg-amber-500"
                       />
                     </div>
-                    <span className="text-xs font-black text-emerald-700 dark:text-emerald-400">
-                      {Math.round(result.confidence * 100)}% Confidence
+                    <span className="text-xs font-black text-amber-800 dark:text-amber-300">
+                      {Math.round(result.confidence * 100)}% Heuristic Score
                     </span>
                   </div>
+                  <p className="text-[11px] font-medium text-amber-900 dark:text-amber-200 leading-relaxed">
+                    {result.disclaimer ||
+                      'Heuristic / Simulated Screening Only — Not a trained plant-pathology computer-vision model.'}
+                  </p>
                 </div>
 
                 <div className="p-4 bg-slate-100/90 dark:bg-slate-900/50 border border-slate-200 dark:border-white/10 rounded-2xl space-y-2 text-xs">

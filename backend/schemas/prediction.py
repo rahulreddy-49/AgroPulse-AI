@@ -228,6 +228,12 @@ class FarmingAdvice(BaseModel):
     best_crop: str
     profit_estimation: str
     predicted_trend: str
+    demand_score_provided: bool = False
+    demand_status: str = "UNAVAILABLE_IN_AGMARKNET"
+    best_crop_method: str = "WEATHER_HEURISTIC_ESTIMATE"
+    provenance_note: str = (
+        "Heuristic crop fit and AI tactical notes are advisory estimates, not soil-tested or yield-verified guarantees."
+    )
     ai_insight: Optional[str] = None
     gemini_insight: Optional[str] = None
 

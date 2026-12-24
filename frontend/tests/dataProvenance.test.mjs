@@ -294,3 +294,35 @@ test('frontend components render provenance labels and profit simulator disclaim
   assert.equal(histChartText.includes('Simulated Seasonal Price Curve'), false);
 });
 
+test('Milestone 3 removes fabricated demand 7.5, exposes heuristic DiseaseScanner disclosure, fixes NDVI copy, and reconciles country/demo provenance', async () => {
+  const weatherPanelSrc = fs.readFileSync(path.resolve('src/components/WeatherPanel.tsx'), 'utf8');
+  const dashboardSrc = fs.readFileSync(path.resolve('src/pages/Dashboard.tsx'), 'utf8');
+  const serviceSrc = fs.readFileSync(path.resolve('src/api/service.ts'), 'utf8');
+  assert.equal(dashboardSrc.includes('7.5'), false, 'Dashboard must never fallback to hardcoded 7.5 demand');
+  assert.equal(weatherPanelSrc.includes('demandScore = 7.5'), false, 'WeatherPanel must default demandScore to null');
+  assert.ok(weatherPanelSrc.includes('Climate-Heuristic Crop Fit'));
+  assert.ok(weatherPanelSrc.includes('renderAdvisoryText'));
+  assert.ok(serviceSrc.includes("typeof demand === 'number'"));
+
+  const diseaseSrc = fs.readFileSync(path.resolve('src/components/DiseaseScanner.tsx'), 'utf8');
+  assert.ok(diseaseSrc.includes('Heuristic Simulation'));
+  assert.ok(diseaseSrc.includes('Not Verified CV Diagnosis'));
+
+  const landingSrc = fs.readFileSync(path.resolve('src/pages/LandingPage.tsx'), 'utf8');
+  assert.equal(landingSrc.toLowerCase().includes('ndvi'), false, 'LandingPage must not claim NDVI mapping');
+  assert.ok(landingSrc.includes('true-color satellite mapping'));
+
+  const covPanelSrc = fs.readFileSync(path.resolve('src/components/explorer/CoverageMatrixPanel.tsx'), 'utf8');
+  const explorerSrc = fs.readFileSync(path.resolve('src/pages/GlobalExplorerPage.tsx'), 'utf8');
+  assert.ok(explorerSrc.includes('selectedCountryIso2={selectedCountryIso2}'));
+  assert.ok(covPanelSrc.includes('Promise.allSettled'));
+  assert.ok(covPanelSrc.includes('Active Country Filter'));
+  assert.equal(covPanelSrc.includes('`market_observations`'), false, 'Must not render literal markdown backticks');
+
+  const geoMapSrc = fs.readFileSync(path.resolve('src/components/GeoIntelligenceMap.tsx'), 'utf8');
+  const weatherGraphsSrc = fs.readFileSync(path.resolve('src/components/WeatherGraphs.tsx'), 'utf8');
+  assert.ok(geoMapSrc.includes('Live Reference Overlay'));
+  assert.ok(geoMapSrc.includes('Demo Mode Separation'));
+  assert.ok(weatherGraphsSrc.includes('Historical Verified Weather Unavailable in Demo Mode'));
+});
+

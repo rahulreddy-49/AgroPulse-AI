@@ -110,7 +110,16 @@ export const WeatherGraphs: React.FC<WeatherGraphsProps> = ({
 
       {activeView === 'historical' ? (
         <div className="space-y-4">
-          {historyLoading ? (
+          {isDemo ? (
+            <div className="p-4 rounded-2xl border border-dashed border-amber-500/40 bg-amber-500/10 space-y-1.5">
+              <p className="text-xs font-black text-amber-800 dark:text-amber-300">
+                Historical Verified Weather Unavailable in Demo Mode
+              </p>
+              <p className="text-xs text-slate-700 dark:text-slate-300">
+                Demo mode simulates current telemetry only and does not substitute synthetic daily weather history for verified NASA POWER observations. Exit Demo Mode to view real historical weather series.
+              </p>
+            </div>
+          ) : historyLoading ? (
             <div className="h-40 rounded-2xl border border-dashed border-slate-300 dark:border-white/10 flex items-center justify-center text-xs font-bold text-slate-500 dark:text-slate-400">
               Loading NASA POWER historical agroclimatology...
             </div>

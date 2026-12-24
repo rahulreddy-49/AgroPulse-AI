@@ -17,6 +17,16 @@ class DiseaseResponse(BaseModel):
     symptoms: str
     recommended_treatment: str
     preventive_measures: str
+    data_classification: DataClassification = DataClassification.SYNTHETIC_DEMO_DATA
+    provenance_status: str = "heuristic_simulation"
+    detection_method: str = "filename_keyword_and_byte_hash_heuristic"
+    is_synthetic: bool = True
+    is_verified_vision_model: bool = False
+    source_name: str = "AgroPulse Heuristic Foliage Simulator (No Computer-Vision Model)"
+    disclaimer: str = (
+        "Heuristic / Simulated Screening Only — No trained plant-pathology computer-vision model is active. "
+        "Outputs are illustrative and must not replace field scouting or laboratory diagnosis."
+    )
 
 
 class ArbitrageOpportunity(BaseModel):
@@ -140,6 +150,16 @@ async def detect_disease(file: UploadFile = File(...)):
         symptoms=selected["symptoms"],
         recommended_treatment=selected["treatment"],
         preventive_measures=selected["prevention"],
+        data_classification=DataClassification.SYNTHETIC_DEMO_DATA,
+        provenance_status="heuristic_simulation",
+        detection_method="filename_keyword_and_byte_hash_heuristic",
+        is_synthetic=True,
+        is_verified_vision_model=False,
+        source_name="AgroPulse Heuristic Foliage Simulator (No Computer-Vision Model)",
+        disclaimer=(
+            "Heuristic / Simulated Screening Only — No trained plant-pathology computer-vision model is active. "
+            "Outputs are illustrative and must not replace field scouting or laboratory diagnosis."
+        ),
     )
 
 

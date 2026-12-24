@@ -21,12 +21,19 @@ def _clean_llm_output(text: str | None) -> str:
     return cleaned
 
 
-def build_local_strategy(weather_data: dict, demand_score: float, trend: str) -> str:
+def build_local_strategy(
+    weather_data: dict,
+    demand_score: float | None = None,
+    trend: str = "Unavailable",
+    crop: str | None = None,
+    best_crop: str | None = None,
+) -> str:
     loc = weather_data.get("location", "your region")
     temp = weather_data.get("temperature", 28)
     humidity = weather_data.get("humidity", 60)
     rain = weather_data.get("rainfall_forecast", 0)
     cond = weather_data.get("condition", "Clear")
+    focus_crop = (crop or "").strip() or (best_crop or "").strip() or "the active crop"
 
     irrigation = (
         "Suspend supplemental irrigation for 48 hours and verify field bund drainage."
@@ -35,19 +42,32 @@ def build_local_strategy(weather_data: dict, demand_score: float, trend: str) ->
         if temp >= 33
         else "Maintain standard 5–7 day soil moisture irrigation intervals."
     )
-    market_play = (
-        f"With demand at {demand_score}/10 and a {trend} price trajectory, split harvest sales into 2–3 tranches to capture upside."
-        if trend.lower() == "rising"
-        else f"Demand stands at {demand_score}/10 ({trend} trend); prioritize grade-A sorting and direct mandi bids to protect margins."
-    )
+    if demand_score is None:
+        market_play = (
+            f"Buyer demand score is unavailable in AGMARKNET (price trend: {trend}); "
+            f"verify local APMC arrivals and grade lots cleanly before dispatch."
+        )
+    elif trend.lower() == "rising":
+        market_play = (
+            f"With demand at {demand_score}/10 and a {trend} price trajectory, split harvest sales into 2–3 tranches to capture upside."
+        )
+    else:
+        market_play = (
+            f"Demand stands at {demand_score}/10 ({trend} trend); prioritize grade-A sorting and direct mandi bids to protect margins."
+        )
     crop_protection = (
-        "Inspect foliage for early powdery mildew or leaf rust due to elevated humidity."
+        f"Inspect {focus_crop} foliage for early powdery mildew or leaf rust due to elevated humidity."
         if humidity >= 75
-        else "Low fungal pressure expected; ideal window for scheduled NPK or micronutrient foliar feeding."
+        else f"Low fungal pressure expected for {focus_crop}; ideal window for scheduled NPK or micronutrient foliar feeding."
+    )
+    crop_note = (
+        f" Weather-heuristic benchmark suggests {best_crop} for these temperature/moisture bands (advisory estimate only; verify soil & season)."
+        if best_crop
+        else ""
     )
     return (
         f"• Regional Climate ({loc} — {cond}, {temp}°C): {irrigation}\n"
-        f"• Crop Health Guard: {crop_protection}\n"
+        f"• Crop Health Guard: {crop_protection}{crop_note}\n"
         f"• Commercial Strategy: {market_play}"
     )
 
@@ -211,16 +231,35 @@ class GroqService:
             f"• Ask me specifically about sowing seasons, irrigation timing, pest symptoms, or mandi selling strategy!"
         )
 
-    async def get_farming_advice(self, weather_data: dict, demand_score: float, trend: str) -> str:
+    async def get_farming_advice(
+        self,
+        weather_data: dict,
+        demand_score: float | None = None,
+        trend: str = "Unavailable",
+        crop: str | None = None,
+        best_crop: str | None = None,
+    ) -> str:
         if not self.client or self._disabled_due_to_auth:
-            return build_local_strategy(weather_data, demand_score, trend)
+            return build_local_strategy(weather_data, demand_score, trend, crop=crop, best_crop=best_crop)
 
+        demand_line = (
+            f"Market Demand Score: {demand_score}/10"
+            if demand_score is not None
+            else "Market Demand Score: UNAVAILABLE in AGMARKNET (do NOT invent or cite any numeric demand score)"
+        )
+        focus_line = f"- Active Selected Crop: {crop}\n" if crop else ""
+        heuristic_line = (
+            f"- Weather-Heuristic Crop Benchmark: {best_crop} (do not recommend unrelated random crops contradicting this)\n"
+            if best_crop
+            else ""
+        )
         prompt = (
-            f"As an expert Agricultural Advisor, provide strategic advice based on:\n"
+            f"As an expert Agricultural Advisor, provide strategic advice based ONLY on these inputs:\n"
             f"- Location: {weather_data.get('location')}, Weather: {weather_data['condition']}, "
             f"Temp: {weather_data['temperature']}°C, Humidity: {weather_data['humidity']}%\n"
-            f"- Market Demand Score: {demand_score}/10, Price Trend: {trend}\n"
-            f"Give 3 concise actionable bullet points for a farmer."
+            f"{focus_line}{heuristic_line}"
+            f"- {demand_line}, Price Trend: {trend}\n"
+            f"Give 3 concise actionable plain-text bullet points focusing on irrigation, disease scouting, and harvest grading/selling. Avoid recommending unrelated alternative crop species."
         )
 
         for model_name in [DEFAULT_GROQ_MODEL, *FALLBACK_GROQ_MODELS]:
@@ -235,7 +274,7 @@ class GroqService:
                             {"role": "system", "content": "You are a concise, data-driven agricultural consultant."},
                             {"role": "user", "content": prompt},
                         ],
-                        temperature=0.6,
+                        temperature=0.5,
                         max_tokens=600,
                     ),
                     timeout=5.5,
@@ -250,7 +289,7 @@ class GroqService:
                     logger.warning("Groq API key rejected (401); using local agronomic advice synthesizer.")
                     break
                 logger.warning(f"Error calling Groq API ({model_name}): {err_str[:180]}")
-        return build_local_strategy(weather_data, demand_score, trend)
+        return build_local_strategy(weather_data, demand_score, trend, crop=crop, best_crop=best_crop)
 
 
 groq_service = GroqService()

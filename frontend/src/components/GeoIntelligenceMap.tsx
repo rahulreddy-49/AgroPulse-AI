@@ -190,9 +190,10 @@ interface GeoIntelligenceMapProps {
   location: { country: string; state: string; district: string; market: string; lat: number; lng: number };
   crop: string;
   basePrice?: number;
+  isDemo?: boolean;
 }
 
-const GeoIntelligenceMap: React.FC<GeoIntelligenceMapProps> = ({ location, crop }) => {
+const GeoIntelligenceMap: React.FC<GeoIntelligenceMapProps> = ({ location, crop, isDemo = false }) => {
   const [mapMode, setMapMode] = useState<'osm' | 'satellite'>('osm');
   const [activeLayers, setActiveLayers] = useState<ActiveLayers>({
     rainfall: true,
@@ -412,6 +413,11 @@ const GeoIntelligenceMap: React.FC<GeoIntelligenceMapProps> = ({ location, crop 
         </div>
 
         <div className="flex flex-wrap gap-2 max-w-full">
+          {isDemo && (
+            <span className="px-3 py-2 rounded-xl text-[10px] font-black uppercase tracking-wider bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-500/30">
+              Live Reference Overlay • Demo KPIs Simulated
+            </span>
+          )}
           {([
             { id: 'osm', label: 'OSM Map' },
             { id: 'satellite', label: 'Satellite (Esri)' },
@@ -538,6 +544,11 @@ const GeoIntelligenceMap: React.FC<GeoIntelligenceMapProps> = ({ location, crop 
               </div>
 
               <div className="pt-3 border-t border-emerald-200 dark:border-white/10 text-[10px] text-slate-600 dark:text-slate-400 leading-relaxed space-y-1 min-w-0">
+                {isDemo && (
+                  <p className="break-words text-amber-800 dark:text-amber-300 font-semibold">
+                    <strong>Demo Mode Separation:</strong> This map displays real SQLite reference markets and NASA POWER anchors independently of the simulated Demo Mode KPI numbers above.
+                  </p>
+                )}
                 <p className="break-words">
                   <strong>Weather Provenance:</strong> Gridded satellite/model-derived NASA POWER agroclimatology anchored to verified market coordinates (not mandi sensors).
                 </p>

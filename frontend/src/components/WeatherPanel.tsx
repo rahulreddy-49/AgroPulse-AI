@@ -24,11 +24,36 @@ export const WeatherStat = ({ icon, label, value, color }: any) => (
   </div>
 );
 
+function renderAdvisoryText(text: string): React.ReactNode {
+  return text
+    .split(/\r?\n/)
+    .map((raw) => raw.trim())
+    .filter(Boolean)
+    .map((line, lineIdx) => {
+      const normalizedLine = line.replace(/^\*\s+/, '• ').replace(/^-\s+/, '• ');
+      const parts = normalizedLine.split(/(\*\*[^*]+\*\*)/g);
+      return (
+        <span key={lineIdx} className="block">
+          {parts.map((part, idx) =>
+            part.startsWith('**') && part.endsWith('**') && part.length > 4 ? (
+              <strong key={idx} className="font-bold text-slate-900 dark:text-white">
+                {part.slice(2, -2)}
+              </strong>
+            ) : (
+              <React.Fragment key={idx}>{part.replace(/\*\*/g, '')}</React.Fragment>
+            )
+          )}
+        </span>
+      );
+    });
+}
+
 const WeatherPanel: React.FC<{
   fullPage?: boolean;
-  demandScore?: number;
+  demandScore?: number | null;
   trend?: string;
   selectedLocation?: string;
+  activeCrop?: string;
   canonicalMarketId?: string | null;
   marketName?: string | null;
   marketLat?: number | null;
@@ -36,9 +61,10 @@ const WeatherPanel: React.FC<{
   coordinateSource?: string | null;
 }> = ({
   fullPage,
-  demandScore = 7.5,
-  trend = 'Rising',
+  demandScore = null,
+  trend = 'Unavailable',
   selectedLocation = 'Hyderabad',
+  activeCrop,
   canonicalMarketId = null,
   marketName = null,
   marketLat = null,
@@ -106,7 +132,7 @@ const WeatherPanel: React.FC<{
       try {
         const advice = isDemo
           ? getDemoAdvice(weather, demandScore, trend)
-          : await getAdvice(loc, demandScore, trend, signal);
+          : await getAdvice(loc, demandScore, trend, signal, activeCrop);
         if (!signal?.aborted) {
           setAdviceData(advice);
         }
@@ -124,7 +150,7 @@ const WeatherPanel: React.FC<{
         setIsLoading(false);
       }
     }
-  }, [demandScore, trend, isDemo, selectedLocation, marketLat, marketLng, coordinateSource]);
+  }, [demandScore, trend, isDemo, selectedLocation, activeCrop, marketLat, marketLng, coordinateSource]);
 
   useEffect(() => {
     if (isDemo || !canonicalMarketId) {
@@ -315,37 +341,47 @@ const WeatherPanel: React.FC<{
         <p className="text-xs font-bold leading-relaxed italic text-slate-800 dark:text-slate-100">{adviceData.advice}</p>
 
         {adviceData.ai_insight && (
-          <div className="p-4 bg-white/90 dark:bg-slate-900/80 border border-emerald-200 dark:border-emerald-500/25 rounded-2xl">
-            <h5 className="text-[9px] font-black uppercase text-emerald-700 dark:text-emerald-400 mb-1.5 flex items-center gap-1.5">
-              <Sparkles size={11} /> AI Tactical Strategy
+          <div className="p-4 bg-white/90 dark:bg-slate-900/80 border border-emerald-200 dark:border-emerald-500/25 rounded-2xl space-y-1.5">
+            <h5 className="text-[9px] font-black uppercase text-emerald-700 dark:text-emerald-400 flex items-center gap-1.5">
+              <Sparkles size={11} /> AI Tactical Strategy (Advisory Estimate)
             </h5>
-            <p className="text-xs text-slate-700 dark:text-slate-200 leading-relaxed whitespace-pre-line">{adviceData.ai_insight}</p>
+            <div className="text-xs text-slate-700 dark:text-slate-200 leading-relaxed space-y-1">
+              {renderAdvisoryText(adviceData.ai_insight)}
+            </div>
           </div>
         )}
 
         {adviceData.gemini_insight && (
-          <div className="p-4 bg-sky-50 dark:bg-sky-950/50 border border-sky-200 dark:border-blue-500/25 rounded-2xl">
-            <h5 className="text-[9px] font-black uppercase text-sky-700 dark:text-blue-400 mb-1.5 flex items-center gap-1.5">
-              <Info size={11} /> Agronomic Synthesis
+          <div className="p-4 bg-sky-50 dark:bg-sky-950/50 border border-sky-200 dark:border-blue-500/25 rounded-2xl space-y-1.5">
+            <h5 className="text-[9px] font-black uppercase text-sky-700 dark:text-blue-400 flex items-center gap-1.5">
+              <Info size={11} /> Agronomic Synthesis (Advisory Estimate)
             </h5>
-            <p className="text-xs text-slate-700 dark:text-slate-200 leading-relaxed">{adviceData.gemini_insight}</p>
+            <div className="text-xs text-slate-700 dark:text-slate-200 leading-relaxed space-y-1">
+              {renderAdvisoryText(adviceData.gemini_insight)}
+            </div>
           </div>
         )}
 
         <div className="grid grid-cols-1 @[340px]:grid-cols-3 gap-3 sm:gap-4 pt-4 border-t border-emerald-200 dark:border-emerald-500/15 min-w-0">
           <div className="min-w-0">
-            <p className="text-[9px] font-black text-slate-600 dark:text-slate-400 uppercase tracking-widest">Best Crop Fit</p>
+            <p className="text-[9px] font-black text-slate-600 dark:text-slate-400 uppercase tracking-widest">Climate-Heuristic Crop Fit</p>
             <p className="text-xs font-black text-emerald-700 dark:text-emerald-400 mt-0.5 break-words">{adviceData.best_crop}</p>
+            <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">Temp/rainfall estimate only</p>
           </div>
           <div className="min-w-0">
             <p className="text-[9px] font-black text-slate-600 dark:text-slate-400 uppercase tracking-widest">Yield Risk</p>
             <p className="text-xs font-black text-amber-700 dark:text-amber-400 mt-0.5 break-words">{adviceData.risk_indicator}</p>
           </div>
           <div className="min-w-0">
-            <p className="text-[9px] font-black text-slate-600 dark:text-slate-400 uppercase tracking-widest">ROI Outlook</p>
+            <p className="text-[9px] font-black text-slate-600 dark:text-slate-400 uppercase tracking-widest">Commercial Outlook</p>
             <p className="text-xs font-black text-emerald-700 dark:text-emerald-400 mt-0.5 break-words">{adviceData.profit_estimation}</p>
           </div>
         </div>
+        {adviceData.provenance_note && (
+          <p className="text-[10px] text-slate-600 dark:text-slate-400 leading-relaxed pt-1 border-t border-emerald-200/70 dark:border-emerald-500/10">
+            {adviceData.provenance_note}
+          </p>
+        )}
       </div>
     </motion.div>
   );

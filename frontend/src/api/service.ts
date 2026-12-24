@@ -241,12 +241,20 @@ export const fetchInternationalBenchmarks = async (
 
 export const getAdvice = async (
   location: string,
-  demand: number,
+  demand: number | null | undefined,
   trend: string,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  crop?: string
 ) => {
+  const params: Record<string, any> = { location, trend };
+  if (typeof demand === 'number' && Number.isFinite(demand)) {
+    params.demand_score = demand;
+  }
+  if (crop && crop.trim()) {
+    params.crop = crop.trim();
+  }
   const response = await api.get('/advice', {
-    params: { location, demand_score: demand, trend },
+    params,
     signal,
   });
   return response.data;

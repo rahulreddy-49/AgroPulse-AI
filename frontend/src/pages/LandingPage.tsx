@@ -71,7 +71,7 @@ const LandingPage: React.FC<LandingPageProps> = ({ toggleDarkMode, isDarkMode })
     {
       icon: CloudRain,
       title: 'Climate & Crop Health',
-      desc: 'Live Open-Meteo telemetry, geospatial NDVI mapping & leaf disease screening.',
+      desc: 'Live Open-Meteo & NASA POWER telemetry, true-color satellite mapping & heuristic leaf screening.',
     },
   ];
 

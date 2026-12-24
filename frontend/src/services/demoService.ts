@@ -93,19 +93,25 @@ export const getDemoPrediction = (crop_name: string): PredictionResult => {
   };
 };
 
-export const getDemoAdvice = (weather: any, demand: number, trend: string) => {
+export const getDemoAdvice = (weather: any, demand: number | null | undefined, trend: string) => {
+  const hasDemand = typeof demand === 'number' && Number.isFinite(demand);
   return {
     advice:
       'DEMO MODE: ' +
       (trend === 'Rising'
-        ? 'Demand exceeds seasonal average — consider holding graded inventory for peak bids.'
-        : 'Stable market velocity — proceed with scheduled APMC dispatch.'),
+        ? 'Simulated seasonal uplift indicated — consider staggered lot evaluation in Demo Mode.'
+        : 'Simulated baseline velocity — switch to live dashboard for real AGMARKNET history.'),
     risk_indicator: weather.risk_level || 'Low',
     best_crop: 'Basmati Rice / Wheat',
-    profit_estimation: 'High Growth (+14%)',
+    profit_estimation: hasDemand ? 'High Growth (Simulated)' : 'Demo Simulation Only',
     predicted_trend: trend,
+    demand_score_provided: hasDemand,
+    demand_status: hasDemand ? 'SYNTHETIC_DEMO_SCORE' : 'UNAVAILABLE_IN_AGMARKNET',
+    best_crop_method: 'DEMO_WEATHER_HEURISTIC',
+    provenance_note:
+      'Demo Mode active — agronomic strategy, demand signal, and crop fit are simulated placeholders.',
     ai_insight:
-      '• Schedule irrigation before 8 AM to minimize moisture loss.\n• Monitor nearby APMC spreads in Market Arbitrage.',
-    gemini_insight: 'Simulated synthesis active in Demo Mode. Switch to live dashboard for Open-Meteo & ML API calls.',
+      '• Schedule irrigation before 8 AM to minimize moisture loss.\n• Inspect Market Arbitrage spreads (simulated demo estimates).',
+    gemini_insight: 'Simulated synthesis active in Demo Mode. Switch to live dashboard for verified AGMARKNET & Open-Meteo telemetry.',
   };
 };

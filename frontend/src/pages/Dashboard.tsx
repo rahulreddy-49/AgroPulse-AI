@@ -1399,13 +1399,20 @@ const Dashboard: React.FC<DashboardProps> = ({ toggleDarkMode, isDarkMode }) => 
                       <Suspense fallback={<div className="h-64 flex items-center justify-center text-xs font-bold text-slate-400">Loading Weather Panel...</div>}>
                         <WeatherPanel
                           selectedLocation={location.district}
+                          activeCrop={selectedCrop}
                           canonicalMarketId={selectedCanonicalMarketId || marketData?.canonical_market_id || null}
                           marketName={location.market}
                           marketLat={location.lat}
                           marketLng={location.lng}
                           coordinateSource={selectedCanonicalMarketId ? 'district_centroid' : undefined}
-                          demandScore={metrics.demand_score || 7.5}
-                          trend={marketData?.trend || 'Rising'}
+                          demandScore={
+                            isDemo
+                              ? marketData?.demand_index ?? (metrics.demand_score > 0 ? metrics.demand_score : null)
+                              : marketData?.demand_available && typeof marketData?.demand_index === 'number' && marketData.demand_index > 0
+                              ? marketData.demand_index
+                              : null
+                          }
+                          trend={isNoVerifiedMarket ? 'Unavailable' : marketData?.trend || 'Unavailable'}
                         />
                       </Suspense>
                     </div>
@@ -1416,6 +1423,7 @@ const Dashboard: React.FC<DashboardProps> = ({ toggleDarkMode, isDarkMode }) => 
                       location={location}
                       crop={selectedCrop}
                       basePrice={metrics.avg_price_inr || 3200}
+                      isDemo={isDemo}
                     />
                   </Suspense>
                 </div>
@@ -1463,13 +1471,20 @@ const Dashboard: React.FC<DashboardProps> = ({ toggleDarkMode, isDarkMode }) => 
                     <WeatherPanel
                       fullPage={true}
                       selectedLocation={location.district}
+                      activeCrop={selectedCrop}
                       canonicalMarketId={selectedCanonicalMarketId || marketData?.canonical_market_id || null}
                       marketName={location.market}
                       marketLat={location.lat}
                       marketLng={location.lng}
                       coordinateSource={selectedCanonicalMarketId ? 'district_centroid' : undefined}
-                      demandScore={metrics.demand_score || 7.5}
-                      trend={marketData?.trend || 'Rising'}
+                      demandScore={
+                        isDemo
+                          ? marketData?.demand_index ?? (metrics.demand_score > 0 ? metrics.demand_score : null)
+                          : marketData?.demand_available && typeof marketData?.demand_index === 'number' && marketData.demand_index > 0
+                          ? marketData.demand_index
+                          : null
+                      }
+                      trend={isNoVerifiedMarket ? 'Unavailable' : marketData?.trend || 'Unavailable'}
                     />
                   </Suspense>
                 </div>

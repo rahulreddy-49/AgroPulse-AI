@@ -1,4 +1,5 @@
 from datetime import datetime
+import math
 import random
 from typing import Any, Dict, List, Optional
 import httpx
@@ -232,12 +233,21 @@ async def fetch_weather_data(
     return data
 
 
-def get_farming_advice(weather_data: dict, demand_score: float, trend: str) -> dict:
+def get_farming_advice(
+    weather_data: dict,
+    demand_score: Optional[float] = None,
+    trend: str = "Unavailable",
+    crop: Optional[str] = None,
+) -> dict:
     temp = float(weather_data["temperature"])
     cond = str(weather_data["condition"])
     risk = str(weather_data["risk_level"])
     rain = float(weather_data.get("rainfall_forecast", 0))
     humidity = int(weather_data.get("humidity", 55))
+
+    has_demand = demand_score is not None and math.isfinite(float(demand_score))
+    trend_clean = (trend or "Unavailable").strip() or "Unavailable"
+    trend_lower = trend_clean.lower()
 
     advice = []
 
@@ -251,9 +261,9 @@ def get_farming_advice(weather_data: dict, demand_score: float, trend: str) -> d
     elif humidity > 80:
         advice.append("High Humidity Advisory: Monitor lower leaves for fungal blight or rust; ensure adequate row ventilation.")
 
-    if trend.lower() == "rising" and demand_score >= 7:
+    if has_demand and trend_lower == "rising" and float(demand_score) >= 7:
         advice.append("Market Peak Signal: Strong buyer pull detected — stagger lot dispatches or utilize warehouse receipts for top INR realization.")
-    elif trend.lower() == "falling":
+    elif trend_lower == "falling":
         advice.append("Softening Market: Consider locking forward APMC/eNAM lots early or shifting to value-added grading.")
 
     if not advice:
@@ -266,18 +276,37 @@ def get_farming_advice(weather_data: dict, demand_score: float, trend: str) -> d
         if temp >= 30
         else "Wheat (HD-2967) / Mustard"
     )
-    profit_est = (
-        "High Growth (+12% to +18%)"
-        if trend.lower() == "rising"
-        else "Protected Margin (+4% to +7%)"
-        if trend.lower() == "stable"
-        else "Defensive Hedging (+2%)"
-    )
+    if trend_lower in ("unavailable", "unknown"):
+        profit_est = "Unavailable (No Verified Trend)"
+    elif not has_demand:
+        profit_est = (
+            "Rising Trajectory (Buyer Demand Signal Unavailable)"
+            if trend_lower == "rising"
+            else "Stable Trajectory (Buyer Demand Signal Unavailable)"
+            if trend_lower == "stable"
+            else "Defensive Hedging (Buyer Demand Signal Unavailable)"
+        )
+    else:
+        profit_est = (
+            "High Growth (+12% to +18%)"
+            if trend_lower == "rising"
+            else "Protected Margin (+4% to +7%)"
+            if trend_lower == "stable"
+            else "Defensive Hedging (+2%)"
+        )
 
     return {
         "advice": " | ".join(advice),
         "risk_indicator": risk,
         "best_crop": best_crop,
         "profit_estimation": profit_est,
-        "predicted_trend": trend,
+        "predicted_trend": trend_clean,
+        "demand_score_provided": has_demand,
+        "demand_status": "VERIFIED_SCORE_PROVIDED" if has_demand else "UNAVAILABLE_IN_AGMARKNET",
+        "best_crop_method": "WEATHER_HEURISTIC_ESTIMATE",
+        "provenance_note": (
+            f"Weather-heuristic crop fit ({best_crop}) is estimated from temperature/rainfall thresholds only"
+            f"{f'; active focus: {crop}' if crop else ''}. Buyer demand volume is "
+            f"{f'{float(demand_score):.1f}/10' if has_demand else 'unavailable in AGMARKNET'}."
+        ),
     }
