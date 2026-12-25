@@ -1,0 +1,378 @@
+import React, { useMemo, useState } from 'react';
+import { ChevronRight, Menu, Moon, Search, ShieldCheck, Sun, X } from 'lucide-react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import {
+  AGROPULSE_MODULES,
+  filterModulesByQuery,
+  getActiveModule,
+  getOverflowNavModules,
+  getPrimaryMobileNavModules,
+  isRouteMatch,
+  type AppModuleNavItem,
+} from '../../config/navigation';
+import { useTheme } from '../../context/ThemeContext';
+import { Badge, Button, DetailSheet, FormField, IconButton } from '../ui';
+import { ModuleIcon } from './ModuleIcon';
+import { RuntimeMetadataBar } from './RuntimeMetadataBar';
+
+export interface BreadcrumbItem {
+  label: string;
+  to?: string;
+}
+
+export interface AppShellProps {
+  title?: string;
+  subtitle?: string;
+  breadcrumbs?: BreadcrumbItem[];
+  headerActions?: React.ReactNode;
+  hideRuntimeBar?: boolean;
+  children: React.ReactNode;
+}
+
+function statusBadgeForModule(item: AppModuleNavItem): { tone: 'verified' | 'info' | 'planned'; label: string } {
+  if (item.status === 'implemented') return { tone: 'verified', label: 'Live' };
+  if (item.status === 'partial') return { tone: 'info', label: 'Partial' };
+  return { tone: 'planned', label: item.plannedPhase ?? 'Planned' };
+}
+
+export const AppShell: React.FC<AppShellProps> = ({
+  title,
+  subtitle,
+  breadcrumbs,
+  headerActions,
+  hideRuntimeBar = false,
+  children,
+}) => {
+  const { pathname } = useLocation();
+  const navigate = useNavigate();
+  const { isDarkMode, toggleDarkMode } = useTheme();
+  const [mobileMoreOpen, setMobileMoreOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+
+  const primaryMobile = useMemo(() => getPrimaryMobileNavModules(), []);
+  const overflowModules = useMemo(() => getOverflowNavModules(), []);
+  const activeModule = useMemo(() => getActiveModule(pathname), [pathname]);
+  const isOverflowActive = useMemo(
+    () => overflowModules.some((m) => isRouteMatch(pathname, m.route)),
+    [overflowModules, pathname]
+  );
+
+  const searchMatches = useMemo(() => filterModulesByQuery(searchQuery), [searchQuery]);
+
+  const resolvedTitle = title ?? activeModule?.label ?? 'AgroPulse AI';
+  const resolvedSubtitle = subtitle ?? activeModule?.subLabel ?? 'Global Agricultural Decision Intelligence';
+
+  return (
+    <div className="min-h-screen w-full overflow-x-hidden bg-[var(--ap-bg-canvas)] text-[var(--ap-text-primary)] ap-font-sans flex">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-[var(--ap-radius-sm)] focus:bg-[var(--ap-action-primary)] focus:px-3 focus:py-2 focus:text-xs focus:font-bold focus:text-[var(--ap-text-inverse)]"
+      >
+        Skip to main content
+      </a>
+
+      {/* Desktop Sidebar (xl+) + Tablet Compact Rail (md..lg) */}
+      <aside
+        aria-label="Primary module navigation"
+        className="hidden md:flex md:w-[72px] xl:w-[248px] shrink-0 flex-col border-r border-[var(--ap-border-subtle)] bg-[var(--ap-bg-surface)] sticky top-0 h-screen"
+      >
+        <div className="p-3 xl:px-4 xl:py-5 border-b border-[var(--ap-border-subtle)] flex items-center justify-center xl:justify-between gap-2">
+          <Link
+            to="/"
+            className="flex items-center gap-2.5 min-w-0 text-[var(--ap-accent-teal)] font-bold ap-font-display"
+          >
+            <span className="inline-flex h-9 w-9 items-center justify-center rounded-[var(--ap-radius-sm)] bg-[var(--ap-accent-teal-soft)] border border-[var(--ap-status-success-border)] shrink-0 text-xs font-extrabold">
+              AP
+            </span>
+            <div className="hidden xl:block min-w-0">
+              <div className="text-sm font-bold tracking-tight truncate">AGROPULSE-AI</div>
+              <div className="text-[10px] font-medium text-[var(--ap-text-muted)] truncate">
+                Unified Decision Shell
+              </div>
+            </div>
+          </Link>
+        </div>
+
+        <nav
+          aria-label="Desktop & Tablet Modules"
+          className="flex-1 overflow-y-auto custom-scrollbar p-2 xl:p-3 space-y-1"
+        >
+          {AGROPULSE_MODULES.map((item) => {
+            const active = isRouteMatch(pathname, item.route);
+            const badge = statusBadgeForModule(item);
+            return (
+              <Link
+                key={item.id}
+                to={item.route}
+                aria-current={active ? 'page' : undefined}
+                title={`${item.label} — ${item.subLabel}`}
+                className={`group flex items-center justify-center xl:justify-between gap-2.5 rounded-[var(--ap-radius-sm)] min-h-[44px] px-2 xl:px-3 py-2 text-xs font-semibold transition-colors ${
+                  active
+                    ? 'bg-[var(--ap-accent-teal-soft)] text-[var(--ap-accent-teal)] border border-[var(--ap-status-success-border)]'
+                    : 'text-[var(--ap-text-secondary)] hover:bg-[var(--ap-bg-subtle)] hover:text-[var(--ap-text-primary)] border border-transparent'
+                }`}
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <ModuleIcon icon={item.icon} size={17} className="shrink-0" />
+                  <span className="hidden xl:inline truncate">{item.label}</span>
+                </div>
+                <span className="hidden xl:inline shrink-0">
+                  {badge.tone === 'planned' ? (
+                    <span className="text-[9px] uppercase font-bold text-[var(--ap-accent-gold)]">
+                      {badge.label}
+                    </span>
+                  ) : null}
+                </span>
+              </Link>
+            );
+          })}
+        </nav>
+
+        <div className="hidden xl:block p-3 border-t border-[var(--ap-border-subtle)] bg-[var(--ap-bg-subtle)] space-y-2">
+          <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-[var(--ap-accent-teal)]">
+            <ShieldCheck size={13} />
+            <span>Provenance Policy</span>
+          </div>
+          <p className="text-[11px] leading-snug text-[var(--ap-text-secondary)]">
+            Verified data stays strictly separated from simulated or planned modules.
+          </p>
+        </div>
+      </aside>
+
+      {/* Main Content Wrapper */}
+      <div className="flex-1 min-w-0 flex flex-col">
+        <header className="sticky top-0 z-30 border-b border-[var(--ap-border-subtle)] bg-[var(--ap-bg-elevated)] backdrop-blur-md">
+          <div className="max-w-[1440px] mx-auto px-3 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+            <div className="min-w-0 flex-1">
+              {breadcrumbs && breadcrumbs.length > 0 ? (
+                <nav aria-label="Breadcrumb" className="mb-1 flex flex-wrap items-center gap-1 text-[11px] text-[var(--ap-text-muted)]">
+                  {breadcrumbs.map((bc, idx) => (
+                    <React.Fragment key={`${bc.label}-${idx}`}>
+                      {idx > 0 ? <ChevronRight size={12} aria-hidden="true" /> : null}
+                      {bc.to ? (
+                        <Link to={bc.to} className="hover:text-[var(--ap-text-primary)] underline-offset-2 hover:underline">
+                          {bc.label}
+                        </Link>
+                      ) : (
+                        <span className="font-semibold text-[var(--ap-text-secondary)]">{bc.label}</span>
+                      )}
+                    </React.Fragment>
+                  ))}
+                </nav>
+              ) : null}
+
+              <div className="flex flex-wrap items-center gap-2 min-w-0">
+                <h1 className="ap-font-display text-lg sm:text-xl font-bold text-[var(--ap-text-primary)] truncate">
+                  {resolvedTitle}
+                </h1>
+                {activeModule ? (
+                  <Badge tone={statusBadgeForModule(activeModule).tone}>
+                    {statusBadgeForModule(activeModule).label}
+                  </Badge>
+                ) : null}
+              </div>
+              <p className="text-xs text-[var(--ap-text-muted)] truncate">{resolvedSubtitle}</p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              {headerActions}
+              <Button
+                variant="secondary"
+                size="sm"
+                iconLeft={<Search size={14} />}
+                onClick={() => setSearchOpen(true)}
+                aria-label="Search modules and tools"
+                className="min-h-[44px]"
+              >
+                <span className="hidden sm:inline">Search Modules</span>
+                <span className="sm:hidden">Find</span>
+              </Button>
+              <IconButton
+                ariaLabel={isDarkMode ? 'Switch to light mode' : 'Switch to dark mode'}
+                onClick={toggleDarkMode}
+              >
+                {isDarkMode ? <Sun size={17} /> : <Moon size={17} />}
+              </IconButton>
+            </div>
+          </div>
+
+          {!hideRuntimeBar ? (
+            <div className="max-w-[1440px] mx-auto px-3 sm:px-6 pb-2.5">
+              <RuntimeMetadataBar compact />
+            </div>
+          ) : null}
+        </header>
+
+        <main
+          id="main-content"
+          tabIndex={-1}
+          className="flex-1 min-w-0 w-full max-w-[1440px] mx-auto px-3 sm:px-6 py-4 sm:py-6 pb-24 md:pb-8"
+        >
+          {children}
+        </main>
+      </div>
+
+      {/* Configurable Mobile Sticky Bottom Navigation (320px - 767px) */}
+      <nav
+        aria-label="Mobile primary navigation"
+        className="md:hidden fixed bottom-0 inset-x-0 z-40 border-t border-[var(--ap-border-subtle)] bg-[var(--ap-bg-surface)] px-1.5 py-1.5 flex items-center justify-around gap-1 shadow-[var(--ap-shadow-elevated)]"
+      >
+        {primaryMobile.map((item) => {
+          const active = isRouteMatch(pathname, item.route);
+          return (
+            <Link
+              key={item.id}
+              to={item.route}
+              aria-current={active ? 'page' : undefined}
+              className={`min-h-[44px] min-w-[44px] flex-1 flex flex-col items-center justify-center gap-0.5 rounded-[var(--ap-radius-sm)] px-1 py-1 text-[10px] font-semibold transition-colors ${
+                active
+                  ? 'bg-[var(--ap-accent-teal-soft)] text-[var(--ap-accent-teal)]'
+                  : 'text-[var(--ap-text-secondary)]'
+              }`}
+            >
+              <ModuleIcon icon={item.icon} size={16} />
+              <span className="truncate max-w-full">{item.shortLabel}</span>
+            </Link>
+          );
+        })}
+
+        <button
+          type="button"
+          onClick={() => setMobileMoreOpen(true)}
+          aria-expanded={mobileMoreOpen}
+          aria-controls="ap-mobile-more-sheet"
+          aria-label="More AgroPulse modules"
+          className={`min-h-[44px] min-w-[44px] flex-1 flex flex-col items-center justify-center gap-0.5 rounded-[var(--ap-radius-sm)] px-1 py-1 text-[10px] font-semibold cursor-pointer ${
+            isOverflowActive
+              ? 'bg-[var(--ap-accent-teal-soft)] text-[var(--ap-accent-teal)]'
+              : 'text-[var(--ap-text-secondary)]'
+          }`}
+        >
+          <Menu size={16} />
+          <span>More</span>
+        </button>
+      </nav>
+
+      {/* Mobile "More" Overflow Sheet covering all remaining modules */}
+      <DetailSheet
+        open={mobileMoreOpen}
+        title="All AgroPulse Modules"
+        subtitle="Single unified registry across 12 designed capabilities"
+        onClose={() => setMobileMoreOpen(false)}
+      >
+        <div id="ap-mobile-more-sheet" className="space-y-2">
+          {overflowModules.map((item) => {
+            const active = isRouteMatch(pathname, item.route);
+            const badge = statusBadgeForModule(item);
+            return (
+              <Link
+                key={item.id}
+                to={item.route}
+                onClick={() => setMobileMoreOpen(false)}
+                aria-current={active ? 'page' : undefined}
+                className={`min-h-[44px] flex items-center justify-between gap-2 rounded-[var(--ap-radius-sm)] border px-3 py-2.5 text-xs ${
+                  active
+                    ? 'border-[var(--ap-accent-teal)] bg-[var(--ap-accent-teal-soft)] text-[var(--ap-accent-teal)]'
+                    : 'border-[var(--ap-border-subtle)] bg-[var(--ap-bg-subtle)] text-[var(--ap-text-primary)]'
+                }`}
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <ModuleIcon icon={item.icon} size={17} className="shrink-0" />
+                  <div className="min-w-0">
+                    <div className="font-bold truncate">{item.label}</div>
+                    <div className="text-[11px] text-[var(--ap-text-muted)] truncate">{item.subLabel}</div>
+                  </div>
+                </div>
+                <Badge tone={badge.tone}>{badge.label}</Badge>
+              </Link>
+            );
+          })}
+
+          <div className="pt-2 border-t border-[var(--ap-border-subtle)] flex items-center justify-between gap-2">
+            <Link
+              to="/"
+              onClick={() => setMobileMoreOpen(false)}
+              className="min-h-[44px] inline-flex items-center text-xs font-semibold text-[var(--ap-accent-teal)]"
+            >
+              Back to Landing Overview
+            </Link>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={toggleDarkMode}
+              iconLeft={isDarkMode ? <Sun size={14} /> : <Moon size={14} />}
+            >
+              {isDarkMode ? 'Light Mode' : 'Dark Mode'}
+            </Button>
+          </div>
+        </div>
+      </DetailSheet>
+
+      {/* Global Quick Search Entry Modal */}
+      {searchOpen ? (
+        <div
+          className="fixed inset-0 z-50 flex items-start justify-center bg-black/50 p-4 pt-16"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Global module search"
+          onClick={() => setSearchOpen(false)}
+        >
+          <div
+            className="w-full max-w-lg rounded-[var(--ap-radius-lg)] border border-[var(--ap-border-strong)] bg-[var(--ap-bg-surface)] p-4 shadow-[var(--ap-shadow-elevated)] space-y-3"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-sm font-bold text-[var(--ap-text-primary)]">Jump to Module</h2>
+              <IconButton ariaLabel="Close search dialog" onClick={() => setSearchOpen(false)}>
+                <X size={16} />
+              </IconButton>
+            </div>
+            <FormField
+              id="ap-global-module-search"
+              name="global_module_search"
+              label="Search modules or keywords"
+              inputProps={{
+                value: searchQuery,
+                onChange: (e) => setSearchQuery(e.target.value),
+                placeholder: 'Try forecast, explorer, soil, enam, weather, admin...',
+                autoFocus: true,
+              }}
+            />
+            <div className="max-h-72 overflow-y-auto space-y-1.5">
+              {searchMatches.map((m) => {
+                const badge = statusBadgeForModule(m);
+                return (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => {
+                      setSearchOpen(false);
+                      setSearchQuery('');
+                      navigate(m.route);
+                    }}
+                    className="w-full min-h-[44px] flex items-center justify-between gap-2 rounded-[var(--ap-radius-sm)] border border-[var(--ap-border-subtle)] bg-[var(--ap-bg-subtle)] px-3 py-2 text-left hover:border-[var(--ap-accent-teal)] cursor-pointer"
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <ModuleIcon icon={m.icon} size={16} className="shrink-0 text-[var(--ap-accent-teal)]" />
+                      <div className="min-w-0">
+                        <div className="text-xs font-bold text-[var(--ap-text-primary)] truncate">{m.label}</div>
+                        <div className="text-[11px] text-[var(--ap-text-muted)] truncate">{m.subLabel}</div>
+                      </div>
+                    </div>
+                    <Badge tone={badge.tone}>{badge.label}</Badge>
+                  </button>
+                );
+              })}
+              {searchMatches.length === 0 ? (
+                <p className="py-4 text-center text-xs text-[var(--ap-text-muted)]">
+                  No AgroPulse modules matched "{searchQuery}".
+                </p>
+              ) : null}
+            </div>
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
+};

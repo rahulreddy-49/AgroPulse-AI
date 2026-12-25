@@ -151,13 +151,34 @@ interface DashboardProps {
   isDarkMode: boolean;
 }
 
+const VALID_DASHBOARD_TABS = new Set([
+  'overview',
+  'global-explorer',
+  'statistical-forecast',
+  'ai-health',
+  'arbitrage',
+  'prediction',
+  'weather',
+  'market',
+  'tutor',
+  'upload',
+]);
+
 const Dashboard: React.FC<DashboardProps> = ({ toggleDarkMode, isDarkMode }) => {
   const navigate = useNavigate();
   const locationPath = useLocation();
   const searchParams = new URLSearchParams(locationPath.search);
   const isDemo = searchParams.get('mode') === 'demo';
+  const requestedTab = searchParams.get('tab');
+  const initialTab = requestedTab && VALID_DASHBOARD_TABS.has(requestedTab) ? requestedTab : 'overview';
 
-  const [activeTab, setActiveTab] = useState('overview');
+  const [activeTab, setActiveTab] = useState(initialTab);
+
+  useEffect(() => {
+    if (requestedTab && VALID_DASHBOARD_TABS.has(requestedTab)) {
+      setActiveTab(requestedTab);
+    }
+  }, [requestedTab]);
   const [isMobileNavOpen, setIsMobileNavOpen] = useState(false);
   const [isMobileLocationOpen, setIsMobileLocationOpen] = useState(false);
   const mobileMenuButtonRef = useRef<HTMLButtonElement | null>(null);

@@ -1,0 +1,183 @@
+/*
+ * AgroPulse-AI Semantic Design Tokens (--ap-*)
+ * Matches Student Figma Design System (VariableCollectionId:3:28 / 3:4 / 3:50)
+ * Light mode (:root) + Dark mode (html.dark) + typography, spacing, radii & elevation.
+ */
+
+:root {
+  color-scheme: light;
+
+  /* Background & Surfaces */
+  --ap-bg-canvas: #f8fafc;
+  --ap-bg-warm: #faf9f6;
+  --ap-bg-surface: #ffffff;
+  --ap-bg-subtle: #f1f5f9;
+  --ap-bg-elevated: rgba(255, 255, 255, 0.96);
+
+  /* Ink & Typography Colors */
+  --ap-text-primary: #0f172a;
+  --ap-text-secondary: #334155;
+  --ap-text-muted: #64748b;
+  --ap-text-inverse: #ffffff;
+
+  /* Borders & Separators */
+  --ap-border-subtle: #e2e8f0;
+  --ap-border-strong: #cbd5e1;
+  --ap-separator: #e2e8f0;
+
+  /* Primary & Domain Accents (Teal, Orange, Coral, Violet, Gold, Blue) */
+  --ap-action-primary: #0f766e;
+  --ap-action-primary-hover: #0d5c56;
+  --ap-action-secondary-bg: #f1f5f9;
+  --ap-action-secondary-text: #0f172a;
+
+  --ap-accent-teal: #0f766e;
+  --ap-accent-teal-soft: #f0fdfa;
+  --ap-accent-orange: #ea580c;
+  --ap-accent-orange-soft: #fff7ed;
+  --ap-accent-coral: #dc2626;
+  --ap-accent-coral-soft: #fef2f2;
+  --ap-accent-violet: #7c3aed;
+  --ap-accent-violet-soft: #f5f3ff;
+  --ap-accent-gold: #b45309;
+  --ap-accent-gold-soft: #fffbeb;
+  --ap-accent-blue: #2563eb;
+  --ap-accent-blue-soft: #eff6ff;
+
+  /* Semantic Statuses */
+  --ap-status-success: #047857;
+  --ap-status-success-bg: #ecfdf5;
+  --ap-status-success-border: #a7f3d0;
+  --ap-status-warning: #b45309;
+  --ap-status-warning-bg: #fffbeb;
+  --ap-status-warning-border: #fde68a;
+  --ap-status-error: #dc2626;
+  --ap-status-error-bg: #fef2f2;
+  --ap-status-error-border: #fecaca;
+  --ap-status-info: #2563eb;
+  --ap-status-info-bg: #eff6ff;
+  --ap-status-info-border: #bfdbfe;
+
+  /* Typography Families (with Indic fallback stack) */
+  --ap-font-display: 'Plus Jakarta Sans', 'Inter', 'Noto Sans Devanagari', 'Noto Sans Telugu', 'Noto Sans Tamil', 'Noto Sans Kannada', 'Noto Sans Bengali', system-ui, -apple-system, sans-serif;
+  --ap-font-sans: 'Inter', 'Noto Sans Devanagari', 'Noto Sans Telugu', 'Noto Sans Tamil', 'Noto Sans Kannada', 'Noto Sans Bengali', system-ui, -apple-system, sans-serif;
+  --ap-font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  /* Font Weights */
+  --ap-weight-regular: 400;
+  --ap-weight-medium: 500;
+  --ap-weight-semibold: 600;
+  --ap-weight-bold: 700;
+
+  /* Spacing Scale (mirrors AgroPulse Layout 3:50) */
+  --ap-space-xs: 4px;
+  --ap-space-sm: 8px;
+  --ap-space-md: 12px;
+  --ap-space-lg: 16px;
+  --ap-space-xl: 24px;
+  --ap-space-2xl: 32px;
+
+  /* Radii Scale */
+  --ap-radius-sm: 8px;
+  --ap-radius-md: 12px;
+  --ap-radius-lg: 16px;
+  --ap-radius-full: 9999px;
+
+  /* Elevation & Shadows */
+  --ap-shadow-card: 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
+  --ap-shadow-elevated: 0 14px 30px -10px rgba(15, 23, 42, 0.14);
+
+  /* Focus Accessibility Ring */
+  --ap-focus-ring: 0 0 0 2px #0f766e;
+  --ap-focus-color: #0f766e;
+
+  /* Layout Widths & Breakpoints */
+  --ap-sidebar-width: 248px;
+  --ap-rail-width: 72px;
+  --ap-content-max-width: 1440px;
+  --ap-touch-target-min: 44px;
+  --ap-bp-mobile: 390px;
+  --ap-bp-tablet: 768px;
+  --ap-bp-laptop: 1024px;
+  --ap-bp-desktop: 1440px;
+}
+
+html.dark {
+  color-scheme: dark;
+
+  --ap-bg-canvas: #020617;
+  --ap-bg-warm: #020617;
+  --ap-bg-surface: #0b1220;
+  --ap-bg-subtle: #0f172a;
+  --ap-bg-elevated: rgba(15, 23, 42, 0.94);
+
+  --ap-text-primary: #f8fafc;
+  --ap-text-secondary: #cbd5e1;
+  --ap-text-muted: #94a3b8;
+  --ap-text-inverse: #09090b;
+
+  --ap-border-subtle: #1e293b;
+  --ap-border-strong: #334155;
+  --ap-separator: #1e293b;
+
+  --ap-action-primary: #2dd4bf;
+  --ap-action-primary-hover: #5eead4;
+  --ap-action-secondary-bg: #1e293b;
+  --ap-action-secondary-text: #f8fafc;
+
+  --ap-accent-teal: #2dd4bf;
+  --ap-accent-teal-soft: #0d3b38;
+  --ap-accent-orange: #fb923c;
+  --ap-accent-orange-soft: #431407;
+  --ap-accent-coral: #f87171;
+  --ap-accent-coral-soft: #450a0a;
+  --ap-accent-violet: #a78bfa;
+  --ap-accent-violet-soft: #2e1065;
+  --ap-accent-gold: #fbbf24;
+  --ap-accent-gold-soft: #422006;
+  --ap-accent-blue: #60a5fa;
+  --ap-accent-blue-soft: #172554;
+
+  --ap-status-success: #34d399;
+  --ap-status-success-bg: rgba(16, 185, 129, 0.14);
+  --ap-status-success-border: rgba(52, 211, 153, 0.35);
+  --ap-status-warning: #fbbf24;
+  --ap-status-warning-bg: rgba(245, 158, 11, 0.14);
+  --ap-status-warning-border: rgba(251, 191, 36, 0.35);
+  --ap-status-error: #f87171;
+  --ap-status-error-bg: rgba(248, 113, 113, 0.14);
+  --ap-status-error-border: rgba(248, 113, 113, 0.35);
+  --ap-status-info: #60a5fa;
+  --ap-status-info-bg: rgba(96, 165, 250, 0.14);
+  --ap-status-info-border: rgba(96, 165, 250, 0.35);
+
+  --ap-shadow-card: 0 2px 6px rgba(0, 0, 0, 0.35);
+  --ap-shadow-elevated: 0 18px 36px -12px rgba(0, 0, 0, 0.65);
+
+  --ap-focus-ring: 0 0 0 2px #2dd4bf;
+  --ap-focus-color: #2dd4bf;
+}
+
+.ap-font-display {
+  font-family: var(--ap-font-display);
+}
+
+.ap-font-sans {
+  font-family: var(--ap-font-sans);
+}
+
+.ap-font-mono {
+  font-family: var(--ap-font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
