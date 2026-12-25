@@ -433,6 +433,7 @@ class GroqReliabilityAndFallbackTests(unittest.TestCase):
 
 class ChatAndAdviceEndpointBoundaryTests(unittest.TestCase):
     def setUp(self) -> None:
+        app_main.app.state.rate_limiter.reset()
         self.client = TestClient(app_main.app)
 
     def test_chat_endpoint_provider_attribution_and_both_unavailable_fallback(self):

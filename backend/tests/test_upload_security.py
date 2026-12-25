@@ -43,6 +43,7 @@ class UploadSecurityTests(unittest.TestCase):
             clear=False,
         )
         self.env_patch.start()
+        app_main.app.state.rate_limiter.reset()
         self.client = TestClient(app_main.app)
 
     def tearDown(self):

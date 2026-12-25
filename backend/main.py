@@ -51,6 +51,17 @@ from services.market_ingest_service import (
 )
 from services.market_price_service import MarketPriceService
 from services.ml_service import TRAINING_SOURCE_SYNTHETIC, crop_model, get_crop_baseline
+from services.rate_limiter import (
+    DEFAULT_MAX_CHAT_BODY_BYTES,
+    DEFAULT_MAX_CHAT_MESSAGE_CHARS,
+    RateLimiter,
+    RateLimitStore,
+    make_predict_body_guard,
+    make_rate_limit_dependency,
+    parse_trusted_proxy_networks,
+    read_bounded_json_body,
+    validate_redis_url,
+)
 from services.statistical_forecast_service import SUPPORTED_HORIZONS, StatisticalForecastService
 from services.universal_crop_coverage import UniversalCropCoverageService
 from services.weather_service import fetch_weather_data, get_farming_advice
@@ -185,6 +196,28 @@ def get_production_config_status() -> dict:
             db_probe = probe_market_database(Path(configured_db))
             if not db_probe["database_ready"]:
                 missing_or_invalid.append("MARKET_DB_PATH")
+        raw_proxies = os.getenv("TRUSTED_PROXY_CIDRS", "")
+        if raw_proxies.strip():
+            try:
+                parse_trusted_proxy_networks(raw_proxies, strict=True)
+            except ValueError:
+                missing_or_invalid.append("TRUSTED_PROXY_CIDRS")
+
+        raw_rl_backend = (os.getenv("RATE_LIMIT_BACKEND") or "").strip().lower()
+        redis_url = (os.getenv("RATE_LIMIT_REDIS_URL") or os.getenv("REDIS_URL") or "").strip()
+        workers_raw = (os.getenv("UVICORN_WORKERS") or os.getenv("WEB_CONCURRENCY") or "1").strip()
+        workers_count = int(workers_raw) if workers_raw.isdigit() else 1
+        multi_worker = (os.getenv("RATE_LIMIT_MULTI_WORKER") or "").strip().lower() in {"1", "true", "yes", "on"} or workers_count > 1
+
+        if raw_rl_backend and raw_rl_backend not in {"memory", "redis"}:
+            missing_or_invalid.append("RATE_LIMIT_BACKEND")
+        elif (raw_rl_backend == "redis" or multi_worker) and not redis_url:
+            missing_or_invalid.append("RATE_LIMIT_REDIS_URL")
+        elif redis_url and (raw_rl_backend in {"", "redis"} or multi_worker):
+            try:
+                validate_redis_url(redis_url)
+            except ValueError:
+                missing_or_invalid.append("RATE_LIMIT_REDIS_URL")
     return {
         "env": normalized_env,
         "valid": len(missing_or_invalid) == 0,
@@ -253,9 +286,12 @@ async def lifespan(app: FastAPI):
     finally:
         logger.info("Shutting down AgroPulse-AI Services...")
         await gemini_service.aclose()
+        limiter: RateLimiter | None = getattr(app.state, "rate_limiter", None)
+        if limiter is not None:
+            await limiter.aclose()
 
 
-def create_app() -> FastAPI:
+def create_app(rate_limit_store: RateLimitStore | None = None) -> FastAPI:
     cfg_status = get_production_config_status()
     docs_enabled = cfg_status["api_docs_enabled"]
     application = FastAPI(
@@ -266,6 +302,13 @@ def create_app() -> FastAPI:
         openapi_url="/openapi.json" if docs_enabled else None,
         lifespan=lifespan,
     )
+    application.state.rate_limiter = RateLimiter.from_env(strict=False, store=rate_limit_store)
+
+    rate_limit_chat = make_rate_limit_dependency("chat")
+    rate_limit_predict = make_rate_limit_dependency("predict")
+    rate_limit_advice = make_rate_limit_dependency("advice")
+    rate_limit_upload = make_rate_limit_dependency("upload", include_admin_principal=True)
+    predict_body_guard = make_predict_body_guard()
 
     @application.middleware("http")
     async def add_process_time_header(request: Request, call_next):
@@ -359,7 +402,11 @@ def create_app() -> FastAPI:
             upload_auth_configured=upload_auth_ok,
         )
 
-    @application.post("/predict", response_model=PredictionOutput)
+    @application.post(
+        "/predict",
+        response_model=PredictionOutput,
+        dependencies=[Depends(rate_limit_predict), Depends(predict_body_guard)],
+    )
     async def predict_price(input_data: PredictionInput):
         """Predict crop price in INR/quintal using scaled RandomForest v2."""
         try:
@@ -513,7 +560,7 @@ def create_app() -> FastAPI:
     @application.post(
         "/upload",
         response_model=UploadResponse,
-        dependencies=[Depends(require_admin_api_key)],
+        dependencies=[Depends(require_admin_api_key), Depends(rate_limit_upload)],
     )
     async def upload_dataset(request: Request, file: UploadFile = File(...)):
         """Authenticated, size-bounded, serialized CSV retraining endpoint."""
@@ -575,17 +622,21 @@ def create_app() -> FastAPI:
             training_source=crop_model.get_training_source(),
         )
 
-    @application.get("/advice", response_model=FarmingAdvice)
+    @application.get(
+        "/advice",
+        response_model=FarmingAdvice,
+        dependencies=[Depends(rate_limit_advice)],
+    )
     async def fetch_agri_advice(
-        location: str = "Hyderabad",
+        location: str = Query("Hyderabad", min_length=1, max_length=100, description="Location name"),
         demand_score: Optional[float] = Query(
             None,
             ge=0,
             le=10,
             description="Optional verified buyer demand score (0-10); omit when unavailable",
         ),
-        trend: str = Query("Unavailable", description="Observed market price trend or Unavailable"),
-        crop: Optional[str] = Query(None, description="Optional active crop filter"),
+        trend: str = Query("Unavailable", max_length=40, description="Observed market price trend or Unavailable"),
+        crop: Optional[str] = Query(None, max_length=80, description="Optional active crop filter"),
     ):
         """Fetch contextual weather, market, and bounded AI farming strategy."""
         weather = await fetch_weather_data(location)
@@ -624,13 +675,17 @@ def create_app() -> FastAPI:
             gemini_insight=gemini_suggestion,
         )
 
-    @application.post("/chat")
+    @application.post(
+        "/chat",
+        dependencies=[Depends(rate_limit_chat)],
+    )
     async def chat_with_ai(request: Request):
         """Interactive agricultural advisor chat endpoint with guaranteed error boundary."""
-        try:
-            body = await request.json()
-        except Exception:
-            raise HTTPException(status_code=400, detail="Invalid JSON payload")
+        limiter: RateLimiter | None = getattr(request.app.state, "rate_limiter", None)
+        max_body_bytes = limiter.config.max_chat_body_bytes if limiter is not None else DEFAULT_MAX_CHAT_BODY_BYTES
+        max_msg_chars = limiter.config.max_chat_message_chars if limiter is not None else DEFAULT_MAX_CHAT_MESSAGE_CHARS
+
+        body = await read_bounded_json_body(request, max_body_bytes)
 
         if not isinstance(body, dict):
             raise HTTPException(status_code=400, detail="Request payload must be a JSON object")
@@ -639,10 +694,20 @@ def create_app() -> FastAPI:
         user_message = str(raw_msg or "").strip() if raw_msg is not None else ""
         if not user_message:
             raise HTTPException(status_code=400, detail="Message is required")
+        if len(user_message) > max_msg_chars:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Message must not exceed {max_msg_chars} characters.",
+            )
+
+        crop_ctx = str(body["crop"]).strip() if body.get("crop") is not None else None
+        loc_ctx = str(body["location"]).strip() if body.get("location") is not None else None
+        if (crop_ctx and len(crop_ctx) > 120) or (loc_ctx and len(loc_ctx) > 120):
+            raise HTTPException(status_code=400, detail="Context fields must not exceed 120 characters.")
 
         context = {
-            "crop": str(body["crop"]).strip() if body.get("crop") is not None else None,
-            "location": str(body["location"]).strip() if body.get("location") is not None else None,
+            "crop": crop_ctx or None,
+            "location": loc_ctx or None,
         }
 
         provider = "rule_based_fallback"
@@ -1258,4 +1323,4 @@ app = create_app()
 if __name__ == "__main__":
     import uvicorn
 
-    uvicorn.run(app, host="0.0.0.0", port=8000, log_level="info")
+    uvicorn.run(app, host="0.0.0.0", port=8000, log_level="info", proxy_headers=False)

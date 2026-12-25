@@ -11,8 +11,8 @@ Group=agropulse
 WorkingDirectory=/opt/agropulse/AgroPulse-AI/backend
 EnvironmentFile=/etc/agropulse/backend.env
 
-# Strict single-worker execution bounded to 127.0.0.1 behind Nginx TLS reverse proxy
-ExecStart=/opt/agropulse/venv/bin/python -m uvicorn main:app --host 127.0.0.1 --port 8000 --workers 1 --log-level info --no-access-log
+# Strict single-worker execution bounded to 127.0.0.1 behind Nginx TLS reverse proxy (--no-proxy-headers preserves true peer IP for TRUSTED_PROXY_CIDRS)
+ExecStart=/opt/agropulse/venv/bin/python -m uvicorn main:app --host 127.0.0.1 --port 8000 --workers 1 --log-level info --no-access-log --no-proxy-headers
 
 # Graceful shutdown preserves WAL checkpoint & in-flight reads
 KillSignal=SIGTERM
