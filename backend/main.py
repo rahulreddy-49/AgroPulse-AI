@@ -243,12 +243,16 @@ async def lifespan(app: FastAPI):
     logger.info("Initializing AgroPulse-AI Enterprise Services...")
     validate_production_config(strict=is_strict_env())
     crop_model.load_all()
+    await gemini_service.startup()
     logger.success(
         f"System Ready: ML Model v{crop_model.version} loaded "
         f"(source={crop_model.get_training_source()}, R2={crop_model.metadata.get('R2')})."
     )
-    yield
-    logger.info("Shutting down AgroPulse-AI Services...")
+    try:
+        yield
+    finally:
+        logger.info("Shutting down AgroPulse-AI Services...")
+        await gemini_service.aclose()
 
 
 def create_app() -> FastAPI:

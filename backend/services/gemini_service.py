@@ -1,4 +1,5 @@
 import asyncio
+from collections.abc import Callable
 import os
 import time
 from typing import Any
@@ -73,16 +74,121 @@ class GeminiService:
         *,
         request_timeout: float = 4.5,
         quota_cooldown_seconds: float = 60.0,
+        client: httpx.AsyncClient | None = None,
+        client_factory: Callable[[httpx.Timeout], httpx.AsyncClient] | None = None,
     ):
         self.api_key = (os.getenv("GEMINI_API_KEY") or "").strip()
         self.request_timeout = float(request_timeout)
         self.quota_cooldown_seconds = float(quota_cooldown_seconds)
         self._disabled_due_to_auth = False
         self._quota_cooldown_until = 0.0
+        self._client: httpx.AsyncClient | None = client
+        self._owns_client: bool = client is None
+        self._client_factory = client_factory
+        self._client_loop: asyncio.AbstractEventLoop | None = None
+        self._client_lock: asyncio.Lock | None = None
+        self._lock_loop: asyncio.AbstractEventLoop | None = None
+        self._closed: bool = False
         if not self.api_key:
             logger.info("GEMINI_API_KEY not configured; using built-in synthesis.")
         else:
             logger.info("Gemini REST service configured (httpx).")
+
+    @property
+    def is_closed(self) -> bool:
+        return self._closed
+
+    def _get_lock(self) -> asyncio.Lock:
+        running_loop = asyncio.get_running_loop()
+        if (
+            self._client_lock is None
+            or self._lock_loop is not running_loop
+            or self._lock_loop.is_closed()
+        ):
+            self._client_lock = asyncio.Lock()
+            self._lock_loop = running_loop
+        return self._client_lock
+
+    def _build_default_timeout(self, timeout_seconds: float | None = None) -> httpx.Timeout:
+        eff = max(0.2, min(float(timeout_seconds or self.request_timeout), self.request_timeout))
+        return httpx.Timeout(eff, connect=min(2.0, eff))
+
+    async def _ensure_client(self) -> httpx.AsyncClient | None:
+        """
+        Return an open reusable httpx.AsyncClient bound cleanly to the active lifecycle,
+        initializing it outside the caller's network request deadline.
+        """
+        if self._closed:
+            return None
+
+        running_loop = asyncio.get_running_loop()
+        async with self._get_lock():
+            if self._closed:
+                return None
+
+            if self._client is not None:
+                if getattr(self._client, "is_closed", False):
+                    logger.warning("Gemini HTTP client is already closed; refusing request.")
+                    return None
+
+                # If an owned client outlived a previous closed event loop (e.g. separate asyncio.run calls),
+                # retire it cleanly and create a fresh client attached to the active loop.
+                if (
+                    self._owns_client
+                    and self._client_loop is not None
+                    and self._client_loop is not running_loop
+                    and self._client_loop.is_closed()
+                ):
+                    old_client = self._client
+                    self._client = None
+                    self._client_loop = None
+                    try:
+                        await old_client.aclose()
+                    except Exception as exc:
+                        logger.debug(f"Retired previous-loop Gemini client ({type(exc).__name__}).")
+                else:
+                    return self._client
+
+            default_timeout = self._build_default_timeout(self.request_timeout)
+            try:
+                if self._client_factory is not None:
+                    created = self._client_factory(default_timeout)
+                else:
+                    created = httpx.AsyncClient(timeout=default_timeout)
+            except Exception as exc:
+                logger.warning(f"Gemini HTTP client initialization failed ({type(exc).__name__}).")
+                return None
+
+            if getattr(created, "is_closed", False):
+                logger.warning("Gemini HTTP client factory returned an already-closed client.")
+                return None
+
+            self._client = created
+            self._owns_client = True
+            self._client_loop = running_loop
+            return self._client
+
+    async def startup(self) -> bool:
+        """Initialize (or reopen) the reusable Gemini HTTP client for application startup."""
+        self._closed = False
+        if not self.api_key or self._disabled_due_to_auth:
+            return False
+        client = await self._ensure_client()
+        return client is not None
+
+    async def aclose(self) -> None:
+        """Close the managed Gemini HTTP client cleanly on shutdown and prevent post-shutdown use."""
+        self._closed = True
+        client = self._client
+        owns_client = self._owns_client
+        self._client = None
+        self._client_loop = None
+
+        if client is not None and owns_client and not getattr(client, "is_closed", False):
+            try:
+                await client.aclose()
+            except Exception as exc:
+                logger.warning(f"Error closing Gemini HTTP client on shutdown ({type(exc).__name__}).")
 
     def _candidate_models(self) -> list[str]:
         seen: list[str] = []
@@ -93,73 +199,78 @@ class GeminiService:
         return seen
 
     async def _generate_content(self, prompt: str, *, timeout: float | None = None) -> str | None:
-        if not self.api_key or self._disabled_due_to_auth:
+        if self._closed or not self.api_key or self._disabled_due_to_auth:
             return None
         if time.monotonic() < self._quota_cooldown_until:
             logger.debug("Gemini quota cooldown active; skipping external call.")
             return None
 
+        client = await self._ensure_client()
+        if client is None or self._closed or getattr(client, "is_closed", False):
+            return None
+
         eff_timeout = max(0.2, min(float(timeout or self.request_timeout), self.request_timeout))
-        httpx_timeout = httpx.Timeout(eff_timeout, connect=min(2.0, eff_timeout))
         deadline = time.monotonic() + eff_timeout
         headers = {"x-goog-api-key": self.api_key, "Content-Type": "application/json"}
         body = {"contents": [{"parts": [{"text": prompt}]}]}
 
-        async with httpx.AsyncClient(timeout=httpx_timeout) as client:
-            for model_name in self._candidate_models():
-                remaining = deadline - time.monotonic()
-                if remaining <= 0.1:
-                    break
-                url = f"{GEMINI_API_BASE_URL}/{model_name}:generateContent"
-                try:
-                    response = await asyncio.wait_for(
-                        client.post(url, headers=headers, json=body),
-                        timeout=remaining,
-                    )
-                except (asyncio.TimeoutError, httpx.TimeoutException):
-                    logger.warning(f"Gemini request timed out for model '{model_name}' ({eff_timeout:.1f}s budget).")
-                    break
-                except httpx.RequestError as exc:
-                    logger.warning(f"Gemini connection/request error ({model_name}): {type(exc).__name__}")
-                    continue
-                except Exception as exc:
-                    logger.warning(f"Unexpected Gemini transport error ({model_name}): {type(exc).__name__}")
-                    break
+        for model_name in self._candidate_models():
+            if self._closed or getattr(client, "is_closed", False):
+                break
+            remaining = deadline - time.monotonic()
+            if remaining <= 0.1:
+                break
+            attempt_timeout = httpx.Timeout(remaining, connect=min(2.0, remaining))
+            url = f"{GEMINI_API_BASE_URL}/{model_name}:generateContent"
+            try:
+                response = await asyncio.wait_for(
+                    client.post(url, headers=headers, json=body, timeout=attempt_timeout),
+                    timeout=remaining,
+                )
+            except (asyncio.TimeoutError, httpx.TimeoutException):
+                logger.warning(f"Gemini request timed out for model '{model_name}' ({eff_timeout:.1f}s budget).")
+                break
+            except httpx.RequestError as exc:
+                logger.warning(f"Gemini connection/request error ({model_name}): {type(exc).__name__}")
+                continue
+            except Exception as exc:
+                logger.warning(f"Unexpected Gemini transport error ({model_name}): {type(exc).__name__}")
+                break
 
-                status = response.status_code
-                if status in (401, 403):
+            status = response.status_code
+            if status in (401, 403):
+                self._disabled_due_to_auth = True
+                logger.warning(f"Gemini authentication failed (HTTP {status}); switching to built-in fallback.")
+                break
+            if status == 400:
+                err_text = (response.text or "")[:160]
+                if "API_KEY_INVALID" in err_text or "API key not valid" in err_text:
                     self._disabled_due_to_auth = True
-                    logger.warning(f"Gemini authentication failed (HTTP {status}); switching to built-in fallback.")
+                    logger.warning("Gemini API key invalid; switching to built-in fallback.")
                     break
-                if status == 400:
-                    err_text = (response.text or "")[:160]
-                    if "API_KEY_INVALID" in err_text or "API key not valid" in err_text:
-                        self._disabled_due_to_auth = True
-                        logger.warning("Gemini API key invalid; switching to built-in fallback.")
-                        break
-                    logger.warning(f"Gemini rejected request (HTTP 400) for '{model_name}'.")
-                    continue
-                if status == 429:
-                    self._quota_cooldown_until = time.monotonic() + self.quota_cooldown_seconds
-                    logger.warning("Gemini quota exhausted (HTTP 429); entering cooldown and falling back.")
-                    break
-                if status >= 500:
-                    logger.warning(f"Gemini upstream server error HTTP {status} for '{model_name}'.")
-                    continue
-                if status != 200:
-                    logger.warning(f"Gemini unexpected HTTP {status} for '{model_name}'.")
-                    continue
+                logger.warning(f"Gemini rejected request (HTTP 400) for '{model_name}'.")
+                continue
+            if status == 429:
+                self._quota_cooldown_until = time.monotonic() + self.quota_cooldown_seconds
+                logger.warning("Gemini quota exhausted (HTTP 429); entering cooldown and falling back.")
+                break
+            if status >= 500:
+                logger.warning(f"Gemini upstream server error HTTP {status} for '{model_name}'.")
+                continue
+            if status != 200:
+                logger.warning(f"Gemini unexpected HTTP {status} for '{model_name}'.")
+                continue
 
-                try:
-                    data = response.json()
-                except ValueError:
-                    logger.warning(f"Gemini returned invalid JSON for '{model_name}'.")
-                    continue
+            try:
+                data = response.json()
+            except ValueError:
+                logger.warning(f"Gemini returned invalid JSON for '{model_name}'.")
+                continue
 
-                text = _extract_gemini_text(data)
-                if text:
-                    return text
-                logger.debug(f"Gemini returned empty/unusable payload structure for '{model_name}'.")
+            text = _extract_gemini_text(data)
+            if text:
+                return text
+            logger.debug(f"Gemini returned empty/unusable payload structure for '{model_name}'.")
         return None
 
     async def get_farming_advice(

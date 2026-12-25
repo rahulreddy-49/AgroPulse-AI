@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import sys
 import time
 import unittest
@@ -12,6 +13,7 @@ from unittest.mock import patch
 
 from fastapi.testclient import TestClient
 import httpx
+from loguru import logger as loguru_logger
 
 BACKEND_DIR = Path(__file__).resolve().parents[1]
 if str(BACKEND_DIR) not in sys.path:
@@ -30,25 +32,43 @@ class GeminiRestClientTests(unittest.TestCase):
     def _run(self, coro):
         return asyncio.run(coro)
 
-    def _service(self, timeout: float = 1.5) -> GeminiService:
+    def _service(self, timeout: float = 1.5, *, handler=None) -> GeminiService:
+        factory = None
+        if handler is not None:
+            transport = httpx.MockTransport(handler)
+            factory = lambda t: httpx.AsyncClient(transport=transport, timeout=t)
         with patch.dict("os.environ", {"GEMINI_API_KEY": "fake-test-gemini-key"}, clear=False):
-            return GeminiService(request_timeout=timeout, quota_cooldown_seconds=60.0)
+            return GeminiService(
+                request_timeout=timeout,
+                quota_cooldown_seconds=60.0,
+                client_factory=factory,
+            )
 
     def test_gemini_success_and_think_safe_text_extraction(self):
-        svc = self._service()
+        captured: dict[str, object] = {}
 
-        async def mock_post(_url, **_kwargs):
+        def handler(request: httpx.Request) -> httpx.Response:
+            captured["url"] = str(request.url)
+            captured["api_key_header"] = request.headers.get("x-goog-api-key")
+            captured["body"] = json.loads(request.content.decode("utf-8"))
             return httpx.Response(
                 200,
                 json={"candidates": [{"content": {"parts": [{"text": "Apply balanced potash."}]}}]},
             )
 
-        with patch("httpx.AsyncClient.post", side_effect=mock_post):
-            reply = self._run(svc.chat_reply("How to boost grain fill?", {"crop": "Wheat", "location": "Lucknow"}))
+        async def scenario():
+            svc = self._service(handler=handler)
+            try:
+                return await svc.chat_reply("How to boost grain fill?", {"crop": "Wheat", "location": "Lucknow"})
+            finally:
+                await svc.aclose()
+
+        reply = self._run(scenario())
         self.assertEqual(reply, "Apply balanced potash.")
+        self.assertEqual(captured["api_key_header"], "fake-test-gemini-key")
+        self.assertIn("Wheat", captured["body"]["contents"][0]["parts"][0]["text"])
 
     def test_gemini_empty_and_invalid_structures(self):
-        svc = self._service()
         payloads = [
             httpx.Response(200, json={"candidates": [{"content": {"parts": [{"text": "   "}]}}]}),
             httpx.Response(200, json={"candidates": []}),
@@ -57,68 +77,288 @@ class GeminiRestClientTests(unittest.TestCase):
         ]
         idx = 0
 
-        async def mock_post(_url, **_kwargs):
+        def handler(_request: httpx.Request) -> httpx.Response:
             nonlocal idx
-            r = payloads[min(idx, len(payloads) - 1)]
+            resp = payloads[min(idx, len(payloads) - 1)]
             idx += 1
-            return r
+            return resp
 
-        with patch("httpx.AsyncClient.post", side_effect=mock_post):
-            reply = self._run(svc.chat_reply("test"))
+        async def scenario():
+            svc = self._service(handler=handler)
+            try:
+                return await svc.chat_reply("test")
+            finally:
+                await svc.aclose()
+
+        reply = self._run(scenario())
         self.assertIsNone(reply)
         self.assertIsNone(_extract_gemini_text(None))
         self.assertIsNone(_extract_gemini_text(["bad"]))
 
     def test_gemini_auth_error_disables_client_without_exposing_key(self):
-        svc = self._service()
         calls = 0
+        captured_logs: list[str] = []
 
-        async def mock_post(_url, **_kwargs):
+        def handler(_request: httpx.Request) -> httpx.Response:
             nonlocal calls
             calls += 1
             return httpx.Response(401, json={"error": {"message": "API_KEY_INVALID"}})
 
-        with patch("httpx.AsyncClient.post", side_effect=mock_post):
-            res = self._run(svc.chat_reply("test"))
-        self.assertIsNone(res)
-        self.assertTrue(svc._disabled_due_to_auth)
-        self.assertEqual(calls, 1)
+        async def scenario():
+            svc = self._service(handler=handler)
+            sink_id = loguru_logger.add(captured_logs.append, level="WARNING")
+            try:
+                res1 = await svc.chat_reply("test")
+                res2 = await svc.chat_reply("test 2")
+                return svc._disabled_due_to_auth, res1, res2
+            finally:
+                loguru_logger.remove(sink_id)
+                await svc.aclose()
 
-        # Subsequent call skips HTTP entirely
-        with patch("httpx.AsyncClient.post", side_effect=AssertionError("Should not call HTTP when auth disabled")):
-            self.assertIsNone(self._run(svc.chat_reply("test 2")))
+        disabled, res1, res2 = self._run(scenario())
+        logs = "\n".join(captured_logs)
+        self.assertIsNone(res1)
+        self.assertIsNone(res2)
+        self.assertTrue(disabled)
+        self.assertEqual(calls, 1)
+        self.assertIn("Gemini authentication failed", logs)
+        self.assertNotIn("fake-test-gemini-key", logs)
 
     def test_gemini_429_quota_exhaustion_sets_cooldown_and_stops_retries(self):
-        svc = self._service()
         calls = 0
 
-        async def mock_post(_url, **_kwargs):
+        def handler(_request: httpx.Request) -> httpx.Response:
             nonlocal calls
             calls += 1
             return httpx.Response(429, json={"error": {"message": "Quota exceeded"}})
 
-        with patch("httpx.AsyncClient.post", side_effect=mock_post):
-            res = self._run(svc.chat_reply("test"))
-        self.assertIsNone(res)
-        self.assertEqual(calls, 1)
-        self.assertGreater(svc._quota_cooldown_until, time.monotonic())
+        async def scenario():
+            svc = self._service(handler=handler)
+            try:
+                res1 = await svc.chat_reply("test")
+                cooldown_until = svc._quota_cooldown_until
+                res2 = await svc.chat_reply("test 2")
+                return res1, res2, cooldown_until
+            finally:
+                await svc.aclose()
 
-        # Subsequent call during cooldown performs zero HTTP calls
-        with patch("httpx.AsyncClient.post", side_effect=AssertionError("Should not retry during cooldown")):
-            self.assertIsNone(self._run(svc.chat_reply("test 2")))
+        res1, res2, cooldown_until = self._run(scenario())
+        self.assertIsNone(res1)
+        self.assertIsNone(res2)
+        self.assertEqual(calls, 1)
+        self.assertGreater(cooldown_until, time.monotonic())
 
     def test_gemini_5xx_connect_timeout_and_unexpected_exception(self):
-        svc = self._service(timeout=0.4)
-        for effect in (
+        outcomes = [
             httpx.Response(503, json={"error": "Service unavailable"}),
+            httpx.Response(400, json={"error": {"message": "Malformed prompt syntax"}}),
             httpx.ConnectError("DNS resolution failed"),
             httpx.ReadTimeout("Timed out waiting for Gemini"),
             RuntimeError("Unexpected SDK error"),
-        ):
-            svc._quota_cooldown_until = 0.0
-            svc._disabled_due_to_auth = False
-            with patch("httpx.AsyncClient.post", side_effect=effect if isinstance(effect, Exception) else None, return_value=None if isinstance(effect, Exception) else effect):
-                self.assertIsNone(self._run(svc.chat_reply("test")))
+        ]
+
+        async def scenario():
+            for effect in outcomes:
+                def handler(_request: httpx.Request, eff=effect) -> httpx.Response:
+                    if isinstance(eff, Exception):
+                        raise eff
+                    return eff
+
+                svc = self._service(timeout=0.4, handler=handler)
+                try:
+                    self.assertIsNone(await svc.chat_reply("test"))
+                finally:
+                    await svc.aclose()
+
+        self._run(scenario())
+
+    def test_gemini_reuses_single_client_across_multiple_requests(self):
+        creations = 0
+        calls = 0
+        created_clients: list[httpx.AsyncClient] = []
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            nonlocal calls
+            calls += 1
+            return httpx.Response(
+                200,
+                json={"candidates": [{"content": {"parts": [{"text": f"Answer #{calls}"}]}}]},
+            )
+
+        def factory(timeout: httpx.Timeout) -> httpx.AsyncClient:
+            nonlocal creations
+            creations += 1
+            client = httpx.AsyncClient(transport=httpx.MockTransport(handler), timeout=timeout)
+            created_clients.append(client)
+            return client
+
+        async def scenario():
+            with patch.dict("os.environ", {"GEMINI_API_KEY": "fake-test-gemini-key"}, clear=False):
+                svc = GeminiService(request_timeout=1.5, client_factory=factory)
+            try:
+                started = await svc.startup()
+                r1 = await svc.chat_reply("Question 1")
+                r2 = await svc.chat_reply("Question 2")
+                r3 = await svc.chat_reply("Question 3")
+                return started, r1, r2, r3
+            finally:
+                await svc.aclose()
+
+        started, r1, r2, r3 = self._run(scenario())
+        self.assertTrue(started)
+        self.assertEqual((r1, r2, r3), ("Answer #1", "Answer #2", "Answer #3"))
+        self.assertEqual(creations, 1)
+        self.assertEqual(calls, 3)
+        self.assertEqual(len(created_clients), 1)
+        self.assertTrue(created_clients[0].is_closed)
+
+    def test_gemini_client_init_does_not_consume_request_deadline(self):
+        # Deterministic simulated clock: initializing the client advances time by 2.5s
+        # before the 0.5s request timeout window begins. Request must still execute and succeed.
+        clock = {"now": 100.0}
+        calls = 0
+
+        def fake_monotonic() -> float:
+            return clock["now"]
+
+        def handler(_request: httpx.Request) -> httpx.Response:
+            nonlocal calls
+            calls += 1
+            return httpx.Response(200, json={"candidates": [{"content": {"parts": [{"text": "Still within budget"}]}}]})
+
+        def slow_init_factory(timeout: httpx.Timeout) -> httpx.AsyncClient:
+            clock["now"] += 2.5
+            return httpx.AsyncClient(transport=httpx.MockTransport(handler), timeout=timeout)
+
+        async def scenario():
+            with patch.dict("os.environ", {"GEMINI_API_KEY": "fake-test-gemini-key"}, clear=False), \
+                 patch("services.gemini_service.time.monotonic", side_effect=fake_monotonic):
+                svc = GeminiService(request_timeout=0.5, client_factory=slow_init_factory)
+                try:
+                    return await svc.chat_reply("Test budget isolation")
+                finally:
+                    await svc.aclose()
+
+        reply = self._run(scenario())
+        self.assertEqual(reply, "Still within budget")
+        self.assertEqual(calls, 1)
+
+    def test_gemini_lifecycle_startup_shutdown_and_post_close_safety(self):
+        calls = 0
+        created: list[httpx.AsyncClient] = []
+
+        def handler(_request: httpx.Request) -> httpx.Response:
+            nonlocal calls
+            calls += 1
+            return httpx.Response(200, json={"candidates": [{"content": {"parts": [{"text": "OK"}]}}]})
+
+        def factory(timeout: httpx.Timeout) -> httpx.AsyncClient:
+            c = httpx.AsyncClient(transport=httpx.MockTransport(handler), timeout=timeout)
+            created.append(c)
+            return c
+
+        async def scenario():
+            with patch.dict("os.environ", {"GEMINI_API_KEY": "fake-test-gemini-key"}, clear=False):
+                svc = GeminiService(request_timeout=1.5, client_factory=factory)
+
+            await svc.startup()
+            before_close = await svc.chat_reply("First")
+            await svc.aclose()
+            after_close = await svc.chat_reply("After shutdown")
+            advice_after_close = await svc.get_farming_advice(
+                {"condition": "Clear", "temperature": 27, "humidity": 55, "rainfall_forecast": 0, "risk_level": "Low"},
+                crop="Wheat",
+            )
+            # Injected externally closed client must never be called either
+            ext_client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+            await ext_client.aclose()
+            with patch.dict("os.environ", {"GEMINI_API_KEY": "fake-test-gemini-key"}, clear=False):
+                svc_ext = GeminiService(request_timeout=1.5, client=ext_client)
+            ext_reply = await svc_ext.chat_reply("External closed")
+            await svc_ext.aclose()
+            return before_close, after_close, advice_after_close, ext_reply, svc.is_closed
+
+        before_close, after_close, advice_after_close, ext_reply, is_closed = self._run(scenario())
+        self.assertEqual(before_close, "OK")
+        self.assertIsNone(after_close)
+        self.assertIn("Wheat", advice_after_close)
+        self.assertIsNone(ext_reply)
+        self.assertTrue(is_closed)
+        self.assertEqual(len(created), 1)
+        self.assertTrue(created[0].is_closed)
+        self.assertEqual(calls, 1)
+
+    def test_gemini_handles_init_and_shutdown_failures_gracefully(self):
+        async def scenario():
+            def broken_factory(_timeout: httpx.Timeout) -> httpx.AsyncClient:
+                raise RuntimeError("SSL store failure")
+
+            with patch.dict("os.environ", {"GEMINI_API_KEY": "fake-test-gemini-key"}, clear=False):
+                svc_init_fail = GeminiService(request_timeout=1.0, client_factory=broken_factory)
+
+            started = await svc_init_fail.startup()
+            reply = await svc_init_fail.chat_reply("Question")
+            advice = await svc_init_fail.get_farming_advice(
+                {"condition": "Rain", "temperature": 25, "humidity": 80, "rainfall_forecast": 10, "risk_level": "Medium"},
+                crop="Rice",
+            )
+            await svc_init_fail.aclose()
+
+            class FailingCloseClient:
+                is_closed = False
+
+                async def post(self, *_args, **_kwargs):
+                    return httpx.Response(200, json={"candidates": [{"content": {"parts": [{"text": "Alive"}]}}]})
+
+                async def aclose(self):
+                    raise RuntimeError("Socket close failure")
+
+            with patch.dict("os.environ", {"GEMINI_API_KEY": "fake-test-gemini-key"}, clear=False):
+                svc_close_fail = GeminiService(request_timeout=1.0, client_factory=lambda _t: FailingCloseClient())
+            self.assertTrue(await svc_close_fail.startup())
+            self.assertEqual(await svc_close_fail.chat_reply("Ping"), "Alive")
+            await svc_close_fail.aclose()
+            return started, reply, advice, svc_close_fail.is_closed
+
+        started, reply, advice, closed_flag = self._run(scenario())
+        self.assertFalse(started)
+        self.assertIsNone(reply)
+        self.assertIn("Rice", advice)
+        self.assertTrue(closed_flag)
+
+    def test_gemini_async_wait_for_timeout_cancels_cleanly_without_task_leaks(self):
+        cancelled = False
+
+        class HangingClient:
+            is_closed = False
+
+            async def post(self, *_args, **_kwargs):
+                nonlocal cancelled
+                try:
+                    await asyncio.Future()
+                except asyncio.CancelledError:
+                    cancelled = True
+                    raise
+
+            async def aclose(self):
+                self.is_closed = True
+
+        async def scenario():
+            with patch.dict("os.environ", {"GEMINI_API_KEY": "fake-test-gemini-key"}, clear=False):
+                svc = GeminiService(request_timeout=0.2, client_factory=lambda _t: HangingClient())
+            try:
+                before_tasks = {t for t in asyncio.all_tasks() if not t.done()}
+                res = await svc.chat_reply("Hang forever")
+                await asyncio.sleep(0)
+                after_tasks = {t for t in asyncio.all_tasks() if not t.done()}
+                return res, before_tasks == after_tasks
+            finally:
+                await svc.aclose()
+
+        res, no_task_leak = self._run(scenario())
+        self.assertIsNone(res)
+        self.assertTrue(cancelled)
+        self.assertTrue(no_task_leak)
 
 
 class GroqReliabilityAndFallbackTests(unittest.TestCase):
@@ -266,6 +506,35 @@ class ChatAndAdviceEndpointBoundaryTests(unittest.TestCase):
         self.assertFalse(data["demand_score_provided"])
         self.assertEqual(data["demand_status"], "UNAVAILABLE_IN_AGMARKNET")
         self.assertNotIn("/10", f"{data['advice']} {data['ai_insight']} {data['gemini_insight']}")
+
+    def test_fastapi_lifespan_initializes_and_closes_gemini_client(self):
+        created: list[httpx.AsyncClient] = []
+
+        def handler(_request: httpx.Request) -> httpx.Response:
+            return httpx.Response(
+                200,
+                json={"candidates": [{"content": {"parts": [{"text": "Lifespan reply"}]}}]},
+            )
+
+        def factory(timeout: httpx.Timeout) -> httpx.AsyncClient:
+            c = httpx.AsyncClient(transport=httpx.MockTransport(handler), timeout=timeout)
+            created.append(c)
+            return c
+
+        with patch.dict("os.environ", {"GEMINI_API_KEY": "fake-test-gemini-key"}, clear=False):
+            scoped_gemini = GeminiService(request_timeout=1.5, client_factory=factory)
+
+        with patch.object(app_main, "gemini_service", scoped_gemini):
+            with TestClient(app_main.create_app()) as client:
+                self.assertFalse(scoped_gemini.is_closed)
+                self.assertEqual(len(created), 1)
+                self.assertFalse(created[0].is_closed)
+                r = client.get("/health")
+                self.assertEqual(r.status_code, 200)
+
+        self.assertTrue(scoped_gemini.is_closed)
+        self.assertIsNone(scoped_gemini._client)
+        self.assertTrue(created[0].is_closed)
 
 
 if __name__ == "__main__":
