@@ -19,6 +19,7 @@ import {
   getBoundarySourceNotice,
   resolveBoundaryRequestPlan,
 } from '../../utils/explorerHelpers';
+import { isRequestCancellation } from '../../utils/geoRequestLifecycle';
 
 interface GlobalExplorerMapProps {
   selectedCountryIso2: string | null;
@@ -105,6 +106,7 @@ export const GlobalExplorerMap: React.FC<GlobalExplorerMapProps> = ({
   const [activeBoundary, setActiveBoundary] = useState<BoundaryItem | null>(null);
   const [loadingBounds, setLoadingBounds] = useState(false);
   const [boundError, setBoundError] = useState<string | null>(null);
+  const boundRequestSeqRef = useRef<number>(0);
 
   const handleViewportChange = React.useCallback(
     (zoom: number, bbox: string | null) => {
@@ -123,11 +125,21 @@ export const GlobalExplorerMap: React.FC<GlobalExplorerMapProps> = ({
   // Lazy-load boundaries constrained by zoom level, selected country, and current viewport bbox
   useEffect(() => {
     if (!showBoundaries) {
+      boundRequestSeqRef.current += 1;
       setBoundaries([]);
+      setBoundError(null);
+      setLoadingBounds(false);
       return;
     }
+    const requestId = ++boundRequestSeqRef.current;
     const controller = new AbortController();
+    const isCurrent = () =>
+      boundRequestSeqRef.current === requestId && !controller.signal.aborted;
+
     const timer = setTimeout(async () => {
+      if (!isCurrent()) {
+        return;
+      }
       setLoadingBounds(true);
       setBoundError(null);
       try {
@@ -148,6 +160,9 @@ export const GlobalExplorerMap: React.FC<GlobalExplorerMapProps> = ({
           params.bbox = viewportBbox;
         }
         const res = await fetchGeoBoundaries(params, controller.signal);
+        if (!isCurrent()) {
+          return;
+        }
         let items = res.items || [];
         // Fallback to ADM0 polygon when zooming into a country with no imported ADM1/ADM2 geometry
         if (items.length === 0 && selectedCountryIso2 && admLevelOverride === 'AUTO' && effLevel !== 'ADM0') {
@@ -161,19 +176,26 @@ export const GlobalExplorerMap: React.FC<GlobalExplorerMapProps> = ({
             },
             controller.signal
           );
+          if (!isCurrent()) {
+            return;
+          }
           items = fallbackRes.items || [];
         }
         setBoundaries(items);
       } catch (err: any) {
-        if (err?.name !== 'CanceledError' && err?.code !== 'ERR_CANCELED') {
-          setBoundError('Unable to load boundary polygons for this viewport.');
+        if (!isCurrent() || isRequestCancellation(err, controller.signal)) {
+          return;
         }
+        setBoundError('Unable to load boundary polygons for this viewport.');
       } finally {
-        setLoadingBounds(false);
+        if (isCurrent()) {
+          setLoadingBounds(false);
+        }
       }
     }, 180);
 
     return () => {
+      boundRequestSeqRef.current += 1;
       clearTimeout(timer);
       controller.abort();
     };

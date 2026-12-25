@@ -39,6 +39,7 @@ import {
 } from '../api/geoService';
 import type { AgriculturalMarketItem, MarketObservationItem } from '../types/geoExplorer';
 import { filterMarketsWithVerifiedCoords } from '../utils/explorerHelpers';
+import { loadGeoCropMarketsAndObservations, loadGeoWeatherLayers } from '../utils/geoRequestLifecycle';
 
 import icon from 'leaflet/dist/images/marker-icon.png';
 import iconShadow from 'leaflet/dist/images/marker-shadow.png';
@@ -211,79 +212,94 @@ const GeoIntelligenceMap: React.FC<GeoIntelligenceMapProps> = ({ location, crop,
   const [cropObservations, setCropObservations] = useState<MarketObservationItem[]>([]);
   const [resolvedCropId, setResolvedCropId] = useState<string>('');
   const [loadingGeoData, setLoadingGeoData] = useState<boolean>(false);
-  const [geoError, setGeoError] = useState<string | null>(null);
+  const [weatherError, setWeatherError] = useState<string | null>(null);
+  const [cropGeoError, setCropGeoError] = useState<string | null>(null);
+  const geoError = cropGeoError || weatherError;
+
+  const mountedRef = useRef<boolean>(true);
+  const cropRequestSeqRef = useRef<number>(0);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   const center: [number, number] = [location.lat || 17.385, location.lng || 78.4867];
 
   // Fetch verified NASA POWER agroclimatology observations (PRECTOTCORR & GWETROOT)
   useEffect(() => {
     const controller = new AbortController();
-    Promise.all([
-      fetchExternalWeatherDaily({ parameter_name: 'PRECTOTCORR', limit: 200 }, controller.signal),
-      fetchExternalWeatherDaily({ parameter_name: 'GWETROOT', limit: 60 }, controller.signal),
-    ])
-      .then(([rainRes, moistRes]) => {
-        setRainfallRaw(rainRes.items || []);
-        setMoistureRaw(moistRes.items || []);
-      })
-      .catch((err: any) => {
-        if (err?.name !== 'CanceledError' && err?.code !== 'ERR_CANCELED') {
-          setGeoError('Unable to load verified NASA POWER agroclimatology data.');
-        }
-      });
-    return () => controller.abort();
+    let isActive = true;
+    setWeatherError(null);
+
+    void loadGeoWeatherLayers({
+      signal: controller.signal,
+      isCurrent: () => isActive && mountedRef.current && !controller.signal.aborted,
+      fetchWeatherDaily: fetchExternalWeatherDaily,
+      onSuccess: ({ rainfall, moisture }) => {
+        setRainfallRaw(rainfall);
+        setMoistureRaw(moisture);
+      },
+      onError: (message) => {
+        setWeatherError(message);
+      },
+    });
+
+    return () => {
+      isActive = false;
+      controller.abort();
+    };
   }, []);
 
   // Resolve selected crop & load genuinely observed coordinate-verified markets + latest verified prices
   useEffect(() => {
+    const requestId = ++cropRequestSeqRef.current;
     const controller = new AbortController();
-    setLoadingGeoData(true);
-    setGeoError(null);
+    const isCurrent = () =>
+      mountedRef.current &&
+      cropRequestSeqRef.current === requestId &&
+      !controller.signal.aborted;
 
-    const searchTerm = crop.split('/')[0].trim();
-    fetchCanonicalCrops({ search: searchTerm, limit: 15 }, controller.signal)
-      .then(async (cropRes) => {
-        const items = cropRes.items || [];
-        const cropLower = crop.trim().toLowerCase();
-        const exact =
-          items.find((c) => c.display_name.toLowerCase() === cropLower) ||
-          items.find((c) => c.crop_id.toLowerCase() === cropLower) ||
-          items.find((c) => c.aliases.some((a) => a.toLowerCase() === cropLower)) ||
-          items[0];
-        const cid = exact?.crop_id || searchTerm.toLowerCase().replace(/[^a-z0-9]+/g, '_');
-        setResolvedCropId(cid);
+    void loadGeoCropMarketsAndObservations({
+      crop,
+      stateFilterOnly,
+      stateName: location.state,
+      signal: controller.signal,
+      isCurrent,
+      deps: {
+        fetchCanonicalCrops,
+        fetchGeoMarkets,
+        fetchVerifiedObservations,
+        filterMarketsWithVerifiedCoords,
+      },
+      handlers: {
+        onStart: () => {
+          setLoadingGeoData(true);
+          setCropGeoError(null);
+        },
+        onSuccess: ({ resolvedCropId: nextCropId, markets, observations }) => {
+          setResolvedCropId(nextCropId);
+          setCropMarkets(markets);
+          setCropObservations(observations);
+        },
+        onError: (message) => {
+          setResolvedCropId('');
+          setCropMarkets([]);
+          setCropObservations([]);
+          setCropGeoError(message);
+        },
+        onFinally: () => {
+          setLoadingGeoData(false);
+        },
+      },
+    });
 
-        const [mktRes, obsRes] = await Promise.all([
-          fetchGeoMarkets(
-            {
-              crop_id: cid,
-              admin_level_1: stateFilterOnly && location.state ? location.state : undefined,
-              has_coordinates: 'true',
-              limit: 100,
-            },
-            controller.signal
-          ),
-          fetchVerifiedObservations(
-            {
-              crop_id: cid,
-              state: stateFilterOnly && location.state ? location.state : undefined,
-              limit: 200,
-            },
-            controller.signal
-          ),
-        ]);
-
-        setCropMarkets(filterMarketsWithVerifiedCoords(mktRes.items || []));
-        setCropObservations(obsRes.items || []);
-      })
-      .catch((err: any) => {
-        if (err?.name !== 'AbortError' && err?.name !== 'CanceledError' && err?.code !== 'ERR_CANCELED') {
-          setGeoError('Unable to load verified markets for the selected crop.');
-        }
-      })
-      .finally(() => setLoadingGeoData(false));
-
-    return () => controller.abort();
+    return () => {
+      cropRequestSeqRef.current += 1;
+      controller.abort();
+    };
   }, [crop, stateFilterOnly, location.state]);
 
   // Aggregate genuine PRECTOTCORR per verified market coordinate
