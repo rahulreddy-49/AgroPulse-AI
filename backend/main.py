@@ -50,6 +50,11 @@ from schemas.statistical_forecast import (
     StatisticalMultiHorizonResponse,
     StatisticalSeriesListResponse,
 )
+from schemas.market_comparison import (
+    ComparableCommodityListResponse,
+    CrossMandiComparisonResponse,
+    MarketTrendsResponse,
+)
 from services.ai_service import router as ai_router
 from services.app_db import AppDatabase, probe_sqlite_state
 from services.auth_service import (
@@ -58,6 +63,7 @@ from services.auth_service import (
     is_argon2_available,
 )
 from services.crop_discovery_service import CropDiscoveryService
+from services.cross_mandi_service import CrossMandiIntelligenceService
 from services.rbac import Permission, Role, has_permission
 from services.crop_registry import crop_registry
 from services.external_data_repository import ExternalDataRepository
@@ -96,6 +102,7 @@ universal_crop_coverage_service = UniversalCropCoverageService(repository=market
 global_geo_registry = GlobalGeographyRegistry(repository=market_price_service.repository, store=geo_and_crop_store)
 crop_discovery_service = CropDiscoveryService(store=geo_and_crop_store, repository=market_price_service.repository)
 external_data_repository = ExternalDataRepository(db_path=market_price_service.repository.db_path)
+cross_mandi_service = CrossMandiIntelligenceService(db_path=market_price_service.repository.db_path)
 app_database = AppDatabase()
 auth_service = AuthService(app_db=app_database)
 
@@ -497,6 +504,7 @@ def create_app(rate_limit_store: RateLimitStore | None = None) -> FastAPI:
     rate_limit_predict = make_rate_limit_dependency("predict")
     rate_limit_advice = make_rate_limit_dependency("advice")
     rate_limit_upload = make_rate_limit_dependency("upload", include_admin_principal=True)
+    rate_limit_market_compare = make_rate_limit_dependency("market_compare")
     predict_body_guard = make_predict_body_guard()
 
     @application.middleware("http")
@@ -1282,6 +1290,103 @@ def create_app(rate_limit_store: RateLimitStore | None = None) -> FastAPI:
     def get_universal_crop_coverage():
         """Universal registry-driven crop coverage matrix covering all registered canonical crops."""
         return universal_crop_coverage_service.build_matrix()
+
+    @application.get(
+        "/markets/compare/commodities",
+        response_model=ComparableCommodityListResponse,
+        dependencies=[Depends(rate_limit_market_compare)],
+    )
+    def list_comparable_commodities(
+        search: str = Query("", max_length=80, description="Optional commodity name or ID search"),
+        min_markets: int = Query(2, ge=1, le=50, description="Minimum distinct markets observed"),
+        limit: int = Query(60, ge=1, le=200),
+    ):
+        """List verified commodities observed across multiple AGMARKNET mandis."""
+        try:
+            return cross_mandi_service.list_comparable_commodities(
+                search=search.strip() or None,
+                min_markets=min_markets,
+                limit=limit,
+            )
+        except FileNotFoundError:
+            raise HTTPException(status_code=503, detail="Verified market observation database is unavailable.")
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc))
+
+    @application.get(
+        "/markets/compare",
+        response_model=CrossMandiComparisonResponse,
+        dependencies=[Depends(rate_limit_market_compare)],
+    )
+    def compare_cross_mandi_prices(
+        crop: str = Query(..., min_length=1, max_length=120, description="Canonical crop_id or commodity name"),
+        variety: Optional[str] = Query(None, max_length=80, description="Optional exact crop variety"),
+        grade: Optional[str] = Query(None, max_length=80, description="Optional exact crop grade"),
+        state: Optional[str] = Query(None, max_length=80, description="Optional state filter"),
+        district: Optional[str] = Query(None, max_length=80, description="Optional district filter"),
+        market: Optional[str] = Query(None, max_length=80, description="Optional market substring filter"),
+        date_from: Optional[str] = Query(None, max_length=16, description="Optional start date YYYY-MM-DD"),
+        date_to: Optional[str] = Query(None, max_length=16, description="Optional end date YYYY-MM-DD"),
+        freshness_days: int = Query(30, ge=1, le=1825, description="Observation freshness window in days"),
+        max_pair_date_gap_days: int = Query(14, ge=0, le=90, description="Maximum date gap between paired markets"),
+        limit_markets: int = Query(40, ge=2, le=100, description="Maximum comparable markets to return"),
+        limit_opportunities: int = Query(25, ge=1, le=50, description="Maximum opportunity pairs to return"),
+    ):
+        """Compare real verified wholesale observations across comparable AGMARKNET mandis."""
+        try:
+            return cross_mandi_service.compare_markets(
+                crop=crop,
+                variety=variety,
+                grade=grade,
+                state=state,
+                district=district,
+                market=market,
+                date_from=date_from,
+                date_to=date_to,
+                freshness_days=freshness_days,
+                max_pair_date_gap_days=max_pair_date_gap_days,
+                limit_markets=limit_markets,
+                limit_opportunities=limit_opportunities,
+            )
+        except FileNotFoundError:
+            raise HTTPException(status_code=503, detail="Verified market observation database is unavailable.")
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc))
+
+    @application.get(
+        "/markets/compare/trends",
+        response_model=MarketTrendsResponse,
+        dependencies=[Depends(rate_limit_market_compare)],
+    )
+    def get_cross_mandi_trends(
+        crop: str = Query(..., min_length=1, max_length=120, description="Canonical crop_id or commodity name"),
+        variety: Optional[str] = Query(None, max_length=80),
+        grade: Optional[str] = Query(None, max_length=80),
+        state: Optional[str] = Query(None, max_length=80),
+        market_keys: Optional[str] = Query(None, max_length=400, description="Comma-separated market keys"),
+        date_from: Optional[str] = Query(None, max_length=16),
+        date_to: Optional[str] = Query(None, max_length=16),
+        freshness_days: int = Query(90, ge=1, le=1825),
+        limit_markets: int = Query(5, ge=1, le=10),
+    ):
+        """Return historical price trend curves for comparable mandis."""
+        keys = [k.strip() for k in market_keys.split(",") if k.strip()] if market_keys else None
+        try:
+            return cross_mandi_service.get_market_trends(
+                crop=crop,
+                variety=variety,
+                grade=grade,
+                state=state,
+                market_keys=keys,
+                date_from=date_from,
+                date_to=date_to,
+                freshness_days=freshness_days,
+                limit_markets=limit_markets,
+            )
+        except FileNotFoundError:
+            raise HTTPException(status_code=503, detail="Verified market observation database is unavailable.")
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc))
 
     @application.get("/geo/hierarchy")
     def get_global_geography_hierarchy():

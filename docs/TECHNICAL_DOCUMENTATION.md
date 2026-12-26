@@ -105,3 +105,21 @@ Implemented under `backend/services/external_adapters/`:
   - *Authenticated Own-Resource:* `/auth/me`, `/auth/change-password`, `/workspace/preferences`.
   - *Privileged Admin Only (`PLATFORM_ADMIN` or `X-Admin-API-Key`):* `/upload`, `/admin/ingest/*`, `/external/import-runs`, `/admin/users*`, `/admin/audit-logs`, `/admin/db/reliability`.
 - **Production Prerequisites Remaining:** Host Redis provisioning (`RATE_LIMIT_BACKEND=redis`), TLS termination, off-host encrypted backups, SMTP setup for password reset, and explicit `SECRET_KEY` secret-store injection.
+
+---
+
+## 8. P1.1 Real Cross-Mandi Market Intelligence
+
+- **Comparison Engine (`backend/services/cross_mandi_service.py` & `backend/schemas/market_comparison.py`):**
+  - Reads strictly from SQLite `agropulse_market.db` (`?mode=ro`, `PRAGMA query_only = ON`) using existing indexed lookups (`idx_obs_crop_date` + `sqlite_autoindex_agricultural_markets_1` verified via `EXPLAIN QUERY PLAN`).
+  - **Commodity & Variety/Grade Matching:** Resolves canonical crops via `crop_registry` (with exact normalized commodity fallback for unmapped labels) and keeps distinct `(variety, grade)` cohorts strictly separated (`available_variety_groups`) rather than merging incompatible grades.
+  - **Unit Normalization & Data Hygiene:** Converts only valid mass-price units (`INR/quintal`, `INR/kg` x100, `INR/tonne` x0.1) to `INR/quintal`; excludes unsupported/non-mass units (`INR/piece`, etc.), invalid/non-positive prices, and duplicate `(arrival_date, state, district, market, variety, grade)` records via SQL `ROW_NUMBER()` deduplication.
+  - **Freshness, Date Alignment & Distance Honesty:** Anchors configurable `freshness_days` (default `30` days, max `1825`) against `date_to` or dataset max date, bounds opportunity pairing via `max_pair_date_gap_days` (default `14` days), and computes Haversine `distance_km` ONLY when both markets have verified finite `lat`/`lng` in `agricultural_markets` (`distance_km = None` otherwise).
+  - **Non-Profit Framing:** Separates `observed_price_difference` ("Potential price opportunity") from net profit (`profit_disclaimer`: freight, mandi commission, grading, and spoilage deferred to P1.3 Farm Economics).
+- **Public API Endpoints (`backend/main.py`):**
+  - `GET /markets/compare/commodities` — lists multi-mandi comparable crops with observation counts and date ranges.
+  - `GET /markets/compare` — returns KPIs (`highest`, `lowest`, `mean`, `median`, `absolute_spread`, `percentage_spread`), ranked markets, opportunity pairs, historical trend series, exclusions, and provenance (`rate_limit_market_compare`, default 60/min).
+  - `GET /markets/compare/trends` — returns multi-mandi historical observation curves.
+- **Frontend Module (`frontend/src/pages/MarketComparisonPage.tsx` & `frontend/src/components/markets/CrossMandiIntelligenceView.tsx`):**
+  - Serves `/markets/compare` inside `AppShell` and replaces simulated arbitrage in live `Dashboard.tsx` (`!isDemo`), while retaining simulated demo mode strictly under `?mode=demo`.
+  - **Not Yet Supported in P1.1:** Freight/transport cost calculation, commission/fee deductions, net profit estimation, and non-India global live mandi feeds (deferred to P1.3+).

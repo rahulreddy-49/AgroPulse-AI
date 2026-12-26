@@ -10,6 +10,7 @@ const Dashboard = lazy(() => import('./pages/Dashboard'));
 const GlobalExplorerPage = lazy(() => import('./pages/GlobalExplorerPage'));
 const StatisticalForecastPage = lazy(() => import('./pages/StatisticalForecastPage'));
 const DataLabAdminShellPage = lazy(() => import('./pages/DataLabAdminShellPage'));
+const MarketComparisonPage = lazy(() => import('./pages/MarketComparisonPage'));
 const PlannedModulePage = lazy(() => import('./pages/PlannedModulePage'));
 const LoginPage = lazy(() => import('./pages/LoginPage'));
 const RegisterPage = lazy(() => import('./pages/RegisterPage'));
@@ -111,22 +112,7 @@ const AppRoutes: React.FC = () => {
           />
           <Route
             path="/markets/compare"
-            element={
-              <PlannedModulePage
-                moduleName="Market Comparison"
-                figmaPage="03 — Market Comparison"
-                milestone="P1.2"
-                description="Verified cross-mandi spread & freight-adjusted net-margin comparison"
-                legacyDashboardLink={{
-                  label: 'Inspect Verified Forecasts (/forecasts)',
-                  to: '/forecasts',
-                }}
-                prerequisites={[
-                  'Current ArbitragePanel uses simulated 8-hub quotes; P1.2 replaces it with verified SQLite cross-mandi price comparison.',
-                  'Only verified-coordinate mandis (currently 133 of 2,361) may be plotted or priced for distance transport.',
-                ]}
-              />
-            }
+            element={<MarketComparisonPage />}
           />
           <Route
             path="/marketplace"

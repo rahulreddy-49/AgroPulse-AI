@@ -29,6 +29,7 @@ DEFAULT_CHAT_LIMIT_PER_MIN = 10
 DEFAULT_PREDICT_LIMIT_PER_MIN = 30
 DEFAULT_ADVICE_LIMIT_PER_MIN = 10
 DEFAULT_UPLOAD_LIMIT_PER_MIN = 5
+DEFAULT_MARKET_COMPARE_LIMIT_PER_MIN = 60
 DEFAULT_MAX_CHAT_BODY_BYTES = 16 * 1024
 DEFAULT_MAX_PREDICT_BODY_BYTES = 16 * 1024
 DEFAULT_MAX_CHAT_MESSAGE_CHARS = 4000
@@ -592,6 +593,7 @@ class RateLimitConfig:
     predict_limit: int = DEFAULT_PREDICT_LIMIT_PER_MIN
     advice_limit: int = DEFAULT_ADVICE_LIMIT_PER_MIN
     upload_limit: int = DEFAULT_UPLOAD_LIMIT_PER_MIN
+    market_compare_limit: int = DEFAULT_MARKET_COMPARE_LIMIT_PER_MIN
     max_chat_body_bytes: int = DEFAULT_MAX_CHAT_BODY_BYTES
     max_predict_body_bytes: int = DEFAULT_MAX_PREDICT_BODY_BYTES
     max_chat_message_chars: int = DEFAULT_MAX_CHAT_MESSAGE_CHARS
@@ -610,6 +612,7 @@ class RateLimitConfig:
             "predict": EndpointPolicy("predict", "/predict", self.predict_limit, self.window_seconds),
             "advice": EndpointPolicy("advice", "/advice", self.advice_limit, self.window_seconds),
             "upload": EndpointPolicy("upload", "/upload", self.upload_limit, self.window_seconds),
+            "market_compare": EndpointPolicy("market_compare", "/markets/compare", self.market_compare_limit, self.window_seconds),
         }
 
     @classmethod
@@ -620,6 +623,10 @@ class RateLimitConfig:
         predict_limit = _parse_positive_int(os.getenv("RATE_LIMIT_PREDICT_PER_MINUTE"), DEFAULT_PREDICT_LIMIT_PER_MIN)
         advice_limit = _parse_positive_int(os.getenv("RATE_LIMIT_ADVICE_PER_MINUTE"), DEFAULT_ADVICE_LIMIT_PER_MIN)
         upload_limit = _parse_positive_int(os.getenv("RATE_LIMIT_UPLOAD_PER_MINUTE"), DEFAULT_UPLOAD_LIMIT_PER_MIN)
+        market_compare_limit = _parse_positive_int(
+            os.getenv("RATE_LIMIT_MARKET_COMPARE_PER_MINUTE"),
+            DEFAULT_MARKET_COMPARE_LIMIT_PER_MIN,
+        )
         max_chat_body_bytes = _parse_positive_int(os.getenv("MAX_CHAT_BODY_BYTES"), DEFAULT_MAX_CHAT_BODY_BYTES, min_value=512, max_value=1_048_576)
         max_predict_body_bytes = _parse_positive_int(os.getenv("MAX_PREDICT_BODY_BYTES"), DEFAULT_MAX_PREDICT_BODY_BYTES, min_value=512, max_value=1_048_576)
         max_chat_message_chars = _parse_positive_int(os.getenv("MAX_CHAT_MESSAGE_CHARS"), DEFAULT_MAX_CHAT_MESSAGE_CHARS, min_value=64, max_value=32_000)
@@ -672,6 +679,7 @@ class RateLimitConfig:
             predict_limit=predict_limit,
             advice_limit=advice_limit,
             upload_limit=upload_limit,
+            market_compare_limit=market_compare_limit,
             max_chat_body_bytes=max_chat_body_bytes,
             max_predict_body_bytes=max_predict_body_bytes,
             max_chat_message_chars=max_chat_message_chars,

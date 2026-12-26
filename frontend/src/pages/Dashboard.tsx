@@ -35,6 +35,7 @@ const LocationMap = lazy(() => import('../components/LocationMap'));
 const GeoIntelligenceMap = lazy(() => import('../components/GeoIntelligenceMap'));
 const DiseaseScanner = lazy(() => import('../components/DiseaseScanner'));
 const ArbitragePanel = lazy(() => import('../components/ArbitragePanel'));
+const CrossMandiIntelligenceView = lazy(() => import('../components/markets/CrossMandiIntelligenceView'));
 const ProfitSimulator = lazy(() => import('../components/ProfitSimulator'));
 const GlobalExplorerPage = lazy(() => import('../pages/GlobalExplorerPage'));
 const StatisticalForecastPage = lazy(() => import('../pages/StatisticalForecastPage'));
@@ -523,7 +524,9 @@ const Dashboard: React.FC<DashboardProps> = ({ toggleDarkMode, isDarkMode }) => 
     { id: 'global-explorer', icon: Globe, label: 'Global Explorer', sub: 'Geo, LGD & 198 Crops' },
     { id: 'statistical-forecast', icon: TrendingUp, label: 'Statistical Forecasts', sub: 'Verified Baselines' },
     { id: 'ai-health', icon: Sparkles, label: 'AI Crop Health', sub: 'Leaf Scanner' },
-    { id: 'arbitrage', icon: TrendingUp, label: 'Market Arbitrage', sub: 'Simulated Spreads' },
+    isDemo
+      ? { id: 'arbitrage', icon: TrendingUp, label: 'Market Arbitrage', sub: 'Simulated Spreads' }
+      : { id: 'arbitrage', icon: TrendingUp, label: 'Cross-Mandi Intel', sub: 'Verified Spreads' },
     { id: 'prediction', icon: Zap, label: 'ML Price Engine', sub: 'Forecast & Simulator' },
     { id: 'weather', icon: CloudRain, label: 'Climate Intelligence', sub: 'Weather & Advice' },
     { id: 'market', icon: ShoppingCart, label: 'Market Analytics', sub: 'Price Trend Curves' },
@@ -1470,15 +1473,22 @@ const Dashboard: React.FC<DashboardProps> = ({ toggleDarkMode, isDarkMode }) => 
               )}
 
               {activeTab === 'arbitrage' && (
-                <Suspense fallback={<div className="h-64 flex items-center justify-center text-emerald-500 font-black">Scanning Mandis...</div>}>
-                  <ArbitragePanel
-                    crop={selectedCrop}
-                    onCropChange={handleManualCropChange}
-                    isDarkMode={isDarkMode}
-                    verifiedCropStats={verifiedCropStats}
-                    benchmarkCropNames={benchmarkCropNames}
-                    onViewMap={() => setActiveTab('overview')}
-                  />
+                <Suspense fallback={<div className="h-64 flex items-center justify-center text-emerald-500 font-black">Loading Cross-Mandi Intelligence...</div>}>
+                  {isDemo ? (
+                    <ArbitragePanel
+                      crop={selectedCrop}
+                      onCropChange={handleManualCropChange}
+                      isDarkMode={isDarkMode}
+                      verifiedCropStats={verifiedCropStats}
+                      benchmarkCropNames={benchmarkCropNames}
+                      onViewMap={() => setActiveTab('overview')}
+                    />
+                  ) : (
+                    <CrossMandiIntelligenceView
+                      initialCrop={selectedCrop}
+                      onCropChange={handleManualCropChange}
+                    />
+                  )}
                 </Suspense>
               )}
 
