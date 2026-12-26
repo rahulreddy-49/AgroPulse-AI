@@ -355,13 +355,13 @@ class P13ApiPersistenceAndOwnershipTests(unittest.TestCase):
                 self.assertIn(("ECONOMICS_SCENARIO_CREATE", "SUCCESS"), actions)
                 self.assertIn(("ECONOMICS_SCENARIO_READ", "DENIED"), actions)
 
-            # Versioned schema migration rollback & re-apply for v2 -> v1 -> v2
+            # Versioned schema migration rollback & re-apply down to v1 and back up to current head
             reverted = iso_db.rollback_migration(target_version=1)
-            self.assertEqual(reverted, [2])
+            self.assertEqual(reverted, [3, 2])
             self.assertEqual(iso_db.get_schema_version(), 1)
             reapplied = iso_db.ensure_migrated()
-            self.assertEqual(reapplied, [2])
-            self.assertEqual(iso_db.get_schema_version(), 2)
+            self.assertEqual(reapplied, [2, 3])
+            self.assertEqual(iso_db.get_schema_version(), 3)
 
 
 if __name__ == "__main__":

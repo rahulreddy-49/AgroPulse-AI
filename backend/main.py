@@ -104,6 +104,17 @@ from services.rate_limiter import (
 from services.statistical_forecast_service import SUPPORTED_HORIZONS, StatisticalForecastService
 from services.universal_crop_coverage import UniversalCropCoverageService
 from services.weather_service import fetch_weather_data, get_farming_advice
+from services.workspace_service import (
+    DashboardLayoutUpdateRequest,
+    DuplicateWorkspaceItemError,
+    RecentActivityCreateRequest,
+    ReorderIdsRequest,
+    SavedCropCreateRequest,
+    SavedCropUpdateRequest,
+    SavedMarketCreateRequest,
+    SavedMarketUpdateRequest,
+    WorkspacePersonalizationService,
+)
 
 market_price_service = MarketPriceService()
 market_ingest_service = MarketIngestService(repository=market_price_service.repository)
@@ -770,6 +781,463 @@ def create_app(rate_limit_store: RateLimitStore | None = None) -> FastAPI:
             return WorkspacePreferencesResponse(**updated)
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc))
+
+    # =========================================================================
+    # P1.4 SAVED USER WORKSPACE & PERSONALIZATION (AUTHENTICATED & OWNED)
+    # =========================================================================
+
+    def _get_workspace_service() -> WorkspacePersonalizationService:
+        return WorkspacePersonalizationService(
+            app_db=auth_service.db,
+            market_db_path=statistical_forecast_service.db_path,
+        )
+
+    @application.get("/workspace/catalog/markets", dependencies=[Depends(rate_limit_market_compare)])
+    def search_canonical_workspace_markets(
+        query: str = Query("", max_length=80),
+        state: str = Query("", max_length=80),
+        limit: int = Query(30, ge=1, le=100),
+        _user: dict = Depends(make_permission_dependency(Permission.AUTHENTICATED_READ)),
+    ):
+        svc = _get_workspace_service()
+        return {"markets": svc.search_canonical_markets(query=query, state=state, limit=limit)}
+
+    @application.get("/workspace/overview")
+    def read_workspace_overview(
+        user: dict = Depends(make_permission_dependency(Permission.OWN_PREFERENCES_READ)),
+    ):
+        svc = _get_workspace_service()
+        prefs = auth_service.get_preferences(user["id"])
+        return svc.get_workspace_overview(user["id"], prefs)
+
+    # --- Saved Markets ---
+    @application.get("/workspace/markets")
+    def list_user_saved_markets(
+        user: dict = Depends(make_permission_dependency(Permission.OWN_PREFERENCES_READ)),
+    ):
+        svc = _get_workspace_service()
+        return {"markets": svc.list_saved_markets(user["id"])}
+
+    @application.post("/workspace/markets", status_code=201)
+    def add_user_saved_market(
+        payload: SavedMarketCreateRequest,
+        request: Request,
+        user: dict = Depends(make_permission_dependency(Permission.OWN_PREFERENCES_WRITE)),
+    ):
+        svc = _get_workspace_service()
+        corr_id = getattr(request.state, "correlation_id", "")
+        try:
+            item = svc.add_saved_market(user["id"], payload)
+        except DuplicateWorkspaceItemError as exc:
+            raise HTTPException(status_code=409, detail=str(exc))
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc))
+        auth_service.record_audit_event(
+            actor_user_id=user["id"],
+            actor_role=user["role"],
+            action="WORKSPACE_SAVED_MARKET_ADD",
+            resource_type="user_saved_market",
+            resource_id=item["id"],
+            outcome="SUCCESS",
+            metadata={"canonical_market_id": item["canonical_market_id"]},
+            correlation_id=corr_id,
+        )
+        return item
+
+    @application.get("/workspace/markets/{record_id}")
+    def get_user_saved_market_detail(
+        record_id: str,
+        request: Request,
+        user: dict = Depends(make_permission_dependency(Permission.OWN_PREFERENCES_READ)),
+    ):
+        svc = _get_workspace_service()
+        corr_id = getattr(request.state, "correlation_id", "")
+        owner = svc.get_saved_market_owner(record_id)
+        if owner is None:
+            raise HTTPException(status_code=404, detail="Saved market not found.")
+        if owner != user["id"]:
+            auth_service.record_audit_event(
+                actor_user_id=user["id"],
+                actor_role=user["role"],
+                action="WORKSPACE_SAVED_MARKET_READ",
+                resource_type="user_saved_market",
+                resource_id=record_id,
+                outcome="DENIED",
+                metadata={"reason": "ownership_mismatch"},
+                correlation_id=corr_id,
+            )
+            raise HTTPException(status_code=403, detail="You do not have access to this saved market.")
+        item = svc.get_saved_market_detail(record_id, user["id"])
+        if item is None:
+            raise HTTPException(status_code=404, detail="Saved market not found.")
+        return item
+
+    @application.patch("/workspace/markets/{record_id}")
+    def update_user_saved_market(
+        record_id: str,
+        payload: SavedMarketUpdateRequest,
+        request: Request,
+        user: dict = Depends(make_permission_dependency(Permission.OWN_PREFERENCES_WRITE)),
+    ):
+        svc = _get_workspace_service()
+        corr_id = getattr(request.state, "correlation_id", "")
+        owner = svc.get_saved_market_owner(record_id)
+        if owner is None:
+            raise HTTPException(status_code=404, detail="Saved market not found.")
+        if owner != user["id"]:
+            auth_service.record_audit_event(
+                actor_user_id=user["id"],
+                actor_role=user["role"],
+                action="WORKSPACE_SAVED_MARKET_UPDATE",
+                resource_type="user_saved_market",
+                resource_id=record_id,
+                outcome="DENIED",
+                metadata={"reason": "ownership_mismatch"},
+                correlation_id=corr_id,
+            )
+            raise HTTPException(status_code=403, detail="You do not have access to this saved market.")
+        try:
+            updated = svc.update_saved_market(record_id, user["id"], payload)
+        except DuplicateWorkspaceItemError as exc:
+            raise HTTPException(status_code=409, detail=str(exc))
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc))
+        if updated is None:
+            raise HTTPException(status_code=404, detail="Saved market not found.")
+        auth_service.record_audit_event(
+            actor_user_id=user["id"],
+            actor_role=user["role"],
+            action="WORKSPACE_SAVED_MARKET_UPDATE",
+            resource_type="user_saved_market",
+            resource_id=record_id,
+            outcome="SUCCESS",
+            correlation_id=corr_id,
+        )
+        return updated
+
+    @application.post("/workspace/markets/reorder")
+    def reorder_user_saved_markets(
+        payload: ReorderIdsRequest,
+        request: Request,
+        user: dict = Depends(make_permission_dependency(Permission.OWN_PREFERENCES_WRITE)),
+    ):
+        svc = _get_workspace_service()
+        corr_id = getattr(request.state, "correlation_id", "")
+        try:
+            items = svc.reorder_saved_markets(user["id"], payload.ordered_ids)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc))
+        auth_service.record_audit_event(
+            actor_user_id=user["id"],
+            actor_role=user["role"],
+            action="WORKSPACE_SAVED_MARKETS_REORDER",
+            resource_type="user_saved_market",
+            resource_id=user["id"],
+            outcome="SUCCESS",
+            correlation_id=corr_id,
+        )
+        return {"markets": items}
+
+    @application.delete("/workspace/markets/{record_id}")
+    def delete_user_saved_market(
+        record_id: str,
+        request: Request,
+        user: dict = Depends(make_permission_dependency(Permission.OWN_PREFERENCES_WRITE)),
+    ):
+        svc = _get_workspace_service()
+        corr_id = getattr(request.state, "correlation_id", "")
+        owner = svc.get_saved_market_owner(record_id)
+        if owner is None:
+            raise HTTPException(status_code=404, detail="Saved market not found.")
+        if owner != user["id"]:
+            auth_service.record_audit_event(
+                actor_user_id=user["id"],
+                actor_role=user["role"],
+                action="WORKSPACE_SAVED_MARKET_DELETE",
+                resource_type="user_saved_market",
+                resource_id=record_id,
+                outcome="DENIED",
+                metadata={"reason": "ownership_mismatch"},
+                correlation_id=corr_id,
+            )
+            raise HTTPException(status_code=403, detail="You do not have access to this saved market.")
+        svc.delete_saved_market(record_id, user["id"])
+        auth_service.record_audit_event(
+            actor_user_id=user["id"],
+            actor_role=user["role"],
+            action="WORKSPACE_SAVED_MARKET_DELETE",
+            resource_type="user_saved_market",
+            resource_id=record_id,
+            outcome="SUCCESS",
+            correlation_id=corr_id,
+        )
+        return {"status": "deleted", "id": record_id}
+
+    # --- My Crops ---
+    @application.get("/workspace/crops")
+    def list_user_saved_crops(
+        user: dict = Depends(make_permission_dependency(Permission.OWN_PREFERENCES_READ)),
+    ):
+        svc = _get_workspace_service()
+        return {"crops": svc.list_saved_crops(user["id"])}
+
+    @application.post("/workspace/crops", status_code=201)
+    def add_user_saved_crop(
+        payload: SavedCropCreateRequest,
+        request: Request,
+        user: dict = Depends(make_permission_dependency(Permission.OWN_PREFERENCES_WRITE)),
+    ):
+        svc = _get_workspace_service()
+        corr_id = getattr(request.state, "correlation_id", "")
+        try:
+            item = svc.add_saved_crop(user["id"], payload)
+        except DuplicateWorkspaceItemError as exc:
+            raise HTTPException(status_code=409, detail=str(exc))
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc))
+        auth_service.record_audit_event(
+            actor_user_id=user["id"],
+            actor_role=user["role"],
+            action="WORKSPACE_SAVED_CROP_ADD",
+            resource_type="user_saved_crop",
+            resource_id=item["id"],
+            outcome="SUCCESS",
+            metadata={"canonical_crop_id": item["canonical_crop_id"]},
+            correlation_id=corr_id,
+        )
+        return item
+
+    @application.patch("/workspace/crops/{record_id}")
+    def update_user_saved_crop(
+        record_id: str,
+        payload: SavedCropUpdateRequest,
+        request: Request,
+        user: dict = Depends(make_permission_dependency(Permission.OWN_PREFERENCES_WRITE)),
+    ):
+        svc = _get_workspace_service()
+        corr_id = getattr(request.state, "correlation_id", "")
+        owner = svc.get_saved_crop_owner(record_id)
+        if owner is None:
+            raise HTTPException(status_code=404, detail="Saved crop not found.")
+        if owner != user["id"]:
+            auth_service.record_audit_event(
+                actor_user_id=user["id"],
+                actor_role=user["role"],
+                action="WORKSPACE_SAVED_CROP_UPDATE",
+                resource_type="user_saved_crop",
+                resource_id=record_id,
+                outcome="DENIED",
+                metadata={"reason": "ownership_mismatch"},
+                correlation_id=corr_id,
+            )
+            raise HTTPException(status_code=403, detail="You do not have access to this saved crop.")
+        try:
+            updated = svc.update_saved_crop(record_id, user["id"], payload)
+        except DuplicateWorkspaceItemError as exc:
+            raise HTTPException(status_code=409, detail=str(exc))
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc))
+        if updated is None:
+            raise HTTPException(status_code=404, detail="Saved crop not found.")
+        auth_service.record_audit_event(
+            actor_user_id=user["id"],
+            actor_role=user["role"],
+            action="WORKSPACE_SAVED_CROP_UPDATE",
+            resource_type="user_saved_crop",
+            resource_id=record_id,
+            outcome="SUCCESS",
+            correlation_id=corr_id,
+        )
+        return updated
+
+    @application.post("/workspace/crops/{record_id}/default")
+    def set_user_default_crop(
+        record_id: str,
+        request: Request,
+        user: dict = Depends(make_permission_dependency(Permission.OWN_PREFERENCES_WRITE)),
+    ):
+        svc = _get_workspace_service()
+        corr_id = getattr(request.state, "correlation_id", "")
+        owner = svc.get_saved_crop_owner(record_id)
+        if owner is None:
+            raise HTTPException(status_code=404, detail="Saved crop not found.")
+        if owner != user["id"]:
+            auth_service.record_audit_event(
+                actor_user_id=user["id"],
+                actor_role=user["role"],
+                action="WORKSPACE_SAVED_CROP_DEFAULT",
+                resource_type="user_saved_crop",
+                resource_id=record_id,
+                outcome="DENIED",
+                metadata={"reason": "ownership_mismatch"},
+                correlation_id=corr_id,
+            )
+            raise HTTPException(status_code=403, detail="You do not have access to this saved crop.")
+        updated = svc.set_default_crop(record_id, user["id"])
+        auth_service.record_audit_event(
+            actor_user_id=user["id"],
+            actor_role=user["role"],
+            action="WORKSPACE_SAVED_CROP_DEFAULT",
+            resource_type="user_saved_crop",
+            resource_id=record_id,
+            outcome="SUCCESS",
+            correlation_id=corr_id,
+        )
+        return updated
+
+    @application.post("/workspace/crops/reorder")
+    def reorder_user_saved_crops(
+        payload: ReorderIdsRequest,
+        request: Request,
+        user: dict = Depends(make_permission_dependency(Permission.OWN_PREFERENCES_WRITE)),
+    ):
+        svc = _get_workspace_service()
+        corr_id = getattr(request.state, "correlation_id", "")
+        try:
+            items = svc.reorder_saved_crops(user["id"], payload.ordered_ids)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc))
+        auth_service.record_audit_event(
+            actor_user_id=user["id"],
+            actor_role=user["role"],
+            action="WORKSPACE_SAVED_CROPS_REORDER",
+            resource_type="user_saved_crop",
+            resource_id=user["id"],
+            outcome="SUCCESS",
+            correlation_id=corr_id,
+        )
+        return {"crops": items}
+
+    @application.delete("/workspace/crops/{record_id}")
+    def delete_user_saved_crop(
+        record_id: str,
+        request: Request,
+        user: dict = Depends(make_permission_dependency(Permission.OWN_PREFERENCES_WRITE)),
+    ):
+        svc = _get_workspace_service()
+        corr_id = getattr(request.state, "correlation_id", "")
+        owner = svc.get_saved_crop_owner(record_id)
+        if owner is None:
+            raise HTTPException(status_code=404, detail="Saved crop not found.")
+        if owner != user["id"]:
+            auth_service.record_audit_event(
+                actor_user_id=user["id"],
+                actor_role=user["role"],
+                action="WORKSPACE_SAVED_CROP_DELETE",
+                resource_type="user_saved_crop",
+                resource_id=record_id,
+                outcome="DENIED",
+                metadata={"reason": "ownership_mismatch"},
+                correlation_id=corr_id,
+            )
+            raise HTTPException(status_code=403, detail="You do not have access to this saved crop.")
+        svc.delete_saved_crop(record_id, user["id"])
+        auth_service.record_audit_event(
+            actor_user_id=user["id"],
+            actor_role=user["role"],
+            action="WORKSPACE_SAVED_CROP_DELETE",
+            resource_type="user_saved_crop",
+            resource_id=record_id,
+            outcome="SUCCESS",
+            correlation_id=corr_id,
+        )
+        return {"status": "deleted", "id": record_id}
+
+    # --- Dashboard Widget Layout ---
+    @application.get("/workspace/dashboard-layout")
+    def read_user_dashboard_layout(
+        user: dict = Depends(make_permission_dependency(Permission.OWN_PREFERENCES_READ)),
+    ):
+        svc = _get_workspace_service()
+        return svc.get_dashboard_layout(user["id"])
+
+    @application.put("/workspace/dashboard-layout")
+    def save_user_dashboard_layout(
+        payload: DashboardLayoutUpdateRequest,
+        request: Request,
+        user: dict = Depends(make_permission_dependency(Permission.OWN_PREFERENCES_WRITE)),
+    ):
+        svc = _get_workspace_service()
+        corr_id = getattr(request.state, "correlation_id", "")
+        try:
+            saved = svc.save_dashboard_layout(user["id"], payload)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc))
+        auth_service.record_audit_event(
+            actor_user_id=user["id"],
+            actor_role=user["role"],
+            action="WORKSPACE_DASHBOARD_LAYOUT_SAVE",
+            resource_type="user_dashboard_layout",
+            resource_id=user["id"],
+            outcome="SUCCESS",
+            metadata={"widget_count": len(saved["widgets"])},
+            correlation_id=corr_id,
+        )
+        return saved
+
+    @application.post("/workspace/dashboard-layout/reset")
+    def reset_user_dashboard_layout(
+        request: Request,
+        user: dict = Depends(make_permission_dependency(Permission.OWN_PREFERENCES_WRITE)),
+    ):
+        svc = _get_workspace_service()
+        corr_id = getattr(request.state, "correlation_id", "")
+        default_layout = svc.reset_dashboard_layout(user["id"])
+        auth_service.record_audit_event(
+            actor_user_id=user["id"],
+            actor_role=user["role"],
+            action="WORKSPACE_DASHBOARD_LAYOUT_RESET",
+            resource_type="user_dashboard_layout",
+            resource_id=user["id"],
+            outcome="SUCCESS",
+            correlation_id=corr_id,
+        )
+        return default_layout
+
+    # --- Recent Activity ---
+    @application.get("/workspace/activity")
+    def list_user_recent_activity(
+        limit: int = Query(25, ge=1, le=50),
+        user: dict = Depends(make_permission_dependency(Permission.OWN_PREFERENCES_READ)),
+    ):
+        svc = _get_workspace_service()
+        return {"activity": svc.list_recent_activity(user["id"], limit=limit)}
+
+    @application.post("/workspace/activity", status_code=201)
+    def track_user_recent_activity(
+        payload: RecentActivityCreateRequest,
+        user: dict = Depends(make_permission_dependency(Permission.OWN_PREFERENCES_WRITE)),
+    ):
+        svc = _get_workspace_service()
+        try:
+            item = svc.record_activity(user["id"], payload)
+        except LookupError as exc:
+            raise HTTPException(status_code=404, detail=str(exc))
+        except PermissionError as exc:
+            raise HTTPException(status_code=403, detail=str(exc))
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc))
+        return item
+
+    @application.delete("/workspace/activity")
+    def clear_user_recent_activity(
+        request: Request,
+        user: dict = Depends(make_permission_dependency(Permission.OWN_PREFERENCES_WRITE)),
+    ):
+        svc = _get_workspace_service()
+        corr_id = getattr(request.state, "correlation_id", "")
+        removed = svc.clear_recent_activity(user["id"])
+        auth_service.record_audit_event(
+            actor_user_id=user["id"],
+            actor_role=user["role"],
+            action="WORKSPACE_ACTIVITY_CLEAR",
+            resource_type="user_recent_activity",
+            resource_id=user["id"],
+            outcome="SUCCESS",
+            metadata={"cleared_count": removed},
+            correlation_id=corr_id,
+        )
+        return {"status": "cleared", "cleared_count": removed}
 
     @application.get("/admin/users")
     def admin_list_users(

@@ -12,6 +12,7 @@ const StatisticalForecastPage = lazy(() => import('./pages/StatisticalForecastPa
 const DataLabAdminShellPage = lazy(() => import('./pages/DataLabAdminShellPage'));
 const MarketComparisonPage = lazy(() => import('./pages/MarketComparisonPage'));
 const FarmEconomicsPage = lazy(() => import('./pages/FarmEconomicsPage'));
+const WorkspacePage = lazy(() => import('./pages/WorkspacePage'));
 const PlannedModulePage = lazy(() => import('./pages/PlannedModulePage'));
 const LoginPage = lazy(() => import('./pages/LoginPage'));
 const RegisterPage = lazy(() => import('./pages/RegisterPage'));
@@ -45,7 +46,11 @@ const AppRoutes: React.FC = () => {
           />
           <Route
             path="/workspace"
-            element={<Dashboard isDarkMode={isDarkMode} toggleDarkMode={toggleDarkMode} />}
+            element={
+              <ProtectedRoute>
+                <WorkspacePage />
+              </ProtectedRoute>
+            }
           />
           <Route
             path="/explorer"

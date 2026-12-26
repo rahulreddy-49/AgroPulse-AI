@@ -161,6 +161,72 @@ MIGRATION_002_DOWN = """
 DROP TABLE IF EXISTS farm_economics_scenarios;
 """
 
+MIGRATION_003_UP = """
+CREATE TABLE IF NOT EXISTS user_saved_markets (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL,
+    canonical_market_id TEXT NOT NULL,
+    followed_crop_id TEXT NOT NULL DEFAULT '',
+    preferred_variety TEXT NOT NULL DEFAULT '',
+    preferred_grade TEXT NOT NULL DEFAULT '',
+    notes TEXT NOT NULL DEFAULT '',
+    display_order INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
+    UNIQUE (user_id, canonical_market_id, followed_crop_id, preferred_variety, preferred_grade)
+);
+
+CREATE INDEX IF NOT EXISTS idx_saved_markets_user ON user_saved_markets (user_id, display_order ASC, updated_at DESC);
+
+CREATE TABLE IF NOT EXISTS user_saved_crops (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL,
+    canonical_crop_id TEXT NOT NULL,
+    preferred_variety TEXT NOT NULL DEFAULT '',
+    preferred_grade TEXT NOT NULL DEFAULT '',
+    is_default INTEGER NOT NULL DEFAULT 0 CHECK (is_default IN (0, 1)),
+    display_order INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
+    UNIQUE (user_id, canonical_crop_id, preferred_variety, preferred_grade)
+);
+
+CREATE INDEX IF NOT EXISTS idx_saved_crops_user ON user_saved_crops (user_id, display_order ASC, updated_at DESC);
+
+CREATE TABLE IF NOT EXISTS user_dashboard_layouts (
+    user_id TEXT PRIMARY KEY,
+    layout_version INTEGER NOT NULL DEFAULT 1,
+    widgets_json TEXT NOT NULL,
+    display_prefs_json TEXT NOT NULL DEFAULT '{}',
+    updated_at TEXT NOT NULL,
+    FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS user_recent_activity (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL,
+    activity_type TEXT NOT NULL,
+    resource_type TEXT NOT NULL,
+    resource_id TEXT NOT NULL,
+    metadata_json TEXT NOT NULL DEFAULT '{}',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_recent_activity_user_time ON user_recent_activity (user_id, updated_at DESC);
+CREATE INDEX IF NOT EXISTS idx_recent_activity_dedup ON user_recent_activity (user_id, activity_type, resource_type, resource_id);
+"""
+
+MIGRATION_003_DOWN = """
+DROP TABLE IF EXISTS user_recent_activity;
+DROP TABLE IF EXISTS user_dashboard_layouts;
+DROP TABLE IF EXISTS user_saved_crops;
+DROP TABLE IF EXISTS user_saved_markets;
+"""
+
 APP_MIGRATIONS: tuple[MigrationStep, ...] = (
     MigrationStep(
         version=1,
@@ -173,6 +239,12 @@ APP_MIGRATIONS: tuple[MigrationStep, ...] = (
         name="002_p13_farm_economics_scenarios",
         up_sql=MIGRATION_002_UP,
         down_sql=MIGRATION_002_DOWN,
+    ),
+    MigrationStep(
+        version=3,
+        name="003_p14_user_workspace_personalization",
+        up_sql=MIGRATION_003_UP,
+        down_sql=MIGRATION_003_DOWN,
     ),
 )
 

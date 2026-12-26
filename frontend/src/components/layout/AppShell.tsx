@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { ChevronRight, LogIn, LogOut, Menu, Moon, Search, ShieldCheck, Sun, UserCheck, X } from 'lucide-react';
+import { Bookmark, ChevronRight, LogIn, LogOut, Menu, Moon, Search, ShieldCheck, Sun, UserCheck, X } from 'lucide-react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   AGROPULSE_MODULES,
@@ -207,7 +207,17 @@ export const AppShell: React.FC<AppShellProps> = ({
                 <span className="sm:hidden">Find</span>
               </Button>
               {isAuthenticated && user ? (
-                <div className="flex items-center gap-1.5">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    iconLeft={<Bookmark size={14} />}
+                    aria-label="My Workspace"
+                    onClick={() => navigate('/workspace')}
+                    className="min-h-[44px]"
+                  >
+                    <span>My Workspace</span>
+                  </Button>
                   <Badge tone="verified">
                     <UserCheck size={12} />
                     <span className="hidden sm:inline">{user.role}</span>
@@ -310,6 +320,22 @@ export const AppShell: React.FC<AppShellProps> = ({
         onClose={() => setMobileMoreOpen(false)}
       >
         <div id="ap-mobile-more-sheet" className="space-y-2">
+          {isAuthenticated ? (
+            <Link
+              to="/workspace"
+              onClick={() => setMobileMoreOpen(false)}
+              className="min-h-[44px] flex items-center justify-between gap-2 rounded-[var(--ap-radius-sm)] border border-[var(--ap-accent-teal)] bg-[var(--ap-accent-teal-soft)] text-[var(--ap-accent-teal)] px-3 py-2.5 text-xs"
+            >
+              <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                <Bookmark size={17} className="shrink-0" />
+                <div className="min-w-0 flex-1">
+                  <div className="font-bold truncate">My Agricultural Workspace</div>
+                  <div className="text-[11px] opacity-80 truncate">Saved Markets, Crops, Layouts & Activity</div>
+                </div>
+              </div>
+              <Badge tone="verified">Personal</Badge>
+            </Link>
+          ) : null}
           {overflowModules.map((item) => {
             const active = isRouteMatch(pathname, item.route);
             const badge = statusBadgeForModule(item);

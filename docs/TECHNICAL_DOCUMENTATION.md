@@ -196,4 +196,36 @@ All calculations operate strictly on explicitly normalized units (`acre`, `quint
 - `APP_MIGRATIONS` v2 (`farm_economics_scenarios`) stores saved user scenarios strictly in `agropulse_app.db`, preserving read-only `agropulse_market.db`.
 - Endpoints (`POST /economics/calculate`, `POST /economics/compare-scenarios`, `POST /economics/cross-mandi-preview`, `GET/POST/PUT/DELETE /economics/scenarios*`, `POST /economics/scenarios/{id}/duplicate`) require valid JWT auth, sanitize text descriptions, reject negative/incompatible inputs (`HTTP 422`), enforce strict `user_id` ownership (`HTTP 403` + `DENIED` audit log on cross-user access), and emit audit events on scenario CRUD actions.
 
+---
+
+## 11. P1.4 — Saved User Workspace & Personalization
+
+P1.4 extends AgroPulse's existing identity (`agropulse_app.db`), seven-role RBAC (`Permission.OWN_PREFERENCES_READ` / `OWN_PREFERENCES_WRITE`), Cross-Mandi registry (`agropulse_market.db` read-only), and Farm Economics persistence (`v2`) into a personalized agricultural workspace (`/workspace` & `/dashboard`).
+
+### 11.1 Workspace Data Model & Migration (`agropulse_app.db` v3)
+- `APP_MIGRATIONS` v3 (`003_p14_user_workspace_personalization`) adds four user-owned tables with `FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE` and explicit indexes:
+  - `user_saved_markets` — Stores `canonical_market_id`, optional `followed_crop_id`, `preferred_variety`, `preferred_grade`, `notes`, and `display_order`, enforcing uniqueness on `(user_id, canonical_market_id, followed_crop_id, preferred_variety, preferred_grade)`. Never invents missing coordinates or prices; live coordinates and latest observation snapshots are resolved dynamically from read-only `agropulse_market.db`.
+  - `user_saved_crops` — Stores `canonical_crop_id`, optional verified `preferred_variety` / `preferred_grade`, `is_default` (`0`/`1`), and `display_order`, enforcing atomic single-default-crop uniqueness per user.
+  - `user_dashboard_layouts` — Stores `layout_version`, ordered/toggled widget entries (`widgets_json`), and `display_prefs_json` (`density`), extending `user_workspace_preferences` without creating a separate preferences database.
+  - `user_recent_activity` — Bounded (`MAX_RECENT_ACTIVITY_PER_USER = 25`), deduplicated activity entries per user.
+- **No Duplication of Scenarios or Observations:** Saved Farm Economics scenarios continue residing exclusively in `farm_economics_scenarios` (`v2`) and are referenced by ID in `/workspace/overview`.
+
+### 11.2 Approved Dashboard Widget Registry & Constraints
+The backend enforces a canonical widget registry (`MAX_DASHBOARD_WIDGETS = 9`), rejecting unknown or duplicate `widget_id`s with `HTTP 422`:
+- `favourite_markets`, `my_crops`, `cross_mandi_opportunities`, `market_price_trends`, `forecast_summary`, `weather_summary`, `farm_economics_scenarios`, `recent_activity`, `data_coverage_summary`.
+- Unauthenticated visitors and users without a saved layout receive the existing default Dashboard experience; customized layouts render live widget cards in user order on `/dashboard`.
+
+### 11.3 Recent Activity Retention & Privacy Policy
+- **Tracked Event Pairs Only:** `VIEW_COMMODITY -> crop`, `OPEN_MARKET_COMPARISON -> market_comparison`, `OPEN_MARKET_DETAIL -> market`, and `OPEN_ECONOMICS_SCENARIO -> farm_economics_scenario` (verifying scenario ownership before tracking).
+- **Privacy & Scrubbing:** Rejects unsupported event types, scrubs sensitive metadata keys (`password`, `token`, `secret`, `api_key`, `cookie`, `url`, `http://`, `https://`), never logs raw tokens/requests, deduplicates identical entries by refreshing `updated_at`, prunes beyond the 25-entry retention ceiling, and supports owner-only history clearing (`DELETE /workspace/activity`).
+
+### 11.4 Workspace APIs & Ownership Enforcement (`backend/main.py`)
+- `GET /workspace/overview` & `GET /workspace/catalog/markets` (rate-limited canonical search).
+- `GET/POST /workspace/markets`, `GET/PATCH/DELETE /workspace/markets/{record_id}`, `POST /workspace/markets/reorder`.
+- `GET/POST /workspace/crops`, `PATCH/DELETE /workspace/crops/{record_id}`, `POST /workspace/crops/{record_id}/default`, `POST /workspace/crops/reorder`.
+- `GET/PUT /workspace/dashboard-layout`, `POST /workspace/dashboard-layout/reset`.
+- `GET/POST/DELETE /workspace/activity`.
+- All endpoints derive `user_id` exclusively from verified JWT claims (Pydantic models enforce `extra="forbid"` to reject client-supplied `user_id`), enforce object-level ownership (`HTTP 403` + `DENIED` audit events on cross-user access), and support full transactional migration rollback (`v3 -> v2` preserving users and Farm Economics scenarios).
+
+
 

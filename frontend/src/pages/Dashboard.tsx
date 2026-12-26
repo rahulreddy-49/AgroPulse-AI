@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, lazy, Suspense, useMemo, useRef } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   LayoutDashboard,
@@ -21,10 +21,14 @@ import {
   Globe,
   Menu,
   X,
+  Bookmark,
 } from 'lucide-react';
 import LocationSelector from '../components/LocationSelector';
 import CropSelector from '../components/CropSelector';
 import cropsData from '../data/crops.json';
+import { useAuth } from '../context/AuthContext';
+import { fetchWorkspaceOverview, trackWorkspaceActivity } from '../api/workspaceService';
+import type { WorkspaceOverviewResponse } from '../types/workspace';
 
 const WeatherPanel = lazy(() => import('../components/WeatherPanel'));
 const PricePrediction = lazy(() => import('../components/PredictionCard'));
@@ -168,12 +172,26 @@ const VALID_DASHBOARD_TABS = new Set([
 const Dashboard: React.FC<DashboardProps> = ({ toggleDarkMode, isDarkMode }) => {
   const navigate = useNavigate();
   const locationPath = useLocation();
+  const { isAuthenticated } = useAuth();
   const searchParams = new URLSearchParams(locationPath.search);
   const isDemo = searchParams.get('mode') === 'demo';
   const requestedTab = searchParams.get('tab');
   const initialTab = requestedTab && VALID_DASHBOARD_TABS.has(requestedTab) ? requestedTab : 'overview';
 
   const [activeTab, setActiveTab] = useState(initialTab);
+  const [workspaceOverview, setWorkspaceOverview] = useState<WorkspaceOverviewResponse | null>(null);
+
+  useEffect(() => {
+    if (!isAuthenticated || isDemo) {
+      setWorkspaceOverview(null);
+      return;
+    }
+    const controller = new AbortController();
+    fetchWorkspaceOverview(controller.signal)
+      .then((res) => setWorkspaceOverview(res))
+      .catch(() => {});
+    return () => controller.abort();
+  }, [isAuthenticated, isDemo]);
 
   useEffect(() => {
     if (requestedTab && VALID_DASHBOARD_TABS.has(requestedTab)) {
@@ -303,6 +321,15 @@ const Dashboard: React.FC<DashboardProps> = ({ toggleDarkMode, isDarkMode }) => 
     setSelectedCrop(nextCrop);
     setViewScope('exact');
     setAutoMatchedNote(null);
+    if (isAuthenticated && !isDemo) {
+      const normCropId = nextCrop.trim().toLowerCase().replace(/[^a-z0-9]+/g, '_');
+      void trackWorkspaceActivity({
+        activity_type: 'VIEW_COMMODITY',
+        resource_type: 'crop',
+        resource_id: normCropId,
+        metadata: { display_name: nextCrop.trim() },
+      });
+    }
 
     if (!isDemo && !locationLockedByUser) {
       const presetMatch = VERIFIED_MARKET_PRESETS.find(
@@ -1006,6 +1033,15 @@ const Dashboard: React.FC<DashboardProps> = ({ toggleDarkMode, isDarkMode }) => 
               )}
             </div>
 
+            {isAuthenticated ? (
+              <Link
+                to="/workspace"
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 text-xs font-bold hover:bg-emerald-500/20 transition-colors"
+              >
+                <Bookmark size={14} />
+                <span className="hidden sm:inline">My Workspace</span>
+              </Link>
+            ) : null}
             <button
               onClick={toggleDarkMode}
               aria-label="Toggle dark mode"
@@ -1034,6 +1070,116 @@ const Dashboard: React.FC<DashboardProps> = ({ toggleDarkMode, isDarkMode }) => 
             >
               {activeTab === 'overview' && (
                 <div className="space-y-6 sm:space-y-8 min-w-0">
+                  {isAuthenticated && !isDemo && workspaceOverview?.dashboard_layout?.is_customized ? (
+                    <section
+                      aria-label="Personalized Workspace Widgets"
+                      className="glass rounded-2xl border border-emerald-500/25 p-4 space-y-3"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <h2 className="text-xs sm:text-sm font-black uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
+                            My Personalized Workspace (Layout v{workspaceOverview.dashboard_layout.layout_version})
+                          </h2>
+                          <p className="text-[11px] text-slate-600 dark:text-slate-400">
+                            Showing your enabled widgets in saved account order.
+                          </p>
+                        </div>
+                        <Link
+                          to="/workspace"
+                          className="text-xs font-bold text-emerald-600 dark:text-emerald-400 underline"
+                        >
+                          Customize Workspace
+                        </Link>
+                      </div>
+                      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
+                        {workspaceOverview.dashboard_layout.widgets
+                          .filter((w) => w.visible)
+                          .map((w) => {
+                            if (w.widget_id === 'favourite_markets') {
+                              return (
+                                <div key={w.widget_id} className="rounded-xl border border-slate-200 dark:border-white/10 p-3 space-y-1.5">
+                                  <div className="text-xs font-bold">{w.title} ({workspaceOverview.saved_markets.length})</div>
+                                  {workspaceOverview.saved_markets.length === 0 ? (
+                                    <p className="text-[11px] text-slate-500">No saved markets yet.</p>
+                                  ) : (
+                                    workspaceOverview.saved_markets.slice(0, 3).map((m) => (
+                                      <div key={m.id} className="text-xs flex justify-between gap-2">
+                                        <span className="truncate">{m.market.market_name}</span>
+                                        <span className="text-emerald-600 dark:text-emerald-400 shrink-0">
+                                          {m.latest_observed_snapshot ? `₹${m.latest_observed_snapshot.modal_price}` : m.market.state}
+                                        </span>
+                                      </div>
+                                    ))
+                                  )}
+                                </div>
+                              );
+                            }
+                            if (w.widget_id === 'my_crops') {
+                              return (
+                                <div key={w.widget_id} className="rounded-xl border border-slate-200 dark:border-white/10 p-3 space-y-1.5">
+                                  <div className="text-xs font-bold">{w.title} ({workspaceOverview.saved_crops.length})</div>
+                                  {workspaceOverview.saved_crops.length === 0 ? (
+                                    <p className="text-[11px] text-slate-500">No saved crops yet.</p>
+                                  ) : (
+                                    <div className="flex flex-wrap gap-1.5">
+                                      {workspaceOverview.saved_crops.slice(0, 5).map((c) => (
+                                        <button
+                                          key={c.id}
+                                          type="button"
+                                          onClick={() => handleManualCropChange(c.display_name)}
+                                          className="px-2 py-1 rounded-lg bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 text-[11px] font-semibold cursor-pointer"
+                                        >
+                                          {c.display_name}{c.is_default ? ' ★' : ''}
+                                        </button>
+                                      ))}
+                                    </div>
+                                  )}
+                                </div>
+                              );
+                            }
+                            if (w.widget_id === 'farm_economics_scenarios') {
+                              return (
+                                <div key={w.widget_id} className="rounded-xl border border-slate-200 dark:border-white/10 p-3 space-y-1.5">
+                                  <div className="text-xs font-bold">{w.title} ({workspaceOverview.recent_scenarios.length})</div>
+                                  {workspaceOverview.recent_scenarios.length === 0 ? (
+                                    <p className="text-[11px] text-slate-500">No saved scenarios yet.</p>
+                                  ) : (
+                                    workspaceOverview.recent_scenarios.slice(0, 3).map((s) => (
+                                      <Link key={s.id} to="/farm-economics" className="block text-xs text-emerald-600 dark:text-emerald-400 underline truncate">
+                                        {s.title}
+                                      </Link>
+                                    ))
+                                  )}
+                                </div>
+                              );
+                            }
+                            if (w.widget_id === 'recent_activity') {
+                              return (
+                                <div key={w.widget_id} className="rounded-xl border border-slate-200 dark:border-white/10 p-3 space-y-1.5">
+                                  <div className="text-xs font-bold">{w.title} ({workspaceOverview.recent_activity.length})</div>
+                                  {workspaceOverview.recent_activity.length === 0 ? (
+                                    <p className="text-[11px] text-slate-500">No activity recorded yet.</p>
+                                  ) : (
+                                    workspaceOverview.recent_activity.slice(0, 3).map((a) => (
+                                      <div key={a.id} className="text-[11px] truncate">
+                                        {a.activity_type.replace(/_/g, ' ')}: <span className="font-semibold">{a.resource_id}</span>
+                                      </div>
+                                    ))
+                                  )}
+                                </div>
+                              );
+                            }
+                            return (
+                              <div key={w.widget_id} className="rounded-xl border border-slate-200 dark:border-white/10 p-3 space-y-1">
+                                <div className="text-xs font-bold">{w.title}</div>
+                                <p className="text-[11px] text-slate-500">{w.description}</p>
+                                <span className="text-[10px] font-mono text-emerald-600 dark:text-emerald-400">{w.data_source}</span>
+                              </div>
+                            );
+                          })}
+                      </div>
+                    </section>
+                  ) : null}
                   {error && (
                     <div className="bg-red-500/10 border border-red-500/25 text-red-700 dark:text-red-400 p-4 rounded-2xl flex items-center gap-3 font-bold text-sm">
                       <AlertTriangle size={18} className="shrink-0" />
