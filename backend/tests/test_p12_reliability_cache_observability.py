@@ -386,7 +386,7 @@ class P12SqliteReliabilityTests(unittest.TestCase):
             self.assertEqual(status["integrity"], "ok")
             self.assertEqual(status["foreign_key_issues"], 0)
             self.assertEqual(status["journal_mode"], "wal")
-            self.assertEqual(status["schema_version"], 1)
+            self.assertEqual(status["schema_version"], 2)
 
             backup_path = tmp_dir / "app_backup.db"
             backup_meta = backup_sqlite_database(db_path, backup_path)

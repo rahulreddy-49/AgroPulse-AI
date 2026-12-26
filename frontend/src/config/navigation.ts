@@ -123,10 +123,9 @@ export const AGROPULSE_MODULES: readonly AppModuleNavItem[] = [
     label: 'Farm Economics',
     shortLabel: 'Economics',
     route: '/farm-economics',
-    subLabel: 'Cost Budgets & Break-Even Planner',
+    subLabel: 'Cost Budgets, Break-Even & Scenarios',
     icon: 'economics',
-    status: 'planned',
-    plannedPhase: 'P2.2',
+    status: 'implemented',
     keywords: ['profit', 'economics', 'budget', 'cost', 'break-even', 'storage'],
   },
   {

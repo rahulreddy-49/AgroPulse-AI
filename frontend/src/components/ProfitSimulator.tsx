@@ -171,6 +171,14 @@ const ProfitSimulator: React.FC<{
             <p className="text-[11px] text-white/75 font-medium mt-1.5">
               Calculated strictly from slider inputs and {provenance.sourceName} — no guaranteed profit.
             </p>
+            <div className="mt-3 relative z-10">
+              <a
+                href="/farm-economics"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-white/15 hover:bg-white/25 px-3 py-1.5 text-xs font-bold text-white transition-colors"
+              >
+                Open Full Farm Economics Planner →
+              </a>
+            </div>
           </motion.div>
         </div>
       </div>

@@ -157,3 +157,43 @@ P1.2 hardens multi-worker readiness, SQLite operational safety, forecast result 
 - Staging/production hosts must still provision TLS termination, a dedicated Redis instance (`rediss://` or network-isolated ACL), log/alert forwarding on `/health/ready` and `/admin/metrics`, and scheduled `backup_sqlite_database` cron backups.
 - **Disclaimer:** All automated tests and checks executed in this milestone validate code behavior and local integration only; **implementation verification does not constitute production deployment or operational certification.**
 
+---
+
+## 10. P1.3 — Real Farm Economics & Profit Intelligence
+
+P1.3 introduces a deterministic, source-grounded Farm Economics calculation engine (`backend/services/farm_economics_service.py`), a strict unit & currency conversion module (`backend/services/economics_units.py`), authenticated user-owned scenario persistence (`agropulse_app.db` Migration `v2`), and the responsive `/farm-economics` UI inside `AppShell`.
+
+### 10.1 Formulas & Accounting Definitions
+All calculations operate strictly on explicitly normalized units (`acre`, `quintal`, `INR/quintal`) and separate cash expenses from non-cash/allocated costs (such as family labour or owned equipment):
+- **Harvested & Marketable Production (`quintal`):**
+  - When explicit `harvested_quantity` is supplied: converted cleanly to `quintal`.
+  - Otherwise from area & expected yield: `area_in_yield_unit * expected_yield`, converted to `quintal`.
+  - Net Marketable Quantity: `gross_harvest_quintals * (1 - loss_percentage / 100)`.
+- **Cost Aggregation (`cultivation` vs `selling`):**
+  - `total_cultivation_cost = cultivation_cash_cost + (cultivation_non_cash_cost if include_non_cash else 0)`
+  - `total_selling_cost = selling_cash_cost + (selling_non_cash_cost if include_non_cash else 0)`
+  - `total_cost = total_cultivation_cost + total_selling_cost`
+- **Revenue, Margins & Break-Even (Before Financing & Taxes):**
+  - `gross_revenue = quantity_expected_to_sell_quintals * expected_price_per_quintal`
+  - `gross_margin_before_selling = gross_revenue - total_cultivation_cost`
+  - `net_estimated_return = gross_revenue - total_cost` (net return **before** interest, financing, insurance payouts, and income taxes)
+  - `cost_per_quintal = total_cost / gross_harvest_quintals` (`None` if production quantity is `0` or missing -> `calculation_status: "INCOMPLETE"`)
+  - `break_even_price_per_quintal = total_cost / quantity_expected_to_sell_quintals` (`None` if selling quantity is `0` or missing)
+  - `net_return_per_acre = net_estimated_return / area_acres`
+  - `profit_margin_pct = (net_estimated_return / gross_revenue) * 100` (`None` when `gross_revenue <= 0`)
+
+### 10.2 Unit & Currency Conversion Policy (`economics_units.py`)
+- **Area:** Supports `acre` and `hectare` (`1 hectare = 10000 / 4046.8564224 ≈ 2.47105381 acres`). Regional non-universal units (`bigha`, `katha`, `guntha`, etc.) are explicitly rejected rather than guessed.
+- **Mass & Price Units:** Supports `kg`, `quintal` (`100 kg`), `tonne`/`metric_tonne` (`1000 kg`), and compatible currency denominators (`INR/quintal`, `INR/kg`, `INR/tonne`). Preserves original values and units while displaying canonical equivalents.
+- **Currencies:** Supports `INR`, `USD`, `EUR` without inventing exchange rates; cross-currency conversion fails explicitly unless a positive user-declared exchange factor is supplied.
+
+### 10.3 Source Provenance, Cross-Mandi Integration & Known Limitations
+- **Provenance Tags:** Every price and expense input carries an explicit classification (`USER_INPUT`, `PLATFORM_OBSERVATION`, `PLATFORM_FORECAST`, `EXTERNAL_REFERENCE`, or `ASSUMPTION`).
+- **No Fabricated Cost Benchmarks:** Official district-level government Cost-of-Cultivation datasets are currently not bundled in SQLite; `platform_reference_cost_status` reports `UNAVAILABLE_USER_INPUT_REQUIRED`, and blank scenarios start with zero prefilled expenses.
+- **Cross-Mandi Preview (`POST /economics/cross-mandi-preview`):** Pairs scenario expenses against verified AGMARKNET observations (`P1.1`), withholds net-profit market rankings when per-market transport/mandi costs are missing, and states explicitly: *"A higher observed market price does not necessarily produce a higher net farm return."*
+
+### 10.4 Scenario Persistence, RBAC & Ownership (`agropulse_app.db` v2)
+- `APP_MIGRATIONS` v2 (`farm_economics_scenarios`) stores saved user scenarios strictly in `agropulse_app.db`, preserving read-only `agropulse_market.db`.
+- Endpoints (`POST /economics/calculate`, `POST /economics/compare-scenarios`, `POST /economics/cross-mandi-preview`, `GET/POST/PUT/DELETE /economics/scenarios*`, `POST /economics/scenarios/{id}/duplicate`) require valid JWT auth, sanitize text descriptions, reject negative/incompatible inputs (`HTTP 422`), enforce strict `user_id` ownership (`HTTP 403` + `DENIED` audit log on cross-user access), and emit audit events on scenario CRUD actions.
+
+

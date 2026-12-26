@@ -3,6 +3,7 @@ import uuid
 from contextlib import asynccontextmanager
 import hmac
 import json
+import math
 import os
 from pathlib import Path
 import random
@@ -10,9 +11,9 @@ import sqlite3
 import sys
 import tempfile
 import time
-from typing import Optional
+from typing import Any, Dict, Optional
 from urllib.parse import urlsplit
-from fastapi import Depends, FastAPI, File, HTTPException, Query, Request, Response, UploadFile
+from fastapi import Body, Depends, FastAPI, File, HTTPException, Query, Request, Response, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, PlainTextResponse
 from loguru import logger
@@ -64,6 +65,14 @@ from services.auth_service import (
 )
 from services.crop_discovery_service import CropDiscoveryService
 from services.cross_mandi_service import CrossMandiIntelligenceService
+from services.economics_units import UnitConversionError
+from services.farm_economics_service import (
+    FarmEconomicsScenarioInput,
+    FarmEconomicsScenarioStore,
+    calculate_farm_economics,
+    compare_farm_scenarios,
+    evaluate_cross_mandi_illustrative_scenarios,
+)
 from services.forecast_cache import parse_forecast_cache_settings
 from services.observability import runtime_metrics
 from services.rbac import Permission, Role, has_permission
@@ -2047,6 +2056,231 @@ def create_app(rate_limit_store: RateLimitStore | None = None) -> FastAPI:
             raise HTTPException(status_code=404, detail=str(exc))
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc))
+
+    # =========================================================================
+    # P1.3 REAL FARM ECONOMICS & PROFIT INTELLIGENCE (AUTHENTICATED & OWNED)
+    # =========================================================================
+
+    def _get_economics_store() -> FarmEconomicsScenarioStore:
+        return FarmEconomicsScenarioStore(app_db=auth_service.db)
+
+    def _assert_scenario_ownership(
+        store: FarmEconomicsScenarioStore,
+        scenario_id: str,
+        user: dict,
+        *,
+        action: str,
+        correlation_id: str,
+    ) -> str:
+        owner_id = store.get_owner_user_id(scenario_id)
+        if owner_id is None:
+            raise HTTPException(status_code=404, detail="Farm economics scenario not found.")
+        if owner_id != user["id"]:
+            auth_service.record_audit_event(
+                actor_user_id=user["id"],
+                actor_role=user["role"],
+                action=action,
+                resource_type="farm_economics_scenario",
+                resource_id=scenario_id,
+                outcome="DENIED",
+                metadata={"reason": "ownership_mismatch"},
+                correlation_id=correlation_id,
+            )
+            raise HTTPException(status_code=403, detail="You do not have access to this farm economics scenario.")
+        return owner_id
+
+    @application.post("/economics/calculate")
+    def calculate_farm_economics_endpoint(
+        payload: FarmEconomicsScenarioInput,
+        _user: dict = Depends(make_permission_dependency(Permission.AUTHENTICATED_READ)),
+    ):
+        try:
+            return calculate_farm_economics(payload)
+        except (UnitConversionError, ValueError) as exc:
+            raise HTTPException(status_code=422, detail=str(exc))
+
+    @application.post("/economics/compare-scenarios")
+    def compare_farm_scenarios_endpoint(
+        payload: Dict[str, Any] = Body(...),
+        _user: dict = Depends(make_permission_dependency(Permission.AUTHENTICATED_READ)),
+    ):
+        raw_scenarios = payload.get("scenarios")
+        if not isinstance(raw_scenarios, list):
+            raise HTTPException(status_code=422, detail="'scenarios' must be a list of scenario objects.")
+        try:
+            parsed = [FarmEconomicsScenarioInput(**item) for item in raw_scenarios]
+            return compare_farm_scenarios(parsed)
+        except (UnitConversionError, ValueError) as exc:
+            raise HTTPException(status_code=422, detail=str(exc))
+
+    @application.post("/economics/cross-mandi-preview")
+    def farm_economics_cross_mandi_preview(
+        payload: Dict[str, Any] = Body(...),
+        _user: dict = Depends(make_permission_dependency(Permission.AUTHENTICATED_READ)),
+    ):
+        raw_scenario = payload.get("scenario")
+        if not isinstance(raw_scenario, dict):
+            raise HTTPException(status_code=422, detail="'scenario' object is required.")
+        try:
+            scenario_obj = FarmEconomicsScenarioInput(**raw_scenario)
+            crop = str(payload.get("crop") or scenario_obj.farm_details.crop_id).strip()
+            variety = str(payload["variety"]).strip() if payload.get("variety") else None
+            grade = str(payload["grade"]).strip() if payload.get("grade") else None
+            state = str(payload["state"]).strip() if payload.get("state") else None
+            limit_markets = int(payload.get("limit_markets") or 8)
+            raw_overrides = payload.get("market_transport_overrides_inr")
+            overrides: dict[str, float] = {}
+            if isinstance(raw_overrides, dict):
+                for k, v in raw_overrides.items():
+                    fv = float(v)
+                    if fv < 0 or not math.isfinite(fv):
+                        raise ValueError("Market transport override must be finite and >= 0.")
+                    overrides[str(k)] = round(fv, 2)
+            comparison = cross_mandi_service.compare_markets(
+                crop=crop,
+                variety=variety,
+                grade=grade,
+                state=state,
+                limit_markets=max(2, min(20, limit_markets)),
+            )
+            return evaluate_cross_mandi_illustrative_scenarios(
+                scenario_obj,
+                comparison,
+                market_transport_overrides_inr=overrides,
+            )
+        except FileNotFoundError:
+            raise HTTPException(status_code=503, detail="Verified market observation database is unavailable.")
+        except (UnitConversionError, ValueError, TypeError) as exc:
+            raise HTTPException(status_code=422, detail=str(exc))
+
+    @application.get("/economics/scenarios")
+    def list_owned_economics_scenarios(
+        limit: int = Query(50, ge=1, le=100),
+        offset: int = Query(0, ge=0),
+        user: dict = Depends(make_permission_dependency(Permission.OWN_PREFERENCES_READ)),
+    ):
+        store = _get_economics_store()
+        return {"scenarios": store.list_for_user(user["id"], limit=limit, offset=offset)}
+
+    @application.post("/economics/scenarios", status_code=201)
+    def create_owned_economics_scenario(
+        payload: FarmEconomicsScenarioInput,
+        request: Request,
+        user: dict = Depends(make_permission_dependency(Permission.OWN_PREFERENCES_WRITE)),
+    ):
+        store = _get_economics_store()
+        corr_id = getattr(request.state, "correlation_id", "")
+        try:
+            created = store.create_for_user(user["id"], payload)
+        except (UnitConversionError, ValueError) as exc:
+            raise HTTPException(status_code=422, detail=str(exc))
+        auth_service.record_audit_event(
+            actor_user_id=user["id"],
+            actor_role=user["role"],
+            action="ECONOMICS_SCENARIO_CREATE",
+            resource_type="farm_economics_scenario",
+            resource_id=created["id"],
+            outcome="SUCCESS",
+            metadata={"crop_id": created["crop_id"]},
+            correlation_id=corr_id,
+        )
+        return created
+
+    @application.get("/economics/scenarios/{scenario_id}")
+    def get_owned_economics_scenario(
+        scenario_id: str,
+        request: Request,
+        user: dict = Depends(make_permission_dependency(Permission.OWN_PREFERENCES_READ)),
+    ):
+        store = _get_economics_store()
+        corr_id = getattr(request.state, "correlation_id", "")
+        _assert_scenario_ownership(store, scenario_id, user, action="ECONOMICS_SCENARIO_READ", correlation_id=corr_id)
+        item = store.get_owned(scenario_id, user["id"])
+        if item is None:
+            raise HTTPException(status_code=404, detail="Farm economics scenario not found.")
+        return item
+
+    @application.put("/economics/scenarios/{scenario_id}")
+    def update_owned_economics_scenario(
+        scenario_id: str,
+        payload: FarmEconomicsScenarioInput,
+        request: Request,
+        user: dict = Depends(make_permission_dependency(Permission.OWN_PREFERENCES_WRITE)),
+    ):
+        store = _get_economics_store()
+        corr_id = getattr(request.state, "correlation_id", "")
+        _assert_scenario_ownership(store, scenario_id, user, action="ECONOMICS_SCENARIO_UPDATE", correlation_id=corr_id)
+        try:
+            updated = store.update_owned(scenario_id, user["id"], payload)
+        except (UnitConversionError, ValueError) as exc:
+            raise HTTPException(status_code=422, detail=str(exc))
+        if updated is None:
+            raise HTTPException(status_code=404, detail="Farm economics scenario not found.")
+        auth_service.record_audit_event(
+            actor_user_id=user["id"],
+            actor_role=user["role"],
+            action="ECONOMICS_SCENARIO_UPDATE",
+            resource_type="farm_economics_scenario",
+            resource_id=scenario_id,
+            outcome="SUCCESS",
+            metadata={"crop_id": updated["crop_id"]},
+            correlation_id=corr_id,
+        )
+        return updated
+
+    @application.post("/economics/scenarios/{scenario_id}/duplicate", status_code=201)
+    def duplicate_owned_economics_scenario(
+        scenario_id: str,
+        request: Request,
+        payload: Optional[Dict[str, Any]] = Body(default=None),
+        user: dict = Depends(make_permission_dependency(Permission.OWN_PREFERENCES_WRITE)),
+    ):
+        store = _get_economics_store()
+        corr_id = getattr(request.state, "correlation_id", "")
+        _assert_scenario_ownership(
+            store, scenario_id, user, action="ECONOMICS_SCENARIO_DUPLICATE", correlation_id=corr_id
+        )
+        new_title = str(payload.get("title")) if isinstance(payload, dict) and payload.get("title") else None
+        try:
+            dup = store.duplicate_owned(scenario_id, user["id"], new_title=new_title)
+        except (UnitConversionError, ValueError) as exc:
+            raise HTTPException(status_code=422, detail=str(exc))
+        if dup is None:
+            raise HTTPException(status_code=404, detail="Farm economics scenario not found.")
+        auth_service.record_audit_event(
+            actor_user_id=user["id"],
+            actor_role=user["role"],
+            action="ECONOMICS_SCENARIO_DUPLICATE",
+            resource_type="farm_economics_scenario",
+            resource_id=dup["id"],
+            outcome="SUCCESS",
+            metadata={"source_scenario_id": scenario_id},
+            correlation_id=corr_id,
+        )
+        return dup
+
+    @application.delete("/economics/scenarios/{scenario_id}")
+    def delete_owned_economics_scenario(
+        scenario_id: str,
+        request: Request,
+        user: dict = Depends(make_permission_dependency(Permission.OWN_PREFERENCES_WRITE)),
+    ):
+        store = _get_economics_store()
+        corr_id = getattr(request.state, "correlation_id", "")
+        _assert_scenario_ownership(store, scenario_id, user, action="ECONOMICS_SCENARIO_DELETE", correlation_id=corr_id)
+        deleted = store.delete_owned(scenario_id, user["id"])
+        if not deleted:
+            raise HTTPException(status_code=404, detail="Farm economics scenario not found.")
+        auth_service.record_audit_event(
+            actor_user_id=user["id"],
+            actor_role=user["role"],
+            action="ECONOMICS_SCENARIO_DELETE",
+            resource_type="farm_economics_scenario",
+            resource_id=scenario_id,
+            outcome="SUCCESS",
+            correlation_id=corr_id,
+        )
+        return {"status": "deleted", "id": scenario_id}
 
     return application
 

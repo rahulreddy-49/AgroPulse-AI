@@ -11,6 +11,7 @@ const GlobalExplorerPage = lazy(() => import('./pages/GlobalExplorerPage'));
 const StatisticalForecastPage = lazy(() => import('./pages/StatisticalForecastPage'));
 const DataLabAdminShellPage = lazy(() => import('./pages/DataLabAdminShellPage'));
 const MarketComparisonPage = lazy(() => import('./pages/MarketComparisonPage'));
+const FarmEconomicsPage = lazy(() => import('./pages/FarmEconomicsPage'));
 const PlannedModulePage = lazy(() => import('./pages/PlannedModulePage'));
 const LoginPage = lazy(() => import('./pages/LoginPage'));
 const RegisterPage = lazy(() => import('./pages/RegisterPage'));
@@ -150,18 +151,7 @@ const AppRoutes: React.FC = () => {
           />
           <Route
             path="/farm-economics"
-            element={
-              <PlannedModulePage
-                moduleName="Farm Economics & Budgeting"
-                figmaPage="06 — Farm Economics"
-                milestone="P2.2"
-                description="9-category Cost-of-Cultivation planner, Break-Even analysis & Sensitivity Matrix"
-                prerequisites={[
-                  'Legacy ProfitSimulator uses 3 simplified sliders without recorded vs estimated cost separation.',
-                  'P2.2 introduces authenticated farm_budgets persistence (P0.2) and links directly to p10-p90 statistical forecasts.',
-                ]}
-              />
-            }
+            element={<FarmEconomicsPage />}
           />
           <Route
             path="/crop-soil"

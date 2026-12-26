@@ -140,12 +140,39 @@ DROP TABLE IF EXISTS user_sessions;
 DROP TABLE IF EXISTS users;
 """
 
+MIGRATION_002_UP = """
+CREATE TABLE IF NOT EXISTS farm_economics_scenarios (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL,
+    title TEXT NOT NULL,
+    crop_id TEXT NOT NULL,
+    market_id TEXT NOT NULL DEFAULT '',
+    scenario_json TEXT NOT NULL,
+    summary_json TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_econ_user_updated ON farm_economics_scenarios (user_id, updated_at DESC);
+"""
+
+MIGRATION_002_DOWN = """
+DROP TABLE IF EXISTS farm_economics_scenarios;
+"""
+
 APP_MIGRATIONS: tuple[MigrationStep, ...] = (
     MigrationStep(
         version=1,
         name="001_initial_p02_identity_rbac_audit",
         up_sql=MIGRATION_001_UP,
         down_sql=MIGRATION_001_DOWN,
+    ),
+    MigrationStep(
+        version=2,
+        name="002_p13_farm_economics_scenarios",
+        up_sql=MIGRATION_002_UP,
+        down_sql=MIGRATION_002_DOWN,
     ),
 )
 
