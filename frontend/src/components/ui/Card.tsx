@@ -43,7 +43,7 @@ export const Badge: React.FC<{
 }> = ({ tone = 'neutral', children, className = '' }) => {
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider leading-tight shrink-0 ${BADGE_CLASSES[tone]} ${className}`}
+      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider leading-tight max-w-full min-w-0 [overflow-wrap:anywhere] ${BADGE_CLASSES[tone]} ${className}`}
     >
       {children}
     </span>
@@ -139,7 +139,7 @@ export const DataStateBanner: React.FC<{
         <div className="min-w-0 flex-1">
           <p className="text-xs sm:text-sm font-bold break-words">{title}</p>
           {detail ? (
-            <p className="mt-0.5 text-xs text-[var(--ap-text-secondary)] break-words leading-relaxed">
+            <p className="mt-0.5 text-xs text-[var(--ap-text-secondary)] break-words [overflow-wrap:anywhere] leading-relaxed">
               {detail}
             </p>
           ) : null}

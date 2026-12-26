@@ -143,8 +143,8 @@ export const GlobalExplorerPage: React.FC<GlobalExplorerPageProps> = ({
   return (
     <div
       className={`${
-        embedded ? '' : 'min-h-screen'
-      } themed-subpage bg-[#FAF9F6] dark:bg-slate-950 text-slate-900 dark:text-slate-100 p-3 sm:p-6 space-y-5 overflow-x-hidden min-w-0`}
+        embedded ? '' : 'min-h-screen p-3 sm:p-6'
+      } themed-subpage bg-[#FAF9F6] dark:bg-slate-950 text-slate-900 dark:text-slate-100 space-y-5 overflow-x-hidden min-w-0 w-full max-w-full`}
     >
       {/* Top Explorer Banner */}
       <div className="bg-white border border-stone-200 rounded-2xl shadow-sm p-3.5 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 min-w-0">
@@ -179,8 +179,9 @@ export const GlobalExplorerPage: React.FC<GlobalExplorerPageProps> = ({
                 )}
               </>
             )}
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-100 text-amber-900 border border-amber-300 text-[11px] font-bold max-w-full break-words">
-              <Globe size={12} className="shrink-0" /> Unified Live Geographic &amp; Market Backend
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-100 text-amber-900 border border-amber-300 text-[11px] font-bold max-w-full min-w-0">
+              <Globe size={12} className="shrink-0" />
+              <span className="min-w-0 break-words">Unified Live Geographic &amp; Market Backend</span>
             </span>
           </div>
           <h2 className="text-lg sm:text-2xl font-extrabold tracking-tight text-slate-900 break-words">

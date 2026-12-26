@@ -321,8 +321,8 @@ export const StatisticalForecastPage: React.FC<StatisticalForecastPageProps> = (
   return (
     <div
       className={`${
-        embedded ? '' : 'min-h-screen'
-      } themed-subpage bg-[#FAF9F6] dark:bg-slate-950 text-slate-900 dark:text-slate-100 p-3 sm:p-6 space-y-5 overflow-x-hidden min-w-0`}
+        embedded ? '' : 'min-h-screen p-3 sm:p-6'
+      } themed-subpage bg-[#FAF9F6] dark:bg-slate-950 text-slate-900 dark:text-slate-100 space-y-5 overflow-x-hidden min-w-0 w-full max-w-full`}
     >
       {/* Header / Page Introduction */}
       <header className="bg-white border border-stone-200 rounded-2xl shadow-sm p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 min-w-0">
@@ -337,11 +337,12 @@ export const StatisticalForecastPage: React.FC<StatisticalForecastPageProps> = (
                 <ArrowLeft size={13} /> Dashboard
               </button>
             )}
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-teal-50 text-teal-800 border border-teal-200 text-[11px] font-bold max-w-full">
-              <ShieldCheck size={12} className="shrink-0" /> Verified Official AGMARKNET Baselines
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-teal-50 text-teal-800 border border-teal-200 text-[11px] font-bold max-w-full min-w-0">
+              <ShieldCheck size={12} className="shrink-0" />
+              <span className="min-w-0 break-words">Verified Official AGMARKNET Baselines</span>
             </span>
-            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-50 text-amber-900 border border-amber-200 text-[11px] font-bold max-w-full">
-              Separate from Synthetic ML Demo
+            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-50 text-amber-900 border border-amber-200 text-[11px] font-bold max-w-full min-w-0">
+              <span className="min-w-0 break-words">Separate from Synthetic ML Demo</span>
             </span>
           </div>
 
@@ -357,7 +358,7 @@ export const StatisticalForecastPage: React.FC<StatisticalForecastPageProps> = (
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 self-start lg:self-auto shrink-0 max-w-full">
+        <div className="flex flex-wrap items-center gap-2 self-start lg:self-auto min-w-0 max-w-full">
           {!embedded && (
             <>
               {toggleDarkMode && (

@@ -117,7 +117,7 @@ const LandingPage: React.FC<LandingPageProps> = ({ toggleDarkMode, isDarkMode })
           </div>
           <div className="mt-6 px-3 sm:px-4 py-1.5 glass-premium rounded-full flex flex-wrap items-center justify-center gap-2 max-w-full min-w-0">
             <div className="w-2 h-2 rounded-full bg-emerald-500 animate-ping shrink-0" />
-            <span className="text-[10px] font-black uppercase tracking-wider sm:tracking-widest text-emerald-500 break-words text-center">
+            <span className="min-w-0 max-w-full text-[10px] font-black uppercase tracking-wider sm:tracking-widest text-emerald-500 break-words text-center">
               AgroPulse AI v2.0 • Smart Agriculture OS
             </span>
           </div>
@@ -207,9 +207,9 @@ const LandingPage: React.FC<LandingPageProps> = ({ toggleDarkMode, isDarkMode })
           ))}
         </div>
 
-        <div className="mt-10 sm:mt-14 flex flex-wrap items-center justify-center gap-2 py-2 px-4 glass rounded-full text-[11px] font-bold text-slate-400 max-w-full">
+        <div className="mt-10 sm:mt-14 flex flex-wrap items-center justify-center gap-2 py-2 px-4 glass rounded-full text-[11px] font-bold text-slate-400 max-w-full min-w-0">
           <MapPin size={13} className="text-emerald-500 shrink-0" />
-          <span className="break-words">Detected Node: {userLocation}</span>
+          <span className="min-w-0 max-w-full break-words text-center">Detected Node: {userLocation}</span>
         </div>
       </div>
     </div>

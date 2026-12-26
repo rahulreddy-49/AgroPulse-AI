@@ -207,8 +207,8 @@ export const GlobalExplorerMap: React.FC<GlobalExplorerMapProps> = ({
   return (
     <div className="bg-white border border-stone-200 rounded-2xl shadow-sm overflow-hidden flex flex-col min-w-0 max-w-full">
       {/* Map Toolbar */}
-      <div className="px-3.5 sm:px-4 py-3 border-b border-stone-200 bg-stone-50/70 flex flex-wrap items-center justify-between gap-3 min-w-0">
-        <div className="flex items-start sm:items-center gap-2.5 min-w-0 flex-1">
+      <div className="px-3.5 sm:px-4 py-3 border-b border-stone-200 bg-stone-50/70 flex flex-col gap-2.5 min-w-0">
+        <div className="flex items-start sm:items-center gap-2.5 min-w-0">
           <div className="w-8 h-8 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
             <Layers size={16} />
           </div>

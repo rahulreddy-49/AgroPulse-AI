@@ -165,7 +165,7 @@ export const DetailSheet: React.FC<{
       onClick={onClose}
     >
       <div
-        className="w-full max-h-[85vh] md:h-full md:max-h-full md:max-w-md overflow-y-auto rounded-t-[var(--ap-radius-lg)] md:rounded-t-none md:rounded-l-[var(--ap-radius-lg)] border-t md:border-l border-[var(--ap-border-strong)] bg-[var(--ap-bg-surface)] p-4 sm:p-5 shadow-[var(--ap-shadow-elevated)] space-y-4"
+        className="w-full max-w-full min-w-0 box-border max-h-[85vh] md:h-full md:max-h-full md:max-w-md overflow-y-auto overflow-x-hidden rounded-t-[var(--ap-radius-lg)] md:rounded-t-none md:rounded-l-[var(--ap-radius-lg)] border-t md:border-l border-[var(--ap-border-strong)] bg-[var(--ap-bg-surface)] p-4 sm:p-5 shadow-[var(--ap-shadow-elevated)] space-y-4"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-3">

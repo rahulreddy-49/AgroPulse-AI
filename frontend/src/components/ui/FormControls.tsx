@@ -33,7 +33,7 @@ export const FormField: React.FC<FormFieldProps> = ({
           name={name ?? id}
           aria-invalid={Boolean(error)}
           aria-describedby={error ? `${id}-error` : hint ? `${id}-hint` : undefined}
-          className="w-full min-w-0 min-h-[44px] rounded-[var(--ap-radius-sm)] border border-[var(--ap-border-strong)] bg-[var(--ap-bg-surface)] px-3 py-2 text-sm text-[var(--ap-text-primary)] placeholder:text-[var(--ap-text-muted)]"
+          className="w-full min-w-0 min-h-[44px] rounded-[var(--ap-radius-sm)] border border-[var(--ap-border-strong)] bg-[var(--ap-bg-surface)] px-3 py-2 text-base sm:text-sm text-[var(--ap-text-primary)] placeholder:text-[var(--ap-text-muted)]"
           {...inputProps}
         />
       )}
@@ -82,7 +82,7 @@ export const SelectControl: React.FC<SelectControlProps> = ({
       <select
         id={id}
         name={name ?? id}
-        className={`w-full min-w-0 max-w-full min-h-[44px] rounded-[var(--ap-radius-sm)] border border-[var(--ap-border-strong)] bg-[var(--ap-bg-surface)] px-3 py-2 text-sm text-[var(--ap-text-primary)] cursor-pointer ${className}`}
+        className={`w-full min-w-0 max-w-full min-h-[44px] rounded-[var(--ap-radius-sm)] border border-[var(--ap-border-strong)] bg-[var(--ap-bg-surface)] px-3 py-2 text-base sm:text-sm text-[var(--ap-text-primary)] cursor-pointer ${className}`}
         {...props}
       >
         {options.map((opt) => (

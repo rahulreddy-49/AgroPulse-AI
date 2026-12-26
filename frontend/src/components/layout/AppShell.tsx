@@ -159,10 +159,10 @@ export const AppShell: React.FC<AppShellProps> = ({
       </aside>
 
       {/* Main Content Wrapper */}
-      <div className="flex-1 min-w-0 flex flex-col">
+      <div className="flex-1 min-w-0 w-full max-w-full overflow-x-hidden flex flex-col">
         <header className="sticky top-0 z-30 border-b border-[var(--ap-border-subtle)] bg-[var(--ap-bg-elevated)] backdrop-blur-md">
-          <div className="max-w-[1440px] mx-auto px-3 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
-            <div className="min-w-0 flex-1">
+          <div className="max-w-[1440px] mx-auto px-3 sm:px-6 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 sm:gap-3 min-w-0">
+            <div className="min-w-0 w-full sm:w-auto sm:flex-1">
               {breadcrumbs && breadcrumbs.length > 0 ? (
                 <nav aria-label="Breadcrumb" className="mb-1 flex flex-wrap items-center gap-1 text-[11px] text-[var(--ap-text-muted)]">
                   {breadcrumbs.map((bc, idx) => (
@@ -193,7 +193,7 @@ export const AppShell: React.FC<AppShellProps> = ({
               <p className="text-xs text-[var(--ap-text-muted)] truncate">{resolvedSubtitle}</p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto sm:justify-end shrink-0 min-w-0">
               {headerActions}
               <Button
                 variant="secondary"
@@ -255,7 +255,7 @@ export const AppShell: React.FC<AppShellProps> = ({
         <main
           id="main-content"
           tabIndex={-1}
-          className="flex-1 min-w-0 w-full max-w-[1440px] mx-auto px-3 sm:px-6 py-4 sm:py-6 pb-24 md:pb-8"
+          className="flex-1 min-w-0 w-full max-w-[1440px] mx-auto px-3 sm:px-6 py-4 sm:py-6 pb-24 md:pb-8 overflow-x-hidden"
         >
           {children}
         </main>
@@ -325,14 +325,14 @@ export const AppShell: React.FC<AppShellProps> = ({
                     : 'border-[var(--ap-border-subtle)] bg-[var(--ap-bg-subtle)] text-[var(--ap-text-primary)]'
                 }`}
               >
-                <div className="flex items-center gap-2.5 min-w-0">
+                <div className="flex items-center gap-2.5 min-w-0 flex-1">
                   <ModuleIcon icon={item.icon} size={17} className="shrink-0" />
-                  <div className="min-w-0">
+                  <div className="min-w-0 flex-1">
                     <div className="font-bold truncate">{item.label}</div>
                     <div className="text-[11px] text-[var(--ap-text-muted)] truncate">{item.subLabel}</div>
                   </div>
                 </div>
-                <Badge tone={badge.tone}>{badge.label}</Badge>
+                <Badge tone={badge.tone} className="shrink-0">{badge.label}</Badge>
               </Link>
             );
           })}

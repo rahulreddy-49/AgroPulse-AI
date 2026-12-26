@@ -68,12 +68,14 @@ export const StatisticalCoverageSummary: React.FC<StatisticalCoverageSummaryProp
     >
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 min-w-0">
         <div className="space-y-1 min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-800 border border-indigo-200 text-[11px] font-bold max-w-full">
-              <ShieldCheck size={12} className="shrink-0" /> {coverage.source_provenance.data_classification}
+          <div className="flex flex-wrap items-center gap-2 min-w-0">
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-800 border border-indigo-200 text-[11px] font-bold max-w-full min-w-0 [overflow-wrap:anywhere]">
+              <ShieldCheck size={12} className="shrink-0" />
+              <span className="min-w-0 [overflow-wrap:anywhere]">{coverage.source_provenance.data_classification}</span>
             </span>
-            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-stone-100 text-slate-700 border border-stone-200 text-[11px] font-semibold max-w-full break-all">
-              <Database size={12} className="shrink-0" /> {coverage.source_dataset_ids.join(', ') || 'AGMARKNET'}
+            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-stone-100 text-slate-700 border border-stone-200 text-[11px] font-semibold max-w-full min-w-0 break-all">
+              <Database size={12} className="shrink-0" />
+              <span className="min-w-0 break-all">{coverage.source_dataset_ids.join(', ') || 'AGMARKNET'}</span>
             </span>
           </div>
           <h3 className="text-base font-extrabold text-slate-900 break-words">

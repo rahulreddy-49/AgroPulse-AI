@@ -288,7 +288,7 @@ export const AdminHierarchyPanel: React.FC<AdminHierarchyPanelProps> = ({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-2 min-w-0 max-w-full">
           <button
             type="button"
             onClick={() => setSubMode('admin')}
@@ -316,7 +316,7 @@ export const AdminHierarchyPanel: React.FC<AdminHierarchyPanelProps> = ({
       </div>
 
       {/* Country Search & Selector */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-3 min-w-0">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 min-w-0">
         <div className="relative min-w-0">
           <Search size={14} className="absolute left-3 top-2.5 text-slate-400" />
           <input
@@ -354,7 +354,7 @@ export const AdminHierarchyPanel: React.FC<AdminHierarchyPanelProps> = ({
           ))}
         </select>
 
-        <div className="flex flex-wrap items-center gap-1.5 min-w-0 px-3 py-1.5 rounded-xl bg-stone-50 border border-stone-200 text-[11px] text-slate-700">
+        <div className="sm:col-span-2 flex flex-wrap items-center gap-1.5 min-w-0 px-3 py-1.5 rounded-xl bg-stone-50 border border-stone-200 text-[11px] text-slate-700">
           {loadingCountries ? (
             <Loader2 size={12} className="animate-spin text-amber-600" />
           ) : activeCountry ? (
@@ -377,16 +377,16 @@ export const AdminHierarchyPanel: React.FC<AdminHierarchyPanelProps> = ({
         <>
           {/* Honest Country Coverage Tier Banner */}
           {selectedCountryIso2 === 'IN' ? (
-            <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-950 flex flex-wrap items-start gap-2">
+            <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-950 flex flex-wrap items-start gap-2 min-w-0">
               <Info size={14} className="text-amber-700 shrink-0 mt-0.5" />
-              <div>
+              <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
                 <strong>India LGD Snapshot (08Dec2026):</strong> All 36 States/UTs, 790 Districts, 7,112 Subdistricts, 7,391 Blocks, 5,050 ULBs, and 97,740 Wards are imported. Deep Village &amp; Gram Panchayat hierarchies cover <strong>17 States/UTs</strong> (including Telangana, AP, Punjab, Haryana, Kerala &amp; NE states); larger northern/central states keep village CSVs unimported to protect browser/DB speed. Verified AGMARKNET wholesale market coverage: <strong>{(totalMarketsForCountry ?? 2327).toLocaleString()}</strong> registered markets.
               </div>
             </div>
           ) : SEEDED_STARTER_COUNTRIES.has(selectedCountryIso2) ? (
-            <div className="p-3 rounded-xl bg-sky-50 border border-sky-200 text-[11px] text-sky-950 flex flex-wrap items-start gap-2">
+            <div className="p-3 rounded-xl bg-sky-50 border border-sky-200 text-[11px] text-sky-950 flex flex-wrap items-start gap-2 min-w-0">
               <Info size={14} className="text-sky-700 shrink-0 mt-0.5" />
-              <div>
+              <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
                 <strong>Starter Market Hub Coverage ({selectedCountryIso2}):</strong>{' '}
                 {activeCountry?.official_name || selectedCountryIso2} includes starter ADM1 administrative regions and{' '}
                 <strong>{(totalMarketsForCountry ?? 0).toLocaleString()}</strong> seeded agricultural market hubs with verified coordinates. Live local mandi price feeds are currently available only for India (AGMARKNET); boundary polygons alone do not indicate market-price coverage.
@@ -571,9 +571,9 @@ export const AdminHierarchyPanel: React.FC<AdminHierarchyPanelProps> = ({
                     onClick={() => handleDrillIntoArea(u)}
                     className="w-full text-left px-3.5 py-2.5 hover:bg-amber-50/60 transition-colors flex items-center justify-between gap-3 cursor-pointer"
                   >
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2">
-                        <span className="font-semibold text-xs text-slate-900 truncate">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2 min-w-0">
+                        <span className="font-semibold text-xs text-slate-900 truncate max-w-full">
                           {u.official_name}
                         </span>
                         <span className="px-1.5 py-0.5 rounded bg-stone-100 text-slate-600 text-[10px] font-medium">
