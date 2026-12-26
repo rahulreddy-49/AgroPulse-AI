@@ -7,6 +7,7 @@ export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElemen
   variant?: ButtonVariant;
   size?: ButtonSize;
   fullWidth?: boolean;
+  wrap?: boolean;
   iconLeft?: React.ReactNode;
 }
 
@@ -30,6 +31,7 @@ export const Button: React.FC<ButtonProps> = ({
   variant = 'primary',
   size = 'md',
   fullWidth = false,
+  wrap = false,
   iconLeft,
   className = '',
   children,
@@ -39,11 +41,13 @@ export const Button: React.FC<ButtonProps> = ({
   return (
     <button
       type={type}
-      className={`inline-flex items-center justify-center gap-2 rounded-[var(--ap-radius-sm)] font-semibold transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${VARIANT_CLASSES[variant]} ${SIZE_CLASSES[size]} ${fullWidth ? 'w-full' : ''} ${className}`}
+      className={`inline-flex max-w-full min-w-0 items-center justify-center gap-2 rounded-[var(--ap-radius-sm)] font-semibold transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${VARIANT_CLASSES[variant]} ${SIZE_CLASSES[size]} ${fullWidth ? 'w-full' : ''} ${className}`}
       {...props}
     >
       {iconLeft ? <span className="shrink-0">{iconLeft}</span> : null}
-      <span className="truncate">{children}</span>
+      <span className={wrap ? 'min-w-0 whitespace-normal [overflow-wrap:anywhere] text-left leading-snug' : 'min-w-0 truncate'}>
+        {children}
+      </span>
     </button>
   );
 };

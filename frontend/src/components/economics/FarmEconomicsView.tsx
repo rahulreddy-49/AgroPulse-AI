@@ -757,7 +757,7 @@ export const FarmEconomicsView: React.FC = () => {
                           onChange={(e) => updateCostLine('cultivation', idx, { category: e.target.value })}
                         />
                       </div>
-                      <div className="sm:col-span-3">
+                      <div className="sm:col-span-4">
                         <FormField
                           id={`cult-desc-${idx}`}
                           label="Description"
@@ -767,6 +767,30 @@ export const FarmEconomicsView: React.FC = () => {
                             onChange: (e) => updateCostLine('cultivation', idx, { description: e.target.value }),
                           }}
                         />
+                      </div>
+                      <div className="sm:col-span-3">
+                        <FormField
+                          id={`cult-total-${idx}`}
+                          label={`Total (${scenario.currency})`}
+                          inputProps={{
+                            type: 'number',
+                            min: 0,
+                            step: '10',
+                            value: item.total_cost,
+                            onChange: (e) =>
+                              updateCostLine('cultivation', idx, { total_cost: Math.max(0, Number(e.target.value) || 0) }),
+                          }}
+                        />
+                      </div>
+                      <div className="sm:col-span-1 flex justify-end">
+                        <Button
+                          size="sm"
+                          variant="subtle"
+                          aria-label={`Remove cultivation item ${idx + 1}`}
+                          onClick={() => removeCostLine('cultivation', idx)}
+                        >
+                          <Trash2 size={15} />
+                        </Button>
                       </div>
                       <div className="sm:col-span-2">
                         <FormField
@@ -812,20 +836,6 @@ export const FarmEconomicsView: React.FC = () => {
                         />
                       </div>
                       <div className="sm:col-span-2">
-                        <FormField
-                          id={`cult-total-${idx}`}
-                          label={`Total (${scenario.currency})`}
-                          inputProps={{
-                            type: 'number',
-                            min: 0,
-                            step: '10',
-                            value: item.total_cost,
-                            onChange: (e) =>
-                              updateCostLine('cultivation', idx, { total_cost: Math.max(0, Number(e.target.value) || 0) }),
-                          }}
-                        />
-                      </div>
-                      <div className="sm:col-span-2">
                         <SelectControl
                           id={`cult-type-${idx}`}
                           label="Basis"
@@ -839,7 +849,7 @@ export const FarmEconomicsView: React.FC = () => {
                           }
                         />
                       </div>
-                      <div className="sm:col-span-3">
+                      <div className="sm:col-span-4">
                         <SelectControl
                           id={`cult-src-${idx}`}
                           label="Source"
@@ -849,16 +859,6 @@ export const FarmEconomicsView: React.FC = () => {
                             updateCostLine('cultivation', idx, { source_classification: e.target.value as any })
                           }
                         />
-                      </div>
-                      <div className="sm:col-span-1 flex justify-end">
-                        <Button
-                          size="sm"
-                          variant="subtle"
-                          aria-label={`Remove cultivation item ${idx + 1}`}
-                          onClick={() => removeCostLine('cultivation', idx)}
-                        >
-                          <Trash2 size={15} />
-                        </Button>
                       </div>
                     </div>
                   ))}
@@ -1016,7 +1016,7 @@ export const FarmEconomicsView: React.FC = () => {
                           onChange={(e) => updateCostLine('selling', idx, { category: e.target.value })}
                         />
                       </div>
-                      <div className="sm:col-span-3">
+                      <div className="sm:col-span-4">
                         <FormField
                           id={`sell-desc-${idx}`}
                           label="Description"
@@ -1026,6 +1026,30 @@ export const FarmEconomicsView: React.FC = () => {
                             onChange: (e) => updateCostLine('selling', idx, { description: e.target.value }),
                           }}
                         />
+                      </div>
+                      <div className="sm:col-span-3">
+                        <FormField
+                          id={`sell-total-${idx}`}
+                          label={`Total (${scenario.currency})`}
+                          inputProps={{
+                            type: 'number',
+                            min: 0,
+                            step: '10',
+                            value: item.total_cost,
+                            onChange: (e) =>
+                              updateCostLine('selling', idx, { total_cost: Math.max(0, Number(e.target.value) || 0) }),
+                          }}
+                        />
+                      </div>
+                      <div className="sm:col-span-1 flex justify-end">
+                        <Button
+                          size="sm"
+                          variant="subtle"
+                          aria-label={`Remove selling expense ${idx + 1}`}
+                          onClick={() => removeCostLine('selling', idx)}
+                        >
+                          <Trash2 size={15} />
+                        </Button>
                       </div>
                       <div className="sm:col-span-2">
                         <FormField
@@ -1071,20 +1095,6 @@ export const FarmEconomicsView: React.FC = () => {
                         />
                       </div>
                       <div className="sm:col-span-2">
-                        <FormField
-                          id={`sell-total-${idx}`}
-                          label={`Total (${scenario.currency})`}
-                          inputProps={{
-                            type: 'number',
-                            min: 0,
-                            step: '10',
-                            value: item.total_cost,
-                            onChange: (e) =>
-                              updateCostLine('selling', idx, { total_cost: Math.max(0, Number(e.target.value) || 0) }),
-                          }}
-                        />
-                      </div>
-                      <div className="sm:col-span-2">
                         <SelectControl
                           id={`sell-type-${idx}`}
                           label="Basis"
@@ -1098,7 +1108,7 @@ export const FarmEconomicsView: React.FC = () => {
                           }
                         />
                       </div>
-                      <div className="sm:col-span-2">
+                      <div className="sm:col-span-4">
                         <SelectControl
                           id={`sell-src-${idx}`}
                           label="Source"
@@ -1108,16 +1118,6 @@ export const FarmEconomicsView: React.FC = () => {
                             updateCostLine('selling', idx, { source_classification: e.target.value as any })
                           }
                         />
-                      </div>
-                      <div className="sm:col-span-1 flex justify-end">
-                        <Button
-                          size="sm"
-                          variant="subtle"
-                          aria-label={`Remove selling expense ${idx + 1}`}
-                          onClick={() => removeCostLine('selling', idx)}
-                        >
-                          <Trash2 size={15} />
-                        </Button>
                       </div>
                     </div>
                   ))}
@@ -1208,11 +1208,13 @@ export const FarmEconomicsView: React.FC = () => {
                 ) : marketError ? (
                   <DataStateBanner tone="warning" title="No observed reference selected" detail={marketError} />
                 ) : marketPoints.length > 0 ? (
-                  <div className="flex flex-wrap gap-2">
+                  <div className="flex flex-wrap gap-2 min-w-0">
                     {marketPoints.slice(0, 6).map((pt) => (
                       <Button
                         key={pt.market_key}
                         size="sm"
+                        wrap
+                        className="w-full sm:w-auto justify-start"
                         variant={scenario.revenue_assumptions.selected_market_id === pt.market_key ? 'primary' : 'secondary'}
                         onClick={() => applyObservedMarketPrice(pt)}
                       >

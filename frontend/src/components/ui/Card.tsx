@@ -78,8 +78,8 @@ export const Card: React.FC<CardProps> = ({
       } ${className}`}
     >
       {title || badge || headerActions ? (
-        <header className="flex flex-wrap items-start justify-between gap-2 mb-3 min-w-0">
-          <div className="min-w-0 flex-1">
+        <header className="flex flex-wrap items-start justify-between gap-2.5 mb-3 min-w-0">
+          <div className="min-w-[min(100%,14rem)] flex-1">
             <div className="flex flex-wrap items-center gap-2 min-w-0">
               {title ? (
                 <h2 className="text-sm sm:text-base font-bold text-[var(--ap-text-primary)] break-words">
