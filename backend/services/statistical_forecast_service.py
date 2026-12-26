@@ -22,11 +22,13 @@ from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 from cachetools import TTLCache
 import numpy as np
 
+from services.forecast_cache import ForecastResultCache
 from services.market_repository import get_market_db_path
 
 
 SUPPORTED_HORIZONS: Tuple[int, ...] = (1, 3, 7)
 SUPPORTED_METHODS: Tuple[str, ...] = ("naive_last", "rolling_mean_3")
+STATISTICAL_FORECAST_LOGIC_VERSION = "1.0.0"
 
 
 @dataclass(frozen=True)
@@ -100,6 +102,11 @@ class StatisticalForecastService:
         self._cache_hits = 0
         self._cache_misses = 0
         self._cache_invalidations = 0
+        self.forecast_cache = ForecastResultCache(
+            namespace="stat_forecast",
+            ttl_seconds=cache_ttl_seconds if cache_ttl_seconds != DEFAULT_CATALOG_CACHE_TTL_SECONDS else None,
+            maxsize=cache_maxsize if cache_maxsize != DEFAULT_CATALOG_CACHE_MAXSIZE else None,
+        )
 
     def _get_db_fingerprint(self) -> Tuple[Any, ...]:
         """Return DB + optional WAL stat fingerprint; never caches missing DB errors."""
@@ -112,14 +119,15 @@ class StatisticalForecastService:
         return (str(resolved), st.st_mtime_ns, st.st_size, wal_sig[0], wal_sig[1])
 
     def invalidate_cache(self) -> None:
-        """Explicitly clear bounded in-process catalog caches."""
+        """Explicitly clear bounded in-process catalog and forecast result caches."""
         with self._cache_lock:
             if self._catalog_cache is not None:
                 self._catalog_cache.clear()
             self._cache_invalidations += 1
+        self.forecast_cache.invalidate()
 
     def get_cache_stats(self) -> Dict[str, Any]:
-        """Return bounded in-process catalog cache telemetry."""
+        """Return bounded in-process catalog + forecast cache telemetry."""
         with self._cache_lock:
             return {
                 "enabled": self._catalog_cache is not None,
@@ -129,6 +137,7 @@ class StatisticalForecastService:
                 "hits": self._cache_hits,
                 "misses": self._cache_misses,
                 "invalidations": self._cache_invalidations,
+                "forecast_results": self.forecast_cache.get_stats(),
             }
 
     def _cached_catalog_call(self, cache_key: Tuple[Any, ...], compute_fn: Callable[[], Any]) -> Any:
@@ -562,6 +571,44 @@ class StatisticalForecastService:
             if h not in SUPPORTED_HORIZONS:
                 raise ValueError(f"Unsupported horizon h={h}; supported horizons are {list(SUPPORTED_HORIZONS)}.")
 
+        db_fp = self._get_db_fingerprint()
+        key_parts = {
+            "market_id": market_id.strip(),
+            "crop_id": crop_id.strip(),
+            "variety": variety if variety is not None else None,
+            "grade": grade if grade is not None else None,
+            "horizons": tuple(horizons),
+            "db_watermark": db_fp,
+            "logic_version": STATISTICAL_FORECAST_LOGIC_VERSION,
+            "config": {
+                "min_observations": self.config.min_observations,
+                "initial_training_window": self.config.initial_training_window,
+                "max_step_gap_days": self.config.max_step_gap_days,
+                "min_validation_origins": self.config.min_validation_origins,
+                "inconclusive_rel_margin": self.config.inconclusive_rel_margin,
+            },
+        }
+        result, _hit = self.forecast_cache.get_or_compute(
+            key_parts,
+            lambda: self._compute_series_forecasts_uncached(
+                market_id=market_id,
+                crop_id=crop_id,
+                variety=variety,
+                grade=grade,
+                horizons=horizons,
+            ),
+        )
+        return result
+
+    def _compute_series_forecasts_uncached(
+        self,
+        *,
+        market_id: str,
+        crop_id: str,
+        variety: Optional[str] = None,
+        grade: Optional[str] = None,
+        horizons: Sequence[int] = SUPPORTED_HORIZONS,
+    ) -> Dict[str, Any]:
         ts_now = _utc_now_iso()
         conn = self._open_readonly()
         try:

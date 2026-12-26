@@ -123,3 +123,37 @@ Implemented under `backend/services/external_adapters/`:
 - **Frontend Module (`frontend/src/pages/MarketComparisonPage.tsx` & `frontend/src/components/markets/CrossMandiIntelligenceView.tsx`):**
   - Serves `/markets/compare` inside `AppShell` and replaces simulated arbitrage in live `Dashboard.tsx` (`!isDemo`), while retaining simulated demo mode strictly under `?mode=demo`.
   - **Not Yet Supported in P1.1:** Freight/transport cost calculation, commission/fee deductions, net profit estimation, and non-India global live mandi feeds (deferred to P1.3+).
+
+---
+
+## 9. P1.2 — Production Data Reliability, Caching & Observability
+
+P1.2 hardens multi-worker readiness, SQLite operational safety, forecast result caching, and runtime observability without altering protected market data (`agropulse_market.db`) or baseline ML artifacts (`v2.1.0`).
+
+### 9.1 Redis Shared Rate Limiting & Multi-Worker Policy
+- **Environment Variables:** `RATE_LIMIT_BACKEND` (`memory` or `redis`), `RATE_LIMIT_REDIS_URL` / `REDIS_URL` (supporting `redis://` and `rediss://`), `RATE_LIMIT_MULTI_WORKER` (`true`/`false`), `UVICORN_WORKERS` / `WEB_CONCURRENCY`, `RATE_LIMIT_REDIS_CONNECT_TIMEOUT_SECONDS`, `RATE_LIMIT_REDIS_SOCKET_TIMEOUT_SECONDS`, `RATE_LIMIT_REDIS_MAX_RETRIES`, and `RATE_LIMIT_REDIS_BREAKER_SECONDS`.
+- **Single-Worker vs Multi-Worker Behavior:** Single-worker local setups may use process-local `InMemorySlidingWindowStore` (`scope: "process-local"`). Strict staging/production environments configured with `UVICORN_WORKERS > 1` or `RATE_LIMIT_MULTI_WORKER=true` require a valid `RATE_LIMIT_REDIS_URL` (`get_production_config_status()` / `validate_production_config()`).
+- **Failure & Circuit Breaker Semantics:** `RedisSlidingWindowStore` enforces bounded timeouts (`1.5s` default), 1 retry, and a circuit breaker cooldown (`2.0s` default) that fails closed (`HTTP 503` + `Retry-After: 5`) when `RATE_LIMIT_FAIL_CLOSED=true` rather than falling back silently to per-worker memory.
+
+### 9.2 SQLite Reliability, WAL Policies & Backup/Restore
+- **Database Isolation & Journal Modes:**
+  - `backend/data/agropulse_app.db` (users, RBAC, sessions, preferences, audit logs) runs in SQLite `WAL` mode with `PRAGMA foreign_keys = ON`, `PRAGMA busy_timeout = 15000`, transient `database is locked` retries (`_run_with_locked_retry()`), and `AppDatabase.checkpoint_wal(mode="PASSIVE")`.
+  - `backend/data/agropulse_market.db` (AGMARKNET historical observations & coverage tables) remains strictly read-only in `DELETE` journal mode so existing `12,427` market observations stay intact. Repositories (`external_data_repository.py`, `geo_and_crop_store.py`, `cross_mandi_service.py`) configure `PRAGMA busy_timeout = 15000`.
+- **Online Backup & Offline Restore:** `backup_sqlite_database(src_path, dst_path)` executes SQLite's online backup API and verifies `PRAGMA integrity_check == 'ok'`. Offline restore must be performed while Uvicorn workers are stopped: verify backup integrity, replace the target `.db` (and remove stale `-wal`/`-shm` sidecars if restoring a WAL database), then start workers.
+
+### 9.3 Forecast Result Caching (`backend/services/forecast_cache.py`)
+- **Configuration:** `FORECAST_CACHE_TTL_SECONDS` (default `120.0`, validated non-negative) and `FORECAST_CACHE_MAXSIZE` (default `256`, bounded `1..10000`).
+- **Deterministic Keys & Namespace Isolation:** `ForecastResultCache` derives SHA-256 keys under `agropulse:fcache:<namespace>:<digest>`, completely isolated from rate-limit keys (`agropulse:rl:*`).
+  - `StatisticalForecastService.get_series_forecasts()` keys on `market_id`, `crop_id`, `variety`, `grade`, `horizons`, database observation watermark (`_get_db_fingerprint()`), `STATISTICAL_FORECAST_LOGIC_VERSION`, and service config.
+  - `CropPriceModel.predict()` keys on `crop_name`, `rainfall`, `temperature`, `demand`, `region_id`, `version`, `training_source`, `last_updated`, and artifact fingerprint.
+- **Invalidation & Safety:** Explicit `invalidate()` bumps the key epoch and clears in-memory entries (invoked automatically on `load_all()`, `_fit_and_persist()`, and `StatisticalForecastService.invalidate_cache()`). Errors or `None` returns are never cached; Redis cache exceptions fall back cleanly to live computation and increment `backend_errors`.
+
+### 9.4 Observability Endpoints & Readiness Probes (`backend/main.py` & `backend/services/observability.py`)
+- `GET /health` — Non-failing process liveness summary (`status: "healthy" | "degraded"`, non-secret dependency statuses, `rate_limiter.scope`, `forecast_cache` stats, `external_providers.status: "degraded_fallback_supported"`). Consumed safely by `frontend/src/api/runtimeMetadata.ts` and `RuntimeMetadataBar.tsx`.
+- `GET /health/ready` — Strict readiness probe returning `HTTP 200` (`status: "ready"`) or `HTTP 503` (`status: "unavailable"`) based on `market_db`, `app_db`, mandatory Redis `ping_store()`, and strict `production_config` (while reporting `ml_model` readiness separately).
+- `GET /admin/metrics` — Protected operational telemetry endpoint requiring `Permission.ADMIN_SECURITY_MANAGE` or `X-Admin-API-Key`, backed by bounded-cardinality `RuntimeMetricsRegistry` (`http`, `database`, `forecasts`, `external_provider_failures`, and cache stats; no secrets or filesystem paths exposed).
+
+### 9.5 Remaining Production Prerequisites & Verification Scope
+- Staging/production hosts must still provision TLS termination, a dedicated Redis instance (`rediss://` or network-isolated ACL), log/alert forwarding on `/health/ready` and `/admin/metrics`, and scheduled `backup_sqlite_database` cron backups.
+- **Disclaimer:** All automated tests and checks executed in this milestone validate code behavior and local integration only; **implementation verification does not constitute production deployment or operational certification.**
+

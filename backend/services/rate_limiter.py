@@ -33,6 +33,10 @@ DEFAULT_MARKET_COMPARE_LIMIT_PER_MIN = 60
 DEFAULT_MAX_CHAT_BODY_BYTES = 16 * 1024
 DEFAULT_MAX_PREDICT_BODY_BYTES = 16 * 1024
 DEFAULT_MAX_CHAT_MESSAGE_CHARS = 4000
+DEFAULT_REDIS_CONNECT_TIMEOUT_SECONDS = 1.5
+DEFAULT_REDIS_SOCKET_TIMEOUT_SECONDS = 1.5
+DEFAULT_REDIS_MAX_RETRIES = 1
+DEFAULT_REDIS_BREAKER_COOLDOWN_SECONDS = 2.0
 
 _TRUTHY = {"1", "true", "yes", "on"}
 _FALSY = {"0", "false", "no", "off"}
@@ -455,16 +459,21 @@ class RedisSlidingWindowStore:
         redis_url: str,
         *,
         key_prefix: str = "agropulse:rl",
-        connect_timeout: float = 1.5,
-        socket_timeout: float = 1.5,
+        connect_timeout: float = DEFAULT_REDIS_CONNECT_TIMEOUT_SECONDS,
+        socket_timeout: float = DEFAULT_REDIS_SOCKET_TIMEOUT_SECONDS,
+        max_retries: int = DEFAULT_REDIS_MAX_RETRIES,
+        breaker_cooldown_seconds: float = DEFAULT_REDIS_BREAKER_COOLDOWN_SECONDS,
         wall_clock: Callable[[], float] = time.time,
     ) -> None:
         self._host, self._port, self._username, self._password, self._db, self._use_tls = validate_redis_url(redis_url)
         self._key_prefix = key_prefix.strip(":") or "agropulse:rl"
-        self._connect_timeout = float(connect_timeout)
-        self._socket_timeout = float(socket_timeout)
+        self._connect_timeout = max(0.1, float(connect_timeout))
+        self._socket_timeout = max(0.1, float(socket_timeout))
+        self._max_retries = max(0, min(3, int(max_retries)))
+        self._breaker_cooldown_seconds = max(0.0, float(breaker_cooldown_seconds))
         self._wall_clock = wall_clock
         self._instance_nonce = secrets.token_hex(4)
+        self._breaker_open_until: float = 0.0
 
         self._reader: asyncio.StreamReader | None = None
         self._writer: asyncio.StreamWriter | None = None
@@ -529,12 +538,29 @@ class RedisSlidingWindowStore:
             await self._drop_connection()
             raise RateLimitStoreUnavailableError(f"Redis connection failed ({type(exc).__name__}).") from exc
 
+    async def ping(self) -> bool:
+        """Safe bounded Redis readiness probe; never exposes URLs or credentials."""
+        async with self._get_lock():
+            try:
+                await self._ensure_connected()
+                reply = await self._send_cmd("PING")
+                self._breaker_open_until = 0.0
+                return str(reply).upper() == "PONG"
+            except Exception:
+                await self._drop_connection()
+                return False
+
     async def check_and_consume(self, key: str, limit: int, window_seconds: int) -> RateLimitDecision:
         full_key = f"{self._key_prefix}:{key}"
         window_ms = max(1000, int(window_seconds) * 1000)
 
         async with self._get_lock():
-            for attempt in range(2):
+            now_wall = self._wall_clock()
+            if self._breaker_open_until > now_wall:
+                raise RateLimitStoreUnavailableError("Redis circuit breaker open after recent transport failure.")
+
+            attempts = 1 + self._max_retries
+            for attempt in range(attempts):
                 try:
                     await self._ensure_connected()
                     reply = await self._send_cmd(
@@ -548,6 +574,7 @@ class RedisSlidingWindowStore:
                     )
                     if not isinstance(reply, list) or len(reply) < 4:
                         raise RateLimitStoreUnavailableError("Unexpected Redis EVAL return structure.")
+                    self._breaker_open_until = 0.0
                     allowed = int(reply[0]) == 1
                     remaining = max(0, int(reply[1]))
                     window_delta_ms = max(1, int(reply[2]))
@@ -567,13 +594,15 @@ class RedisSlidingWindowStore:
                     )
                 except RateLimitStoreUnavailableError:
                     await self._drop_connection()
-                    if attempt == 0:
+                    if attempt + 1 < attempts:
                         continue
+                    self._breaker_open_until = self._wall_clock() + self._breaker_cooldown_seconds
                     raise
                 except Exception as exc:
                     await self._drop_connection()
-                    if attempt == 0:
+                    if attempt + 1 < attempts:
                         continue
+                    self._breaker_open_until = self._wall_clock() + self._breaker_cooldown_seconds
                     raise RateLimitStoreUnavailableError(f"Redis EVAL failed ({type(exc).__name__}).") from exc
 
         raise RateLimitStoreUnavailableError("Redis rate-limit check exhausted retries.")
@@ -599,6 +628,10 @@ class RateLimitConfig:
     max_chat_message_chars: int = DEFAULT_MAX_CHAT_MESSAGE_CHARS
     backend: str = "memory"
     redis_url: str = ""
+    redis_connect_timeout_seconds: float = DEFAULT_REDIS_CONNECT_TIMEOUT_SECONDS
+    redis_socket_timeout_seconds: float = DEFAULT_REDIS_SOCKET_TIMEOUT_SECONDS
+    redis_max_retries: int = DEFAULT_REDIS_MAX_RETRIES
+    redis_breaker_cooldown_seconds: float = DEFAULT_REDIS_BREAKER_COOLDOWN_SECONDS
     fail_closed: bool = True
     trusted_proxy_networks: tuple[IPNetwork, ...] = ()
     trusted_proxy_config_valid: bool = True
@@ -672,6 +705,16 @@ class RateLimitConfig:
             trusted_networks = ()
             logger.warning(f"Ignoring invalid TRUSTED_PROXY_CIDRS configuration safely: {exc}")
 
+        redis_connect_timeout = float(os.getenv("RATE_LIMIT_REDIS_CONNECT_TIMEOUT_SECONDS") or DEFAULT_REDIS_CONNECT_TIMEOUT_SECONDS)
+        redis_socket_timeout = float(os.getenv("RATE_LIMIT_REDIS_SOCKET_TIMEOUT_SECONDS") or DEFAULT_REDIS_SOCKET_TIMEOUT_SECONDS)
+        redis_max_retries = _parse_positive_int(
+            os.getenv("RATE_LIMIT_REDIS_MAX_RETRIES"),
+            DEFAULT_REDIS_MAX_RETRIES,
+            min_value=0,
+            max_value=3,
+        )
+        redis_breaker_cooldown = float(os.getenv("RATE_LIMIT_REDIS_BREAKER_SECONDS") or DEFAULT_REDIS_BREAKER_COOLDOWN_SECONDS)
+
         return cls(
             enabled=enabled,
             window_seconds=window_seconds,
@@ -685,6 +728,10 @@ class RateLimitConfig:
             max_chat_message_chars=max_chat_message_chars,
             backend=backend,
             redis_url=redis_url,
+            redis_connect_timeout_seconds=max(0.1, redis_connect_timeout),
+            redis_socket_timeout_seconds=max(0.1, redis_socket_timeout),
+            redis_max_retries=redis_max_retries,
+            redis_breaker_cooldown_seconds=max(0.0, redis_breaker_cooldown),
             fail_closed=fail_closed,
             trusted_proxy_networks=trusted_networks,
             trusted_proxy_config_valid=trusted_valid,
@@ -724,7 +771,13 @@ class RateLimiter:
                 self.store = _UnconfiguredSharedStore("RATE_LIMIT_REDIS_URL is missing for redis store.")
             else:
                 try:
-                    self.store = RedisSlidingWindowStore(config.redis_url)
+                    self.store = RedisSlidingWindowStore(
+                        config.redis_url,
+                        connect_timeout=config.redis_connect_timeout_seconds,
+                        socket_timeout=config.redis_socket_timeout_seconds,
+                        max_retries=config.redis_max_retries,
+                        breaker_cooldown_seconds=config.redis_breaker_cooldown_seconds,
+                    )
                 except ValueError as exc:
                     self.store = _UnconfiguredSharedStore(f"Invalid RATE_LIMIT_REDIS_URL: {exc}")
         else:
@@ -796,6 +849,12 @@ class RateLimiter:
             )
 
         return decision
+
+    async def ping_store(self) -> bool:
+        """Verify shared rate-limit backend readiness safely."""
+        if hasattr(self.store, "ping"):
+            return bool(await self.store.ping())
+        return self.config.backend == "memory"
 
     def reset(self) -> None:
         self.store.reset()

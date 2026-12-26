@@ -12,6 +12,8 @@ from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
 from sklearn.model_selection import train_test_split
 from sklearn.preprocessing import StandardScaler
 
+from services.forecast_cache import ForecastResultCache
+
 MODEL_DIR = Path(__file__).resolve().parent.parent / "models"
 MODEL_PATH = MODEL_DIR / "crop_price_v2.joblib"
 SCALER_PATH = MODEL_DIR / "scaler_v2.joblib"
@@ -84,6 +86,7 @@ class CropPriceModel:
 
         self._train_lock = threading.Lock()
         self._state_lock = threading.RLock()
+        self.predict_cache = ForecastResultCache(namespace="ml_predict")
 
         self.model = None
         self.scaler = None
@@ -205,6 +208,7 @@ class CropPriceModel:
                 self.metadata = metadata
                 self.version = version
                 self.training_source = training_source
+            self.predict_cache.invalidate()
         finally:
             for tmp_file in (tmp_model, tmp_scaler, tmp_meta):
                 if tmp_file.exists():
@@ -241,6 +245,7 @@ class CropPriceModel:
                 self.metadata = loaded_meta
                 self.version = version
                 self.training_source = training_source
+                self.predict_cache.invalidate()
             else:
                 self.train_initial_model()
 
@@ -304,6 +309,26 @@ class CropPriceModel:
             scaler = self.scaler
             version = self.version
             training_source = self.get_training_source()
+            last_updated = str(self.metadata.get("last_updated") or "")
+            artifact_sig = (
+                self.model_path.stat().st_mtime_ns if self.model_path.exists() else 0,
+                self.model_path.stat().st_size if self.model_path.exists() else 0,
+            )
+
+        key_parts = {
+            "crop_name": crop_name.strip().lower(),
+            "rainfall": round(float(rainfall), 6),
+            "temperature": round(float(temperature), 6),
+            "demand": round(float(demand), 6),
+            "region_id": int(region_id),
+            "model_version": version,
+            "training_source": training_source,
+            "model_last_updated": last_updated,
+            "artifact_sig": artifact_sig,
+        }
+        cached_val = self.predict_cache.get(key_parts)
+        if cached_val is not None:
+            return cached_val
 
         is_synthetic = training_source == TRAINING_SOURCE_SYNTHETIC
 
@@ -356,7 +381,7 @@ class CropPriceModel:
         }
 
         provenance = self.get_provenance(for_model_info=False)
-        return {
+        result = {
             "predicted_price_inr": round(predicted_price, 2),
             "trend": trend,
             "confidence_score": tree_agreement,
@@ -375,6 +400,8 @@ class CropPriceModel:
             "is_synthetic": is_synthetic,
             "disclaimer": provenance["disclaimer"],
         }
+        self.predict_cache.set(key_parts, result)
+        return result
 
     def _validate_and_prepare_dataframe(self, csv_path: str) -> pd.DataFrame:
         try:

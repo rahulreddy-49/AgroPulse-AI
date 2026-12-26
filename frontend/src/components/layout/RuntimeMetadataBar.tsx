@@ -12,14 +12,18 @@ export const RuntimeMetadataBar: React.FC<{ compact?: boolean }> = ({ compact = 
       ? 'Health: Checking...'
       : health.status === 'ready' && health.data
         ? `DB ${health.data.database_ready ? 'Ready' : 'Degraded'} (${health.data.status})`
-        : 'Health: Unavailable';
+        : health.status === 'unavailable'
+          ? 'Backend Unavailable'
+          : 'Backend Unreachable';
 
   const healthTone =
-    health.status === 'ready' && health.data?.database_ready
+    health.status === 'ready' && health.data?.database_ready && health.data?.app_db_ready !== false
       ? 'verified'
       : health.status === 'loading'
         ? 'neutral'
-        : 'warning';
+        : health.status === 'error'
+          ? 'error'
+          : 'warning';
 
   const modelVersion =
     modelInfo.status === 'loading'
@@ -55,9 +59,16 @@ export const RuntimeMetadataBar: React.FC<{ compact?: boolean }> = ({ compact = 
         <Badge tone={healthTone}>{healthLabel}</Badge>
         <Badge tone={modelTone}>Legacy Model: {modelVersion}</Badge>
         <Badge tone={coverage.status === 'ready' ? 'verified' : 'neutral'}>{coverageText}</Badge>
+        {health.status === 'ready' && health.data?.rate_limiter_scope ? (
+          <Badge tone={health.data.rate_limiter_scope === 'shared' ? 'verified' : 'neutral'}>
+            {health.data.rate_limiter_scope === 'shared' ? 'Shared Limiter' : 'Process-Local Limiter'}
+          </Badge>
+        ) : null}
         {!compact ? (
           <span className="text-[11px] text-[var(--ap-text-muted)]">
-            AI Provider Telemetry: Not exposed by `/health`
+            {health.status === 'ready' && health.data?.external_providers_status
+              ? `External Providers: ${health.data.external_providers_status}`
+              : 'AI Provider Telemetry: Not exposed by `/health`'}
           </span>
         ) : null}
       </div>

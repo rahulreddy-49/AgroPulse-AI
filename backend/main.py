@@ -64,6 +64,8 @@ from services.auth_service import (
 )
 from services.crop_discovery_service import CropDiscoveryService
 from services.cross_mandi_service import CrossMandiIntelligenceService
+from services.forecast_cache import parse_forecast_cache_settings
+from services.observability import runtime_metrics
 from services.rbac import Permission, Role, has_permission
 from services.crop_registry import crop_registry
 from services.external_data_repository import ExternalDataRepository
@@ -190,21 +192,46 @@ def is_strict_env() -> bool:
 def probe_market_database(db_path: Optional[Path] = None) -> dict:
     """Verify read-only availability of the configured market SQLite database without mutations."""
     target = Path(db_path) if db_path is not None else Path(statistical_forecast_service.db_path)
+    t0 = time.perf_counter()
     try:
         resolved = target.resolve()
         if not resolved.exists() or not resolved.is_file():
+            runtime_metrics.record_db_op("market_db", (time.perf_counter() - t0) * 1000.0, ok=False)
             return {"database_ready": False, "database_error": "Database file unavailable."}
         if resolved.stat().st_size == 0:
+            runtime_metrics.record_db_op("market_db", (time.perf_counter() - t0) * 1000.0, ok=False)
             return {"database_ready": False, "database_error": "Database file is empty."}
         conn = sqlite3.connect(f"file:{resolved.as_posix()}?mode=ro", uri=True, timeout=2.0)
         try:
             conn.execute("PRAGMA query_only = ON;")
+            jm_row = conn.execute("PRAGMA journal_mode;").fetchone()
             conn.execute("SELECT 1 FROM market_observations LIMIT 1;").fetchone()
+            journal_mode = str(jm_row[0]).lower() if jm_row else "unknown"
         finally:
             conn.close()
-        return {"database_ready": True, "database_error": None}
+        runtime_metrics.record_db_op("market_db", (time.perf_counter() - t0) * 1000.0, ok=True)
+        return {"database_ready": True, "database_error": None, "journal_mode": journal_mode}
     except Exception as exc:
+        runtime_metrics.record_db_op("market_db", (time.perf_counter() - t0) * 1000.0, ok=False)
         return {"database_ready": False, "database_error": type(exc).__name__}
+
+
+def probe_app_database() -> dict:
+    """Verify application SQLite reliability status without exposing filesystem paths."""
+    t0 = time.perf_counter()
+    try:
+        st = auth_service.db.get_reliability_status()
+        ok = st.get("integrity") == "ok"
+        runtime_metrics.record_db_op("app_db", (time.perf_counter() - t0) * 1000.0, ok=ok)
+        return {
+            "ready": ok,
+            "journal_mode": st.get("journal_mode", "unknown"),
+            "schema_version": st.get("schema_version", 0),
+            "foreign_key_issues": st.get("foreign_key_issues", 0),
+        }
+    except Exception as exc:
+        runtime_metrics.record_db_op("app_db", (time.perf_counter() - t0) * 1000.0, ok=False)
+        return {"ready": False, "error": type(exc).__name__}
 
 
 def get_production_config_status() -> dict:
@@ -229,6 +256,16 @@ def get_production_config_status() -> dict:
             db_probe = probe_market_database(Path(configured_db))
             if not db_probe["database_ready"]:
                 missing_or_invalid.append("MARKET_DB_PATH")
+        configured_app_db = (os.getenv("APP_DB_PATH") or os.getenv("AGROPULSE_APP_DB_PATH") or "").strip()
+        if configured_app_db and not Path(configured_app_db).parent.exists():
+            missing_or_invalid.append("APP_DB_PATH")
+        configured_model_dir = os.getenv("MODEL_STORAGE_PATH", "").strip()
+        if configured_model_dir and not Path(configured_model_dir).exists():
+            missing_or_invalid.append("MODEL_STORAGE_PATH")
+        try:
+            parse_forecast_cache_settings()
+        except ValueError:
+            missing_or_invalid.append("FORECAST_CACHE")
         raw_proxies = os.getenv("TRUSTED_PROXY_CIDRS", "")
         if raw_proxies.strip():
             try:
@@ -514,6 +551,13 @@ def create_app(rate_limit_store: RateLimitStore | None = None) -> FastAPI:
         start_time = time.perf_counter()
         response = await call_next(request)
         process_time = time.perf_counter() - start_time
+        route_obj = request.scope.get("route")
+        route_tpl = getattr(route_obj, "path", "/other") if route_obj is not None else "/other"
+        runtime_metrics.record_http_request(
+            route_template=route_tpl,
+            status_code=response.status_code,
+            duration_ms=process_time * 1000.0,
+        )
         response.headers["X-Process-Time"] = f"{process_time:.4f}"
         response.headers["X-Request-ID"] = corr_id
         return response
@@ -817,6 +861,24 @@ def create_app(rate_limit_store: RateLimitStore | None = None) -> FastAPI:
             },
         }
 
+    @application.get("/admin/metrics")
+    def admin_operational_metrics(
+        request: Request,
+        _actor: dict = Depends(make_permission_dependency(Permission.ADMIN_SECURITY_MANAGE, allow_admin_api_key=True)),
+    ):
+        limiter: RateLimiter | None = getattr(request.app.state, "rate_limiter", None)
+        return {
+            "metrics": runtime_metrics.snapshot(),
+            "caches": {
+                "statistical_forecast": statistical_forecast_service.get_cache_stats(),
+                "ml_predict": crop_model.predict_cache.get_stats(),
+            },
+            "rate_limiter": {
+                "backend": limiter.store.backend_name if limiter is not None else "unknown",
+                "shared": bool(limiter.store.is_shared) if limiter is not None else False,
+            },
+        }
+
     @application.get("/")
     def read_root():
         return {
@@ -828,38 +890,103 @@ def create_app(rate_limit_store: RateLimitStore | None = None) -> FastAPI:
         }
 
     @application.get("/health")
-    def health_check():
+    def health_check(request: Request):
         db_status = probe_market_database(statistical_forecast_service.db_path)
+        app_db_status = probe_app_database()
+        cfg = get_production_config_status()
         model_loaded = crop_model.model is not None
         db_ready = db_status["database_ready"]
-        overall_status = "healthy" if (db_ready and model_loaded) else "degraded"
+        app_db_ready = bool(app_db_status.get("ready"))
+        limiter: RateLimiter | None = getattr(request.app.state, "rate_limiter", None)
+        rl_backend = limiter.store.backend_name if limiter is not None else "memory"
+        rl_shared = bool(limiter.store.is_shared) if limiter is not None else False
+        overall_status = "healthy" if (db_ready and app_db_ready and model_loaded) else "degraded"
         return {
             "status": overall_status,
             "app_ready": True,
             "database_ready": db_ready,
             "database_error": db_status["database_error"],
+            "app_db_ready": app_db_ready,
             "forecast_service_ready": db_ready,
             "model_loaded": model_loaded,
             "model_version": crop_model.version,
             "training_source": crop_model.get_training_source(),
             "r2_score": crop_model.metadata.get("R2", 0.0),
+            "config_valid": cfg["valid"],
+            "dependencies": {
+                "market_db": {
+                    "status": "ok" if db_ready else "unavailable",
+                    "required": True,
+                    "journal_mode": db_status.get("journal_mode", "unknown"),
+                },
+                "app_db": {
+                    "status": "ok" if app_db_ready else "unavailable",
+                    "required": True,
+                    "journal_mode": app_db_status.get("journal_mode", "unknown"),
+                    "schema_version": app_db_status.get("schema_version", 0),
+                },
+                "ml_model": {
+                    "status": "ok" if model_loaded else "unavailable",
+                    "required": True,
+                    "version": crop_model.version,
+                },
+                "rate_limiter": {
+                    "backend": rl_backend,
+                    "shared": rl_shared,
+                    "scope": "shared" if rl_shared else "process-local",
+                    "required": bool(is_strict_env() and limiter is not None and limiter.config.multi_worker_expected),
+                },
+                "forecast_cache": {
+                    "statistical": statistical_forecast_service.forecast_cache.get_stats(),
+                    "ml_predict": crop_model.predict_cache.get_stats(),
+                },
+                "external_providers": {
+                    "optional": True,
+                    "status": "degraded_fallback_supported",
+                },
+            },
         }
 
     @application.get("/health/ready")
-    def readiness_check():
+    async def readiness_check(request: Request):
         db_status = probe_market_database(statistical_forecast_service.db_path)
+        app_db_status = probe_app_database()
+        cfg = get_production_config_status()
         model_loaded = crop_model.model is not None
         db_ready = db_status["database_ready"]
+        app_db_ready = bool(app_db_status.get("ready"))
+
+        limiter: RateLimiter | None = getattr(request.app.state, "rate_limiter", None)
+        redis_required = bool(
+            limiter is not None
+            and (limiter.config.backend == "redis" or (is_strict_env() and limiter.config.multi_worker_expected))
+        )
+        redis_ready = True
+        if redis_required:
+            redis_ready = bool(await limiter.ping_store()) if limiter is not None else False
+
+        config_ok = cfg["valid"] if is_strict_env() else True
+        ready = db_ready and app_db_ready and redis_ready and config_ok
         payload = {
-            "status": "ready" if db_ready else "unavailable",
+            "status": "ready" if ready else "unavailable",
             "app_ready": True,
             "database_ready": db_ready,
             "database_error": db_status["database_error"],
+            "app_db_ready": app_db_ready,
             "forecast_service_ready": db_ready,
             "model_loaded": model_loaded,
             "model_version": crop_model.version,
+            "redis_ready": redis_ready if redis_required else None,
+            "config_valid": config_ok,
+            "checks": {
+                "market_db": "ok" if db_ready else "unavailable",
+                "app_db": "ok" if app_db_ready else "unavailable",
+                "ml_model": "ok" if model_loaded else "unavailable",
+                "rate_limiter_redis": ("ok" if redis_ready else "unavailable") if redis_required else "optional_local",
+                "production_config": "ok" if config_ok else "invalid",
+            },
         }
-        return JSONResponse(status_code=200 if db_ready else 503, content=payload)
+        return JSONResponse(status_code=200 if ready else 503, content=payload)
 
     @application.get("/model-info", response_model=ModelInfoResponse)
     def get_model_info():
@@ -897,6 +1024,8 @@ def create_app(rate_limit_store: RateLimitStore | None = None) -> FastAPI:
     )
     async def predict_price(input_data: PredictionInput):
         """Predict crop price in INR/quintal using scaled RandomForest v2."""
+        t0 = time.perf_counter()
+        prev_hits = crop_model.predict_cache.get_stats()["hits"]
         try:
             prediction = crop_model.predict(
                 rainfall=input_data.rainfall,
@@ -904,6 +1033,12 @@ def create_app(rate_limit_store: RateLimitStore | None = None) -> FastAPI:
                 demand=input_data.demand,
                 region_id=input_data.region_id,
                 crop_name=input_data.crop_name,
+            )
+            now_hits = crop_model.predict_cache.get_stats()["hits"]
+            runtime_metrics.record_forecast_exec(
+                "ml_predict",
+                (time.perf_counter() - t0) * 1000.0,
+                cache_hit=now_hits > prev_hits,
             )
             return PredictionOutput(**prediction, crop_name=input_data.crop_name)
         except Exception as e:
@@ -1140,6 +1275,7 @@ def create_app(rate_limit_store: RateLimitStore | None = None) -> FastAPI:
                 if isinstance(res, str) and res.strip():
                     return res.strip()
             except Exception as exc:
+                runtime_metrics.record_external_failure("groq")
                 logger.warning(f"Groq advice boundary fallback triggered ({type(exc).__name__}).")
             return build_local_strategy(weather, demand_score, trend, crop=crop, best_crop=best_crop_fit)
 
@@ -1152,6 +1288,7 @@ def create_app(rate_limit_store: RateLimitStore | None = None) -> FastAPI:
                 if isinstance(res, str) and res.strip():
                     return res.strip()
             except Exception as exc:
+                runtime_metrics.record_external_failure("gemini")
                 logger.warning(f"Gemini advice boundary fallback triggered ({type(exc).__name__}).")
             return _local_agronomic_synthesis(weather, demand_score, trend, crop=crop, best_crop=best_crop_fit)
 
@@ -1887,14 +2024,23 @@ def create_app(rate_limit_store: RateLimitStore | None = None) -> FastAPI:
         else:
             parsed_horizons = list(SUPPORTED_HORIZONS)
 
+        t0 = time.perf_counter()
+        prev_hits = statistical_forecast_service.forecast_cache.get_stats()["hits"]
         try:
-            return statistical_forecast_service.get_series_forecasts(
+            res = statistical_forecast_service.get_series_forecasts(
                 market_id=market_id.strip(),
                 crop_id=crop_id.strip(),
                 variety=variety.strip() if variety is not None else None,
                 grade=grade.strip() if grade is not None else None,
                 horizons=parsed_horizons,
             )
+            now_hits = statistical_forecast_service.forecast_cache.get_stats()["hits"]
+            runtime_metrics.record_forecast_exec(
+                "statistical",
+                (time.perf_counter() - t0) * 1000.0,
+                cache_hit=now_hits > prev_hits,
+            )
+            return res
         except FileNotFoundError:
             raise HTTPException(status_code=503, detail="Verified market observation database is unavailable.")
         except LookupError as exc:

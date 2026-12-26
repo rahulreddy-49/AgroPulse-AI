@@ -9,11 +9,14 @@ export interface HealthStatusResult {
   app_ready: boolean;
   database_ready: boolean;
   database_error: string | null;
+  app_db_ready: boolean | null;
   forecast_service_ready: boolean;
   model_loaded: boolean;
   model_version: string;
   training_source: string;
   r2_score: number | null;
+  rate_limiter_scope: string | null;
+  external_providers_status: string | null;
 }
 
 export interface MarketCoverageSummaryResult {
@@ -65,16 +68,22 @@ export function normalizeHealthResponse(raw: any): HealthStatusResult {
   if (!raw || typeof raw !== 'object') {
     throw new Error('Invalid /health payload');
   }
+  const deps = raw.dependencies && typeof raw.dependencies === 'object' ? raw.dependencies : null;
+  const rlScope = asNullableString(deps?.rate_limiter?.scope);
+  const extStatus = asNullableString(deps?.external_providers?.status);
   return {
     status: asNullableString(raw.status) ?? 'unavailable',
     app_ready: Boolean(raw.app_ready),
     database_ready: Boolean(raw.database_ready),
     database_error: asNullableString(raw.database_error),
+    app_db_ready: typeof raw.app_db_ready === 'boolean' ? raw.app_db_ready : null,
     forecast_service_ready: Boolean(raw.forecast_service_ready),
     model_loaded: Boolean(raw.model_loaded),
     model_version: asNullableString(raw.model_version) ?? 'Unavailable',
     training_source: asNullableString(raw.training_source) ?? 'Unavailable',
     r2_score: asNullableNumber(raw.r2_score),
+    rate_limiter_scope: rlScope,
+    external_providers_status: extStatus,
   };
 }
 

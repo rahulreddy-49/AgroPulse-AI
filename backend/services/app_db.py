@@ -13,7 +13,25 @@ import os
 from pathlib import Path
 import sqlite3
 import threading
-from typing import Iterator, List, Optional
+import time
+from typing import Callable, Iterator, List, Optional, TypeVar
+
+T = TypeVar("T")
+
+
+def _run_with_locked_retry(fn: Callable[[], T], *, max_retries: int = 2, base_delay: float = 0.02) -> T:
+    """Bounded retry ONLY for transient SQLite locked/busy errors on idempotent operations."""
+    attempt = 0
+    while True:
+        try:
+            return fn()
+        except sqlite3.OperationalError as exc:
+            msg = str(exc).lower()
+            if attempt < max_retries and ("locked" in msg or "busy" in msg):
+                time.sleep(base_delay * (2**attempt))
+                attempt += 1
+                continue
+            raise
 
 
 DEFAULT_APP_DB_PATH = Path(__file__).resolve().parent.parent / "data" / "agropulse_app.db"
@@ -343,22 +361,34 @@ class AppDatabase:
         norm = mode.strip().upper()
         if norm not in {"PASSIVE", "FULL", "RESTART", "TRUNCATE"}:
             raise ValueError(f"Unsupported checkpoint mode: {mode}")
-        with self._write_lock:
-            conn = sqlite3.connect(str(self.db_path), timeout=15.0)
-            try:
-                conn.execute("PRAGMA busy_timeout = 15000;")
-                row = conn.execute(f"PRAGMA wal_checkpoint({norm});").fetchone()
-                return (int(row[0]), int(row[1]), int(row[2])) if row else (0, 0, 0)
-            finally:
-                conn.close()
+
+        def _do_checkpoint() -> tuple[int, int, int]:
+            with self._write_lock:
+                conn = sqlite3.connect(str(self.db_path), timeout=15.0)
+                try:
+                    conn.execute("PRAGMA busy_timeout = 15000;")
+                    row = conn.execute(f"PRAGMA wal_checkpoint({norm});").fetchone()
+                    return (int(row[0]), int(row[1]), int(row[2])) if row else (0, 0, 0)
+                finally:
+                    conn.close()
+
+        return _run_with_locked_retry(_do_checkpoint)
 
     def get_reliability_status(self) -> dict:
-        with self.connect(write=False) as conn:
-            jm = conn.execute("PRAGMA journal_mode;").fetchone()
-            sv = conn.execute("SELECT COALESCE(MAX(version), 0) FROM schema_migrations").fetchone()
-            ok = conn.execute("PRAGMA integrity_check;").fetchone()
-            return {
-                "journal_mode": str(jm[0]).lower() if jm else "unknown",
-                "schema_version": int(sv[0]) if sv else 0,
-                "integrity": str(ok[0]).lower() if ok else "unknown",
-            }
+        def _probe() -> dict:
+            with self.connect(write=False) as conn:
+                jm = conn.execute("PRAGMA journal_mode;").fetchone()
+                sv = conn.execute("SELECT COALESCE(MAX(version), 0) FROM schema_migrations").fetchone()
+                ok = conn.execute("PRAGMA integrity_check;").fetchone()
+                fk = conn.execute("PRAGMA foreign_key_check;").fetchall()
+                wal_path = Path(f"{self.db_path}-wal")
+                wal_bytes = wal_path.stat().st_size if wal_path.exists() else 0
+                return {
+                    "journal_mode": str(jm[0]).lower() if jm else "unknown",
+                    "schema_version": int(sv[0]) if sv else 0,
+                    "integrity": str(ok[0]).lower() if ok else "unknown",
+                    "foreign_key_issues": len(fk),
+                    "wal_size_bytes": wal_bytes,
+                }
+
+        return _run_with_locked_retry(_probe)
