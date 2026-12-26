@@ -43,14 +43,45 @@ _EMAIL_RE = re.compile(r"^[^@\s]{1,64}@[^@\s]{1,253}\.[^@\s]{2,63}$")
 _SAFE_LANGS = {"en", "hi", "te", "ta", "kn", "bn", "mr", "pa"}
 _SENSITIVE_METADATA_KEYS = ("password", "token", "secret", "api_key", "authorization", "cookie", "key")
 
+ARGON2_TIME_COST = 3
+ARGON2_MEMORY_COST = 65536  # 64 MiB
+ARGON2_PARALLELISM = 4
+ARGON2_HASH_LEN = 32
+ARGON2_SALT_LEN = 16
+
 try:
-    from argon2 import PasswordHasher as _Argon2Hasher  # type: ignore
+    from argon2 import PasswordHasher as _Argon2Hasher, Type as _Argon2Type  # type: ignore
     from argon2.exceptions import VerifyMismatchError as _Argon2Mismatch  # type: ignore
 
-    _ARGON2 = _Argon2Hasher()
+    _ARGON2 = _Argon2Hasher(
+        time_cost=ARGON2_TIME_COST,
+        memory_cost=ARGON2_MEMORY_COST,
+        parallelism=ARGON2_PARALLELISM,
+        hash_len=ARGON2_HASH_LEN,
+        salt_len=ARGON2_SALT_LEN,
+        type=_Argon2Type.ID,
+    )
 except Exception:
     _ARGON2 = None
+    _Argon2Type = None
     _Argon2Mismatch = Exception
+
+
+def is_strict_security_env() -> bool:
+    return os.getenv("ENV", "development").strip().lower() in {"production", "prod", "staging"}
+
+
+def is_argon2_available() -> bool:
+    return _ARGON2 is not None
+
+
+def ensure_password_hasher_ready(*, strict: Optional[bool] = None) -> None:
+    """Fail closed in staging/production when Argon2id (argon2-cffi) is unavailable."""
+    enforce = is_strict_security_env() if strict is None else bool(strict)
+    if enforce and _ARGON2 is None:
+        raise RuntimeError(
+            "Argon2id password hashing (argon2-cffi) is required when ENV is staging or production."
+        )
 
 
 def _b64url_encode(data: bytes) -> str:
@@ -115,6 +146,7 @@ def hash_password(password: str) -> str:
     validate_password_policy(password)
     if _ARGON2 is not None:
         return _ARGON2.hash(password)
+    ensure_password_hasher_ready(strict=is_strict_security_env())
     salt = os.urandom(16)
     n_cost, r_cost, p_cost = 16384, 8, 1
     digest = hashlib.scrypt(
@@ -127,6 +159,19 @@ def hash_password(password: str) -> str:
         dklen=32,
     )
     return f"scrypt${n_cost}${r_cost}${p_cost}${_b64url_encode(salt)}${_b64url_encode(digest)}"
+
+
+def needs_password_rehash(stored_hash: str) -> bool:
+    if _ARGON2 is None or not stored_hash:
+        return False
+    if stored_hash.startswith("scrypt$"):
+        return True
+    if stored_hash.startswith("$argon2"):
+        try:
+            return bool(_ARGON2.check_needs_rehash(stored_hash))
+        except Exception:
+            return False
+    return False
 
 
 def verify_password(password: str, stored_hash: str) -> bool:
@@ -418,6 +463,24 @@ class AuthService:
                 )
                 raise PermissionError("Account is inactive or suspended.")
 
+            if needs_password_rehash(row["password_hash"]):
+                rehashed = hash_password(password)
+                conn.execute(
+                    "UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ?",
+                    (rehashed, now_iso, row["id"]),
+                )
+                self._insert_audit_in_txn(
+                    conn,
+                    actor_user_id=row["id"],
+                    actor_role=row["role"],
+                    action="AUTH_PASSWORD_REHASH",
+                    resource_type="user",
+                    resource_id=row["id"],
+                    outcome="SUCCESS",
+                    metadata={"algorithm": "argon2id"},
+                    correlation_id=correlation_id,
+                )
+
             access_token, ttl = create_access_token(
                 user_id=row["id"],
                 role=row["role"],
@@ -583,6 +646,8 @@ class AuthService:
         self,
         *,
         refresh_token: Optional[str] = None,
+        csrf_token: str = "",
+        require_csrf: bool = False,
         user_id: Optional[str] = None,
         correlation_id: str = "",
     ) -> None:
@@ -592,21 +657,32 @@ class AuthService:
             actor_role = "ANONYMOUS"
             if refresh_token:
                 sess = conn.execute(
-                    "SELECT id, family_id, user_id FROM user_sessions WHERE refresh_token_hash = ?",
+                    "SELECT id, family_id, user_id, csrf_token_hash, revoked_at FROM user_sessions WHERE refresh_token_hash = ?",
                     (_sha256_hex(refresh_token),),
                 ).fetchone()
+                if require_csrf:
+                    if sess is None:
+                        raise PermissionError("Invalid or unrecognized session.")
+                    if not csrf_token or not hmac.compare_digest(_sha256_hex(csrf_token), sess["csrf_token_hash"]):
+                        raise PermissionError("CSRF verification failed.")
                 if sess is not None:
                     actor_id = sess["user_id"]
                     conn.execute(
                         "UPDATE user_sessions SET revoked_at = COALESCE(revoked_at, ?) WHERE family_id = ?",
                         (now_iso, sess["family_id"]),
                     )
+            elif require_csrf:
+                raise PermissionError("Missing refresh session token.")
             elif user_id:
                 conn.execute(
                     "UPDATE user_sessions SET revoked_at = COALESCE(revoked_at, ?) WHERE user_id = ?",
                     (now_iso, user_id),
                 )
             if actor_id:
+                conn.execute(
+                    "UPDATE users SET token_version = token_version + 1, updated_at = ? WHERE id = ?",
+                    (now_iso, actor_id),
+                )
                 urow = conn.execute("SELECT role FROM users WHERE id = ?", (actor_id,)).fetchone()
                 if urow:
                     actor_role = urow["role"]
@@ -731,13 +807,56 @@ class AuthService:
             row = conn.execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone()
             return _public_user_dict(row)
 
-    def bootstrap_admin(self, *, email: str, password: str, display_name: str = "Platform Administrator") -> dict:
-        """Deliberate non-automatic CLI provisioning for PLATFORM_ADMIN."""
+    def bootstrap_admin(
+        self,
+        *,
+        email: str,
+        password: str,
+        display_name: str = "Platform Administrator",
+        allow_additional: bool = False,
+    ) -> dict:
+        """
+        Deliberate non-automatic CLI provisioning for PLATFORM_ADMIN.
+        Enforces a global single-admin bootstrap guard unless `allow_additional=True`
+        is explicitly requested via privileged CLI flag.
+        """
         clean_email = _normalize_email(email)
         with self.db.connect(write=False) as conn:
             existing = conn.execute("SELECT * FROM users WHERE email = ?", (clean_email,)).fetchone()
             if existing is not None:
+                if existing["role"] != Role.PLATFORM_ADMIN.value:
+                    self.record_audit_event(
+                        actor_user_id="cli_bootstrap",
+                        actor_role="CLI_ADMIN",
+                        action="ADMIN_BOOTSTRAP",
+                        resource_type="user",
+                        resource_id=existing["id"],
+                        outcome="DENIED",
+                        metadata={"reason": "existing_non_admin_account"},
+                        correlation_id="bootstrap",
+                    )
+                    raise PermissionError("Refusing to overwrite or promote an existing non-admin account.")
                 return _public_user_dict(existing)
+
+            existing_admin = conn.execute(
+                "SELECT id FROM users WHERE role = ? LIMIT 1",
+                (Role.PLATFORM_ADMIN.value,),
+            ).fetchone()
+            if existing_admin is not None and not allow_additional:
+                self.record_audit_event(
+                    actor_user_id="cli_bootstrap",
+                    actor_role="CLI_ADMIN",
+                    action="ADMIN_BOOTSTRAP",
+                    resource_type="user",
+                    resource_id="",
+                    outcome="DENIED",
+                    metadata={"reason": "platform_admin_already_exists"},
+                    correlation_id="bootstrap",
+                )
+                raise PermissionError(
+                    "A PLATFORM_ADMIN account already exists. Pass --allow-additional-admin deliberately to create another."
+                )
+
         user = self.create_user_by_admin(
             email=clean_email,
             password=password,
@@ -754,7 +873,7 @@ class AuthService:
             resource_type="user",
             resource_id=user["id"],
             outcome="SUCCESS",
-            metadata={"role": Role.PLATFORM_ADMIN.value},
+            metadata={"role": Role.PLATFORM_ADMIN.value, "allow_additional": bool(allow_additional)},
             correlation_id="bootstrap",
         )
         return user

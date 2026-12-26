@@ -11,6 +11,7 @@ import sys
 import tempfile
 import time
 from typing import Optional
+from urllib.parse import urlsplit
 from fastapi import Depends, FastAPI, File, HTTPException, Query, Request, Response, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, PlainTextResponse
@@ -51,7 +52,11 @@ from schemas.statistical_forecast import (
 )
 from services.ai_service import router as ai_router
 from services.app_db import AppDatabase, probe_sqlite_state
-from services.auth_service import AuthService, REFRESH_TOKEN_TTL_SECONDS
+from services.auth_service import (
+    AuthService,
+    REFRESH_TOKEN_TTL_SECONDS,
+    is_argon2_available,
+)
 from services.crop_discovery_service import CropDiscoveryService
 from services.rbac import Permission, Role, has_permission
 from services.crop_registry import crop_registry
@@ -210,6 +215,8 @@ def get_production_config_status() -> dict:
         secret_key = os.getenv("SECRET_KEY", "").strip()
         if not secret_key or secret_key.lower() in PLACEHOLDER_SECRET_KEYS or len(secret_key) < 16:
             missing_or_invalid.append("SECRET_KEY")
+        if not is_argon2_available():
+            missing_or_invalid.append("ARGON2_CFFI")
         configured_db = (os.getenv("MARKET_DB_PATH") or os.getenv("AGROPULSE_DB_PATH") or "").strip()
         if configured_db:
             db_probe = probe_market_database(Path(configured_db))
@@ -291,11 +298,76 @@ def _clear_auth_cookies(response: Response) -> None:
     response.delete_cookie(key=CSRF_COOKIE_NAME, path="/", samesite="lax", secure=secure_cookie)
 
 
+def _validate_cookie_request_origin(request: Request) -> None:
+    """
+    Validate Origin (or fallback Referer) on cookie-authenticated refresh/logout endpoints.
+    - Present Origin/Referer must strictly match configured ALLOWED_ORIGINS or same-origin Host.
+    - Rejects 'null', wildcard '*', and untrusted origins with HTTP 403 before touching session state.
+    - Absent Origin+Referer fails closed (403) in staging/production; in dev/test requires session CSRF.
+    """
+    trusted = {origin.lower().rstrip("/") for origin in get_allowed_origins()}
+    host = (request.headers.get("host") or "").strip().lower()
+    scheme = (request.headers.get("x-forwarded-proto") or request.url.scheme or "http").split(",")[0].strip().lower()
+    same_origin = f"{scheme}://{host}" if host else ""
+    if same_origin:
+        trusted.add(same_origin)
+
+    origin_hdr = (request.headers.get("Origin") or "").strip()
+    if origin_hdr:
+        norm = origin_hdr.rstrip("/").lower()
+        if norm == "null" or norm == "*" or norm not in trusted:
+            raise HTTPException(status_code=403, detail="Untrusted request origin.")
+        return
+
+    referer_hdr = (request.headers.get("Referer") or "").strip()
+    if referer_hdr:
+        parts = urlsplit(referer_hdr)
+        ref_origin = f"{parts.scheme.lower()}://{parts.netloc.lower()}" if parts.scheme and parts.netloc else ""
+        if not ref_origin or ref_origin not in trusted:
+            raise HTTPException(status_code=403, detail="Untrusted request referer.")
+        return
+
+    if is_strict_env():
+        raise HTTPException(
+            status_code=403,
+            detail="Origin or Referer header is required for cookie-authenticated requests.",
+        )
+
+
 def _extract_bearer_token(request: Request) -> str:
     auth_header = (request.headers.get("Authorization") or "").strip()
     if auth_header.lower().startswith("bearer "):
         return auth_header[7:].strip()
     return ""
+
+
+def _verify_admin_api_key_or_raise(request: Request, candidate_key: str, *, auth_source: str) -> dict:
+    """Validate configured ADMIN_API_KEY and record safe PERMISSION_DENIED audit on mismatch."""
+    configured_key = os.getenv("ADMIN_API_KEY", "").strip()
+    key_is_valid_cfg = bool(configured_key and configured_key.lower() not in PLACEHOLDER_ADMIN_KEYS)
+    if not key_is_valid_cfg:
+        logger.warning("Blocked privileged request because ADMIN_API_KEY is missing or placeholder.")
+        raise HTTPException(
+            status_code=503,
+            detail="Model retraining is disabled until ADMIN_API_KEY is configured on the server.",
+        )
+    if not hmac.compare_digest(candidate_key, configured_key):
+        logger.warning("Rejected privileged request with invalid admin API key.")
+        corr_id = getattr(request.state, "correlation_id", "")
+        auth_service.record_audit_event(
+            actor_user_id=None,
+            actor_role="ANONYMOUS",
+            action="PERMISSION_DENIED",
+            resource_type="endpoint",
+            resource_id=request.url.path,
+            outcome="DENIED",
+            metadata={"reason": "invalid_admin_api_key", "auth_source": auth_source},
+            correlation_id=corr_id,
+        )
+        raise HTTPException(status_code=403, detail="Invalid admin API key.")
+    actor = {"id": "api_key_admin", "role": Role.PLATFORM_ADMIN.value, "via": "api_key"}
+    request.state.auth_actor = actor
+    return actor
 
 
 async def require_admin_api_key(request: Request) -> None:
@@ -304,40 +376,15 @@ async def require_admin_api_key(request: Request) -> None:
     Supports either configured `ADMIN_API_KEY` (header/Bearer) OR an authenticated
     `PLATFORM_ADMIN` JWT user (`403` for non-admin authenticated roles).
     """
-    configured_key = os.getenv("ADMIN_API_KEY", "").strip()
-    key_is_valid_cfg = bool(configured_key and configured_key.lower() not in PLACEHOLDER_ADMIN_KEYS)
-
     explicit_key = (request.headers.get("X-Admin-API-Key") or "").strip()
     bearer_val = _extract_bearer_token(request)
     corr_id = getattr(request.state, "correlation_id", "")
 
     if explicit_key:
-        if not key_is_valid_cfg:
-            logger.warning("Blocked privileged request because ADMIN_API_KEY is missing or placeholder.")
-            raise HTTPException(
-                status_code=503,
-                detail="Model retraining is disabled until ADMIN_API_KEY is configured on the server.",
-            )
-        if not hmac.compare_digest(explicit_key, configured_key):
-            logger.warning("Rejected privileged request with invalid admin API key.")
-            auth_service.record_audit_event(
-                actor_user_id=None,
-                actor_role="ANONYMOUS",
-                action="PERMISSION_DENIED",
-                resource_type="endpoint",
-                resource_id=request.url.path,
-                outcome="DENIED",
-                metadata={"reason": "invalid_admin_api_key"},
-                correlation_id=corr_id,
-            )
-            raise HTTPException(status_code=403, detail="Invalid admin API key.")
-        request.state.auth_actor = {"id": "api_key_admin", "role": Role.PLATFORM_ADMIN.value, "via": "api_key"}
+        _verify_admin_api_key_or_raise(request, explicit_key, auth_source="x-admin-api-key")
         return
 
     if bearer_val:
-        if key_is_valid_cfg and hmac.compare_digest(bearer_val, configured_key):
-            request.state.auth_actor = {"id": "api_key_admin", "role": Role.PLATFORM_ADMIN.value, "via": "api_key"}
-            return
         if bearer_val.count(".") == 2:
             try:
                 user = auth_service.get_active_user_from_token(bearer_val)
@@ -359,12 +406,8 @@ async def require_admin_api_key(request: Request) -> None:
                 raise HTTPException(status_code=403, detail="Insufficient permissions for administrator endpoint.")
             request.state.auth_actor = user
             return
-        if not key_is_valid_cfg:
-            raise HTTPException(
-                status_code=503,
-                detail="Model retraining is disabled until ADMIN_API_KEY is configured on the server.",
-            )
-        raise HTTPException(status_code=403, detail="Invalid admin credentials.")
+        _verify_admin_api_key_or_raise(request, bearer_val, auth_source="bearer_api_key")
+        return
 
     raise HTTPException(
         status_code=401,
@@ -389,18 +432,14 @@ def make_permission_dependency(permission: Permission, *, allow_admin_api_key: b
         corr_id = getattr(request.state, "correlation_id", "")
         if allow_admin_api_key:
             explicit_key = (request.headers.get("X-Admin-API-Key") or "").strip()
-            configured_key = os.getenv("ADMIN_API_KEY", "").strip()
-            key_ok = bool(configured_key and configured_key.lower() not in PLACEHOLDER_ADMIN_KEYS)
             bearer_val = _extract_bearer_token(request)
             if explicit_key or (bearer_val and bearer_val.count(".") != 2):
-                if not key_ok:
-                    raise HTTPException(status_code=503, detail="ADMIN_API_KEY is not configured on the server.")
-                candidate = explicit_key or bearer_val
-                if not hmac.compare_digest(candidate, configured_key):
-                    raise HTTPException(status_code=403, detail="Invalid admin API key.")
-                actor = {"id": "api_key_admin", "role": Role.PLATFORM_ADMIN.value, "via": "api_key"}
-                request.state.auth_actor = actor
-                return actor
+                source = "x-admin-api-key" if explicit_key else "bearer_api_key"
+                return _verify_admin_api_key_or_raise(
+                    request,
+                    explicit_key or bearer_val,
+                    auth_source=source,
+                )
 
         user = await get_current_authenticated_user(request)
         if not has_permission(user["role"], permission):
@@ -532,7 +571,8 @@ def create_app(rate_limit_store: RateLimitStore | None = None) -> FastAPI:
 
     @application.post("/auth/refresh", response_model=AuthTokenResponse)
     def refresh_account_session(request: Request, response: Response):
-        """Rotate HttpOnly refresh session token (enforcing CSRF verification and replay detection)."""
+        """Rotate HttpOnly refresh session token (enforcing Origin + CSRF verification and replay detection)."""
+        _validate_cookie_request_origin(request)
         corr_id = getattr(request.state, "correlation_id", "")
         raw_refresh = request.cookies.get(REFRESH_COOKIE_NAME, "").strip()
         csrf_hdr = (request.headers.get("X-CSRF-Token") or "").strip()
@@ -568,7 +608,8 @@ def create_app(rate_limit_store: RateLimitStore | None = None) -> FastAPI:
 
     @application.post("/auth/logout")
     def logout_account(request: Request, response: Response):
-        """Revoke active session family and clear auth cookies."""
+        """Revoke active session family + invalidate active JWTs after verifying Origin & CSRF token."""
+        _validate_cookie_request_origin(request)
         corr_id = getattr(request.state, "correlation_id", "")
         raw_refresh = request.cookies.get(REFRESH_COOKIE_NAME, "").strip()
         user_id = None
@@ -578,11 +619,30 @@ def create_app(rate_limit_store: RateLimitStore | None = None) -> FastAPI:
                 user_id = auth_service.get_active_user_from_token(bearer_val)["id"]
             except Exception:
                 user_id = None
-        auth_service.revoke_session(
-            refresh_token=raw_refresh or None,
-            user_id=user_id,
-            correlation_id=corr_id,
-        )
+
+        if raw_refresh:
+            csrf_hdr = (request.headers.get("X-CSRF-Token") or "").strip()
+            csrf_cookie = request.cookies.get(CSRF_COOKIE_NAME, "").strip()
+            if not csrf_hdr or not csrf_cookie or not hmac.compare_digest(csrf_hdr, csrf_cookie):
+                raise HTTPException(status_code=403, detail="CSRF verification failed.")
+            try:
+                auth_service.revoke_session(
+                    refresh_token=raw_refresh,
+                    csrf_token=csrf_hdr,
+                    require_csrf=True,
+                    user_id=user_id,
+                    correlation_id=corr_id,
+                )
+            except PermissionError as exc:
+                raise HTTPException(status_code=403, detail=str(exc))
+        elif user_id:
+            auth_service.revoke_session(
+                refresh_token=None,
+                require_csrf=False,
+                user_id=user_id,
+                correlation_id=corr_id,
+            )
+
         _clear_auth_cookies(response)
         return {"status": "logged_out"}
 

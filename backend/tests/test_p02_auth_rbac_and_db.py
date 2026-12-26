@@ -21,8 +21,9 @@ if str(BACKEND_DIR) not in sys.path:
     sys.path.insert(0, str(BACKEND_DIR))
 
 import main as app_main
+import services.auth_service as auth_service_mod
 from services.app_db import AppDatabase, backup_sqlite_database, enable_wal_mode, probe_sqlite_state
-from services.auth_service import AuthService, create_access_token, decode_access_token, verify_password
+from services.auth_service import AuthService, create_access_token, decode_access_token, hash_password, verify_password
 from services.rbac import Permission, Role, has_permission
 
 
@@ -211,18 +212,53 @@ class P02DatabaseAndAuthTests(unittest.TestCase):
         self.assertEqual(replay.status_code, 401)
         self.client.cookies.clear()
 
-        # Fresh login + logout revokes session cleanly both client-side and server-side
+        # Fresh login + logout CSRF & Origin validation + session/JWT revocation
         login2 = self.client.post(
             "/auth/login",
             json={"email": "farmerone@example.com", "password": "StrongPassword99"},
         )
         self.assertEqual(login2.status_code, 200)
+        access_2 = login2.json()["access_token"]
         refresh_2 = login2.cookies.get("agropulse_refresh")
         csrf_login2 = login2.json()["csrf_token"]
         self.assertTrue(refresh_2)
 
-        logout = self.client.post("/auth/logout")
+        # Missing or invalid CSRF on /auth/logout must fail 403 WITHOUT revoking active session
+        self.assertEqual(self.client.post("/auth/logout").status_code, 403)
+        self.assertEqual(
+            self.client.post("/auth/logout", headers={"X-CSRF-Token": "wrong-csrf-token"}).status_code,
+            403,
+        )
+        # Untrusted or null Origin must fail 403 on /auth/refresh and /auth/logout WITHOUT revoking session
+        self.assertEqual(
+            self.client.post(
+                "/auth/refresh",
+                headers={"X-CSRF-Token": csrf_login2, "Origin": "https://evil.example"},
+            ).status_code,
+            403,
+        )
+        self.assertEqual(
+            self.client.post(
+                "/auth/logout",
+                headers={"X-CSRF-Token": csrf_login2, "Origin": "null"},
+            ).status_code,
+            403,
+        )
+        self.assertEqual(
+            self.client.get("/auth/me", headers={"Authorization": f"Bearer {access_2}"}).status_code,
+            200,
+        )
+
+        # Valid logout with trusted Origin + CSRF revokes refresh session AND invalidates access JWT
+        logout = self.client.post(
+            "/auth/logout",
+            headers={"X-CSRF-Token": csrf_login2, "Origin": "http://localhost:5173"},
+        )
         self.assertEqual(logout.status_code, 200)
+        self.assertEqual(
+            self.client.get("/auth/me", headers={"Authorization": f"Bearer {access_2}"}).status_code,
+            401,
+        )
         self.assertEqual(self.client.post("/auth/refresh", headers={"X-CSRF-Token": csrf_login2}).status_code, 401)
 
         # Replay of captured pre-logout refresh token must also be rejected server-side (revoked)
@@ -374,6 +410,260 @@ class P02DatabaseAndAuthTests(unittest.TestCase):
         self.assertNotIn("TraderPassword99", serialized)
         self.assertNotIn("AdminPassword999", serialized)
         self.assertNotIn("p02-test-admin-api-key-9999", serialized)
+
+    def test_p03_argon2id_legacy_rehash_and_strict_production_fail_closed(self) -> None:
+        # Active runtime uses Argon2id by default
+        pw_hash = hash_password("ArgonStrongPass123")
+        self.assertTrue(pw_hash.startswith("$argon2id$"))
+        self.assertTrue(verify_password("ArgonStrongPass123", pw_hash))
+        self.assertFalse(verify_password("WrongPass123", pw_hash))
+
+        # Seed a user with a legacy scrypt hash (simulating pre-Argon2id account)
+        with patch.object(auth_service_mod, "_ARGON2", None):
+            with patch.dict(os.environ, {"ENV": "development"}, clear=False):
+                legacy_hash = hash_password("LegacyScryptPass99")
+            self.assertTrue(legacy_hash.startswith("scrypt$"))
+
+            # Strict staging/production must fail closed when Argon2id is unavailable
+            with patch.dict(os.environ, {"ENV": "production"}, clear=False):
+                with self.assertRaises(RuntimeError):
+                    hash_password("ProdPass99")
+                cfg = app_main.get_production_config_status()
+                self.assertFalse(cfg["valid"])
+                self.assertIn("ARGON2_CFFI", cfg["missing_or_invalid_vars"])
+
+        reg = self.client.post(
+            "/auth/register",
+            json={"email": "legacyuser@example.com", "password": "TempPassword99", "display_name": "Legacy User"},
+        )
+        self.assertEqual(reg.status_code, 201)
+        uid = reg.json()["id"]
+        with self.app_db._write_lock, self.app_db.connect(write=True) as conn:
+            conn.execute("UPDATE users SET password_hash = ? WHERE id = ?", (legacy_hash, uid))
+
+        # Login with legacy scrypt password succeeds AND atomically rehashes to Argon2id
+        login_res = self.client.post(
+            "/auth/login",
+            json={"email": "legacyuser@example.com", "password": "LegacyScryptPass99"},
+        )
+        self.assertEqual(login_res.status_code, 200)
+        with self.app_db.connect(write=False) as conn:
+            stored = conn.execute("SELECT password_hash FROM users WHERE id = ?", (uid,)).fetchone()["password_hash"]
+        self.assertTrue(stored.startswith("$argon2id$"))
+        self.assertTrue(verify_password("LegacyScryptPass99", stored))
+
+        # Subsequent login works cleanly with the upgraded Argon2id hash
+        login_again = self.client.post(
+            "/auth/login",
+            json={"email": "legacyuser@example.com", "password": "LegacyScryptPass99"},
+        )
+        self.assertEqual(login_again.status_code, 200)
+
+    def test_p03_origin_strict_policy_password_change_isolation_bootstrap_api_key_and_audit_immutability(self) -> None:
+        # 1. Missing Origin+Referer rejected in production; untrusted Referer rejected always
+        login_reg = self.client.post(
+            "/auth/register",
+            json={"email": "originuser@example.com", "password": "OriginPassword99", "display_name": "Origin User"},
+        )
+        self.assertEqual(login_reg.status_code, 201)
+        uid = login_reg.json()["id"]
+        login_res = self.client.post(
+            "/auth/login",
+            json={"email": "originuser@example.com", "password": "OriginPassword99"},
+        )
+        self.assertEqual(login_res.status_code, 200)
+        tok = login_res.json()["access_token"]
+        csrf = login_res.json()["csrf_token"]
+        refresh_cookie = login_res.cookies.get("agropulse_refresh")
+
+        self.assertEqual(
+            self.client.post(
+                "/auth/refresh",
+                headers={"X-CSRF-Token": csrf, "Referer": "https://attacker.example/csrf"},
+            ).status_code,
+            403,
+        )
+        with patch.dict(os.environ, {"ENV": "production"}, clear=False):
+            self.assertEqual(
+                self.client.post("/auth/refresh", headers={"X-CSRF-Token": csrf}).status_code,
+                403,
+            )
+            self.assertEqual(
+                self.client.post("/auth/logout", headers={"X-CSRF-Token": csrf}).status_code,
+                403,
+            )
+
+        # 2. Password change: wrong current password -> 403, valid change -> 200 & invalidates old JWT + refresh
+        bad_cp = self.client.post(
+            "/auth/change-password",
+            headers={"Authorization": f"Bearer {tok}"},
+            json={"current_password": "WrongCurrent99", "new_password": "NewStrongPassword99"},
+        )
+        self.assertEqual(bad_cp.status_code, 403)
+        self.assertEqual(self.client.get("/auth/me", headers={"Authorization": f"Bearer {tok}"}).status_code, 200)
+
+        ok_cp = self.client.post(
+            "/auth/change-password",
+            headers={"Authorization": f"Bearer {tok}"},
+            json={"current_password": "OriginPassword99", "new_password": "NewStrongPassword99"},
+        )
+        self.assertEqual(ok_cp.status_code, 200)
+        self.assertEqual(self.client.get("/auth/me", headers={"Authorization": f"Bearer {tok}"}).status_code, 401)
+        self.client.cookies.set("agropulse_refresh", refresh_cookie)
+        self.client.cookies.set("agropulse_csrf", csrf)
+        self.assertEqual(self.client.post("/auth/refresh", headers={"X-CSRF-Token": csrf}).status_code, 401)
+        self.client.cookies.clear()
+        self.assertEqual(
+            self.client.post("/auth/login", json={"email": "originuser@example.com", "password": "OriginPassword99"}).status_code,
+            401,
+        )
+        self.assertEqual(
+            self.client.post("/auth/login", json={"email": "originuser@example.com", "password": "NewStrongPassword99"}).status_code,
+            200,
+        )
+
+        # 3. Registration role-escalation payload ignored + non-admin denied admin endpoints
+        esc = self.client.post(
+            "/auth/register",
+            json={
+                "email": "escalate@example.com",
+                "password": "EscalatePassword99",
+                "display_name": "Escalator",
+                "role": "PLATFORM_ADMIN",
+                "account_status": "ACTIVE",
+            },
+        )
+        self.assertEqual(esc.status_code, 201)
+        self.assertEqual(esc.json()["role"], "FARMER")
+        esc_tok = self.client.post(
+            "/auth/login",
+            json={"email": "escalate@example.com", "password": "EscalatePassword99"},
+        ).json()["access_token"]
+        self.assertEqual(
+            self.client.post(
+                "/admin/users",
+                headers={"Authorization": f"Bearer {esc_tok}"},
+                json={"email": "x@example.com", "password": "Password123", "display_name": "X", "role": "PLATFORM_ADMIN"},
+            ).status_code,
+            403,
+        )
+        self.assertEqual(
+            self.client.patch(
+                f"/admin/users/{uid}/status",
+                headers={"Authorization": f"Bearer {esc_tok}"},
+                json={"account_status": "DEACTIVATED"},
+            ).status_code,
+            403,
+        )
+
+        # 4. Cross-user workspace preference isolation (injected user_id ignored)
+        put_esc = self.client.put(
+            "/workspace/preferences",
+            headers={"Authorization": f"Bearer {esc_tok}"},
+            json={"user_id": uid, "theme": "dark", "preferred_language": "hi"},
+        )
+        self.assertEqual(put_esc.status_code, 200)
+        self.assertEqual(put_esc.json()["user_id"], esc.json()["id"])
+
+        tok_new = self.client.post(
+            "/auth/login",
+            json={"email": "originuser@example.com", "password": "NewStrongPassword99"},
+        ).json()["access_token"]
+        origin_prefs = self.client.get(
+            "/workspace/preferences",
+            headers={"Authorization": f"Bearer {tok_new}"},
+        ).json()
+        self.assertEqual(origin_prefs["user_id"], uid)
+        self.assertEqual(origin_prefs["theme"], "system")
+        self.assertEqual(origin_prefs["preferred_language"], "en")
+
+        # 5. Admin API-key boundaries & safe PERMISSION_DENIED audit logging
+        bad_key = "SUPER_SECRET_WRONG_KEY_VALUE_12345"
+        self.assertEqual(
+            self.client.get("/admin/users", headers={"X-Admin-API-Key": bad_key}).status_code,
+            403,
+        )
+        self.assertEqual(
+            self.client.get("/external/import-runs", headers={"X-Admin-API-Key": bad_key}).status_code,
+            403,
+        )
+        # Valid API key cannot access user-scoped endpoints
+        self.assertEqual(
+            self.client.get("/auth/me", headers={"X-Admin-API-Key": "p02-test-admin-api-key-9999"}).status_code,
+            401,
+        )
+        self.assertEqual(
+            self.client.get("/workspace/preferences", headers={"X-Admin-API-Key": "p02-test-admin-api-key-9999"}).status_code,
+            401,
+        )
+        # Unconfigured ADMIN_API_KEY returns 503
+        with patch.dict(os.environ, {"ADMIN_API_KEY": ""}, clear=False):
+            self.assertEqual(
+                self.client.get("/admin/users", headers={"X-Admin-API-Key": "anything"}).status_code,
+                503,
+            )
+
+        # Verify invalid key string was NEVER stored in audit_logs
+        audits = self.client.get(
+            "/admin/audit-logs",
+            headers={"X-Admin-API-Key": "p02-test-admin-api-key-9999"},
+        ).json()
+        self.assertNotIn(bad_key, str(audits))
+        denied_paths = {
+            e["resource_id"]
+            for e in audits["items"]
+            if e["action"] == "PERMISSION_DENIED" and e["outcome"] == "DENIED"
+        }
+        self.assertIn("/admin/users", denied_paths)
+        self.assertIn("/external/import-runs", denied_paths)
+
+        # 6. Single-admin bootstrap guard
+        admin1 = self.auth_svc.bootstrap_admin(
+            email="primaryadmin@example.com",
+            password="PrimaryAdminPass99",
+            display_name="Primary Admin",
+        )
+        self.assertEqual(admin1["role"], "PLATFORM_ADMIN")
+        # Same-email repeat does not overwrite display_name or password
+        admin1_repeat = self.auth_svc.bootstrap_admin(
+            email="primaryadmin@example.com",
+            password="DifferentPass999",
+            display_name="Overwritten Name",
+        )
+        self.assertEqual(admin1_repeat["id"], admin1["id"])
+        self.assertEqual(admin1_repeat["display_name"], "Primary Admin")
+        # Different-email repeat rejected by default
+        with self.assertRaises(PermissionError):
+            self.auth_svc.bootstrap_admin(
+                email="rogueadmin@example.com",
+                password="RogueAdminPass99",
+                display_name="Rogue Admin",
+            )
+        # Existing non-admin email refused
+        with self.assertRaises(PermissionError):
+            self.auth_svc.bootstrap_admin(
+                email="escalate@example.com",
+                password="EscalatePassword99",
+                allow_additional=True,
+            )
+        # Explicit allow_additional=True creates second admin
+        admin2 = self.auth_svc.bootstrap_admin(
+            email="backupadmin@example.com",
+            password="BackupAdminPass99",
+            display_name="Backup Admin",
+            allow_additional=True,
+        )
+        self.assertEqual(admin2["role"], "PLATFORM_ADMIN")
+        self.assertNotEqual(admin2["id"], admin1["id"])
+
+        # 7. Audit-log immutability (mutation HTTP verbs rejected with 405)
+        for method in ("DELETE", "PATCH", "PUT", "POST"):
+            resp = self.client.request(
+                method,
+                "/admin/audit-logs",
+                headers={"X-Admin-API-Key": "p02-test-admin-api-key-9999"},
+            )
+            self.assertEqual(resp.status_code, 405)
 
 
 if __name__ == "__main__":
