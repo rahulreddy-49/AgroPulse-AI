@@ -82,3 +82,25 @@ Implemented under `backend/services/external_adapters/`:
 - **Dynamic Runtime Metadata (`src/api/runtimeMetadata.ts`, `src/hooks/useRuntimeMetadata.ts`, `src/components/layout/RuntimeMetadataBar.tsx`):** Fetches `/health`, `/model-info`, and `/market/coverage` dynamically with `AbortController` + sequence-ID cancellation guards, exposing `loading`, `ready`, `unavailable`, and `error` states explicitly without hardcoding specimen metrics (`v2.0.0`) or exposing secrets.
 - **Routing (`src/App.tsx`):** Preserves `/`, `/dashboard` (plus `/workspace` and `?tab=` deep links), `/explorer`, and `/forecasts` (wrapped cleanly inside `AppShell`), adds `/admin` (`DataLabAdminShellPage`), adds explicit planned module routes (`PlannedModulePage`) for `P1–P3` modules, and adds `*` (`NotFoundPage`).
 - **Verification Commands:** `cd frontend && node --test tests/*.test.mjs && npx tsc --noEmit && npm run lint && npm run build && npm audit --omit=dev`.
+
+---
+
+## 7. P0.2 Database Reliability, Identity, 7-Role RBAC & Audit Foundation
+
+- **Separated Application Database (`backend/data/agropulse_app.db` via `backend/services/app_db.py`):**
+  - Strictly isolated from agricultural observations (`agropulse_market.db`, which preserves its byte-identical repository baseline in `delete` mode while staging/host copies support verified WAL via `enable_wal_mode()` + `sqlite3.Connection.backup()`).
+  - Applies `PRAGMA journal_mode = WAL`, `PRAGMA synchronous = NORMAL`, `PRAGMA busy_timeout = 15000`, `PRAGMA foreign_keys = ON`, verifying the active journal pragma directly.
+  - Managed through versioned idempotent transactions in `schema_migrations` (`001_initial_p02_identity_rbac_audit` with tested forward + `rollback_migration` downgrade paths).
+  - **WAL Sidecar & Backup/Recovery Rules:** Never delete `.wal` or `.shm` sidecar files while SQLite connections are active; backups use `backup_sqlite_database()` (`sqlite3.Connection.backup()` + `PRAGMA integrity_check` + `PRAGMA foreign_key_check`), and restoration occurs only offline to a stopped instance.
+- **Authentication & Session Security (`backend/services/auth_service.py`):**
+  - Passwords hashed with `argon2` if present or OpenSSL memory-hard `hashlib.scrypt` (`N=16384, r=8, p=1`, 16B random salt, constant-time `hmac.compare_digest`; `>=10` chars + letter + digit).
+  - Short-lived (`15 min`) HS256 JWT access tokens validated on `alg`, `iss`, `aud`, `sub`, `exp`, and live `token_version` + `account_status`; production/staging requires `>=16`-char `SECRET_KEY`.
+  - Rotating opaque refresh sessions (`user_sessions`, SHA-256 hashed) delivered via `HttpOnly; SameSite=Lax` cookie (`Secure` in `staging|production`) paired with CSRF header (`X-CSRF-Token`) on `/auth/refresh` and `/auth/logout` and family-level replay revocation.
+  - Password email reset returns explicit `HTTP 501 NOT_CONFIGURED` until an authorized SMTP provider is integrated.
+- **Administrator Bootstrap (`backend/cli_bootstrap_admin.py`):** Deliberate one-time CLI reading `BOOTSTRAP_ADMIN_EMAIL` / `BOOTSTRAP_ADMIN_PASSWORD` (no hardcoded passwords or public admin defaults).
+- **7-Role Capability RBAC (`backend/services/rbac.py`):** `FARMER`, `TRADER`, `FPO`, `AGRICULTURAL_BUSINESS`, `RESEARCHER`, `AGRICULTURAL_ADVISOR`, `PLATFORM_ADMIN`. Public registration strictly assigns `FARMER`; admin operations require `Permission.ADMIN_*` via JWT OR compatible `X-Admin-API-Key`.
+- **Endpoint Classification:**
+  - *Public Read/Analysis:* `/`, `/health*`, `/model-info`, `/market/*`, `/forecast/statistical/*`, `/geo/*`, `/crops/*`, `/weather*`, `/external/sources/status`, `/external/benchmarks`, `/external/weather/daily`, `/predict`, `/advice`, `/chat`, `/auth/register`, `/auth/login`, `/auth/refresh`, `/auth/logout`.
+  - *Authenticated Own-Resource:* `/auth/me`, `/auth/change-password`, `/workspace/preferences`.
+  - *Privileged Admin Only (`PLATFORM_ADMIN` or `X-Admin-API-Key`):* `/upload`, `/admin/ingest/*`, `/external/import-runs`, `/admin/users*`, `/admin/audit-logs`, `/admin/db/reliability`.
+- **Production Prerequisites Remaining:** Host Redis provisioning (`RATE_LIMIT_BACKEND=redis`), TLS termination, off-host encrypted backups, SMTP setup for password reset, and explicit `SECRET_KEY` secret-store injection.

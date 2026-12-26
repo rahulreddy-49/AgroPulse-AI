@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { ChevronRight, Menu, Moon, Search, ShieldCheck, Sun, X } from 'lucide-react';
+import { ChevronRight, LogIn, LogOut, Menu, Moon, Search, ShieldCheck, Sun, UserCheck, X } from 'lucide-react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   AGROPULSE_MODULES,
@@ -10,6 +10,7 @@ import {
   isRouteMatch,
   type AppModuleNavItem,
 } from '../../config/navigation';
+import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
 import { Badge, Button, DetailSheet, FormField, IconButton } from '../ui';
 import { ModuleIcon } from './ModuleIcon';
@@ -46,19 +47,36 @@ export const AppShell: React.FC<AppShellProps> = ({
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const { isDarkMode, toggleDarkMode } = useTheme();
+  const { isAuthenticated, user, hasPermission, logout } = useAuth();
   const [mobileMoreOpen, setMobileMoreOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
 
+  const visibleModules = useMemo(
+    () => AGROPULSE_MODULES.filter((item) => !item.requiredPermission || hasPermission(item.requiredPermission)),
+    [hasPermission]
+  );
   const primaryMobile = useMemo(() => getPrimaryMobileNavModules(), []);
-  const overflowModules = useMemo(() => getOverflowNavModules(), []);
+  const overflowModules = useMemo(
+    () =>
+      getOverflowNavModules().filter(
+        (item) => !item.requiredPermission || hasPermission(item.requiredPermission)
+      ),
+    [hasPermission]
+  );
   const activeModule = useMemo(() => getActiveModule(pathname), [pathname]);
   const isOverflowActive = useMemo(
     () => overflowModules.some((m) => isRouteMatch(pathname, m.route)),
     [overflowModules, pathname]
   );
 
-  const searchMatches = useMemo(() => filterModulesByQuery(searchQuery), [searchQuery]);
+  const searchMatches = useMemo(
+    () =>
+      filterModulesByQuery(searchQuery).filter(
+        (item) => !item.requiredPermission || hasPermission(item.requiredPermission)
+      ),
+    [hasPermission, searchQuery]
+  );
 
   const resolvedTitle = title ?? activeModule?.label ?? 'AgroPulse AI';
   const resolvedSubtitle = subtitle ?? activeModule?.subLabel ?? 'Global Agricultural Decision Intelligence';
@@ -98,7 +116,7 @@ export const AppShell: React.FC<AppShellProps> = ({
           aria-label="Desktop & Tablet Modules"
           className="flex-1 overflow-y-auto custom-scrollbar p-2 xl:p-3 space-y-1"
         >
-          {AGROPULSE_MODULES.map((item) => {
+          {visibleModules.map((item) => {
             const active = isRouteMatch(pathname, item.route);
             const badge = statusBadgeForModule(item);
             return (
@@ -188,6 +206,36 @@ export const AppShell: React.FC<AppShellProps> = ({
                 <span className="hidden sm:inline">Search Modules</span>
                 <span className="sm:hidden">Find</span>
               </Button>
+              {isAuthenticated && user ? (
+                <div className="flex items-center gap-1.5">
+                  <Badge tone="verified">
+                    <UserCheck size={12} />
+                    <span className="hidden sm:inline">{user.role}</span>
+                  </Badge>
+                  <Button
+                    variant="subtle"
+                    size="sm"
+                    iconLeft={<LogOut size={14} />}
+                    aria-label="Sign out"
+                    onClick={() => {
+                      void logout();
+                    }}
+                    className="min-h-[44px]"
+                  >
+                    <span className="hidden sm:inline">Sign Out</span>
+                  </Button>
+                </div>
+              ) : (
+                <Button
+                  variant="primary"
+                  size="sm"
+                  iconLeft={<LogIn size={14} />}
+                  onClick={() => navigate('/login')}
+                  className="min-h-[44px]"
+                >
+                  <span>Sign In</span>
+                </Button>
+              )}
               <IconButton
                 ariaLabel={isDarkMode ? 'Switch to light mode' : 'Switch to dark mode'}
                 onClick={toggleDarkMode}

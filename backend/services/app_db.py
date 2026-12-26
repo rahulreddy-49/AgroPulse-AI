@@ -1,0 +1,364 @@
+"""
+Application identity, session, workspace-preference, and audit SQLite repository
+(`agropulse_app.db`), isolated strictly from agricultural market data (`agropulse_market.db`).
+"""
+
+from __future__ import annotations
+
+from contextlib import contextmanager
+from dataclasses import dataclass
+from datetime import datetime, timezone
+import hashlib
+import os
+from pathlib import Path
+import sqlite3
+import threading
+from typing import Iterator, List, Optional
+
+
+DEFAULT_APP_DB_PATH = Path(__file__).resolve().parent.parent / "data" / "agropulse_app.db"
+
+
+def get_app_db_path() -> Path:
+    configured = (os.getenv("APP_DB_PATH") or os.getenv("AGROPULSE_APP_DB_PATH") or "").strip()
+    if configured:
+        return Path(configured)
+    return DEFAULT_APP_DB_PATH
+
+
+@dataclass(frozen=True)
+class MigrationStep:
+    version: int
+    name: str
+    up_sql: str
+    down_sql: str
+
+    @property
+    def checksum(self) -> str:
+        return hashlib.sha256(self.up_sql.encode("utf-8")).hexdigest()
+
+
+MIGRATION_001_UP = """
+CREATE TABLE IF NOT EXISTS users (
+    id TEXT PRIMARY KEY,
+    email TEXT NOT NULL COLLATE NOCASE UNIQUE,
+    display_name TEXT NOT NULL,
+    password_hash TEXT NOT NULL,
+    role TEXT NOT NULL CHECK (
+        role IN (
+            'FARMER',
+            'TRADER',
+            'FPO',
+            'AGRICULTURAL_BUSINESS',
+            'RESEARCHER',
+            'AGRICULTURAL_ADVISOR',
+            'PLATFORM_ADMIN'
+        )
+    ),
+    account_status TEXT NOT NULL DEFAULT 'ACTIVE' CHECK (
+        account_status IN ('ACTIVE', 'DEACTIVATED', 'SUSPENDED')
+    ),
+    token_version INTEGER NOT NULL DEFAULT 1,
+    consent_accepted_at TEXT,
+    last_login_at TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_users_role_status ON users (role, account_status);
+
+CREATE TABLE IF NOT EXISTS user_sessions (
+    id TEXT PRIMARY KEY,
+    family_id TEXT NOT NULL,
+    user_id TEXT NOT NULL,
+    refresh_token_hash TEXT NOT NULL UNIQUE,
+    csrf_token_hash TEXT NOT NULL,
+    expires_at TEXT NOT NULL,
+    revoked_at TEXT,
+    replaced_by_session_id TEXT,
+    created_at TEXT NOT NULL,
+    user_agent_summary TEXT NOT NULL DEFAULT '',
+    FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_sessions_user ON user_sessions (user_id, revoked_at);
+CREATE INDEX IF NOT EXISTS idx_sessions_family ON user_sessions (family_id);
+
+CREATE TABLE IF NOT EXISTS user_workspace_preferences (
+    user_id TEXT PRIMARY KEY,
+    theme TEXT NOT NULL DEFAULT 'system' CHECK (theme IN ('system', 'light', 'dark')),
+    preferred_language TEXT NOT NULL DEFAULT 'en',
+    default_country_iso2 TEXT NOT NULL DEFAULT 'IN',
+    default_state TEXT NOT NULL DEFAULT '',
+    default_district TEXT NOT NULL DEFAULT '',
+    default_market_id TEXT NOT NULL DEFAULT '',
+    dashboard_layout TEXT NOT NULL DEFAULT 'standard' CHECK (dashboard_layout IN ('standard', 'compact')),
+    updated_at TEXT NOT NULL,
+    FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS audit_logs (
+    id TEXT PRIMARY KEY,
+    timestamp TEXT NOT NULL,
+    actor_user_id TEXT,
+    actor_role TEXT NOT NULL DEFAULT 'ANONYMOUS',
+    action TEXT NOT NULL,
+    resource_type TEXT NOT NULL,
+    resource_id TEXT NOT NULL DEFAULT '',
+    outcome TEXT NOT NULL CHECK (outcome IN ('SUCCESS', 'DENIED', 'FAILED')),
+    metadata_json TEXT NOT NULL DEFAULT '{}',
+    correlation_id TEXT NOT NULL DEFAULT ''
+);
+
+CREATE INDEX IF NOT EXISTS idx_audit_timestamp ON audit_logs (timestamp DESC);
+CREATE INDEX IF NOT EXISTS idx_audit_actor ON audit_logs (actor_user_id, timestamp DESC);
+CREATE INDEX IF NOT EXISTS idx_audit_action ON audit_logs (action, outcome);
+"""
+
+MIGRATION_001_DOWN = """
+DROP TABLE IF EXISTS audit_logs;
+DROP TABLE IF EXISTS user_workspace_preferences;
+DROP TABLE IF EXISTS user_sessions;
+DROP TABLE IF EXISTS users;
+"""
+
+APP_MIGRATIONS: tuple[MigrationStep, ...] = (
+    MigrationStep(
+        version=1,
+        name="001_initial_p02_identity_rbac_audit",
+        up_sql=MIGRATION_001_UP,
+        down_sql=MIGRATION_001_DOWN,
+    ),
+)
+
+
+def probe_sqlite_state(db_path: Path) -> dict:
+    """Inspect a SQLite database in read-only mode without creating files."""
+    path = Path(db_path)
+    if not path.exists() or not path.is_file():
+        return {"exists": False, "journal_mode": None, "integrity": None, "foreign_key_issues": None}
+    conn = sqlite3.connect(f"file:{path.as_posix()}?mode=ro", uri=True, timeout=10.0)
+    try:
+        jm = conn.execute("PRAGMA journal_mode;").fetchone()
+        ok = conn.execute("PRAGMA integrity_check;").fetchone()
+        fk = conn.execute("PRAGMA foreign_key_check;").fetchall()
+        return {
+            "exists": True,
+            "size_bytes": path.stat().st_size,
+            "journal_mode": str(jm[0]).lower() if jm else None,
+            "integrity": str(ok[0]).lower() if ok else None,
+            "foreign_key_issues": len(fk),
+        }
+    finally:
+        conn.close()
+
+
+def backup_sqlite_database(src_path: Path, dst_path: Path) -> dict:
+    """
+    Create an online consistent SQLite backup using sqlite3.Connection.backup()
+    and verify integrity_check + foreign_key_check on the backup copy.
+    Never overwrites active sidecar files directly.
+    """
+    src = Path(src_path)
+    dst = Path(dst_path)
+    if not src.exists():
+        raise FileNotFoundError(f"Source database not found: {src}")
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    if dst.exists():
+        raise FileExistsError(f"Refusing to overwrite existing backup file: {dst}")
+
+    src_conn = sqlite3.connect(f"file:{src.as_posix()}?mode=ro", uri=True, timeout=15.0)
+    src_conn.execute("PRAGMA busy_timeout = 15000;")
+    dst_conn = sqlite3.connect(str(dst), timeout=15.0)
+    try:
+        src_conn.backup(dst_conn)
+        ok = dst_conn.execute("PRAGMA integrity_check;").fetchone()
+        fk = dst_conn.execute("PRAGMA foreign_key_check;").fetchall()
+        if not ok or str(ok[0]).lower() != "ok":
+            raise RuntimeError(f"Backup integrity_check failed: {ok}")
+        if fk:
+            raise RuntimeError(f"Backup foreign_key_check failed: {len(fk)} issue(s)")
+        return {
+            "source_size": src.stat().st_size,
+            "backup_size": dst.stat().st_size,
+            "integrity": "ok",
+            "foreign_key_issues": 0,
+        }
+    finally:
+        dst_conn.close()
+        src_conn.close()
+
+
+def enable_wal_mode(db_path: Path) -> dict:
+    """
+    Safely switch a target SQLite database to WAL mode and verify the returned pragma.
+    Caller must run backups before invoking on an existing production database.
+    """
+    path = Path(db_path)
+    if not path.exists():
+        raise FileNotFoundError(f"Database does not exist: {path}")
+    conn = sqlite3.connect(str(path), timeout=15.0)
+    try:
+        conn.execute("PRAGMA busy_timeout = 15000;")
+        jm = conn.execute("PRAGMA journal_mode = WAL;").fetchone()
+        mode = str(jm[0]).lower() if jm else "unknown"
+        conn.execute("PRAGMA synchronous = NORMAL;")
+        ok = conn.execute("PRAGMA integrity_check;").fetchone()
+        if mode != "wal":
+            raise RuntimeError(f"SQLite failed to enter WAL mode (active mode={mode!r})")
+        return {"journal_mode": mode, "integrity": str(ok[0]).lower() if ok else "unknown"}
+    finally:
+        conn.close()
+
+
+class AppDatabase:
+    """
+    Versioned, WAL-enabled SQLite connection manager for `agropulse_app.db`.
+    Uses serialized schema initialization and bounded transactions.
+    """
+
+    def __init__(self, db_path: Optional[Path] = None):
+        self.db_path = Path(db_path) if db_path else get_app_db_path()
+        self._migration_lock = threading.Lock()
+        self._write_lock = threading.Lock()
+        self.verified_journal_mode: str = "unknown"
+        self.ensure_migrated()
+
+    @contextmanager
+    def connect(self, *, write: bool = False) -> Iterator[sqlite3.Connection]:
+        self.db_path.parent.mkdir(parents=True, exist_ok=True)
+        conn = sqlite3.connect(str(self.db_path), timeout=15.0, isolation_level=None)
+        conn.row_factory = sqlite3.Row
+        conn.execute("PRAGMA busy_timeout = 15000;")
+        conn.execute("PRAGMA foreign_keys = ON;")
+        try:
+            if write:
+                conn.execute("BEGIN IMMEDIATE;")
+            else:
+                conn.execute("PRAGMA query_only = ON;")
+            yield conn
+            if write and conn.in_transaction:
+                conn.execute("COMMIT;")
+        except Exception:
+            if write and conn.in_transaction:
+                conn.execute("ROLLBACK;")
+            raise
+        finally:
+            conn.close()
+
+    def ensure_migrated(self, target_version: Optional[int] = None) -> List[int]:
+        """Apply pending idempotent schema migrations inside a serialized lock + transaction."""
+        with self._migration_lock, self._write_lock:
+            self.db_path.parent.mkdir(parents=True, exist_ok=True)
+            conn = sqlite3.connect(str(self.db_path), timeout=15.0, isolation_level=None)
+            conn.row_factory = sqlite3.Row
+            applied_now: List[int] = []
+            try:
+                conn.execute("PRAGMA busy_timeout = 15000;")
+                conn.execute("PRAGMA foreign_keys = ON;")
+                jm_row = conn.execute("PRAGMA journal_mode = WAL;").fetchone()
+                self.verified_journal_mode = str(jm_row[0]).lower() if jm_row else "unknown"
+                conn.execute("PRAGMA synchronous = NORMAL;")
+
+                conn.execute("BEGIN IMMEDIATE;")
+                conn.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS schema_migrations (
+                        version INTEGER PRIMARY KEY,
+                        name TEXT NOT NULL,
+                        checksum TEXT NOT NULL,
+                        applied_at TEXT NOT NULL
+                    );
+                    """
+                )
+                existing = {
+                    int(r["version"]): str(r["checksum"])
+                    for r in conn.execute("SELECT version, checksum FROM schema_migrations").fetchall()
+                }
+                now_iso = datetime.now(timezone.utc).isoformat()
+                for step in APP_MIGRATIONS:
+                    if target_version is not None and step.version > target_version:
+                        continue
+                    if step.version in existing:
+                        if existing[step.version] != step.checksum:
+                            raise RuntimeError(
+                                f"Migration checksum mismatch for v{step.version} ({step.name})"
+                            )
+                        continue
+                    conn.executescript_in_txn if False else None
+                    # Split cleanly on ';' so it stays within our explicit transaction
+                    for stmt in [s.strip() for s in step.up_sql.split(";") if s.strip()]:
+                        conn.execute(stmt)
+                    conn.execute(
+                        "INSERT INTO schema_migrations (version, name, checksum, applied_at) VALUES (?, ?, ?, ?)",
+                        (step.version, step.name, step.checksum, now_iso),
+                    )
+                    applied_now.append(step.version)
+                conn.execute("COMMIT;")
+            except Exception:
+                if conn.in_transaction:
+                    conn.execute("ROLLBACK;")
+                raise
+            finally:
+                conn.close()
+            return applied_now
+
+    def rollback_migration(self, target_version: int = 0) -> List[int]:
+        """Reversibly downgrade migrations strictly above `target_version` (for verified rollback testing)."""
+        with self._migration_lock, self._write_lock:
+            conn = sqlite3.connect(str(self.db_path), timeout=15.0, isolation_level=None)
+            conn.row_factory = sqlite3.Row
+            reverted: List[int] = []
+            try:
+                conn.execute("PRAGMA busy_timeout = 15000;")
+                conn.execute("PRAGMA foreign_keys = ON;")
+                conn.execute("BEGIN IMMEDIATE;")
+                applied = {
+                    int(r["version"])
+                    for r in conn.execute("SELECT version FROM schema_migrations").fetchall()
+                }
+                for step in sorted(APP_MIGRATIONS, key=lambda s: s.version, reverse=True):
+                    if step.version <= target_version or step.version not in applied:
+                        continue
+                    for stmt in [s.strip() for s in step.down_sql.split(";") if s.strip()]:
+                        conn.execute(stmt)
+                    conn.execute("DELETE FROM schema_migrations WHERE version = ?", (step.version,))
+                    reverted.append(step.version)
+                conn.execute("COMMIT;")
+            except Exception:
+                if conn.in_transaction:
+                    conn.execute("ROLLBACK;")
+                raise
+            finally:
+                conn.close()
+            return reverted
+
+    def get_schema_version(self) -> int:
+        with self.connect(write=False) as conn:
+            row = conn.execute("SELECT COALESCE(MAX(version), 0) AS v FROM schema_migrations").fetchone()
+            return int(row["v"]) if row else 0
+
+    def checkpoint_wal(self, mode: str = "PASSIVE") -> tuple[int, int, int]:
+        """Safely checkpoint WAL pages without deleting sidecar files while DB is active."""
+        norm = mode.strip().upper()
+        if norm not in {"PASSIVE", "FULL", "RESTART", "TRUNCATE"}:
+            raise ValueError(f"Unsupported checkpoint mode: {mode}")
+        with self._write_lock:
+            conn = sqlite3.connect(str(self.db_path), timeout=15.0)
+            try:
+                conn.execute("PRAGMA busy_timeout = 15000;")
+                row = conn.execute(f"PRAGMA wal_checkpoint({norm});").fetchone()
+                return (int(row[0]), int(row[1]), int(row[2])) if row else (0, 0, 0)
+            finally:
+                conn.close()
+
+    def get_reliability_status(self) -> dict:
+        with self.connect(write=False) as conn:
+            jm = conn.execute("PRAGMA journal_mode;").fetchone()
+            sv = conn.execute("SELECT COALESCE(MAX(version), 0) FROM schema_migrations").fetchone()
+            ok = conn.execute("PRAGMA integrity_check;").fetchone()
+            return {
+                "journal_mode": str(jm[0]).lower() if jm else "unknown",
+                "schema_version": int(sv[0]) if sv else 0,
+                "integrity": str(ok[0]).lower() if ok else "unknown",
+            }

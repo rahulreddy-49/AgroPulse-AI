@@ -24,6 +24,7 @@ export interface AppModuleNavItem {
   icon: NavIconKey;
   status: ModuleImplementationStatus;
   mobilePrimary?: boolean;
+  requiredPermission?: string;
   keywords: string[];
   plannedPhase?: string;
 }
@@ -174,6 +175,7 @@ export const AGROPULSE_MODULES: readonly AppModuleNavItem[] = [
     subLabel: 'Runtime Meta, Coverage & CSV Lab',
     icon: 'admin',
     status: 'partial',
+    requiredPermission: 'ADMIN_ML_UPLOAD',
     plannedPhase: 'P4.1',
     keywords: ['admin', 'data lab', 'upload', 'model', 'governance', 'security'],
   },

@@ -1,6 +1,8 @@
 import React, { lazy, Suspense } from 'react';
 import { BrowserRouter as Router, Route, Routes } from 'react-router-dom';
+import { ProtectedRoute } from './components/auth/ProtectedRoute';
 import { AppShell } from './components/layout/AppShell';
+import { AuthProvider } from './context/AuthContext';
 import { ThemeProvider, useTheme } from './context/ThemeContext';
 import LandingPage from './pages/LandingPage';
 
@@ -9,6 +11,9 @@ const GlobalExplorerPage = lazy(() => import('./pages/GlobalExplorerPage'));
 const StatisticalForecastPage = lazy(() => import('./pages/StatisticalForecastPage'));
 const DataLabAdminShellPage = lazy(() => import('./pages/DataLabAdminShellPage'));
 const PlannedModulePage = lazy(() => import('./pages/PlannedModulePage'));
+const LoginPage = lazy(() => import('./pages/LoginPage'));
+const RegisterPage = lazy(() => import('./pages/RegisterPage'));
+const AccessDeniedPage = lazy(() => import('./pages/AccessDeniedPage'));
 const NotFoundPage = lazy(() => import('./pages/NotFoundPage'));
 
 const RouteFallback: React.FC<{ label?: string }> = ({ label = 'Loading AgroPulse module...' }) => (
@@ -72,7 +77,17 @@ const AppRoutes: React.FC = () => {
               </AppShell>
             }
           />
-          <Route path="/admin" element={<DataLabAdminShellPage />} />
+          <Route
+            path="/admin"
+            element={
+              <ProtectedRoute requiredPermission="ADMIN_ML_UPLOAD">
+                <DataLabAdminShellPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/register" element={<RegisterPage />} />
+          <Route path="/access-denied" element={<AccessDeniedPage />} />
 
           {/* Planned Phase 2C Module Routes in Unified AppShell */}
           <Route
@@ -226,7 +241,9 @@ function App() {
   return (
     <ThemeProvider>
       <Router>
-        <AppRoutes />
+        <AuthProvider>
+          <AppRoutes />
+        </AuthProvider>
       </Router>
     </ThemeProvider>
   );

@@ -5,12 +5,14 @@ from __future__ import annotations
 import contextlib
 import io
 import json
+import os
 import sqlite3
 import sys
 import tempfile
 import unittest
 import zipfile
 from pathlib import Path
+from unittest.mock import patch
 from xml.sax.saxutils import escape
 
 BACKEND_DIR = Path(__file__).resolve().parents[1]
@@ -452,7 +454,12 @@ class Phase3D2ExternalAdaptersTests(unittest.TestCase):
             self.assertEqual(wx_data["total"], 1)
             self.assertEqual(wx_data["items"][0]["unit"], "C")
 
-            runs_resp = client.get("/external/import-runs", params={"source_id": NASA_POWER_SOURCE_ID})
+            with patch.dict(os.environ, {"ADMIN_API_KEY": "test-external-audit-key"}, clear=False):
+                runs_resp = client.get(
+                    "/external/import-runs",
+                    params={"source_id": NASA_POWER_SOURCE_ID},
+                    headers={"X-Admin-API-Key": "test-external-audit-key"},
+                )
             self.assertEqual(runs_resp.status_code, 200)
             self.assertGreaterEqual(runs_resp.json()["total"], 2)
         finally:

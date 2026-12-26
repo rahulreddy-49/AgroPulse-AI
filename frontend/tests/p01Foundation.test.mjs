@@ -273,6 +273,18 @@ test('AppShell, Core UI primitives, Routing & Dashboard ?tab= initialization ren
       return { Link: 'Link', useLocation: () => ({ pathname: '/admin' }), useNavigate: () => () => {} };
     if (id === '../../config/navigation') return navMod;
     if (id === '../../context/ThemeContext') return themeMod;
+    if (id === '../../context/AuthContext') {
+      return {
+        useAuth: () => ({
+          status: 'unauthenticated',
+          user: null,
+          isAuthenticated: false,
+          isAdmin: false,
+          hasPermission: () => false,
+          logout: async () => {},
+        }),
+      };
+    }
     if (id === '../ui') return uiMod;
     if (id === './ModuleIcon') return iconMod;
     if (id === './RuntimeMetadataBar') return barMod;

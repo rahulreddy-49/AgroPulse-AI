@@ -1,4 +1,5 @@
 import asyncio
+import uuid
 from contextlib import asynccontextmanager
 import hmac
 import json
@@ -10,12 +11,25 @@ import sys
 import tempfile
 import time
 from typing import Optional
-from fastapi import Depends, FastAPI, File, HTTPException, Query, Request, UploadFile
+from fastapi import Depends, FastAPI, File, HTTPException, Query, Request, Response, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, PlainTextResponse
 from loguru import logger
 import numpy as np
 
+from schemas.auth import (
+    AdminCreateUserRequest,
+    AdminUpdateRoleRequest,
+    AdminUpdateStatusRequest,
+    AuthTokenResponse,
+    ChangePasswordRequest,
+    LoginRequest,
+    PasswordResetRequest,
+    PublicUserResponse,
+    RegisterRequest,
+    WorkspacePreferencesResponse,
+    WorkspacePreferencesUpdateRequest,
+)
 from schemas.prediction import (
     DataClassification,
     FarmingAdvice,
@@ -36,7 +50,10 @@ from schemas.statistical_forecast import (
     StatisticalSeriesListResponse,
 )
 from services.ai_service import router as ai_router
+from services.app_db import AppDatabase, probe_sqlite_state
+from services.auth_service import AuthService, REFRESH_TOKEN_TTL_SECONDS
 from services.crop_discovery_service import CropDiscoveryService
+from services.rbac import Permission, Role, has_permission
 from services.crop_registry import crop_registry
 from services.external_data_repository import ExternalDataRepository
 from services.gemini_service import _local_agronomic_synthesis, gemini_service
@@ -74,6 +91,8 @@ universal_crop_coverage_service = UniversalCropCoverageService(repository=market
 global_geo_registry = GlobalGeographyRegistry(repository=market_price_service.repository, store=geo_and_crop_store)
 crop_discovery_service = CropDiscoveryService(store=geo_and_crop_store, repository=market_price_service.repository)
 external_data_repository = ExternalDataRepository(db_path=market_price_service.repository.db_path)
+app_database = AppDatabase()
+auth_service = AuthService(app_db=app_database)
 
 DEFAULT_MAX_UPLOAD_BYTES = 5 * 1024 * 1024  # 5 MB
 UPLOAD_CHUNK_BYTES = 64 * 1024  # 64 KB
@@ -240,34 +259,165 @@ def validate_production_config(strict: bool = False) -> dict:
     return status
 
 
+REFRESH_COOKIE_NAME = "agropulse_refresh"
+CSRF_COOKIE_NAME = "agropulse_csrf"
+
+
+def _set_auth_cookies(response: Response, *, refresh_token: str, csrf_token: str) -> None:
+    secure_cookie = is_strict_env()
+    response.set_cookie(
+        key=REFRESH_COOKIE_NAME,
+        value=refresh_token,
+        httponly=True,
+        secure=secure_cookie,
+        samesite="lax",
+        max_age=REFRESH_TOKEN_TTL_SECONDS,
+        path="/",
+    )
+    response.set_cookie(
+        key=CSRF_COOKIE_NAME,
+        value=csrf_token,
+        httponly=False,
+        secure=secure_cookie,
+        samesite="lax",
+        max_age=REFRESH_TOKEN_TTL_SECONDS,
+        path="/",
+    )
+
+
+def _clear_auth_cookies(response: Response) -> None:
+    secure_cookie = is_strict_env()
+    response.delete_cookie(key=REFRESH_COOKIE_NAME, path="/", samesite="lax", secure=secure_cookie)
+    response.delete_cookie(key=CSRF_COOKIE_NAME, path="/", samesite="lax", secure=secure_cookie)
+
+
+def _extract_bearer_token(request: Request) -> str:
+    auth_header = (request.headers.get("Authorization") or "").strip()
+    if auth_header.lower().startswith("bearer "):
+        return auth_header[7:].strip()
+    return ""
+
+
 async def require_admin_api_key(request: Request) -> None:
-    """Enforce ADMIN_API_KEY authentication before accessing privileged endpoints."""
+    """
+    Enforce admin authentication before accessing privileged endpoints.
+    Supports either configured `ADMIN_API_KEY` (header/Bearer) OR an authenticated
+    `PLATFORM_ADMIN` JWT user (`403` for non-admin authenticated roles).
+    """
     configured_key = os.getenv("ADMIN_API_KEY", "").strip()
-    if not configured_key or configured_key.lower() in PLACEHOLDER_ADMIN_KEYS:
-        logger.warning("Blocked privileged request because ADMIN_API_KEY is missing or placeholder.")
-        raise HTTPException(
-            status_code=503,
-            detail="Model retraining is disabled until ADMIN_API_KEY is configured on the server.",
-        )
+    key_is_valid_cfg = bool(configured_key and configured_key.lower() not in PLACEHOLDER_ADMIN_KEYS)
 
-    provided_key = (request.headers.get("X-Admin-API-Key") or "").strip()
-    if not provided_key:
-        auth_header = (request.headers.get("Authorization") or "").strip()
-        if auth_header.lower().startswith("bearer "):
-            provided_key = auth_header[7:].strip()
+    explicit_key = (request.headers.get("X-Admin-API-Key") or "").strip()
+    bearer_val = _extract_bearer_token(request)
+    corr_id = getattr(request.state, "correlation_id", "")
 
-    if not provided_key:
-        raise HTTPException(
-            status_code=401,
-            detail="Authentication required: supply X-Admin-API-Key header.",
-        )
+    if explicit_key:
+        if not key_is_valid_cfg:
+            logger.warning("Blocked privileged request because ADMIN_API_KEY is missing or placeholder.")
+            raise HTTPException(
+                status_code=503,
+                detail="Model retraining is disabled until ADMIN_API_KEY is configured on the server.",
+            )
+        if not hmac.compare_digest(explicit_key, configured_key):
+            logger.warning("Rejected privileged request with invalid admin API key.")
+            auth_service.record_audit_event(
+                actor_user_id=None,
+                actor_role="ANONYMOUS",
+                action="PERMISSION_DENIED",
+                resource_type="endpoint",
+                resource_id=request.url.path,
+                outcome="DENIED",
+                metadata={"reason": "invalid_admin_api_key"},
+                correlation_id=corr_id,
+            )
+            raise HTTPException(status_code=403, detail="Invalid admin API key.")
+        request.state.auth_actor = {"id": "api_key_admin", "role": Role.PLATFORM_ADMIN.value, "via": "api_key"}
+        return
 
-    if not hmac.compare_digest(provided_key, configured_key):
-        logger.warning("Rejected /upload request with invalid admin API key.")
-        raise HTTPException(
-            status_code=403,
-            detail="Invalid admin API key.",
-        )
+    if bearer_val:
+        if key_is_valid_cfg and hmac.compare_digest(bearer_val, configured_key):
+            request.state.auth_actor = {"id": "api_key_admin", "role": Role.PLATFORM_ADMIN.value, "via": "api_key"}
+            return
+        if bearer_val.count(".") == 2:
+            try:
+                user = auth_service.get_active_user_from_token(bearer_val)
+            except PermissionError as exc:
+                raise HTTPException(status_code=401, detail=str(exc))
+            except ValueError as exc:
+                raise HTTPException(status_code=401, detail=str(exc))
+            if not has_permission(user["role"], Permission.ADMIN_ML_UPLOAD):
+                auth_service.record_audit_event(
+                    actor_user_id=user["id"],
+                    actor_role=user["role"],
+                    action="PERMISSION_DENIED",
+                    resource_type="endpoint",
+                    resource_id=request.url.path,
+                    outcome="DENIED",
+                    metadata={"required": Permission.ADMIN_ML_UPLOAD.value},
+                    correlation_id=corr_id,
+                )
+                raise HTTPException(status_code=403, detail="Insufficient permissions for administrator endpoint.")
+            request.state.auth_actor = user
+            return
+        if not key_is_valid_cfg:
+            raise HTTPException(
+                status_code=503,
+                detail="Model retraining is disabled until ADMIN_API_KEY is configured on the server.",
+            )
+        raise HTTPException(status_code=403, detail="Invalid admin credentials.")
+
+    raise HTTPException(
+        status_code=401,
+        detail="Authentication required: supply X-Admin-API-Key or administrator Bearer token.",
+    )
+
+
+async def get_current_authenticated_user(request: Request) -> dict:
+    token = _extract_bearer_token(request)
+    if not token:
+        raise HTTPException(status_code=401, detail="Authentication required.")
+    try:
+        user = auth_service.get_active_user_from_token(token)
+        request.state.auth_actor = user
+        return user
+    except (ValueError, PermissionError) as exc:
+        raise HTTPException(status_code=401, detail=str(exc))
+
+
+def make_permission_dependency(permission: Permission, *, allow_admin_api_key: bool = False):
+    async def _guard(request: Request) -> dict:
+        corr_id = getattr(request.state, "correlation_id", "")
+        if allow_admin_api_key:
+            explicit_key = (request.headers.get("X-Admin-API-Key") or "").strip()
+            configured_key = os.getenv("ADMIN_API_KEY", "").strip()
+            key_ok = bool(configured_key and configured_key.lower() not in PLACEHOLDER_ADMIN_KEYS)
+            bearer_val = _extract_bearer_token(request)
+            if explicit_key or (bearer_val and bearer_val.count(".") != 2):
+                if not key_ok:
+                    raise HTTPException(status_code=503, detail="ADMIN_API_KEY is not configured on the server.")
+                candidate = explicit_key or bearer_val
+                if not hmac.compare_digest(candidate, configured_key):
+                    raise HTTPException(status_code=403, detail="Invalid admin API key.")
+                actor = {"id": "api_key_admin", "role": Role.PLATFORM_ADMIN.value, "via": "api_key"}
+                request.state.auth_actor = actor
+                return actor
+
+        user = await get_current_authenticated_user(request)
+        if not has_permission(user["role"], permission):
+            auth_service.record_audit_event(
+                actor_user_id=user["id"],
+                actor_role=user["role"],
+                action="PERMISSION_DENIED",
+                resource_type="endpoint",
+                resource_id=request.url.path,
+                outcome="DENIED",
+                metadata={"required": permission.value},
+                correlation_id=corr_id,
+            )
+            raise HTTPException(status_code=403, detail=f"Missing required permission: {permission.value}")
+        return user
+
+    return _guard
 
 
 @asynccontextmanager
@@ -312,10 +462,13 @@ def create_app(rate_limit_store: RateLimitStore | None = None) -> FastAPI:
 
     @application.middleware("http")
     async def add_process_time_header(request: Request, call_next):
+        corr_id = (request.headers.get("X-Request-ID") or "").strip() or uuid.uuid4().hex[:16]
+        request.state.correlation_id = corr_id
         start_time = time.perf_counter()
         response = await call_next(request)
         process_time = time.perf_counter() - start_time
         response.headers["X-Process-Time"] = f"{process_time:.4f}"
+        response.headers["X-Request-ID"] = corr_id
         return response
 
     allowed_origins = get_allowed_origins()
@@ -323,11 +476,278 @@ def create_app(rate_limit_store: RateLimitStore | None = None) -> FastAPI:
         CORSMiddleware,
         allow_origins=allowed_origins,
         allow_credentials=False,
-        allow_methods=["GET", "POST", "OPTIONS"],
-        allow_headers=["Content-Type", "Authorization", "X-Admin-API-Key"],
+        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+        allow_headers=["Content-Type", "Authorization", "X-Admin-API-Key", "X-CSRF-Token", "X-Request-ID"],
     )
 
     application.include_router(ai_router, prefix="/api/ai", tags=["AI Intelligence"])
+
+    @application.post("/auth/register", response_model=PublicUserResponse, status_code=201)
+    def register_account(payload: RegisterRequest, request: Request):
+        """Public self-registration strictly assigning default FARMER role."""
+        corr_id = getattr(request.state, "correlation_id", "")
+        try:
+            user = auth_service.register_farmer(
+                email=payload.email,
+                password=payload.password,
+                display_name=payload.display_name,
+                accept_consent=payload.accept_consent,
+                correlation_id=corr_id,
+            )
+            return PublicUserResponse(**user)
+        except FileExistsError as exc:
+            raise HTTPException(status_code=409, detail=str(exc))
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc))
+
+    @application.post("/auth/login", response_model=AuthTokenResponse)
+    def login_account(payload: LoginRequest, request: Request, response: Response):
+        """Authenticate credentials and issue short-lived JWT + HttpOnly rotated refresh cookie."""
+        corr_id = getattr(request.state, "correlation_id", "")
+        ua = request.headers.get("User-Agent", "")
+        try:
+            session_data = auth_service.authenticate_and_create_session(
+                email=payload.email,
+                password=payload.password,
+                user_agent=ua,
+                correlation_id=corr_id,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc))
+        except PermissionError as exc:
+            raise HTTPException(status_code=401, detail=str(exc))
+
+        _set_auth_cookies(
+            response,
+            refresh_token=session_data["refresh_token"],
+            csrf_token=session_data["csrf_token"],
+        )
+        return AuthTokenResponse(
+            access_token=session_data["access_token"],
+            token_type="bearer",
+            expires_in=session_data["expires_in"],
+            csrf_token=session_data["csrf_token"],
+            user=PublicUserResponse(**session_data["user"]),
+        )
+
+    @application.post("/auth/refresh", response_model=AuthTokenResponse)
+    def refresh_account_session(request: Request, response: Response):
+        """Rotate HttpOnly refresh session token (enforcing CSRF verification and replay detection)."""
+        corr_id = getattr(request.state, "correlation_id", "")
+        raw_refresh = request.cookies.get(REFRESH_COOKIE_NAME, "").strip()
+        csrf_hdr = (request.headers.get("X-CSRF-Token") or "").strip()
+        csrf_cookie = request.cookies.get(CSRF_COOKIE_NAME, "").strip()
+        if not raw_refresh:
+            raise HTTPException(status_code=401, detail="No active refresh session.")
+        if not csrf_hdr or not csrf_cookie or not hmac.compare_digest(csrf_hdr, csrf_cookie):
+            raise HTTPException(status_code=403, detail="CSRF verification failed.")
+        try:
+            rotated = auth_service.refresh_session(
+                refresh_token=raw_refresh,
+                csrf_token=csrf_hdr,
+                require_csrf=True,
+                user_agent=request.headers.get("User-Agent", ""),
+                correlation_id=corr_id,
+            )
+        except PermissionError as exc:
+            _clear_auth_cookies(response)
+            raise HTTPException(status_code=401, detail=str(exc))
+
+        _set_auth_cookies(
+            response,
+            refresh_token=rotated["refresh_token"],
+            csrf_token=rotated["csrf_token"],
+        )
+        return AuthTokenResponse(
+            access_token=rotated["access_token"],
+            token_type="bearer",
+            expires_in=rotated["expires_in"],
+            csrf_token=rotated["csrf_token"],
+            user=PublicUserResponse(**rotated["user"]),
+        )
+
+    @application.post("/auth/logout")
+    def logout_account(request: Request, response: Response):
+        """Revoke active session family and clear auth cookies."""
+        corr_id = getattr(request.state, "correlation_id", "")
+        raw_refresh = request.cookies.get(REFRESH_COOKIE_NAME, "").strip()
+        user_id = None
+        bearer_val = _extract_bearer_token(request)
+        if bearer_val and bearer_val.count(".") == 2:
+            try:
+                user_id = auth_service.get_active_user_from_token(bearer_val)["id"]
+            except Exception:
+                user_id = None
+        auth_service.revoke_session(
+            refresh_token=raw_refresh or None,
+            user_id=user_id,
+            correlation_id=corr_id,
+        )
+        _clear_auth_cookies(response)
+        return {"status": "logged_out"}
+
+    @application.post("/auth/password-reset-request")
+    def request_password_reset(_payload: PasswordResetRequest):
+        """Explicitly disclose that automated email reset is NOT CONFIGURED without verified SMTP."""
+        raise HTTPException(
+            status_code=501,
+            detail="NOT_CONFIGURED: Email password reset delivery is not configured in this deployment.",
+        )
+
+    @application.get("/auth/me", response_model=PublicUserResponse)
+    def read_current_user(user: dict = Depends(get_current_authenticated_user)):
+        return PublicUserResponse(**user)
+
+    @application.post("/auth/change-password")
+    def change_own_password(
+        payload: ChangePasswordRequest,
+        request: Request,
+        response: Response,
+        user: dict = Depends(get_current_authenticated_user),
+    ):
+        corr_id = getattr(request.state, "correlation_id", "")
+        try:
+            auth_service.change_password(
+                user_id=user["id"],
+                current_password=payload.current_password,
+                new_password=payload.new_password,
+                correlation_id=corr_id,
+            )
+        except PermissionError as exc:
+            raise HTTPException(status_code=403, detail=str(exc))
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc))
+        _clear_auth_cookies(response)
+        return {"status": "password_updated"}
+
+    @application.get("/workspace/preferences", response_model=WorkspacePreferencesResponse)
+    def read_workspace_preferences(
+        user: dict = Depends(make_permission_dependency(Permission.OWN_PREFERENCES_READ)),
+    ):
+        return WorkspacePreferencesResponse(**auth_service.get_preferences(user["id"]))
+
+    @application.put("/workspace/preferences", response_model=WorkspacePreferencesResponse)
+    def update_workspace_preferences(
+        payload: WorkspacePreferencesUpdateRequest,
+        request: Request,
+        user: dict = Depends(make_permission_dependency(Permission.OWN_PREFERENCES_WRITE)),
+    ):
+        corr_id = getattr(request.state, "correlation_id", "")
+        try:
+            updated = auth_service.upsert_preferences(
+                user_id=user["id"],
+                theme=payload.theme,
+                preferred_language=payload.preferred_language,
+                default_country_iso2=payload.default_country_iso2,
+                default_state=payload.default_state,
+                default_district=payload.default_district,
+                default_market_id=payload.default_market_id,
+                dashboard_layout=payload.dashboard_layout,
+                actor_role=user["role"],
+                correlation_id=corr_id,
+            )
+            return WorkspacePreferencesResponse(**updated)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc))
+
+    @application.get("/admin/users")
+    def admin_list_users(
+        limit: int = Query(50, ge=1, le=200),
+        offset: int = Query(0, ge=0),
+        _actor: dict = Depends(make_permission_dependency(Permission.ADMIN_USER_MANAGE, allow_admin_api_key=True)),
+    ):
+        return auth_service.list_users(limit=limit, offset=offset)
+
+    @application.post("/admin/users", response_model=PublicUserResponse, status_code=201)
+    def admin_create_privileged_user(
+        payload: AdminCreateUserRequest,
+        request: Request,
+        actor: dict = Depends(make_permission_dependency(Permission.ADMIN_USER_MANAGE, allow_admin_api_key=True)),
+    ):
+        corr_id = getattr(request.state, "correlation_id", "")
+        try:
+            created = auth_service.create_user_by_admin(
+                email=payload.email,
+                password=payload.password,
+                display_name=payload.display_name,
+                role=payload.role,
+                actor_id=actor["id"],
+                actor_role=actor["role"],
+                correlation_id=corr_id,
+            )
+            return PublicUserResponse(**created)
+        except FileExistsError as exc:
+            raise HTTPException(status_code=409, detail=str(exc))
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc))
+
+    @application.patch("/admin/users/{user_id}/role", response_model=PublicUserResponse)
+    def admin_update_user_role(
+        user_id: str,
+        payload: AdminUpdateRoleRequest,
+        request: Request,
+        actor: dict = Depends(make_permission_dependency(Permission.ADMIN_USER_MANAGE, allow_admin_api_key=True)),
+    ):
+        corr_id = getattr(request.state, "correlation_id", "")
+        try:
+            updated = auth_service.update_user_role(
+                target_user_id=user_id,
+                new_role=payload.role,
+                actor_id=actor["id"],
+                actor_role=actor["role"],
+                correlation_id=corr_id,
+            )
+            return PublicUserResponse(**updated)
+        except LookupError as exc:
+            raise HTTPException(status_code=404, detail=str(exc))
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc))
+
+    @application.patch("/admin/users/{user_id}/status", response_model=PublicUserResponse)
+    def admin_update_user_status(
+        user_id: str,
+        payload: AdminUpdateStatusRequest,
+        request: Request,
+        actor: dict = Depends(make_permission_dependency(Permission.ADMIN_USER_MANAGE, allow_admin_api_key=True)),
+    ):
+        corr_id = getattr(request.state, "correlation_id", "")
+        try:
+            updated = auth_service.update_user_status(
+                target_user_id=user_id,
+                new_status=payload.account_status,
+                actor_id=actor["id"],
+                actor_role=actor["role"],
+                correlation_id=corr_id,
+            )
+            return PublicUserResponse(**updated)
+        except LookupError as exc:
+            raise HTTPException(status_code=404, detail=str(exc))
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc))
+
+    @application.get("/admin/audit-logs")
+    def admin_get_audit_logs(
+        action: str = Query("", description="Optional action filter"),
+        limit: int = Query(50, ge=1, le=200),
+        offset: int = Query(0, ge=0),
+        _actor: dict = Depends(make_permission_dependency(Permission.ADMIN_AUDIT_READ, allow_admin_api_key=True)),
+    ):
+        return auth_service.query_audit_logs(limit=limit, offset=offset, action=action or None)
+
+    @application.get("/admin/db/reliability")
+    def admin_db_reliability_status(
+        _actor: dict = Depends(make_permission_dependency(Permission.ADMIN_SECURITY_MANAGE, allow_admin_api_key=True)),
+    ):
+        app_status = auth_service.db.get_reliability_status()
+        market_status = probe_sqlite_state(statistical_forecast_service.db_path)
+        return {
+            "app_db": app_status,
+            "market_db": {
+                "journal_mode": market_status.get("journal_mode"),
+                "integrity": market_status.get("integrity"),
+                "foreign_key_issues": market_status.get("foreign_key_issues"),
+            },
+        }
 
     @application.get("/")
     def read_root():
@@ -1226,7 +1646,10 @@ def create_app(rate_limit_store: RateLimitStore | None = None) -> FastAPI:
             offset=offset,
         )
 
-    @application.get("/external/import-runs")
+    @application.get(
+        "/external/import-runs",
+        dependencies=[Depends(make_permission_dependency(Permission.ADMIN_INGEST_SOURCE, allow_admin_api_key=True))],
+    )
     async def list_external_import_runs(
         source_id: str = Query("", description="Filter by external source_dataset_id"),
         limit: int = Query(30, ge=1, le=100),
