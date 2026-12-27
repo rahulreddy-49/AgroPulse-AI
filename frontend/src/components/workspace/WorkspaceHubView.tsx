@@ -334,9 +334,19 @@ export const WorkspaceHubView: React.FC = () => {
         title={`Personal Workspace — ${user?.display_name ?? 'Member'} (${user?.role ?? 'AUTHENTICATED'})`}
         detail="All saved markets, crops, dashboard widget layouts, and bounded recent activity belong strictly to your account and validate against verified canonical registries."
         action={
-          <Button size="sm" variant="secondary" iconLeft={<RefreshCw size={13} />} onClick={() => loadWorkspace()}>
-            Refresh
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            {user?.role && ['FARMER', 'TRADER', 'FPO', 'PLATFORM_ADMIN'].includes(user.role) ? (
+              <Link
+                to="/marketplace"
+                className="inline-flex items-center gap-1 rounded-[var(--ap-radius-sm)] border border-[var(--ap-border-default)] bg-[var(--ap-bg-surface)] px-2.5 py-1.5 text-xs font-bold text-[var(--ap-accent-teal)] hover:border-[var(--ap-accent-teal)] transition-colors"
+              >
+                Marketplace Prep
+              </Link>
+            ) : null}
+            <Button size="sm" variant="secondary" iconLeft={<RefreshCw size={13} />} onClick={() => loadWorkspace()}>
+              Refresh
+            </Button>
+          </div>
         }
       />
 

@@ -13,6 +13,7 @@ const DataLabAdminShellPage = lazy(() => import('./pages/DataLabAdminShellPage')
 const MarketComparisonPage = lazy(() => import('./pages/MarketComparisonPage'));
 const FarmEconomicsPage = lazy(() => import('./pages/FarmEconomicsPage'));
 const WorkspacePage = lazy(() => import('./pages/WorkspacePage'));
+const MarketplacePrepPage = lazy(() => import('./pages/MarketplacePrepPage'));
 const PlannedModulePage = lazy(() => import('./pages/PlannedModulePage'));
 const LoginPage = lazy(() => import('./pages/LoginPage'));
 const RegisterPage = lazy(() => import('./pages/RegisterPage'));
@@ -123,16 +124,9 @@ const AppRoutes: React.FC = () => {
           <Route
             path="/marketplace"
             element={
-              <PlannedModulePage
-                moduleName="Digital Marketplace (e-NAM Prep)"
-                figmaPage="04 — Digital Marketplace"
-                milestone="P3.2"
-                description="Pre-mandi dispatch prep, floor calculator, and commission estimator (non-financial)"
-                prerequisites={[
-                  'Requires authenticated lot persistence tables in P0.2 before storing farmer/FPO lot drafts.',
-                  'Financial bidding and escrow clearing (AUTH_FINANCIAL_OP) remain deferred pending official partner authorization.',
-                ]}
-              />
+              <ProtectedRoute requiredPermission="MARKET_PREP_WORKFLOW">
+                <MarketplacePrepPage />
+              </ProtectedRoute>
             }
           />
           <Route

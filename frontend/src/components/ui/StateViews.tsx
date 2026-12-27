@@ -158,26 +158,30 @@ export const DetailSheet: React.FC<{
   if (!open) return null;
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end md:items-center md:justify-end bg-black/50"
+      className="fixed inset-0 z-50 flex items-end md:items-center md:justify-end bg-black/50 w-full max-w-[100vw] overflow-hidden"
       role="dialog"
       aria-modal="true"
       aria-label={title}
       onClick={onClose}
     >
       <div
-        className="w-full max-w-full min-w-0 box-border max-h-[85vh] md:h-full md:max-h-full md:max-w-md overflow-y-auto overflow-x-hidden rounded-t-[var(--ap-radius-lg)] md:rounded-t-none md:rounded-l-[var(--ap-radius-lg)] border-t md:border-l border-[var(--ap-border-strong)] bg-[var(--ap-bg-surface)] p-4 sm:p-5 shadow-[var(--ap-shadow-elevated)] space-y-4"
+        className="w-full max-w-[100vw] min-w-0 box-border max-h-[85vh] md:h-full md:max-h-full md:max-w-md overflow-y-auto overflow-x-hidden rounded-t-[var(--ap-radius-lg)] md:rounded-t-none md:rounded-l-[var(--ap-radius-lg)] border-t md:border-l border-[var(--ap-border-strong)] bg-[var(--ap-bg-surface)] p-4 sm:p-5 shadow-[var(--ap-shadow-elevated)] space-y-4"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <h2 className="text-base font-bold text-[var(--ap-text-primary)]">{title}</h2>
-            {subtitle ? <p className="text-xs text-[var(--ap-text-muted)] mt-0.5">{subtitle}</p> : null}
+        <div className="flex items-start justify-between gap-2.5 min-w-0">
+          <div className="min-w-0 flex-1">
+            <h2 className="text-base font-bold text-[var(--ap-text-primary)] break-words [overflow-wrap:anywhere]">{title}</h2>
+            {subtitle ? (
+              <p className="text-xs text-[var(--ap-text-muted)] mt-0.5 break-words [overflow-wrap:anywhere]">
+                {subtitle}
+              </p>
+            ) : null}
           </div>
-          <IconButton ariaLabel="Close sheet" onClick={onClose}>
+          <IconButton ariaLabel="Close sheet" onClick={onClose} className="shrink-0">
             <X size={18} />
           </IconButton>
         </div>
-        {children}
+        <div className="min-w-0 w-full max-w-full">{children}</div>
       </div>
     </div>
   );

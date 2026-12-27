@@ -96,14 +96,13 @@ export const AGROPULSE_MODULES: readonly AppModuleNavItem[] = [
   {
     id: 'marketplace',
     figmaPage: '04 — Digital Marketplace',
-    label: 'Digital Marketplace',
+    label: 'Marketplace Prep',
     shortLabel: 'Trade',
     route: '/marketplace',
-    subLabel: 'e-NAM Lot Prep & Bid Evaluator',
+    subLabel: 'Lots, Dispatch, Offers & Storage',
     icon: 'marketplace',
-    status: 'planned',
-    plannedPhase: 'P3.2',
-    keywords: ['enam', 'marketplace', 'lot', 'bid', 'offer', 'commission'],
+    status: 'implemented',
+    keywords: ['enam', 'marketplace', 'lot', 'bid', 'offer', 'commission', 'dispatch', 'warehouse'],
   },
   {
     id: 'weather',

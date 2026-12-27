@@ -227,6 +227,130 @@ DROP TABLE IF EXISTS user_saved_crops;
 DROP TABLE IF EXISTS user_saved_markets;
 """
 
+MIGRATION_004_UP = """
+CREATE TABLE IF NOT EXISTS marketplace_produce_lots (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL,
+    canonical_crop_id TEXT NOT NULL,
+    crop_display_name TEXT NOT NULL,
+    variety TEXT NOT NULL DEFAULT '',
+    grade TEXT NOT NULL DEFAULT '',
+    quantity REAL NOT NULL,
+    quantity_unit TEXT NOT NULL,
+    normalized_quintals REAL NOT NULL,
+    harvest_date TEXT NOT NULL DEFAULT '',
+    quality_notes TEXT NOT NULL DEFAULT '',
+    canonical_market_id TEXT NOT NULL DEFAULT '',
+    farm_location TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'DRAFT' CHECK (status IN ('DRAFT', 'READY', 'DISPATCHED', 'ARCHIVED')),
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_mkt_lots_user ON marketplace_produce_lots (user_id, status, updated_at DESC);
+
+CREATE TABLE IF NOT EXISTS marketplace_dispatch_notes (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL,
+    lot_id TEXT NOT NULL,
+    source_location TEXT NOT NULL,
+    destination_location TEXT NOT NULL,
+    destination_market_id TEXT NOT NULL DEFAULT '',
+    dispatch_quantity REAL NOT NULL,
+    quantity_unit TEXT NOT NULL,
+    normalized_quintals REAL NOT NULL,
+    planned_dispatch_date TEXT NOT NULL,
+    vehicle_details TEXT NOT NULL DEFAULT '',
+    packaging_notes TEXT NOT NULL DEFAULT '',
+    handling_notes TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'DRAFT' CHECK (status IN ('DRAFT', 'READY', 'DISPATCHED', 'CANCELLED')),
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
+    FOREIGN KEY (lot_id) REFERENCES marketplace_produce_lots (id) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_mkt_dispatch_user ON marketplace_dispatch_notes (user_id, lot_id, updated_at DESC);
+
+CREATE TABLE IF NOT EXISTS marketplace_buyer_offers (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL,
+    lot_id TEXT NOT NULL,
+    buyer_reference TEXT NOT NULL,
+    offered_price REAL NOT NULL,
+    price_unit TEXT NOT NULL,
+    currency TEXT NOT NULL DEFAULT 'INR',
+    normalized_price_per_quintal REAL NOT NULL,
+    offered_quantity REAL NOT NULL,
+    quantity_unit TEXT NOT NULL,
+    normalized_quintals REAL NOT NULL,
+    offer_date TEXT NOT NULL,
+    valid_until TEXT NOT NULL DEFAULT '',
+    deductions_json TEXT NOT NULL DEFAULT '[]',
+    total_deductions REAL NOT NULL DEFAULT 0.0,
+    conditions_notes TEXT NOT NULL DEFAULT '',
+    deductions_confirmed INTEGER NOT NULL DEFAULT 0 CHECK (deductions_confirmed IN (0, 1)),
+    reference_market_id TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'OPEN' CHECK (status IN ('OPEN', 'ACCEPTED_DRAFT', 'REJECTED', 'EXPIRED')),
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
+    FOREIGN KEY (lot_id) REFERENCES marketplace_produce_lots (id) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_mkt_offers_user ON marketplace_buyer_offers (user_id, lot_id, updated_at DESC);
+
+CREATE TABLE IF NOT EXISTS marketplace_logistics_plans (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL,
+    lot_id TEXT NOT NULL,
+    title TEXT NOT NULL,
+    currency TEXT NOT NULL DEFAULT 'INR',
+    costs_json TEXT NOT NULL DEFAULT '[]',
+    total_logistics_cost REAL NOT NULL DEFAULT 0.0,
+    costs_complete INTEGER NOT NULL DEFAULT 0 CHECK (costs_complete IN (0, 1)),
+    notes TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
+    FOREIGN KEY (lot_id) REFERENCES marketplace_produce_lots (id) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_mkt_logistics_user ON marketplace_logistics_plans (user_id, lot_id, updated_at DESC);
+
+CREATE TABLE IF NOT EXISTS marketplace_warehouse_plans (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL,
+    lot_id TEXT NOT NULL,
+    warehouse_name TEXT NOT NULL,
+    warehouse_location TEXT NOT NULL DEFAULT '',
+    planned_quantity REAL NOT NULL,
+    quantity_unit TEXT NOT NULL,
+    normalized_quintals REAL NOT NULL,
+    duration_days INTEGER NOT NULL,
+    storage_conditions TEXT NOT NULL DEFAULT '',
+    estimated_charge REAL,
+    currency TEXT NOT NULL DEFAULT 'INR',
+    charge_basis TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'PLANNED' CHECK (status IN ('PLANNED', 'STORED', 'RELEASED', 'CANCELLED')),
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
+    FOREIGN KEY (lot_id) REFERENCES marketplace_produce_lots (id) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_mkt_warehouse_user ON marketplace_warehouse_plans (user_id, lot_id, updated_at DESC);
+"""
+
+MIGRATION_004_DOWN = """
+DROP TABLE IF EXISTS marketplace_warehouse_plans;
+DROP TABLE IF EXISTS marketplace_logistics_plans;
+DROP TABLE IF EXISTS marketplace_buyer_offers;
+DROP TABLE IF EXISTS marketplace_dispatch_notes;
+DROP TABLE IF EXISTS marketplace_produce_lots;
+"""
+
 APP_MIGRATIONS: tuple[MigrationStep, ...] = (
     MigrationStep(
         version=1,
@@ -245,6 +369,12 @@ APP_MIGRATIONS: tuple[MigrationStep, ...] = (
         name="003_p14_user_workspace_personalization",
         up_sql=MIGRATION_003_UP,
         down_sql=MIGRATION_003_DOWN,
+    ),
+    MigrationStep(
+        version=4,
+        name="004_p15_marketplace_preparation",
+        up_sql=MIGRATION_004_UP,
+        down_sql=MIGRATION_004_DOWN,
     ),
 )
 

@@ -390,15 +390,15 @@ class P14WorkspacePersonalizationTests(unittest.TestCase):
         hist = ws.list_recent_activity(u["id"])
         self.assertEqual(len(hist), 3)
 
-        # Existing DB upgrade & rollback v3 -> v2 preserves users & scenarios
-        self.assertEqual(self.app_db.get_schema_version(), 3)
+        # Existing DB upgrade & rollback v4 -> v3 -> v2 preserves users & scenarios
+        self.assertEqual(self.app_db.get_schema_version(), 4)
         reverted = self.app_db.rollback_migration(target_version=2)
-        self.assertEqual(reverted, [3])
+        self.assertEqual(reverted, [4, 3])
         self.assertEqual(self.app_db.get_schema_version(), 2)
         self.assertIsNotNone(econ.get_owned(sc["id"], u["id"]))
         reapplied = self.app_db.ensure_migrated()
-        self.assertEqual(reapplied, [3])
-        self.assertEqual(self.app_db.get_schema_version(), 3)
+        self.assertEqual(reapplied, [3, 4])
+        self.assertEqual(self.app_db.get_schema_version(), 4)
 
         # Verify agropulse_market.db remains intact and untouched in DELETE mode
         market_db = BACKEND_DIR / "data" / "agropulse_market.db"

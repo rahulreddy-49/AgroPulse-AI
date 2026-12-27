@@ -227,5 +227,35 @@ The backend enforces a canonical widget registry (`MAX_DASHBOARD_WIDGETS = 9`), 
 - `GET/POST/DELETE /workspace/activity`.
 - All endpoints derive `user_id` exclusively from verified JWT claims (Pydantic models enforce `extra="forbid"` to reject client-supplied `user_id`), enforce object-level ownership (`HTTP 403` + `DENIED` audit events on cross-user access), and support full transactional migration rollback (`v3 -> v2` preserving users and Farm Economics scenarios).
 
+## 12. P1.5 — Marketplace Preparation & Trade Workflows
+
+P1.5 converts `/marketplace` into an authenticated **Internal Pre-Mandi Trade Preparation Workspace** (`MARKET_PREP_WORKFLOW` permission: allowed for `FARMER`, `TRADER`, `FPO`, `PLATFORM_ADMIN`; denied with `HTTP 403` for `RESEARCHER`, `AGRICULTURAL_BUSINESS`, `AGRICULTURAL_ADVISOR`). AgroPulse explicitly classifies these workflows as user-entered internal preparation records — **not** an authorized e-NAM transaction, live bidding, escrow clearing, statutory transit permit, or WDRA-verified warehouse directory.
+
+### 12.1 Persistence Schema & Migration (`agropulse_app.db` v4)
+`APP_MIGRATIONS` v4 (`004_p15_marketplace_preparation`) adds five user-owned tables with `FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE`, lot FKs, and indexes:
+- `marketplace_produce_lots` — Canonical crop (`crop_registry`), optional verified variety/grade, quantity + canonical mass unit (`quintal`/`kg`/`tonne`, normalized to quintals via `economics_units`), optional harvest date, optional canonical target market, farm location, and lot status (`DRAFT`, `READY`, `DISPATCHED`, `ARCHIVED`).
+- `marketplace_dispatch_notes` — Linked internal dispatch preparation records (`source_location`, `destination_location`, optional canonical `destination_market_id`, quantity + normalized quintals, `planned_dispatch_date`, vehicle/packaging/handling notes, status, and `"INTERNAL_PREPARATION_DOCUMENT_NOT_OFFICIAL_ENAM"` classification).
+- `marketplace_buyer_offers` — Manual unverified user-entered buyer offers with offered price/unit (`INR/quintal`, `INR/kg`, `INR/tonne`), quantity, deductions list (`OfferDeductionItem[]`), explicit `deductions_confirmed` flag, optional AGMARKNET benchmark comparison (`observed_market_benchmark` + `price_diff_vs_observed_inr_quintal` derived dynamically from read-only `agropulse_market.db`), and net realization calculation.
+- `marketplace_logistics_plans` — Lot-linked logistics cost lines (`transport`, `loading`, `unloading`, `packaging`, `handling`, `storage`, `other`) with currency and `costs_complete` boolean.
+- `marketplace_warehouse_plans` — User-entered storage intent (`warehouse_name`, location, quantity, `duration_days` 1–1825, optional user-entered `estimated_charge` + basis, `"USER_ENTERED_NOT_WDRA_VERIFIED_DIRECTORY"` classification).
+
+### 12.2 Net Realization & Missing-Cost Withholding Rules
+- When calculating offer `estimated_net_realization`:
+  - `gross_offer_value` = `normalized_price_per_quintal × normalized_quintals`.
+  - **Fail-Closed Withholding:** `estimated_net_realization` remains `None` (`net_realization_status = "WITHHELD_INCOMPLETE_COSTS"`) unless BOTH:
+    1. `deductions_confirmed = True`, AND
+    2. At least one logistics plan on the same lot has `costs_complete = True` and matching currency.
+  - Only when both prerequisites hold does the backend compute `estimated_net_realization = gross_offer_value - total_deductions - total_logistics_cost` (`net_realization_status = "ESTIMATED_USER_INPUTS"`).
+
+### 12.3 Marketplace Preparation APIs & Ownership (`backend/main.py`)
+- `GET /marketplace/prep/overview?include_archived=false|true`
+- `GET/POST /marketplace/prep/lots`, `PATCH/DELETE /marketplace/prep/lots/{lot_id}`
+- `GET/POST /marketplace/prep/dispatches`, `PATCH/DELETE /marketplace/prep/dispatches/{dispatch_id}`
+- `GET/POST /marketplace/prep/offers`, `DELETE /marketplace/prep/offers/{offer_id}`
+- `GET/POST /marketplace/prep/logistics`, `DELETE /marketplace/prep/logistics/{plan_id}`
+- `GET/POST /marketplace/prep/warehouses`, `DELETE /marketplace/prep/warehouses/{plan_id}`
+- All schemas enforce `extra="forbid"`, derive `user_id` exclusively from verified JWT claims, enforce object-level ownership (`HTTP 403` + `DENIED` audit log), and support full migration rollback (`v4 -> v3`) preserving users, Farm Economics scenarios, and Workspace personalization data.
+
+
 
 

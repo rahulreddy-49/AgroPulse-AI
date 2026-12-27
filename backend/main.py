@@ -115,6 +115,16 @@ from services.workspace_service import (
     SavedMarketUpdateRequest,
     WorkspacePersonalizationService,
 )
+from services.marketplace_prep_service import (
+    BuyerOfferCreateRequest,
+    DispatchNoteCreateRequest,
+    DispatchNoteUpdateRequest,
+    LogisticsPlanCreateRequest,
+    MarketplacePrepService,
+    ProduceLotCreateRequest,
+    ProduceLotUpdateRequest,
+    WarehousePlanCreateRequest,
+)
 
 market_price_service = MarketPriceService()
 market_ingest_service = MarketIngestService(repository=market_price_service.repository)
@@ -1238,6 +1248,393 @@ def create_app(rate_limit_store: RateLimitStore | None = None) -> FastAPI:
             correlation_id=corr_id,
         )
         return {"status": "cleared", "cleared_count": removed}
+
+    # =========================================================================
+    # P1.5 MARKETPLACE PREPARATION & TRADE WORKFLOWS (NON-FINANCIAL PREP)
+    # =========================================================================
+
+    def _get_marketplace_prep_service() -> MarketplacePrepService:
+        return MarketplacePrepService(
+            app_db=auth_service.db,
+            market_db_path=statistical_forecast_service.db_path,
+        )
+
+    def _assert_marketplace_owner(
+        owner_id: Optional[str],
+        *,
+        user: dict,
+        action: str,
+        resource_type: str,
+        resource_id: str,
+        correlation_id: str,
+    ) -> None:
+        if owner_id is None:
+            raise HTTPException(status_code=404, detail=f"{resource_type} not found.")
+        if owner_id != user["id"]:
+            auth_service.record_audit_event(
+                actor_user_id=user["id"],
+                actor_role=user["role"],
+                action=action,
+                resource_type=resource_type,
+                resource_id=resource_id,
+                outcome="DENIED",
+                metadata={"reason": "ownership_mismatch"},
+                correlation_id=correlation_id,
+            )
+            raise HTTPException(status_code=403, detail="You do not have access to this marketplace preparation record.")
+
+    @application.get("/marketplace/prep/overview")
+    def read_marketplace_prep_overview(
+        include_archived: bool = Query(False),
+        user: dict = Depends(make_permission_dependency(Permission.MARKET_PREP_WORKFLOW)),
+    ):
+        svc = _get_marketplace_prep_service()
+        return svc.get_prep_overview(user["id"], include_archived=include_archived)
+
+    # --- Produce Lots ---
+    @application.get("/marketplace/prep/lots")
+    def list_marketplace_lots(
+        include_archived: bool = Query(False),
+        user: dict = Depends(make_permission_dependency(Permission.MARKET_PREP_WORKFLOW)),
+    ):
+        svc = _get_marketplace_prep_service()
+        return {"lots": svc.list_lots(user["id"], include_archived=include_archived)}
+
+    @application.post("/marketplace/prep/lots", status_code=201)
+    def create_marketplace_lot(
+        payload: ProduceLotCreateRequest,
+        request: Request,
+        user: dict = Depends(make_permission_dependency(Permission.MARKET_PREP_WORKFLOW)),
+    ):
+        svc = _get_marketplace_prep_service()
+        corr_id = getattr(request.state, "correlation_id", "")
+        try:
+            lot = svc.create_lot(user["id"], payload)
+        except (UnitConversionError, ValueError) as exc:
+            raise HTTPException(status_code=422, detail=str(exc))
+        auth_service.record_audit_event(
+            actor_user_id=user["id"],
+            actor_role=user["role"],
+            action="MARKETPLACE_LOT_CREATE",
+            resource_type="marketplace_produce_lot",
+            resource_id=lot["id"],
+            outcome="SUCCESS",
+            metadata={"canonical_crop_id": lot["canonical_crop_id"]},
+            correlation_id=corr_id,
+        )
+        return lot
+
+    @application.patch("/marketplace/prep/lots/{lot_id}")
+    def update_marketplace_lot(
+        lot_id: str,
+        payload: ProduceLotUpdateRequest,
+        request: Request,
+        user: dict = Depends(make_permission_dependency(Permission.MARKET_PREP_WORKFLOW)),
+    ):
+        svc = _get_marketplace_prep_service()
+        corr_id = getattr(request.state, "correlation_id", "")
+        _assert_marketplace_owner(
+            svc.get_lot_owner(lot_id),
+            user=user,
+            action="MARKETPLACE_LOT_UPDATE",
+            resource_type="marketplace_produce_lot",
+            resource_id=lot_id,
+            correlation_id=corr_id,
+        )
+        try:
+            updated = svc.update_lot(lot_id, user["id"], payload)
+        except (UnitConversionError, ValueError) as exc:
+            raise HTTPException(status_code=422, detail=str(exc))
+        if updated is None:
+            raise HTTPException(status_code=404, detail="Produce lot not found.")
+        auth_service.record_audit_event(
+            actor_user_id=user["id"],
+            actor_role=user["role"],
+            action="MARKETPLACE_LOT_UPDATE",
+            resource_type="marketplace_produce_lot",
+            resource_id=lot_id,
+            outcome="SUCCESS",
+            metadata={"status": updated["status"]},
+            correlation_id=corr_id,
+        )
+        return updated
+
+    @application.delete("/marketplace/prep/lots/{lot_id}")
+    def delete_marketplace_lot(
+        lot_id: str,
+        request: Request,
+        user: dict = Depends(make_permission_dependency(Permission.MARKET_PREP_WORKFLOW)),
+    ):
+        svc = _get_marketplace_prep_service()
+        corr_id = getattr(request.state, "correlation_id", "")
+        _assert_marketplace_owner(
+            svc.get_lot_owner(lot_id),
+            user=user,
+            action="MARKETPLACE_LOT_DELETE",
+            resource_type="marketplace_produce_lot",
+            resource_id=lot_id,
+            correlation_id=corr_id,
+        )
+        svc.delete_lot(lot_id, user["id"])
+        auth_service.record_audit_event(
+            actor_user_id=user["id"],
+            actor_role=user["role"],
+            action="MARKETPLACE_LOT_DELETE",
+            resource_type="marketplace_produce_lot",
+            resource_id=lot_id,
+            outcome="SUCCESS",
+            correlation_id=corr_id,
+        )
+        return {"status": "deleted", "id": lot_id}
+
+    # --- Dispatch Preparation ---
+    @application.get("/marketplace/prep/dispatches")
+    def list_marketplace_dispatches(
+        lot_id: Optional[str] = Query(None),
+        user: dict = Depends(make_permission_dependency(Permission.MARKET_PREP_WORKFLOW)),
+    ):
+        svc = _get_marketplace_prep_service()
+        return {"dispatches": svc.list_dispatches(user["id"], lot_id=lot_id)}
+
+    @application.post("/marketplace/prep/dispatches", status_code=201)
+    def create_marketplace_dispatch(
+        payload: DispatchNoteCreateRequest,
+        request: Request,
+        user: dict = Depends(make_permission_dependency(Permission.MARKET_PREP_WORKFLOW)),
+    ):
+        svc = _get_marketplace_prep_service()
+        corr_id = getattr(request.state, "correlation_id", "")
+        try:
+            disp = svc.create_dispatch(user["id"], payload)
+        except LookupError as exc:
+            raise HTTPException(status_code=404, detail=str(exc))
+        except PermissionError as exc:
+            raise HTTPException(status_code=403, detail=str(exc))
+        except (UnitConversionError, ValueError) as exc:
+            raise HTTPException(status_code=422, detail=str(exc))
+        auth_service.record_audit_event(
+            actor_user_id=user["id"],
+            actor_role=user["role"],
+            action="MARKETPLACE_DISPATCH_CREATE",
+            resource_type="marketplace_dispatch_note",
+            resource_id=disp["id"],
+            outcome="SUCCESS",
+            metadata={"lot_id": disp["lot_id"]},
+            correlation_id=corr_id,
+        )
+        return disp
+
+    @application.patch("/marketplace/prep/dispatches/{dispatch_id}")
+    def update_marketplace_dispatch(
+        dispatch_id: str,
+        payload: DispatchNoteUpdateRequest,
+        request: Request,
+        user: dict = Depends(make_permission_dependency(Permission.MARKET_PREP_WORKFLOW)),
+    ):
+        svc = _get_marketplace_prep_service()
+        corr_id = getattr(request.state, "correlation_id", "")
+        _assert_marketplace_owner(
+            svc.get_dispatch_owner(dispatch_id),
+            user=user,
+            action="MARKETPLACE_DISPATCH_UPDATE",
+            resource_type="marketplace_dispatch_note",
+            resource_id=dispatch_id,
+            correlation_id=corr_id,
+        )
+        try:
+            updated = svc.update_dispatch(dispatch_id, user["id"], payload)
+        except (UnitConversionError, ValueError) as exc:
+            raise HTTPException(status_code=422, detail=str(exc))
+        if updated is None:
+            raise HTTPException(status_code=404, detail="Dispatch note not found.")
+        return updated
+
+    @application.delete("/marketplace/prep/dispatches/{dispatch_id}")
+    def delete_marketplace_dispatch(
+        dispatch_id: str,
+        request: Request,
+        user: dict = Depends(make_permission_dependency(Permission.MARKET_PREP_WORKFLOW)),
+    ):
+        svc = _get_marketplace_prep_service()
+        corr_id = getattr(request.state, "correlation_id", "")
+        _assert_marketplace_owner(
+            svc.get_dispatch_owner(dispatch_id),
+            user=user,
+            action="MARKETPLACE_DISPATCH_DELETE",
+            resource_type="marketplace_dispatch_note",
+            resource_id=dispatch_id,
+            correlation_id=corr_id,
+        )
+        svc.delete_dispatch(dispatch_id, user["id"])
+        return {"status": "deleted", "id": dispatch_id}
+
+    # --- Buyer Offers ---
+    @application.get("/marketplace/prep/offers")
+    def list_marketplace_offers(
+        lot_id: Optional[str] = Query(None),
+        user: dict = Depends(make_permission_dependency(Permission.MARKET_PREP_WORKFLOW)),
+    ):
+        svc = _get_marketplace_prep_service()
+        return {"offers": svc.list_offers(user["id"], lot_id=lot_id)}
+
+    @application.post("/marketplace/prep/offers", status_code=201)
+    def create_marketplace_offer(
+        payload: BuyerOfferCreateRequest,
+        request: Request,
+        user: dict = Depends(make_permission_dependency(Permission.MARKET_PREP_WORKFLOW)),
+    ):
+        svc = _get_marketplace_prep_service()
+        corr_id = getattr(request.state, "correlation_id", "")
+        try:
+            offer = svc.create_offer(user["id"], payload)
+        except LookupError as exc:
+            raise HTTPException(status_code=404, detail=str(exc))
+        except PermissionError as exc:
+            raise HTTPException(status_code=403, detail=str(exc))
+        except (UnitConversionError, ValueError) as exc:
+            raise HTTPException(status_code=422, detail=str(exc))
+        auth_service.record_audit_event(
+            actor_user_id=user["id"],
+            actor_role=user["role"],
+            action="MARKETPLACE_OFFER_CREATE",
+            resource_type="marketplace_buyer_offer",
+            resource_id=offer["id"],
+            outcome="SUCCESS",
+            metadata={"lot_id": offer["lot_id"]},
+            correlation_id=corr_id,
+        )
+        return offer
+
+    @application.delete("/marketplace/prep/offers/{offer_id}")
+    def delete_marketplace_offer(
+        offer_id: str,
+        request: Request,
+        user: dict = Depends(make_permission_dependency(Permission.MARKET_PREP_WORKFLOW)),
+    ):
+        svc = _get_marketplace_prep_service()
+        corr_id = getattr(request.state, "correlation_id", "")
+        _assert_marketplace_owner(
+            svc.get_offer_owner(offer_id),
+            user=user,
+            action="MARKETPLACE_OFFER_DELETE",
+            resource_type="marketplace_buyer_offer",
+            resource_id=offer_id,
+            correlation_id=corr_id,
+        )
+        svc.delete_offer(offer_id, user["id"])
+        return {"status": "deleted", "id": offer_id}
+
+    # --- Logistics Plans ---
+    @application.get("/marketplace/prep/logistics")
+    def list_marketplace_logistics(
+        lot_id: Optional[str] = Query(None),
+        user: dict = Depends(make_permission_dependency(Permission.MARKET_PREP_WORKFLOW)),
+    ):
+        svc = _get_marketplace_prep_service()
+        return {"logistics_plans": svc.list_logistics_plans(user["id"], lot_id=lot_id)}
+
+    @application.post("/marketplace/prep/logistics", status_code=201)
+    def create_marketplace_logistics(
+        payload: LogisticsPlanCreateRequest,
+        request: Request,
+        user: dict = Depends(make_permission_dependency(Permission.MARKET_PREP_WORKFLOW)),
+    ):
+        svc = _get_marketplace_prep_service()
+        corr_id = getattr(request.state, "correlation_id", "")
+        try:
+            plan = svc.create_logistics_plan(user["id"], payload)
+        except LookupError as exc:
+            raise HTTPException(status_code=404, detail=str(exc))
+        except PermissionError as exc:
+            raise HTTPException(status_code=403, detail=str(exc))
+        except (UnitConversionError, ValueError) as exc:
+            raise HTTPException(status_code=422, detail=str(exc))
+        auth_service.record_audit_event(
+            actor_user_id=user["id"],
+            actor_role=user["role"],
+            action="MARKETPLACE_LOGISTICS_CREATE",
+            resource_type="marketplace_logistics_plan",
+            resource_id=plan["id"],
+            outcome="SUCCESS",
+            metadata={"lot_id": plan["lot_id"]},
+            correlation_id=corr_id,
+        )
+        return plan
+
+    @application.delete("/marketplace/prep/logistics/{plan_id}")
+    def delete_marketplace_logistics(
+        plan_id: str,
+        request: Request,
+        user: dict = Depends(make_permission_dependency(Permission.MARKET_PREP_WORKFLOW)),
+    ):
+        svc = _get_marketplace_prep_service()
+        corr_id = getattr(request.state, "correlation_id", "")
+        _assert_marketplace_owner(
+            svc.get_logistics_owner(plan_id),
+            user=user,
+            action="MARKETPLACE_LOGISTICS_DELETE",
+            resource_type="marketplace_logistics_plan",
+            resource_id=plan_id,
+            correlation_id=corr_id,
+        )
+        svc.delete_logistics_plan(plan_id, user["id"])
+        return {"status": "deleted", "id": plan_id}
+
+    # --- Warehouse Plans ---
+    @application.get("/marketplace/prep/warehouses")
+    def list_marketplace_warehouses(
+        lot_id: Optional[str] = Query(None),
+        user: dict = Depends(make_permission_dependency(Permission.MARKET_PREP_WORKFLOW)),
+    ):
+        svc = _get_marketplace_prep_service()
+        return {"warehouse_plans": svc.list_warehouse_plans(user["id"], lot_id=lot_id)}
+
+    @application.post("/marketplace/prep/warehouses", status_code=201)
+    def create_marketplace_warehouse(
+        payload: WarehousePlanCreateRequest,
+        request: Request,
+        user: dict = Depends(make_permission_dependency(Permission.MARKET_PREP_WORKFLOW)),
+    ):
+        svc = _get_marketplace_prep_service()
+        corr_id = getattr(request.state, "correlation_id", "")
+        try:
+            plan = svc.create_warehouse_plan(user["id"], payload)
+        except LookupError as exc:
+            raise HTTPException(status_code=404, detail=str(exc))
+        except PermissionError as exc:
+            raise HTTPException(status_code=403, detail=str(exc))
+        except (UnitConversionError, ValueError) as exc:
+            raise HTTPException(status_code=422, detail=str(exc))
+        auth_service.record_audit_event(
+            actor_user_id=user["id"],
+            actor_role=user["role"],
+            action="MARKETPLACE_WAREHOUSE_CREATE",
+            resource_type="marketplace_warehouse_plan",
+            resource_id=plan["id"],
+            outcome="SUCCESS",
+            metadata={"lot_id": plan["lot_id"]},
+            correlation_id=corr_id,
+        )
+        return plan
+
+    @application.delete("/marketplace/prep/warehouses/{plan_id}")
+    def delete_marketplace_warehouse(
+        plan_id: str,
+        request: Request,
+        user: dict = Depends(make_permission_dependency(Permission.MARKET_PREP_WORKFLOW)),
+    ):
+        svc = _get_marketplace_prep_service()
+        corr_id = getattr(request.state, "correlation_id", "")
+        _assert_marketplace_owner(
+            svc.get_warehouse_owner(plan_id),
+            user=user,
+            action="MARKETPLACE_WAREHOUSE_DELETE",
+            resource_type="marketplace_warehouse_plan",
+            resource_id=plan_id,
+            correlation_id=corr_id,
+        )
+        svc.delete_warehouse_plan(plan_id, user["id"])
+        return {"status": "deleted", "id": plan_id}
 
     @application.get("/admin/users")
     def admin_list_users(
