@@ -60,7 +60,7 @@ class P02DatabaseAndAuthTests(unittest.TestCase):
     def test_migrations_wal_backup_rollback_and_concurrent_access(self) -> None:
         status = self.app_db.get_reliability_status()
         self.assertEqual(status["journal_mode"], "wal")
-        self.assertEqual(status["schema_version"], 5)
+        self.assertEqual(status["schema_version"], 6)
         self.assertEqual(status["integrity"], "ok")
 
         # Idempotent re-run applies 0 migrations without discarding rows
@@ -100,11 +100,11 @@ class P02DatabaseAndAuthTests(unittest.TestCase):
         backup_sqlite_database(self.app_db_path, disp_copy)
         disp_db = AppDatabase(db_path=disp_copy)
         reverted = disp_db.rollback_migration(target_version=0)
-        self.assertEqual(reverted, [5, 4, 3, 2, 1])
+        self.assertEqual(reverted, [6, 5, 4, 3, 2, 1])
         self.assertEqual(disp_db.get_schema_version(), 0)
         reapplied = disp_db.ensure_migrated()
-        self.assertEqual(reapplied, [1, 2, 3, 4, 5])
-        self.assertEqual(disp_db.get_schema_version(), 5)
+        self.assertEqual(reapplied, [1, 2, 3, 4, 5, 6])
+        self.assertEqual(disp_db.get_schema_version(), 6)
         self.assertEqual(enable_wal_mode(disp_copy)["journal_mode"], "wal")
 
     def test_market_db_remains_intact_and_separated_from_identity_tables(self) -> None:
