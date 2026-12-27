@@ -21,6 +21,7 @@ import type {
   MarketQualityIssueItem,
 } from '../../types/geoExplorer';
 import { getStageMeta } from '../../utils/explorerHelpers';
+import VerifiedGeoAnalyticsSection from './VerifiedGeoAnalyticsSection';
 
 interface CoverageMatrixPanelProps {
   selectedCountryIso2?: string;
@@ -444,6 +445,9 @@ export const CoverageMatrixPanel: React.FC<CoverageMatrixPanelProps> = ({
           </div>
         </div>
       ) : null}
+
+      {/* P1.7 Data-Driven Recharts Visualizations & Audited Source Catalog */}
+      <VerifiedGeoAnalyticsSection />
 
       {/* Stage Filter & 252-Country Table */}
       <div className="bg-white border border-stone-200 rounded-2xl shadow-sm p-4 space-y-3">

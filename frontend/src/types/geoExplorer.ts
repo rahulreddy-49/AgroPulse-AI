@@ -355,6 +355,108 @@ export interface GeoEnrichmentBatch {
   items?: GeoEnrichmentStagedItem[];
 }
 
+export interface GeoSourceCatalogItem {
+  source_id: string;
+  source_name: string;
+  official_url: string;
+  data_owner: string;
+  geographic_coverage: string;
+  available_fields: string[];
+  coordinate_precision: string;
+  last_updated_date: string;
+  license_name: string;
+  commercial_use_allowed: boolean | null;
+  attribution_required: boolean;
+  update_frequency: string;
+  matching_quality_note: string;
+  known_limitations: string;
+  reliability_tier: string;
+  requires_api_key: boolean;
+  acquisition_status: string;
+  updated_at: string;
+}
+
+export interface MarketIdentityReviewItem {
+  id: string;
+  source_id: string;
+  external_record_id: string;
+  external_market_name: string;
+  external_state: string;
+  external_district: string;
+  external_lat: number | null;
+  external_lng: number | null;
+  match_classification:
+    | 'EXACT_1TO1'
+    | 'CANDIDATE_HIGH'
+    | 'AMBIGUOUS_TWIN'
+    | 'CONFLICTING_ADMIN'
+    | 'GEOMETRY_REJECTED'
+    | 'UNMATCHED';
+  matched_market_id: string;
+  candidate_market_ids: string[];
+  resolution_status: 'PENDING' | 'APPROVED_MATCH' | 'APPROVED_CANDIDATE' | 'REJECTED' | 'DEFERRED';
+  resolution_note: string;
+  resolved_by_user_id: string | null;
+  resolved_at: string | null;
+  pilot_state: string;
+  created_at: string;
+  applied_batch_id?: string;
+}
+
+export interface GeoPilotSummary {
+  pilot_id: string;
+  source_id: string;
+  states: Array<{
+    state: string;
+    total_canonical_markets: number;
+    external_source_records: number;
+    exact_1to1_matches: number;
+    ambiguous_twin_holds: number;
+    candidate_matches: number;
+    geometry_rejected: number;
+    unmatched_canonical: number;
+  }>;
+  totals: {
+    canonical_markets: number;
+    external_source_records: number;
+    exact_1to1_staged: number;
+    ambiguous_held_for_review: number;
+    geometry_rejected: number;
+    unmatched_canonical: number;
+  };
+  staged_batch_id: string;
+  staged_batch_status: string;
+  review_items_created: number;
+  created_at: string;
+}
+
+export interface GeoAcquisitionAnalyticsResponse {
+  generated_at: string;
+  coverage_summary: MarketCoverageDashboardResponse;
+  verification_distribution: Array<{ status: string; count: number }>;
+  state_coverage_series: Array<{
+    state: string;
+    total_markets: number;
+    verified_points: number;
+    centroid_only: number;
+    unlocated: number;
+    verified_pct: number;
+  }>;
+  source_contribution_series: Array<{ source_name: string; market_count: number }>;
+  review_classification_series: Array<{ classification: string; count: number }>;
+  review_resolution_series: Array<{ status: string; count: number }>;
+  enrichment_history_series: Array<{
+    batch_id: string;
+    created_at: string;
+    status: string;
+    source_name: string;
+    counts: Record<string, number>;
+  }>;
+  recent_batches: GeoEnrichmentBatch[];
+  recent_pilot_runs: Array<{ id: string; source_id: string; pilot_states: string[]; summary: GeoPilotSummary; created_at: string }>;
+  quality_issues_summary: MarketCoverageDashboardResponse['quality_issues_summary'];
+}
+
 export interface ElectoralConstituencyItem {
   constituency_id: string;
   country_iso2: string;

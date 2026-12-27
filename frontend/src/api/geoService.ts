@@ -10,7 +10,11 @@ import type {
   ElectoralConstituencyItem,
   GeoDistanceComparisonResponse,
   GeoEnrichmentBatch,
+  GeoAcquisitionAnalyticsResponse,
+  GeoPilotSummary,
+  GeoSourceCatalogItem,
   MarketCoverageDashboardResponse,
+  MarketIdentityReviewItem,
   MarketObservationItem,
   MarketProvenanceDetailResponse,
   MarketQualityIssueItem,
@@ -390,6 +394,95 @@ export const rollbackGeoEnrichmentBatch = async (
   signal?: AbortSignal
 ): Promise<GeoEnrichmentBatch> => {
   const { data } = await api.post(`/geo/enrichment/batches/${encodeURIComponent(batchId)}/rollback`, { notes }, { signal });
+  return data;
+};
+
+// ---------------------------------------------------------------------------
+// P1.7 Source Catalog, Identity Review Queue, Pilot Runner & Analytics
+// ---------------------------------------------------------------------------
+
+export const fetchGeoSourceCatalog = async (
+  signal?: AbortSignal
+): Promise<{ sources: GeoSourceCatalogItem[] }> => {
+  const { data } = await api.get('/geo/sources/catalog', { signal });
+  return data;
+};
+
+export const fetchGeoAcquisitionAnalytics = async (
+  signal?: AbortSignal
+): Promise<GeoAcquisitionAnalyticsResponse> => {
+  const { data } = await api.get('/geo/markets/analytics', { signal });
+  return data;
+};
+
+export const fetchIdentityReviewQueue = async (
+  params: {
+    resolution_status?: string;
+    match_classification?: string;
+    pilot_state?: string;
+    limit?: number;
+    offset?: number;
+  } = {},
+  signal?: AbortSignal
+): Promise<
+  PaginatedResponse<MarketIdentityReviewItem> & {
+    counts_by_classification: Record<string, number>;
+    counts_by_resolution: Record<string, number>;
+  }
+> => {
+  const { data } = await api.get('/geo/reconciliation/review-queue', { params, signal });
+  return data;
+};
+
+export const resolveIdentityReviewItem = async (
+  reviewId: string,
+  payload: {
+    resolution_status: 'APPROVED_MATCH' | 'APPROVED_CANDIDATE' | 'REJECTED' | 'DEFERRED';
+    matched_market_id?: string;
+    notes?: string;
+  },
+  signal?: AbortSignal
+): Promise<MarketIdentityReviewItem> => {
+  const { data } = await api.post(
+    `/geo/reconciliation/review-queue/${encodeURIComponent(reviewId)}/resolve`,
+    payload,
+    { signal }
+  );
+  return data;
+};
+
+export const fetchGeoPilotRuns = async (
+  limit = 10,
+  signal?: AbortSignal
+): Promise<{ pilots: Array<{ id: string; source_id: string; pilot_states: string[]; summary: GeoPilotSummary; created_at: string }> }> => {
+  const { data } = await api.get('/geo/acquisition/pilots', { params: { limit }, signal });
+  return data;
+};
+
+export const runGeoPilotReconciliation = async (
+  payload: {
+    source_id?: string;
+    pilot_states?: string[];
+    stage_exact_matches?: boolean;
+  } = {},
+  signal?: AbortSignal
+): Promise<GeoPilotSummary> => {
+  const { data } = await api.post('/geo/acquisition/pilot-run', payload, { signal });
+  return data;
+};
+
+export const stageGeoEnrichmentCsvDryRun = async (
+  file: File,
+  params: { source_name: string; source_reference?: string; verification_method?: string; notes?: string },
+  signal?: AbortSignal
+): Promise<GeoEnrichmentBatch> => {
+  const form = new FormData();
+  form.append('file', file);
+  const { data } = await api.post('/geo/enrichment/dry-run-csv', form, {
+    params,
+    headers: { 'Content-Type': 'multipart/form-data' },
+    signal,
+  });
   return data;
 };
 
