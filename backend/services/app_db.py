@@ -422,6 +422,83 @@ DROP TABLE IF EXISTS geo_enrichment_batches;
 DROP TABLE IF EXISTS market_coordinate_verifications;
 """
 
+MIGRATION_006_UP = """
+CREATE TABLE IF NOT EXISTS geo_source_catalog (
+    source_id TEXT PRIMARY KEY,
+    source_name TEXT NOT NULL,
+    official_url TEXT NOT NULL,
+    data_owner TEXT NOT NULL,
+    geographic_coverage TEXT NOT NULL,
+    available_fields_json TEXT NOT NULL DEFAULT '[]',
+    coordinate_precision TEXT NOT NULL,
+    last_updated_date TEXT NOT NULL DEFAULT '',
+    license_name TEXT NOT NULL,
+    commercial_use_allowed INTEGER,
+    attribution_required INTEGER NOT NULL DEFAULT 1,
+    update_frequency TEXT NOT NULL DEFAULT '',
+    matching_quality_note TEXT NOT NULL DEFAULT '',
+    known_limitations TEXT NOT NULL DEFAULT '',
+    reliability_tier TEXT NOT NULL DEFAULT 'REFERENCE',
+    requires_api_key INTEGER NOT NULL DEFAULT 0,
+    acquisition_status TEXT NOT NULL DEFAULT 'ASSESSED',
+    updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS market_identity_review_queue (
+    id TEXT PRIMARY KEY,
+    source_id TEXT NOT NULL,
+    external_record_id TEXT NOT NULL,
+    external_market_name TEXT NOT NULL,
+    external_state TEXT NOT NULL,
+    external_district TEXT NOT NULL,
+    external_lat REAL,
+    external_lng REAL,
+    match_classification TEXT NOT NULL CHECK (
+        match_classification IN (
+            'EXACT_1TO1',
+            'CANDIDATE_HIGH',
+            'AMBIGUOUS_TWIN',
+            'CONFLICTING_ADMIN',
+            'GEOMETRY_REJECTED',
+            'UNMATCHED'
+        )
+    ),
+    matched_market_id TEXT NOT NULL DEFAULT '',
+    candidate_market_ids_json TEXT NOT NULL DEFAULT '[]',
+    resolution_status TEXT NOT NULL DEFAULT 'PENDING' CHECK (
+        resolution_status IN ('PENDING', 'APPROVED_MATCH', 'APPROVED_CANDIDATE', 'REJECTED', 'DEFERRED')
+    ),
+    resolution_note TEXT NOT NULL DEFAULT '',
+    resolved_by_user_id TEXT,
+    resolved_at TEXT,
+    pilot_state TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_mkt_review_status ON market_identity_review_queue (resolution_status, match_classification, pilot_state);
+CREATE INDEX IF NOT EXISTS idx_mkt_review_ext ON market_identity_review_queue (source_id, external_record_id);
+
+CREATE TABLE IF NOT EXISTS geo_pilot_runs (
+    id TEXT PRIMARY KEY,
+    source_id TEXT NOT NULL,
+    pilot_states_json TEXT NOT NULL,
+    summary_json TEXT NOT NULL,
+    batch_id TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'COMPLETED',
+    actor_user_id TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    FOREIGN KEY (actor_user_id) REFERENCES users (id) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_geo_pilot_time ON geo_pilot_runs (created_at DESC);
+"""
+
+MIGRATION_006_DOWN = """
+DROP TABLE IF EXISTS geo_pilot_runs;
+DROP TABLE IF EXISTS market_identity_review_queue;
+DROP TABLE IF EXISTS geo_source_catalog;
+"""
+
 APP_MIGRATIONS: tuple[MigrationStep, ...] = (
     MigrationStep(
         version=1,
@@ -452,6 +529,12 @@ APP_MIGRATIONS: tuple[MigrationStep, ...] = (
         name="005_p16_market_geospatial_intelligence",
         up_sql=MIGRATION_005_UP,
         down_sql=MIGRATION_005_DOWN,
+    ),
+    MigrationStep(
+        version=6,
+        name="006_p17_trusted_source_acquisition_and_review",
+        up_sql=MIGRATION_006_UP,
+        down_sql=MIGRATION_006_DOWN,
     ),
 )
 

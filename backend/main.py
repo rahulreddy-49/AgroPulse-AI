@@ -130,6 +130,12 @@ from services.geospatial_intel_service import (
     EnrichmentDryRunRequest,
     GeospatialIntelligenceService,
 )
+from services.market_acquisition_service import (
+    BHUVAN_GPKG_URL,
+    MarketAcquisitionService,
+    PilotRunRequest,
+    ReviewResolutionRequest,
+)
 
 market_price_service = MarketPriceService()
 market_ingest_service = MarketIngestService(repository=market_price_service.repository)
@@ -1266,6 +1272,12 @@ def create_app(rate_limit_store: RateLimitStore | None = None) -> FastAPI:
 
     def _get_geospatial_intel_service() -> GeospatialIntelligenceService:
         return GeospatialIntelligenceService(
+            app_db=auth_service.db,
+            market_db_path=geo_and_crop_store.db_path,
+        )
+
+    def _get_market_acquisition_service() -> MarketAcquisitionService:
+        return MarketAcquisitionService(
             app_db=auth_service.db,
             market_db_path=geo_and_crop_store.db_path,
         )
@@ -2872,6 +2884,109 @@ def create_app(rate_limit_store: RateLimitStore | None = None) -> FastAPI:
             correlation_id=corr_id,
         )
         return result
+
+    # -------------------------------------------------------------------------
+    # P1.7 Trusted Source Acquisition, Identity Review Queue & Analytics APIs
+    # -------------------------------------------------------------------------
+
+    @application.get("/geo/sources/catalog")
+    def read_geo_source_catalog():
+        """Trusted geospatial and agricultural market source assessment catalog."""
+        return {"sources": _get_market_acquisition_service().list_sources()}
+
+    @application.get("/geo/markets/analytics")
+    def read_geo_market_analytics():
+        """Dynamic visualization analytics for verified coverage, states, sources, review & batches."""
+        return _get_market_acquisition_service().get_acquisition_analytics()
+
+    @application.get("/geo/reconciliation/review-queue")
+    def list_market_identity_review_queue(
+        resolution_status: str = Query(""),
+        match_classification: str = Query(""),
+        pilot_state: str = Query(""),
+        limit: int = Query(50, ge=1, le=200),
+        offset: int = Query(0, ge=0),
+        user: dict = Depends(make_permission_dependency(Permission.ADMIN_INGEST_SOURCE)),
+    ):
+        _ = user
+        return _get_market_acquisition_service().list_review_queue(
+            resolution_status=resolution_status.strip() or None,
+            match_classification=match_classification.strip() or None,
+            pilot_state=pilot_state.strip() or None,
+            limit=limit,
+            offset=offset,
+        )
+
+    @application.post("/geo/reconciliation/review-queue/{review_id}/resolve")
+    def resolve_market_identity_review_item(
+        review_id: str,
+        payload: ReviewResolutionRequest,
+        request: Request,
+        user: dict = Depends(make_permission_dependency(Permission.ADMIN_INGEST_SOURCE)),
+    ):
+        corr_id = getattr(request.state, "correlation_id", "")
+        svc = _get_market_acquisition_service()
+        try:
+            updated = svc.resolve_review_item(review_id, admin_user_id=user["id"], req=payload)
+        except LookupError as exc:
+            raise HTTPException(status_code=404, detail=str(exc))
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc))
+        auth_service.record_audit_event(
+            actor_user_id=user["id"],
+            actor_role=user["role"],
+            action="GEO_IDENTITY_REVIEW_RESOLVE",
+            resource_type="market_identity_review_queue",
+            resource_id=review_id,
+            outcome="SUCCESS",
+            metadata={"resolution_status": payload.resolution_status, "matched_market_id": payload.matched_market_id},
+            correlation_id=corr_id,
+        )
+        return updated
+
+    @application.get("/geo/acquisition/pilots")
+    def list_geo_acquisition_pilots(
+        limit: int = Query(10, ge=1, le=50),
+        user: dict = Depends(make_permission_dependency(Permission.ADMIN_INGEST_SOURCE)),
+    ):
+        _ = user
+        return {"pilots": _get_market_acquisition_service().list_pilot_runs(limit=limit)}
+
+    @application.post("/geo/acquisition/pilot-run", status_code=201)
+    def run_geo_acquisition_pilot(
+        payload: PilotRunRequest,
+        request: Request,
+        user: dict = Depends(make_permission_dependency(Permission.ADMIN_INGEST_SOURCE)),
+    ):
+        corr_id = getattr(request.state, "correlation_id", "")
+        svc = _get_market_acquisition_service()
+        default_gpkg = Path(__file__).resolve().parent / "data" / "geo" / "bhuvan_mandis_2026_12.gpkg.zip"
+        target_path = Path(payload.dataset_path) if payload.dataset_path.strip() else default_gpkg
+        try:
+            records = svc.load_bhuvan_gpkg_records(target_path)
+            summary = svc.run_pilot_reconciliation(
+                actor_user_id=user["id"],
+                source_id=payload.source_id,
+                pilot_states=payload.pilot_states,
+                external_records=records,
+                source_reference=BHUVAN_GPKG_URL,
+                stage_exact_matches=payload.stage_exact_matches,
+            )
+        except FileNotFoundError as exc:
+            raise HTTPException(status_code=404, detail=str(exc))
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc))
+        auth_service.record_audit_event(
+            actor_user_id=user["id"],
+            actor_role=user["role"],
+            action="GEO_ACQUISITION_PILOT_RUN",
+            resource_type="geo_pilot_run",
+            resource_id=summary["pilot_id"],
+            outcome="SUCCESS",
+            metadata={"totals": summary["totals"], "staged_batch_id": summary["staged_batch_id"]},
+            correlation_id=corr_id,
+        )
+        return summary
 
     @application.get("/market/observations")
     def list_verified_market_observations(
