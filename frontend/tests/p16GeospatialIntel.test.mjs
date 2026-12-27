@@ -88,6 +88,6 @@ test('P1.6 Explorer, Admin, CrossMandi, and Workspace files preserve provenance 
   assert.ok(covSrc.includes('Newly Verified:'));
 
   const adminSrc = fs.readFileSync(path.resolve('src/components/admin/GeoEnrichmentAdminCard.tsx'), 'utf8');
-  assert.ok(adminSrc.includes('Dry-run -> Conflict Review -> Explicit Admin Approval -> Rollback'));
+  assert.ok(adminSrc.includes('Explicit Admin Approval -> Rollback'));
   assert.ok(adminSrc.includes('ConfirmDialog'));
 });

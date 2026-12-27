@@ -277,6 +277,28 @@ P1.6 establishes an auditable coordinate verification, provenance, quality audit
 - `GET /geo/markets/quality-issues` — Paginated audit of same-district normalized duplicates, state-only LGD links, non-canonical state spellings, centroids, conflicts, and unlocated markets.
 - **Coverage Disclosure:** Unless an authorized point-level coordinate dataset is explicitly staged and approved by a `PLATFORM_ADMIN`, the verified point count accurately reports `0` (`newly_verified_coordinates_count = 0`), with existing `133` district centroids available strictly under an explicit non-verified centroid toggle.
 
+## 14. P1.7 — Trusted Market Data Acquisition & Geospatial Verification
+
+P1.7 operationalizes P1.6's verification overlay (`agropulse_app.db` v6) by cataloging audited public sources, implementing conservative bijective market-identity reconciliation with a human review queue, executing an approved 4-state India pilot, and exposing dynamic Recharts analytics without lowering verification standards.
+
+### 14.1 Source Catalog & Identity Review Schema (`agropulse_app.db` v6)
+- `MIGRATION_006_UP` adds three tables preserving all `v1`–`v5` tables and keeping `agropulse_market.db` immutable:
+  - `geo_source_catalog` — Stores verified metadata, official URLs, owners, licenses, coordinate precision, last update dates, API key requirements, and documented limitations (`isro_bhuvan_mandis_iom`, `agmarknet_datagov_prices`, `enam_portal_directory`, `pmgsy_geosadak_datameet`, `bolbhav_mandi_map`, `agropulse_world_seed`).
+  - `market_identity_review_queue` — Captures non-1:1 matches (`AMBIGUOUS_TWIN`, `CANDIDATE_HIGH`, `GEOMETRY_REJECTED`, `CONFLICTING_ADMIN`, `UNMATCHED`) with candidate canonical `market_id` lists for human administrator resolution (`APPROVED_MATCH`, `APPROVED_CANDIDATE`, `REJECTED`, `DEFERRED`).
+  - `geo_pilot_runs` — Logs pilot reconciliation states, per-state match counts, staged batch IDs, and actor user IDs.
+
+### 14.2 Reconciliation Policy & 4-State India Pilot (`backend/services/market_acquisition_service.py`)
+- Reads NRSC/ISRO Bhuvan Agricultural Markets (`data/geo/bhuvan_mandis_2026_12.gpkg.zip`, SHA-256 verified `6ED5E7B458CB27685E91EC274801FAF6043C43A61D1EF496F5DCB44D8F7256A0`, `3,327` records).
+- Stages strictly **1:1 bijective matches** where `check_state == 0`, `same_geometry == 0`, coordinates are globally unique (`coord_duplicate_count == 1`), and WGS84 coordinates pass stored polygon containment (`point_in_geometry`).
+- Ambiguous normalized twins (e.g., `Babra` vs `Babra APMC`) and post-2016 district boundary splits are never auto-merged or auto-verified; they remain in `market_identity_review_queue` until explicitly resolved.
+- Pilot across **Telangana (4), Karnataka (17), Gujarat (20), Punjab (51)** yielded **92 newly verified market-point coordinates** (`0 -> 92`, `3.9%` of `2,361` total markets), while holding `102` ambiguous canonical entries and rejecting `59` shared/out-of-boundary geometry rows.
+
+### 14.3 Acquisition APIs & Analytics UI (`backend/main.py`, `/explorer`, `/admin/data`)
+- `GET /geo/sources/catalog` & `GET /geo/markets/analytics` (Recharts state coverage, verification status breakdown, review outcomes, batch history).
+- Admin-only (`Permission.ADMIN_INGEST_SOURCE` + audit logging): `GET/POST /geo/reconciliation/review-queue`, `POST /geo/reconciliation/review-queue/{review_id}/resolve`, `GET /geo/acquisition/pilots`, `POST /geo/acquisition/pilot-run`, and `POST /geo/enrichment/dry-run-csv`.
+- Detailed source research, matching rules, and pilot tables are documented in [P1_7_SOURCE_AND_PILOT_REPORT.md](file:///c:/AgroPulseAI/AgroPulse-AI/docs/P1_7_SOURCE_AND_PILOT_REPORT.md).
+
+
 
 
 
