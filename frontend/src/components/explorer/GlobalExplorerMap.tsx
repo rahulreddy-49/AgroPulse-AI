@@ -30,6 +30,8 @@ interface GlobalExplorerMapProps {
   markets: AgriculturalMarketItem[];
   totalMarketsUnfiltered: number;
   selectedMarketId: string | null;
+  showCentroidRefs?: boolean;
+  onToggleCentroidRefs?: () => void;
   onSelectCountryIso2: (iso2: string) => void;
   onSelectBoundary: (boundary: BoundaryItem) => void;
   onSelectMarket: (market: AgriculturalMarketItem) => void;
@@ -90,6 +92,8 @@ export const GlobalExplorerMap: React.FC<GlobalExplorerMapProps> = ({
   markets,
   totalMarketsUnfiltered,
   selectedMarketId,
+  showCentroidRefs = false,
+  onToggleCentroidRefs,
   onSelectCountryIso2,
   onSelectBoundary,
   onSelectMarket,
@@ -201,7 +205,14 @@ export const GlobalExplorerMap: React.FC<GlobalExplorerMapProps> = ({
     };
   }, [showBoundaries, zoomLevel, viewportBbox, selectedCountryIso2, admLevelOverride]);
 
-  const mappableMarkets = useMemo(() => filterMarketsWithVerifiedCoords(markets), [markets]);
+  const mappableMarkets = useMemo(
+    () => filterMarketsWithVerifiedCoords(markets, { includeCentroids: showCentroidRefs }),
+    [markets, showCentroidRefs]
+  );
+  const verifiedPinCount = useMemo(
+    () => filterMarketsWithVerifiedCoords(markets, { includeCentroids: false }).length,
+    [markets]
+  );
   const unmappedCoordsCount = Math.max(0, totalMarketsUnfiltered - mappableMarkets.length);
 
   return (
@@ -245,8 +256,22 @@ export const GlobalExplorerMap: React.FC<GlobalExplorerMapProps> = ({
                 : 'bg-white text-slate-600 border-stone-200 hover:bg-stone-50'
             }`}
           >
-            Verified Pins ({mappableMarkets.length})
+            Verified Pins ({verifiedPinCount})
           </button>
+
+          {onToggleCentroidRefs ? (
+            <button
+              type="button"
+              onClick={onToggleCentroidRefs}
+              className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition-colors cursor-pointer ${
+                showCentroidRefs
+                  ? 'bg-amber-50 text-amber-900 border-amber-300'
+                  : 'bg-white text-slate-600 border-stone-200 hover:bg-stone-50'
+              }`}
+            >
+              {showCentroidRefs ? `Showing Unverified Centroids (${mappableMarkets.length})` : 'Show Unverified Centroids'}
+            </button>
+          ) : null}
 
           {/* Boundary Depth Selector */}
           <label className="sr-only" htmlFor="map-adm-depth">
@@ -368,46 +393,66 @@ export const GlobalExplorerMap: React.FC<GlobalExplorerMapProps> = ({
               );
             })}
 
-          {/* Agricultural Markets ONLY with Verified Finite Coordinates */}
+          {/* Agricultural Markets ONLY with Verified Finite Coordinates (or explicitly opted-in centroid refs) */}
           {showMarkets &&
             mappableMarkets.map((m) => {
               const isSelected = selectedMarketId === m.market_id;
+              const isPointVerified =
+                m.coord_verification_status === 'VERIFIED' ||
+                (!m.coord_verification_status && m.agmarknet_verified);
               return (
                 <CircleMarker
                   key={m.market_id}
                   center={[m.lat as number, m.lng as number]}
-                  radius={isSelected ? 9 : m.agmarknet_verified ? 7 : 5}
+                  radius={isSelected ? 9 : isPointVerified ? 7 : 5}
                   pathOptions={{
                     color: '#FFFFFF',
                     weight: isSelected ? 2.5 : 1.5,
-                    fillColor: m.agmarknet_verified ? '#E11D48' : '#D97706',
-                    fillOpacity: 0.92,
+                    fillColor: isPointVerified ? '#059669' : '#D97706',
+                    fillOpacity: isPointVerified ? 0.94 : 0.72,
                   }}
                   eventHandlers={{
                     click: () => onSelectMarket(m),
                   }}
                 >
                   <Popup>
-                    <div className="text-xs space-y-1.5 min-w-[200px]">
+                    <div className="text-xs space-y-1.5 min-w-[210px]">
                       <div className="flex items-center justify-between gap-2">
                         <span className="font-bold text-slate-900">{m.market_name}</span>
-                        <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 text-[10px] font-bold">
-                          {m.country_iso2}
+                        <span
+                          className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${
+                            isPointVerified
+                              ? 'bg-emerald-100 text-emerald-900'
+                              : 'bg-amber-100 text-amber-900'
+                          }`}
+                        >
+                          {m.coord_verification_status || (isPointVerified ? 'VERIFIED' : 'UNVERIFIED')}
                         </span>
                       </div>
                       <p className="text-slate-600">
                         {m.admin_level_2 ? `${m.admin_level_2}, ` : ''}
-                        {m.admin_level_1}
+                        {m.admin_level_1} ({m.country_iso2})
                       </p>
+                      {m.latest_observation ? (
+                        <div className="p-1.5 rounded bg-stone-50 border border-stone-200 text-[11px]">
+                          <span className="font-bold text-slate-900">
+                            {m.latest_observation.commodity}: ₹{m.latest_observation.modal_price.toLocaleString()}
+                          </span>{' '}
+                          <span className="text-slate-500">({m.latest_observation.price_unit})</span>
+                          <span className="block text-[10px] text-slate-500">
+                            Observed {m.latest_observation.arrival_date} · {m.latest_observation.source_name}
+                          </span>
+                        </div>
+                      ) : null}
                       <div className="text-[11px] text-slate-600 pt-1 border-t border-stone-200 space-y-0.5">
                         <p>
-                          <span className="font-semibold">Granularity:</span> {m.coordinate_granularity}
+                          <span className="font-semibold">Precision:</span> {m.coordinate_granularity}
                         </p>
                         <p>
-                          <span className="font-semibold">Verified Obs:</span> {m.observation_count}
+                          <span className="font-semibold">Source:</span> {m.source_name || m.source_id}
                         </p>
                         <p>
-                          <span className="font-semibold">Source:</span> {m.source_id}
+                          <span className="font-semibold">Obs Count:</span> {m.observation_count}
                         </p>
                       </div>
                     </div>
@@ -463,10 +508,10 @@ export const GlobalExplorerMap: React.FC<GlobalExplorerMapProps> = ({
 
           <div className="bg-white/95 backdrop-blur px-3 py-2 rounded-xl border border-stone-200 shadow-sm flex flex-wrap items-center gap-3 text-[11px] font-medium text-slate-700">
             <span className="flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded-full bg-rose-600 inline-block" /> Observed Verified Coords
+              <span className="w-2.5 h-2.5 rounded-full bg-emerald-600 inline-block" /> Verified Market Point
             </span>
             <span className="flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded-full bg-amber-600 inline-block" /> Seeded Centroid
+              <span className="w-2.5 h-2.5 rounded-full bg-amber-600 inline-block" /> Unverified Centroid Ref
             </span>
             <span className="flex items-center gap-1.5">
               <span className="w-3 h-0.5 bg-violet-600 inline-block" /> ADM1 / District

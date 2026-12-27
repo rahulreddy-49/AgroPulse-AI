@@ -62,10 +62,15 @@ export function getStageMeta(stage: string) {
 /**
  * Filter markets strictly to verified finite coordinates before rendering map pins.
  * Never invents fallback coordinates for markets lacking verified lat/lng.
+ * When P1.6 `coord_verification_status` is provided, excludes unverified/conflicted/candidate points unless explicitly requested.
  */
-export function filterMarketsWithVerifiedCoords(markets: AgriculturalMarketItem[]): AgriculturalMarketItem[] {
-  return markets.filter(
-    (m) =>
+export function filterMarketsWithVerifiedCoords(
+  markets: AgriculturalMarketItem[],
+  options: { includeCentroids?: boolean } = {}
+): AgriculturalMarketItem[] {
+  const includeCentroids = Boolean(options.includeCentroids);
+  return markets.filter((m) => {
+    const validNum =
       typeof m.lat === 'number' &&
       typeof m.lng === 'number' &&
       Number.isFinite(m.lat) &&
@@ -73,8 +78,20 @@ export function filterMarketsWithVerifiedCoords(markets: AgriculturalMarketItem[
       m.lat >= -90 &&
       m.lat <= 90 &&
       m.lng >= -180 &&
-      m.lng <= 180
-  );
+      m.lng <= 180 &&
+      !(Math.abs(m.lat) < 1e-6 && Math.abs(m.lng) < 1e-6);
+    if (!validNum) return false;
+    if (m.coord_verification_status) {
+      if (m.coord_verification_status === 'VERIFIED' && m.coordinate_granularity === 'market_point') {
+        return true;
+      }
+      if (includeCentroids && m.coord_verification_status === 'UNVERIFIED') {
+        return true;
+      }
+      return false;
+    }
+    return true;
+  });
 }
 
 /**

@@ -351,6 +351,77 @@ DROP TABLE IF EXISTS marketplace_dispatch_notes;
 DROP TABLE IF EXISTS marketplace_produce_lots;
 """
 
+MIGRATION_005_UP = """
+CREATE TABLE IF NOT EXISTS market_coordinate_verifications (
+    market_id TEXT PRIMARY KEY,
+    lat REAL,
+    lng REAL,
+    source_name TEXT NOT NULL,
+    source_reference TEXT NOT NULL DEFAULT '',
+    verification_method TEXT NOT NULL,
+    verified_at TEXT NOT NULL,
+    verification_status TEXT NOT NULL CHECK (verification_status IN ('VERIFIED', 'CANDIDATE', 'UNVERIFIED', 'CONFLICTED', 'UNLOCATED')),
+    confidence_classification TEXT NOT NULL,
+    coordinate_granularity TEXT NOT NULL CHECK (coordinate_granularity IN ('market_point', 'district_centroid', 'state_centroid', 'none')),
+    evidence_strength INTEGER NOT NULL DEFAULT 0,
+    candidate_coords_json TEXT NOT NULL DEFAULT '[]',
+    conflict_notes TEXT NOT NULL DEFAULT '',
+    approved_by_user_id TEXT,
+    batch_id TEXT,
+    updated_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_mkt_coord_verif_status ON market_coordinate_verifications (verification_status, coordinate_granularity);
+
+CREATE TABLE IF NOT EXISTS geo_enrichment_batches (
+    id TEXT PRIMARY KEY,
+    actor_user_id TEXT NOT NULL,
+    source_name TEXT NOT NULL,
+    source_reference TEXT NOT NULL DEFAULT '',
+    verification_method TEXT NOT NULL DEFAULT 'ADMIN_CONTROLLED_IMPORT',
+    status TEXT NOT NULL CHECK (status IN ('DRY_RUN', 'APPROVED', 'REJECTED', 'ROLLED_BACK')),
+    counts_json TEXT NOT NULL DEFAULT '{}',
+    notes TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL,
+    approved_at TEXT,
+    approved_by_user_id TEXT,
+    rolled_back_at TEXT,
+    rolled_back_by_user_id TEXT,
+    FOREIGN KEY (actor_user_id) REFERENCES users (id) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_geo_batch_status_time ON geo_enrichment_batches (status, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS geo_enrichment_staged_items (
+    id TEXT PRIMARY KEY,
+    batch_id TEXT NOT NULL,
+    row_number INTEGER NOT NULL,
+    market_id TEXT NOT NULL DEFAULT '',
+    submitted_name TEXT NOT NULL DEFAULT '',
+    submitted_state TEXT NOT NULL DEFAULT '',
+    submitted_district TEXT NOT NULL DEFAULT '',
+    proposed_lat REAL,
+    proposed_lng REAL,
+    proposed_status TEXT NOT NULL,
+    proposed_granularity TEXT NOT NULL,
+    confidence_classification TEXT NOT NULL DEFAULT '',
+    stage_disposition TEXT NOT NULL,
+    validation_reason TEXT NOT NULL DEFAULT '',
+    previous_record_json TEXT,
+    created_at TEXT NOT NULL,
+    FOREIGN KEY (batch_id) REFERENCES geo_enrichment_batches (id) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_geo_staged_batch ON geo_enrichment_staged_items (batch_id, row_number);
+CREATE INDEX IF NOT EXISTS idx_geo_staged_market ON geo_enrichment_staged_items (market_id);
+"""
+
+MIGRATION_005_DOWN = """
+DROP TABLE IF EXISTS geo_enrichment_staged_items;
+DROP TABLE IF EXISTS geo_enrichment_batches;
+DROP TABLE IF EXISTS market_coordinate_verifications;
+"""
+
 APP_MIGRATIONS: tuple[MigrationStep, ...] = (
     MigrationStep(
         version=1,
@@ -375,6 +446,12 @@ APP_MIGRATIONS: tuple[MigrationStep, ...] = (
         name="004_p15_marketplace_preparation",
         up_sql=MIGRATION_004_UP,
         down_sql=MIGRATION_004_DOWN,
+    ),
+    MigrationStep(
+        version=5,
+        name="005_p16_market_geospatial_intelligence",
+        up_sql=MIGRATION_005_UP,
+        down_sql=MIGRATION_005_DOWN,
     ),
 )
 

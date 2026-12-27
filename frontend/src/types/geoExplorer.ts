@@ -133,23 +133,226 @@ export interface BoundaryItem {
   geometry?: GeoJSONGeometry;
 }
 
+export type CoordVerificationStatus =
+  | 'VERIFIED'
+  | 'CANDIDATE'
+  | 'UNVERIFIED'
+  | 'CONFLICTED'
+  | 'UNLOCATED';
+
+export interface LatestObservationSnapshot {
+  arrival_date: string;
+  commodity: string;
+  canonical_crop_id: string;
+  variety: string;
+  grade: string;
+  modal_price: number;
+  price_unit: string;
+  source_name: string;
+}
+
 export interface AgriculturalMarketItem {
   market_id: string;
   country_iso2: string;
   admin_area_id: string | null;
+  admin_area_level_code?: string;
   admin_level_1: string;
   admin_level_2: string;
+  canonical_state_normalized?: string;
+  canonical_district_normalized?: string;
+  state_spelling_non_canonical?: boolean;
   market_name: string;
+  normalized_market_name?: string;
   market_type: string;
   aliases: string[];
   lat: number | null;
   lng: number | null;
   coordinate_granularity: string;
+  coord_verification_status?: CoordVerificationStatus;
+  coordinates_verified?: boolean;
+  has_reference_centroid?: boolean;
+  confidence_classification?: string;
+  source_name?: string;
+  source_reference?: string;
+  verification_method?: string;
+  verified_at?: string;
+  from_verification_overlay?: boolean;
+  has_potential_duplicate?: boolean;
+  potential_duplicate_siblings?: string[];
+  latest_observation?: LatestObservationSnapshot | null;
   is_seed: boolean;
   agmarknet_verified: boolean;
   observation_count: number;
   source_id: string;
   verification_status: string;
+}
+
+export interface MarketCoverageDashboardResponse {
+  generated_at: string;
+  metrics_source: string;
+  total_markets: number;
+  newly_verified_coordinates_count: number;
+  verified_point_count: number;
+  verified_point_pct: number;
+  candidate_count: number;
+  unverified_centroid_count: number;
+  conflicted_count: number;
+  unlocated_count: number;
+  any_coordinate_coverage_pct: number;
+  granularity_breakdown: Record<string, number>;
+  india_agmarknet_coverage: {
+    total_markets: number;
+    verified_point_count: number;
+    unverified_centroid_count: number;
+    candidate_count: number;
+    conflicted_count: number;
+    unlocated_count: number;
+    markets_with_observations: number;
+    total_observations: number;
+    latest_observation_date: string;
+    unmapped_agmarknet_queue_count: number;
+  };
+  global_registry_coverage: {
+    total_seed_markets: number;
+    countries: string[];
+    verified_point_count: number;
+    unverified_centroid_count: number;
+    note: string;
+  };
+  source_breakdown: Array<{ source_name: string; market_count: number }>;
+  freshness: {
+    latest_overlay_verification_at: string | null;
+    latest_observed_market_date: string;
+    baseline_market_db_protected: boolean;
+  };
+  quality_issues_summary: {
+    same_district_duplicate_groups: number;
+    state_only_admin_links: number;
+    non_canonical_state_spellings: number;
+    centroid_only_unverified: number;
+    unlocated_coordinates: number;
+    conflicted_evidence: number;
+  };
+  state_breakdown: Array<{
+    state: string;
+    total_markets: number;
+    verified_point_count: number;
+    unverified_centroid_count: number;
+    candidate_count: number;
+    conflicted_count: number;
+    unlocated_count: number;
+    state_only_admin_links: number;
+    potential_duplicates: number;
+  }>;
+}
+
+export interface MarketQualityIssueItem {
+  market_id: string;
+  market_name: string;
+  country_iso2: string;
+  admin_level_1: string;
+  admin_level_2: string;
+  issue_type: string;
+  coord_verification_status: CoordVerificationStatus;
+  detail: string;
+}
+
+export interface MarketProvenanceDetailResponse {
+  market: AgriculturalMarketItem;
+  admin_area: {
+    area_id: string;
+    official_name: string;
+    level_code: string;
+    level_order: number;
+    local_code: string | null;
+    verification_status: string;
+  } | null;
+  recent_observations: Array<{
+    arrival_date: string;
+    commodity: string;
+    canonical_crop_id: string | null;
+    variety: string;
+    grade: string;
+    min_price: number;
+    max_price: number;
+    modal_price: number;
+    price_unit: string;
+    source_name: string;
+  }>;
+  duplicate_candidates: Array<{
+    market_id: string;
+    market_name: string;
+    admin_level_2: string;
+    coord_verification_status: CoordVerificationStatus;
+  }>;
+  geographically_comparable_markets: Array<{
+    market_id: string;
+    market_name: string;
+    admin_level_1: string;
+    admin_level_2: string;
+    distance_km: number;
+    distance_method: string;
+    latest_observation: LatestObservationSnapshot | null;
+    logistics_cost_inferred: boolean;
+  }>;
+  distance_eligibility: {
+    eligible: boolean;
+    reason: string;
+    logistics_cost_inferred: boolean;
+    travel_time_inferred: boolean;
+  };
+}
+
+export interface GeoDistanceComparisonResponse {
+  origin_market_id: string;
+  origin_market_name: string;
+  origin_status: CoordVerificationStatus;
+  origin_granularity: string;
+  destination_market_id: string;
+  destination_market_name: string;
+  destination_status: CoordVerificationStatus;
+  destination_granularity: string;
+  eligible: boolean;
+  distance_km: number | null;
+  distance_method: string;
+  reason: string;
+  logistics_cost_inferred: boolean;
+  travel_time_inferred: boolean;
+}
+
+export interface GeoEnrichmentStagedItem {
+  id: string;
+  batch_id: string;
+  row_number: number;
+  market_id: string;
+  submitted_name: string;
+  submitted_state: string;
+  submitted_district: string;
+  proposed_lat: number | null;
+  proposed_lng: number | null;
+  proposed_status: CoordVerificationStatus;
+  proposed_granularity: string;
+  confidence_classification: string;
+  stage_disposition: string;
+  validation_reason: string;
+  created_at: string;
+}
+
+export interface GeoEnrichmentBatch {
+  id: string;
+  actor_user_id: string;
+  source_name: string;
+  source_reference: string;
+  verification_method: string;
+  status: 'DRY_RUN' | 'APPROVED' | 'REJECTED' | 'ROLLED_BACK';
+  counts: Record<string, number>;
+  notes: string;
+  created_at: string;
+  approved_at: string | null;
+  approved_by_user_id: string | null;
+  rolled_back_at: string | null;
+  rolled_back_by_user_id: string | null;
+  items?: GeoEnrichmentStagedItem[];
 }
 
 export interface ElectoralConstituencyItem {

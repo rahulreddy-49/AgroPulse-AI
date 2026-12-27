@@ -125,6 +125,11 @@ from services.marketplace_prep_service import (
     ProduceLotUpdateRequest,
     WarehousePlanCreateRequest,
 )
+from services.geospatial_intel_service import (
+    EnrichmentActionRequest,
+    EnrichmentDryRunRequest,
+    GeospatialIntelligenceService,
+)
 
 market_price_service = MarketPriceService()
 market_ingest_service = MarketIngestService(repository=market_price_service.repository)
@@ -1257,6 +1262,12 @@ def create_app(rate_limit_store: RateLimitStore | None = None) -> FastAPI:
         return MarketplacePrepService(
             app_db=auth_service.db,
             market_db_path=statistical_forecast_service.db_path,
+        )
+
+    def _get_geospatial_intel_service() -> GeospatialIntelligenceService:
+        return GeospatialIntelligenceService(
+            app_db=auth_service.db,
+            market_db_path=geo_and_crop_store.db_path,
         )
 
     def _assert_marketplace_owner(
@@ -2624,6 +2635,243 @@ def create_app(rate_limit_store: RateLimitStore | None = None) -> FastAPI:
             limit=limit,
             offset=offset,
         )
+
+    # -------------------------------------------------------------------------
+    # P1.6 Verified Market Geospatial Intelligence & Controlled Enrichment APIs
+    # -------------------------------------------------------------------------
+
+    def _parse_bbox_param(bbox: str) -> Optional[tuple[float, float, float, float]]:
+        if not bbox.strip():
+            return None
+        parts = [p.strip() for p in bbox.split(",")]
+        if len(parts) != 4:
+            raise HTTPException(status_code=400, detail="bbox must contain 4 comma-separated floats.")
+        try:
+            min_lng, min_lat, max_lng, max_lat = (float(p) for p in parts)
+        except ValueError:
+            raise HTTPException(status_code=400, detail="bbox coordinates must be numeric.")
+        if min_lng >= max_lng or min_lat >= max_lat:
+            raise HTTPException(status_code=400, detail="bbox requires min_lng < max_lng and min_lat < max_lat.")
+        return (min_lng, min_lat, max_lng, max_lat)
+
+    @application.get("/geo/markets/coverage")
+    def read_geo_market_coverage_dashboard():
+        """Dynamic coordinate coverage, verification statuses, India/Global split, and quality summary."""
+        return _get_geospatial_intel_service().get_coverage_summary()
+
+    @application.get("/geo/markets/verified")
+    def read_verified_geo_markets(
+        country_iso2: str = Query("", description="Optional ISO2 country filter"),
+        admin_level_1: str = Query("", description="Optional state/province filter"),
+        admin_level_2: str = Query("", description="Optional district filter"),
+        crop_id: str = Query("", description="Optional canonical crop_id filter"),
+        coord_status: str = Query("", description="VERIFIED | CANDIDATE | UNVERIFIED | CONFLICTED | UNLOCATED | PIN_ELIGIBLE"),
+        verified_only: bool = Query(False, description="When true, returns only VERIFIED market-point pins"),
+        include_centroid_references: bool = Query(False, description="Include district centroids as non-verified reference coords"),
+        search: str = Query("", description="Search market, district, or state"),
+        bbox: str = Query("", description="Optional bounding box 'min_lng,min_lat,max_lng,max_lat'"),
+        limit: int = Query(50, ge=1, le=500),
+        offset: int = Query(0, ge=0),
+    ):
+        """Paginated geospatial markets enriched with verification provenance and latest observations."""
+        parsed_bbox = _parse_bbox_param(bbox)
+        return _get_geospatial_intel_service().query_verified_markets(
+            country_iso2=country_iso2.strip() or None,
+            admin_level_1=admin_level_1.strip() or None,
+            admin_level_2=admin_level_2.strip() or None,
+            crop_id=crop_id.strip() or None,
+            coord_status=coord_status.strip() or None,
+            verified_only=verified_only,
+            include_centroid_references=include_centroid_references,
+            search=search.strip() or None,
+            bbox=parsed_bbox,
+            limit=limit,
+            offset=offset,
+        )
+
+    @application.get("/geo/markets/quality-issues")
+    def read_geo_quality_issues(
+        issue_type: str = Query("", description="Optional issue category filter"),
+        state: str = Query("", description="Optional state filter"),
+        search: str = Query("", description="Search market, district, or detail"),
+        limit: int = Query(50, ge=1, le=500),
+        offset: int = Query(0, ge=0),
+    ):
+        """Paginated market data quality issues (duplicates, state-only links, unlocated, conflicts)."""
+        return _get_geospatial_intel_service().list_quality_issues(
+            issue_type=issue_type.strip() or None,
+            state=state.strip() or None,
+            search=search.strip() or None,
+            limit=limit,
+            offset=offset,
+        )
+
+    @application.get("/geo/markets/compare-distance")
+    def compare_geo_market_distance(
+        origin_market_id: str = Query(..., min_length=2),
+        destination_market_id: str = Query(..., min_length=2),
+    ):
+        """Calculate straight-line Haversine distance ONLY when both markets have VERIFIED point coordinates."""
+        try:
+            return _get_geospatial_intel_service().compare_two_markets_distance(
+                origin_market_id.strip(),
+                destination_market_id.strip(),
+            )
+        except LookupError as exc:
+            raise HTTPException(status_code=404, detail=str(exc))
+
+    @application.get("/geo/markets/{market_id}/provenance")
+    def read_geo_market_provenance(market_id: str):
+        """Full market verification provenance, latest price observations, and comparable verified markets."""
+        try:
+            return _get_geospatial_intel_service().get_market_provenance(market_id)
+        except LookupError as exc:
+            raise HTTPException(status_code=404, detail=str(exc))
+
+    @application.get("/geo/enrichment/batches")
+    def list_geo_enrichment_batches(
+        limit: int = Query(25, ge=1, le=100),
+        user: dict = Depends(make_permission_dependency(Permission.ADMIN_INGEST_SOURCE)),
+    ):
+        _ = user
+        return {"batches": _get_geospatial_intel_service().list_batches(limit=limit)}
+
+    @application.get("/geo/enrichment/batches/{batch_id}")
+    def get_geo_enrichment_batch(
+        batch_id: str,
+        user: dict = Depends(make_permission_dependency(Permission.ADMIN_INGEST_SOURCE)),
+    ):
+        _ = user
+        try:
+            return _get_geospatial_intel_service().get_batch(batch_id)
+        except LookupError as exc:
+            raise HTTPException(status_code=404, detail=str(exc))
+
+    @application.post("/geo/enrichment/dry-run", status_code=201)
+    def stage_geo_enrichment_dry_run(
+        payload: EnrichmentDryRunRequest,
+        request: Request,
+        user: dict = Depends(make_permission_dependency(Permission.ADMIN_INGEST_SOURCE)),
+    ):
+        corr_id = getattr(request.state, "correlation_id", "")
+        svc = _get_geospatial_intel_service()
+        try:
+            batch = svc.stage_dry_run_batch(actor_user_id=user["id"], req=payload)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc))
+        auth_service.record_audit_event(
+            actor_user_id=user["id"],
+            actor_role=user["role"],
+            action="GEO_ENRICHMENT_DRY_RUN",
+            resource_type="geo_enrichment_batch",
+            resource_id=batch["id"],
+            outcome="SUCCESS",
+            metadata={"source_name": payload.source_name, "row_count": len(payload.rows)},
+            correlation_id=corr_id,
+        )
+        return batch
+
+    @application.post("/geo/enrichment/dry-run-csv", status_code=201)
+    async def stage_geo_enrichment_csv_dry_run(
+        request: Request,
+        file: UploadFile = File(...),
+        source_name: str = Query(..., min_length=2, max_length=160),
+        source_reference: str = Query("", max_length=300),
+        verification_method: str = Query("ADMIN_CSV_IMPORT", min_length=2, max_length=80),
+        notes: str = Query("", max_length=300),
+        user: dict = Depends(make_permission_dependency(Permission.ADMIN_INGEST_SOURCE)),
+    ):
+        filename = str(file.filename or "").lower()
+        if not filename.endswith(".csv"):
+            raise HTTPException(status_code=400, detail="Only .csv files are accepted for coordinate enrichment staging.")
+        raw = await file.read()
+        corr_id = getattr(request.state, "correlation_id", "")
+        svc = _get_geospatial_intel_service()
+        try:
+            rows = svc.parse_csv_enrichment_rows(raw)
+            req = EnrichmentDryRunRequest(
+                source_name=source_name,
+                source_reference=source_reference,
+                verification_method=verification_method,
+                notes=notes,
+                rows=rows,
+            )
+            batch = svc.stage_dry_run_batch(actor_user_id=user["id"], req=req)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc))
+        auth_service.record_audit_event(
+            actor_user_id=user["id"],
+            actor_role=user["role"],
+            action="GEO_ENRICHMENT_CSV_DRY_RUN",
+            resource_type="geo_enrichment_batch",
+            resource_id=batch["id"],
+            outcome="SUCCESS",
+            metadata={"source_name": req.source_name, "row_count": len(rows)},
+            correlation_id=corr_id,
+        )
+        return batch
+
+    @application.post("/geo/enrichment/batches/{batch_id}/approve")
+    def approve_geo_enrichment_batch(
+        batch_id: str,
+        request: Request,
+        payload: Optional[EnrichmentActionRequest] = Body(default=None),
+        user: dict = Depends(make_permission_dependency(Permission.ADMIN_INGEST_SOURCE)),
+    ):
+        corr_id = getattr(request.state, "correlation_id", "")
+        svc = _get_geospatial_intel_service()
+        try:
+            result = svc.approve_batch(
+                batch_id,
+                admin_user_id=user["id"],
+                notes=payload.notes if payload else "",
+            )
+        except LookupError as exc:
+            raise HTTPException(status_code=404, detail=str(exc))
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc))
+        auth_service.record_audit_event(
+            actor_user_id=user["id"],
+            actor_role=user["role"],
+            action="GEO_ENRICHMENT_APPROVE",
+            resource_type="geo_enrichment_batch",
+            resource_id=batch_id,
+            outcome="SUCCESS",
+            metadata={"counts": result["counts"]},
+            correlation_id=corr_id,
+        )
+        return result
+
+    @application.post("/geo/enrichment/batches/{batch_id}/rollback")
+    def rollback_geo_enrichment_batch(
+        batch_id: str,
+        request: Request,
+        payload: Optional[EnrichmentActionRequest] = Body(default=None),
+        user: dict = Depends(make_permission_dependency(Permission.ADMIN_INGEST_SOURCE)),
+    ):
+        corr_id = getattr(request.state, "correlation_id", "")
+        svc = _get_geospatial_intel_service()
+        try:
+            result = svc.rollback_batch(
+                batch_id,
+                admin_user_id=user["id"],
+                notes=payload.notes if payload else "",
+            )
+        except LookupError as exc:
+            raise HTTPException(status_code=404, detail=str(exc))
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc))
+        auth_service.record_audit_event(
+            actor_user_id=user["id"],
+            actor_role=user["role"],
+            action="GEO_ENRICHMENT_ROLLBACK",
+            resource_type="geo_enrichment_batch",
+            resource_id=batch_id,
+            outcome="SUCCESS",
+            metadata={"counts": result["counts"]},
+            correlation_id=corr_id,
+        )
+        return result
 
     @application.get("/market/observations")
     def list_verified_market_observations(

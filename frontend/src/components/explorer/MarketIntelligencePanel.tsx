@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import {
   AlertTriangle,
+  Compass,
   Database,
   Loader2,
   MapPin,
@@ -8,15 +9,20 @@ import {
   Store,
 } from 'lucide-react';
 import {
+  compareGeoMarketDistance,
   fetchCanonicalCrops,
+  fetchGeoMarketProvenance,
   fetchGeoMarkets,
   fetchGeoSpatialLinks,
+  fetchVerifiedGeoMarkets,
   fetchVerifiedObservations,
 } from '../../api/geoService';
 import type {
   AgriculturalMarketItem,
   CanonicalCropItem,
+  GeoDistanceComparisonResponse,
   MarketObservationItem,
+  MarketProvenanceDetailResponse,
   SpatialLinkItem,
 } from '../../types/geoExplorer';
 
@@ -35,8 +41,9 @@ export const MarketIntelligencePanel: React.FC<MarketIntelligencePanelProps> = (
 }) => {
   const [search, setSearch] = useState('');
   const [admin1Filter, setAdmin1Filter] = useState('');
+  const [admin2Filter, setAdmin2Filter] = useState('');
   const [cropFilter, setCropFilter] = useState(externalCropFilter);
-  const [coordMode, setCoordMode] = useState<'all' | 'true' | 'false'>('all');
+  const [coordMode, setCoordMode] = useState<'all' | 'VERIFIED' | 'CANDIDATE' | 'UNVERIFIED' | 'CONFLICTED' | 'UNLOCATED'>('all');
   const [offset, setOffset] = useState(0);
   const limit = 25;
 
@@ -50,6 +57,9 @@ export const MarketIntelligencePanel: React.FC<MarketIntelligencePanelProps> = (
   const [obsOffset, setObsOffset] = useState(0);
   const [loadingObs, setLoadingObs] = useState(false);
   const [spatialLinks, setSpatialLinks] = useState<SpatialLinkItem[]>([]);
+  const [provenanceDetail, setProvenanceDetail] = useState<MarketProvenanceDetailResponse | null>(null);
+  const [compareTargetId, setCompareTargetId] = useState('');
+  const [distanceResult, setDistanceResult] = useState<GeoDistanceComparisonResponse | null>(null);
 
   useEffect(() => {
     if (externalCropFilter) setCropFilter(externalCropFilter);
@@ -57,6 +67,7 @@ export const MarketIntelligencePanel: React.FC<MarketIntelligencePanelProps> = (
 
   useEffect(() => {
     setAdmin1Filter('');
+    setAdmin2Filter('');
     setSearch('');
     setOffset(0);
     setObsOffset(0);
@@ -73,18 +84,34 @@ export const MarketIntelligencePanel: React.FC<MarketIntelligencePanelProps> = (
   useEffect(() => {
     const controller = new AbortController();
     setLoadingMarkets(true);
-    fetchGeoMarkets(
-      {
-        country_iso2: selectedCountryIso2 || undefined,
-        admin_level_1: admin1Filter.trim() || undefined,
-        crop_id: cropFilter || undefined,
-        has_coordinates: coordMode === 'all' ? undefined : coordMode,
-        search: search.trim() || undefined,
-        limit,
-        offset,
-      },
-      controller.signal
-    )
+    const reqPromise = fetchVerifiedGeoMarkets
+      ? fetchVerifiedGeoMarkets(
+          {
+            country_iso2: selectedCountryIso2 || undefined,
+            admin_level_1: admin1Filter.trim() || undefined,
+            admin_level_2: admin2Filter.trim() || undefined,
+            crop_id: cropFilter || undefined,
+            coord_status: coordMode === 'all' ? undefined : coordMode,
+            search: search.trim() || undefined,
+            limit,
+            offset,
+          },
+          controller.signal
+        )
+      : fetchGeoMarkets(
+          {
+            country_iso2: selectedCountryIso2 || undefined,
+            admin_level_1: admin1Filter.trim() || undefined,
+            admin_level_2: admin2Filter.trim() || undefined,
+            crop_id: cropFilter || undefined,
+            has_coordinates: coordMode === 'UNLOCATED' ? 'false' : coordMode === 'VERIFIED' ? 'true' : undefined,
+            search: search.trim() || undefined,
+            limit,
+            offset,
+          },
+          controller.signal
+        );
+    reqPromise
       .then((res) => {
         setMarkets(res.items || []);
         setTotal(res.total || 0);
@@ -92,14 +119,16 @@ export const MarketIntelligencePanel: React.FC<MarketIntelligencePanelProps> = (
       .catch(() => {})
       .finally(() => setLoadingMarkets(false));
     return () => controller.abort();
-  }, [selectedCountryIso2, admin1Filter, cropFilter, coordMode, search, offset]);
+  }, [selectedCountryIso2, admin1Filter, admin2Filter, cropFilter, coordMode, search, offset]);
 
-  // Fetch genuine verified historical/daily observations & spatial links for selected market
+  // Fetch genuine verified historical/daily observations, spatial links & full P1.6 provenance
   useEffect(() => {
     if (!selectedMarket) {
       setObservations([]);
       setObsTotal(0);
       setSpatialLinks([]);
+      setProvenanceDetail(null);
+      setDistanceResult(null);
       return;
     }
     const controller = new AbortController();
@@ -130,16 +159,32 @@ export const MarketIntelligencePanel: React.FC<MarketIntelligencePanelProps> = (
         },
         controller.signal
       ),
+      fetchGeoMarketProvenance
+        ? fetchGeoMarketProvenance(selectedMarket.market_id, controller.signal).catch(() => null)
+        : Promise.resolve(null),
     ])
-      .then(([obsRes, linkRes]) => {
+      .then(([obsRes, linkRes, provRes]) => {
         setObservations(obsRes.items || []);
         setObsTotal(obsRes.total || 0);
         setSpatialLinks(linkRes.items || []);
+        setProvenanceDetail(provRes);
       })
       .catch(() => {})
       .finally(() => setLoadingObs(false));
     return () => controller.abort();
   }, [selectedMarket, cropFilter, obsOffset]);
+
+  useEffect(() => {
+    if (!selectedMarket || !compareTargetId || !compareGeoMarketDistance) {
+      setDistanceResult(null);
+      return;
+    }
+    const controller = new AbortController();
+    compareGeoMarketDistance(selectedMarket.market_id, compareTargetId, controller.signal)
+      .then((res) => setDistanceResult(res))
+      .catch(() => setDistanceResult(null));
+    return () => controller.abort();
+  }, [selectedMarket, compareTargetId]);
 
   return (
     <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 min-w-0">
@@ -189,6 +234,20 @@ export const MarketIntelligencePanel: React.FC<MarketIntelligencePanelProps> = (
             className="w-full min-w-0 px-3 py-1.5 text-xs rounded-xl border border-stone-200 bg-stone-50 focus:bg-white outline-none"
           />
 
+          <input
+            id="explorer-market-district"
+            name="explorer_market_district"
+            type="text"
+            value={admin2Filter}
+            onChange={(e) => {
+              setAdmin2Filter(e.target.value);
+              setOffset(0);
+            }}
+            placeholder="Filter District / County..."
+            aria-label="Filter market district"
+            className="w-full min-w-0 px-3 py-1.5 text-xs rounded-xl border border-stone-200 bg-stone-50 focus:bg-white outline-none"
+          />
+
           <select
             id="explorer-market-crop"
             name="explorer_market_crop"
@@ -212,17 +271,20 @@ export const MarketIntelligencePanel: React.FC<MarketIntelligencePanelProps> = (
           <select
             id="explorer-market-coords"
             name="explorer_market_coords"
-            aria-label="Filter by coordinate availability"
+            aria-label="Filter by coordinate verification status"
             value={coordMode}
             onChange={(e) => {
               setCoordMode(e.target.value as any);
               setOffset(0);
             }}
-            className="w-full min-w-0 max-w-full px-3 py-1.5 text-xs rounded-xl border border-stone-200 bg-white font-semibold"
+            className="w-full min-w-0 max-w-full px-3 py-1.5 text-xs rounded-xl border border-stone-200 bg-white font-semibold sm:col-span-2"
           >
-            <option value="all">All Markets (Mapped + Unmapped Coords)</option>
-            <option value="true">Verified Coordinates Only (On Map)</option>
-            <option value="false">Missing Coordinates Only</option>
+            <option value="all">All Markets (Verified + Unverified + Unlocated)</option>
+            <option value="VERIFIED">VERIFIED Market Points Only (Map Pins)</option>
+            <option value="UNVERIFIED">UNVERIFIED (District Centroid Refs Only)</option>
+            <option value="CANDIDATE">CANDIDATE (Awaiting Verification Review)</option>
+            <option value="CONFLICTED">CONFLICTED Evidence Only</option>
+            <option value="UNLOCATED">UNLOCATED (No Coordinates Available)</option>
           </select>
         </div>
 
@@ -236,7 +298,7 @@ export const MarketIntelligencePanel: React.FC<MarketIntelligencePanelProps> = (
             <div className="max-h-[400px] overflow-y-auto divide-y divide-stone-100">
               {markets.map((m) => {
                 const isSelected = selectedMarket?.market_id === m.market_id;
-                const hasCoords = m.lat != null && m.lng != null;
+                const coordStatus = m.coord_verification_status || (m.lat != null ? 'UNVERIFIED' : 'UNLOCATED');
                 return (
                   <button
                     key={m.market_id}
@@ -253,27 +315,38 @@ export const MarketIntelligencePanel: React.FC<MarketIntelligencePanelProps> = (
                       <div className="flex flex-wrap items-center gap-1.5">
                         <span className="font-bold text-xs text-slate-900">{m.market_name}</span>
                         <span
-                          className={`px-1.5 py-0.5 rounded text-[10px] font-semibold ${
-                            m.agmarknet_verified
-                              ? 'bg-rose-100 text-rose-800'
-                              : 'bg-amber-100 text-amber-800'
+                          className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${
+                            coordStatus === 'VERIFIED'
+                              ? 'bg-emerald-100 text-emerald-900'
+                              : coordStatus === 'CANDIDATE'
+                              ? 'bg-sky-100 text-sky-900'
+                              : coordStatus === 'CONFLICTED'
+                              ? 'bg-rose-100 text-rose-900'
+                              : coordStatus === 'UNVERIFIED'
+                              ? 'bg-amber-100 text-amber-900'
+                              : 'bg-stone-100 text-stone-600'
                           }`}
                         >
-                          {m.agmarknet_verified ? 'Observed Official' : 'Seeded Hub'}
+                          {coordStatus}
                         </span>
-                        {!hasCoords && (
-                          <span className="px-1.5 py-0.5 rounded bg-stone-100 text-stone-600 text-[10px]">
-                            No Coords
+                        {m.has_potential_duplicate ? (
+                          <span className="px-1.5 py-0.5 rounded bg-purple-100 text-purple-900 text-[10px] font-semibold">
+                            Dup Review
                           </span>
-                        )}
+                        ) : null}
                       </div>
                       <p className="text-[11px] text-slate-600 mt-0.5">
                         {m.admin_level_2 ? `${m.admin_level_2}, ` : ''}
                         {m.admin_level_1} ({m.country_iso2}) • Obs: {m.observation_count}
                       </p>
+                      {m.latest_observation ? (
+                        <p className="text-[10px] text-slate-700 mt-0.5 font-semibold">
+                          Latest: {m.latest_observation.commodity} ₹{m.latest_observation.modal_price.toLocaleString()} ({m.latest_observation.arrival_date})
+                        </p>
+                      ) : null}
                     </div>
                     <span className="text-[10px] font-mono text-slate-500 shrink-0">
-                      {m.source_id.replace('agropulse_', '')}
+                      {m.coordinate_granularity}
                     </span>
                   </button>
                 );
@@ -351,9 +424,73 @@ export const MarketIntelligencePanel: React.FC<MarketIntelligencePanelProps> = (
                   </p>
                 </div>
                 <div className="p-2 rounded-lg bg-stone-50 border border-stone-200">
-                  <p className="text-slate-500">Source Registry</p>
-                  <p className="font-semibold text-slate-900 truncate">{selectedMarket.source_id}</p>
+                  <p className="text-slate-500">Coord Provenance</p>
+                  <p className="font-semibold text-slate-900 truncate">
+                    {(provenanceDetail?.market.coord_verification_status ?? selectedMarket.coord_verification_status) || 'UNLOCATED'}
+                  </p>
+                  <p className="text-[10px] text-slate-500 truncate">
+                    {provenanceDetail?.market.source_name ?? selectedMarket.source_name ?? selectedMarket.source_id}
+                  </p>
                 </div>
+              </div>
+
+              {provenanceDetail ? (
+                <div className="mt-2 p-2.5 rounded-lg bg-stone-50 border border-stone-200 text-[11px] space-y-1">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-bold text-slate-900">
+                      Verification Method: {provenanceDetail.market.verification_method}
+                    </span>
+                    <span className="text-slate-500">
+                      {provenanceDetail.market.verified_at ? provenanceDetail.market.verified_at.slice(0, 19) : 'Baseline'}
+                    </span>
+                  </div>
+                  <p className="text-slate-600 break-words">{provenanceDetail.distance_eligibility.reason}</p>
+                  {provenanceDetail.duplicate_candidates.length > 0 ? (
+                    <p className="text-purple-800 font-semibold">
+                      Potential normalized-name duplicate sibling(s):{' '}
+                      {provenanceDetail.duplicate_candidates.map((d) => `${d.market_name} (${d.market_id})`).join(', ')}
+                    </p>
+                  ) : null}
+                </div>
+              ) : null}
+
+              {/* Pairwise Distance Eligibility Checker */}
+              <div className="mt-2 p-2.5 rounded-lg border border-stone-200 bg-white space-y-2 text-[11px]">
+                <div className="flex items-center gap-1.5 font-bold text-slate-900">
+                  <Compass size={13} className="text-amber-600" />
+                  Geospatial Distance Comparison (Verified Pairs Only)
+                </div>
+                <select
+                  id="explorer-compare-target"
+                  name="explorer_compare_target"
+                  aria-label="Compare distance with another market"
+                  value={compareTargetId}
+                  onChange={(e) => setCompareTargetId(e.target.value)}
+                  className="w-full min-w-0 max-w-full px-2.5 py-1.5 text-xs rounded-lg border border-stone-200 bg-stone-50"
+                >
+                  <option value="">Select peer market to check distance eligibility...</option>
+                  {markets
+                    .filter((m) => m.market_id !== selectedMarket.market_id)
+                    .slice(0, 25)
+                    .map((m) => (
+                      <option key={m.market_id} value={m.market_id}>
+                        {m.market_name} ({m.admin_level_2}, {m.coord_verification_status || 'BASELINE'})
+                      </option>
+                    ))}
+                </select>
+                {distanceResult ? (
+                  <div className="p-2 rounded bg-stone-50 border border-stone-200">
+                    <p className="font-bold text-slate-900">
+                      {distanceResult.eligible && distanceResult.distance_km != null
+                        ? `${distanceResult.distance_km} km straight-line (Haversine)`
+                        : 'Distance Withheld (Requires Verified Point Coordinates on Both Markets)'}
+                    </p>
+                    <p className="text-slate-600 mt-0.5">{distanceResult.reason}</p>
+                    <p className="text-[10px] text-slate-500 mt-0.5">
+                      Logistics costs and travel time are not inferred from straight-line distance.
+                    </p>
+                  </div>
+                ) : null}
               </div>
 
               {spatialLinks.length > 0 && (

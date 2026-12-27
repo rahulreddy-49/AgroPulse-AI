@@ -8,7 +8,12 @@ import type {
   CanonicalCropItem,
   CountryCoverageStageItem,
   ElectoralConstituencyItem,
+  GeoDistanceComparisonResponse,
+  GeoEnrichmentBatch,
+  MarketCoverageDashboardResponse,
   MarketObservationItem,
+  MarketProvenanceDetailResponse,
+  MarketQualityIssueItem,
   PaginatedResponse,
   SpatialLinkItem,
   WorldCountryItem,
@@ -259,6 +264,132 @@ export const fetchExternalWeatherDaily = async (
   signal?: AbortSignal
 ): Promise<WeatherDailyResponse> => {
   const { data } = await api.get('/external/weather/daily', { params, signal });
+  return data;
+};
+
+// ---------------------------------------------------------------------------
+// P1.6 Verified Market Geospatial Intelligence & Controlled Enrichment
+// ---------------------------------------------------------------------------
+
+export const fetchMarketCoverageDashboard = async (
+  signal?: AbortSignal
+): Promise<MarketCoverageDashboardResponse> => {
+  const { data } = await api.get('/geo/markets/coverage', { signal });
+  return data;
+};
+
+export const fetchVerifiedGeoMarkets = async (
+  params: {
+    country_iso2?: string;
+    admin_level_1?: string;
+    admin_level_2?: string;
+    crop_id?: string;
+    coord_status?: string;
+    verified_only?: boolean;
+    include_centroid_references?: boolean;
+    search?: string;
+    bbox?: string;
+    limit?: number;
+    offset?: number;
+  } = {},
+  signal?: AbortSignal
+): Promise<PaginatedResponse<AgriculturalMarketItem> & { verified_point_total: number; verified_only: boolean }> => {
+  const { data } = await api.get('/geo/markets/verified', { params, signal });
+  return data;
+};
+
+export const fetchGeoMarketProvenance = async (
+  marketId: string,
+  signal?: AbortSignal
+): Promise<MarketProvenanceDetailResponse> => {
+  const { data } = await api.get(`/geo/markets/${encodeURIComponent(marketId)}/provenance`, { signal });
+  return data;
+};
+
+export const fetchGeoQualityIssues = async (
+  params: {
+    issue_type?: string;
+    state?: string;
+    search?: string;
+    limit?: number;
+    offset?: number;
+  } = {},
+  signal?: AbortSignal
+): Promise<PaginatedResponse<MarketQualityIssueItem> & { counts_by_type: Record<string, number> }> => {
+  const { data } = await api.get('/geo/markets/quality-issues', { params, signal });
+  return data;
+};
+
+export const compareGeoMarketDistance = async (
+  originMarketId: string,
+  destinationMarketId: string,
+  signal?: AbortSignal
+): Promise<GeoDistanceComparisonResponse> => {
+  const { data } = await api.get('/geo/markets/compare-distance', {
+    params: { origin_market_id: originMarketId, destination_market_id: destinationMarketId },
+    signal,
+  });
+  return data;
+};
+
+export const fetchGeoEnrichmentBatches = async (
+  limit = 25,
+  signal?: AbortSignal
+): Promise<{ batches: GeoEnrichmentBatch[] }> => {
+  const { data } = await api.get('/geo/enrichment/batches', { params: { limit }, signal });
+  return data;
+};
+
+export const fetchGeoEnrichmentBatch = async (
+  batchId: string,
+  signal?: AbortSignal
+): Promise<GeoEnrichmentBatch> => {
+  const { data } = await api.get(`/geo/enrichment/batches/${encodeURIComponent(batchId)}`, { signal });
+  return data;
+};
+
+export const stageGeoEnrichmentDryRun = async (
+  payload: {
+    source_name: string;
+    source_reference?: string;
+    verification_method?: string;
+    notes?: string;
+    rows: Array<{
+      market_id?: string;
+      market_name?: string;
+      state?: string;
+      district?: string;
+      country_iso2?: string;
+      lat?: number | null;
+      lng?: number | null;
+      coordinate_granularity?: string;
+      proposed_status?: string;
+      source_reference?: string;
+      confidence_classification?: string;
+      notes?: string;
+    }>;
+  },
+  signal?: AbortSignal
+): Promise<GeoEnrichmentBatch> => {
+  const { data } = await api.post('/geo/enrichment/dry-run', payload, { signal });
+  return data;
+};
+
+export const approveGeoEnrichmentBatch = async (
+  batchId: string,
+  notes = '',
+  signal?: AbortSignal
+): Promise<GeoEnrichmentBatch> => {
+  const { data } = await api.post(`/geo/enrichment/batches/${encodeURIComponent(batchId)}/approve`, { notes }, { signal });
+  return data;
+};
+
+export const rollbackGeoEnrichmentBatch = async (
+  batchId: string,
+  notes = '',
+  signal?: AbortSignal
+): Promise<GeoEnrichmentBatch> => {
+  const { data } = await api.post(`/geo/enrichment/batches/${encodeURIComponent(batchId)}/rollback`, { notes }, { signal });
   return data;
 };
 

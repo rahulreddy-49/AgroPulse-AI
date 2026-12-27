@@ -10,7 +10,7 @@ import {
   Wheat,
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
-import { fetchGeoBoundaries, fetchGeoMarkets } from '../api/geoService';
+import { fetchGeoBoundaries, fetchGeoMarkets, fetchVerifiedGeoMarkets } from '../api/geoService';
 import AdminHierarchyPanel from '../components/explorer/AdminHierarchyPanel';
 import CoverageMatrixPanel from '../components/explorer/CoverageMatrixPanel';
 import CropUniversePanel from '../components/explorer/CropUniversePanel';
@@ -55,20 +55,36 @@ export const GlobalExplorerPage: React.FC<GlobalExplorerPageProps> = ({
   const [totalMarketsUnfiltered, setTotalMarketsUnfiltered] = useState<number>(0);
   const [selectedMarket, setSelectedMarket] = useState<AgriculturalMarketItem | null>(null);
   const [cropFilterForMarkets, setCropFilterForMarkets] = useState<string>('');
+  const [mapStateFilter, setMapStateFilter] = useState<string>('');
+  const [showCentroidRefs, setShowCentroidRefs] = useState<boolean>(false);
 
-  // Load verified-coordinate markets bounded by country/viewport for map display
+  // Load verified-coordinate markets (and optional explicit unverified centroid refs) bounded by country/viewport
   useEffect(() => {
     const controller = new AbortController();
     Promise.all([
-      fetchGeoMarkets(
-        {
-          country_iso2: selectedCountryIso2 || undefined,
-          has_coordinates: 'true',
-          bbox: viewportBbox || undefined,
-          limit: 150,
-        },
-        controller.signal
-      ),
+      fetchVerifiedGeoMarkets
+        ? fetchVerifiedGeoMarkets(
+            {
+              country_iso2: selectedCountryIso2 || undefined,
+              admin_level_1: mapStateFilter.trim() || undefined,
+              crop_id: cropFilterForMarkets || undefined,
+              coord_status: 'PIN_ELIGIBLE',
+              verified_only: !showCentroidRefs,
+              include_centroid_references: showCentroidRefs,
+              bbox: viewportBbox || undefined,
+              limit: 200,
+            },
+            controller.signal
+          )
+        : fetchGeoMarkets(
+            {
+              country_iso2: selectedCountryIso2 || undefined,
+              has_coordinates: 'true',
+              bbox: viewportBbox || undefined,
+              limit: 150,
+            },
+            controller.signal
+          ),
       fetchGeoMarkets(
         { country_iso2: selectedCountryIso2 || undefined, limit: 1 },
         controller.signal
@@ -80,7 +96,7 @@ export const GlobalExplorerPage: React.FC<GlobalExplorerPageProps> = ({
       })
       .catch(() => {});
     return () => controller.abort();
-  }, [selectedCountryIso2, viewportBbox]);
+  }, [selectedCountryIso2, viewportBbox, showCentroidRefs, mapStateFilter, cropFilterForMarkets]);
 
   const handleSelectCountryIso2 = useCallback(async (iso2: string) => {
     const code = iso2.toUpperCase();
@@ -220,6 +236,28 @@ export const GlobalExplorerPage: React.FC<GlobalExplorerPageProps> = ({
       {activeSection === 'map' && (
         <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start min-w-0">
           <div className="xl:col-span-7 space-y-4 min-w-0">
+            <div className="bg-white border border-stone-200 rounded-2xl p-3 flex flex-wrap items-center gap-2 text-xs min-w-0">
+              <input
+                id="explorer-map-state"
+                name="explorer_map_state"
+                type="text"
+                value={mapStateFilter}
+                onChange={(e) => setMapStateFilter(e.target.value)}
+                placeholder="Filter map pins by state..."
+                aria-label="Filter map pins by state"
+                className="flex-1 min-w-[140px] px-2.5 py-1.5 rounded-lg border border-stone-200 bg-stone-50"
+              />
+              <input
+                id="explorer-map-crop"
+                name="explorer_map_crop"
+                type="text"
+                value={cropFilterForMarkets}
+                onChange={(e) => setCropFilterForMarkets(e.target.value)}
+                placeholder="Filter by crop ID (e.g. wheat, turmeric)..."
+                aria-label="Filter map pins by crop"
+                className="flex-1 min-w-[140px] px-2.5 py-1.5 rounded-lg border border-stone-200 bg-stone-50"
+              />
+            </div>
             <GlobalExplorerMap
               selectedCountryIso2={selectedCountryIso2}
               selectedAreaId={selectedArea?.area_id || null}
@@ -229,6 +267,8 @@ export const GlobalExplorerPage: React.FC<GlobalExplorerPageProps> = ({
               markets={mapMarkets}
               totalMarketsUnfiltered={totalMarketsUnfiltered}
               selectedMarketId={selectedMarket?.market_id || null}
+              showCentroidRefs={showCentroidRefs}
+              onToggleCentroidRefs={() => setShowCentroidRefs((v) => !v)}
               onSelectCountryIso2={handleSelectCountryIso2}
               onSelectBoundary={handleSelectBoundary}
               onSelectMarket={(mkt) => {

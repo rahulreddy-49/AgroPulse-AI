@@ -256,6 +256,28 @@ P1.5 converts `/marketplace` into an authenticated **Internal Pre-Mandi Trade Pr
 - `GET/POST /marketplace/prep/warehouses`, `DELETE /marketplace/prep/warehouses/{plan_id}`
 - All schemas enforce `extra="forbid"`, derive `user_id` exclusively from verified JWT claims, enforce object-level ownership (`HTTP 403` + `DENIED` audit log), and support full migration rollback (`v4 -> v3`) preserving users, Farm Economics scenarios, and Workspace personalization data.
 
+## 13. P1.6 — Verified Market Geospatial Intelligence
+
+P1.6 establishes an auditable coordinate verification, provenance, quality audit, and controlled enrichment pipeline across the **2,361** canonical markets in read-only `agropulse_market.db` without mutating historical AGMARKNET observations (`12,427` rows, `DELETE` mode), protected ML artifacts, or centroid-only baselines.
+
+### 13.1 Geospatial Architecture & Coordinate Status Model (`agropulse_app.db` v5)
+- **Immutable Market Registry (`agropulse_market.db`):** Read-only canonical baseline (`agricultural_markets`, `admin_areas`, `boundary_geometries`, `market_observations`). Baseline audit confirms `2,361` total markets (`2,327` India AGMARKNET/seed, `34` international seed hubs), `0` point-verified coordinates, `133` `district_centroid` seed/legacy references, `2,228` unlocated markets, `702` same-district normalized-name candidate duplicate groups, and `275` state-only India LGD administrative links.
+- **Verification Overlay (`MIGRATION_005_UP` in `agropulse_app.db`):** Stores point-level verification overrides and staging batches across three tables (`market_coordinate_verifications`, `geo_enrichment_batches`, `geo_enrichment_staged_items`), leaving `agropulse_market.db` unchanged.
+- **Exact Verification Statuses:** Every market resolves cleanly to one of `VERIFIED`, `CANDIDATE`, `UNVERIFIED`, `CONFLICTED`, or `UNLOCATED`. District/state centroids remain classified as `UNVERIFIED` (`CENTROID_ONLY`) and are never promoted automatically to `VERIFIED` market points.
+- **Provenance Requirements:** Every overlay record stores `market_id`, `lat`, `lng`, `source_name`, `source_reference`, `verification_method`, `verified_at`, `verification_status`, `confidence_classification`, `coordinate_granularity`, `evidence_strength`, and conflicting candidates (`candidate_coords_json`).
+
+### 13.2 Controlled Enrichment Workflow, Rollback & Administrative Controls
+- **Dry-Run -> Review -> Explicit Approval -> Rollback:** Admin-only (`Permission.ADMIN_INGEST_SOURCE`) endpoints accept structured JSON (`/geo/enrichment/dry-run`) or UTF-8 `.csv` uploads (`/geo/enrichment/dry-run-csv`), validate WGS84 ranges (`[-90, 90]` / `[-180, 180]`), reject `(0, 0)` null-island coordinates and spreadsheet formula injection (`=`, `+`, `-`, `@`, `\t`, `\r`), check polygon containment (`boundary_geometries`) when available, detect within-batch duplicates, hold divergent (`> 5 km`) coordinates as `CONFLICT_HOLD`, and prevent weaker evidence from overwriting `VERIFIED` records.
+- **Transactional Approval & Rollback:** `POST /geo/enrichment/batches/{batch_id}/approve` atomically applies eligible staged updates with pre-image snapshots (`previous_record_json`), while `POST /geo/enrichment/batches/{batch_id}/rollback` restores every market to its exact prior state and records `GEO_ENRICHMENT_DRY_RUN` / `GEO_ENRICHMENT_APPROVE` / `GEO_ENRICHMENT_ROLLBACK` audit logs.
+
+### 13.3 Geospatial Read APIs & Coverage Limitations (`backend/main.py`)
+- `GET /geo/markets/coverage` — Dynamically computed coverage counts, verified vs centroid vs unlocated totals, India AGMARKNET vs Global seed split, source/freshness breakdown, state totals, and data quality counts.
+- `GET /geo/markets/verified` — Filtered/paginated markets with `verified_only` toggle, crop/state/district/bbox filtering, coordinate provenance, and latest observed AGMARKNET prices.
+- `GET /geo/markets/{market_id}/provenance` & `GET /geo/markets/compare-distance` — Computes Haversine straight-line distance **only** when both markets hold `VERIFIED` `market_point` coordinates; withholds distance otherwise and never infers transport costs or travel time.
+- `GET /geo/markets/quality-issues` — Paginated audit of same-district normalized duplicates, state-only LGD links, non-canonical state spellings, centroids, conflicts, and unlocated markets.
+- **Coverage Disclosure:** Unless an authorized point-level coordinate dataset is explicitly staged and approved by a `PLATFORM_ADMIN`, the verified point count accurately reports `0` (`newly_verified_coordinates_count = 0`), with existing `133` district centroids available strictly under an explicit non-verified centroid toggle.
+
+
 
 
 

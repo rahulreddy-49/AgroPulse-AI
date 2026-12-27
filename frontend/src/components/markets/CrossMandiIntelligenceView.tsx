@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
   AlertTriangle,
   ArrowRight,
@@ -797,6 +798,11 @@ export const CrossMandiIntelligenceView: React.FC<CrossMandiIntelligenceViewProp
                 <p className="flex items-start gap-2">
                   <TrendingUp size={14} className="text-[var(--ap-accent-gold)] mt-0.5 shrink-0" />
                   <span className="break-words">{comparison.provenance.disclaimer}</span>
+                </p>
+                <p className="pt-1">
+                  <Link to="/explorer" className="font-bold text-[var(--ap-accent-teal)] underline">
+                    Inspect Verified Market Coordinates &amp; Geospatial Coverage Audit
+                  </Link>
                 </p>
               </div>
             </Card>

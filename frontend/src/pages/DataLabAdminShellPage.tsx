@@ -3,6 +3,7 @@ import { RefreshCw } from 'lucide-react';
 import { useRuntimeMetadata } from '../hooks/useRuntimeMetadata';
 import { formatIndianNumber } from '../utils/formatters';
 import DataUpload from '../components/DataUpload';
+import { GeoEnrichmentAdminCard } from '../components/admin/GeoEnrichmentAdminCard';
 import { AppShell } from '../components/layout/AppShell';
 import { Badge, Button, Card, DataStateBanner, EmptyState, ErrorState, LoadingState } from '../components/ui';
 
@@ -186,6 +187,9 @@ export const DataLabAdminShellPage: React.FC = () => {
             }}
           />
         </Card>
+
+        {/* P1.6 Geospatial Verification & Enrichment Staging */}
+        <GeoEnrichmentAdminCard />
       </div>
     </AppShell>
   );

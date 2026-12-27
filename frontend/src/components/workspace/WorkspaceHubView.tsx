@@ -335,6 +335,12 @@ export const WorkspaceHubView: React.FC = () => {
         detail="All saved markets, crops, dashboard widget layouts, and bounded recent activity belong strictly to your account and validate against verified canonical registries."
         action={
           <div className="flex flex-wrap items-center gap-2">
+            <Link
+              to="/explorer"
+              className="inline-flex items-center gap-1 rounded-[var(--ap-radius-sm)] border border-[var(--ap-border-default)] bg-[var(--ap-bg-surface)] px-2.5 py-1.5 text-xs font-bold text-[var(--ap-accent-blue)] hover:border-[var(--ap-accent-blue)] transition-colors"
+            >
+              Market Map &amp; Coverage
+            </Link>
             {user?.role && ['FARMER', 'TRADER', 'FPO', 'PLATFORM_ADMIN'].includes(user.role) ? (
               <Link
                 to="/marketplace"
