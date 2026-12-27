@@ -396,9 +396,9 @@ class P15MarketplacePrepTests(unittest.TestCase):
         ws = WorkspacePersonalizationService(app_db=self.app_db)
         ws.add_saved_crop(u["id"], SavedCropCreateRequest(canonical_crop_id="wheat", is_default=True))
 
-        self.assertEqual(self.app_db.get_schema_version(), 5)
+        self.assertEqual(self.app_db.get_schema_version(), 6)
         reverted = self.app_db.rollback_migration(target_version=3)
-        self.assertEqual(reverted, [5, 4])
+        self.assertEqual(reverted, [6, 5, 4])
         self.assertEqual(self.app_db.get_schema_version(), 3)
 
         # User, Farm Economics scenario (v2), and Saved Crop (v3) survive v4 rollback intact
@@ -406,8 +406,8 @@ class P15MarketplacePrepTests(unittest.TestCase):
         self.assertEqual(len(ws.list_saved_crops(u["id"])), 1)
 
         reapplied = self.app_db.ensure_migrated()
-        self.assertEqual(reapplied, [4, 5])
-        self.assertEqual(self.app_db.get_schema_version(), 5)
+        self.assertEqual(reapplied, [4, 5, 6])
+        self.assertEqual(self.app_db.get_schema_version(), 6)
 
         market_db = BACKEND_DIR / "data" / "agropulse_market.db"
         conn = sqlite3.connect(f"file:{market_db}?mode=ro", uri=True)
