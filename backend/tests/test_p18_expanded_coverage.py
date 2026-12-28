@@ -193,7 +193,45 @@ class P18ExpandedCoverageTests(unittest.TestCase):
             self.assertIsNotNone(bhuvan_src["last_acquisition_at"])
             self.assertIsNotNone(bhuvan_src["last_successful_verification_at"])
 
-            # 6. Rollback of Cohort A restores exact 92 P1.7 points cleanly
+            # 6. Execute Cohort B dry-run & approval on top of Cohort A -> 174 -> 297 verified points
+            cohb_res = client.post(
+                "/geo/acquisition/pilot-run",
+                json={
+                    "source_id": "isro_bhuvan_mandis_iom",
+                    "pilot_states": ["Maharashtra", "Madhya Pradesh", "Uttar Pradesh"],
+                    "stage_exact_matches": True,
+                },
+                headers=hdr_admin,
+            )
+            self.assertEqual(cohb_res.status_code, 201)
+            cohb = cohb_res.json()
+            self.assertEqual(cohb["totals"]["exact_1to1_staged"], 123)
+            self.assertEqual(cohb["totals"]["ambiguous_held_for_review"], 645)
+            self.assertEqual(cohb["staged_batch_status"], "DRY_RUN")
+            self.assertEqual(client.get("/geo/markets/coverage").json()["verified_point_count"], 174)
+
+            cohb_batch_id = cohb["staged_batch_id"]
+            self.assertEqual(
+                client.post(f"/geo/enrichment/batches/{cohb_batch_id}/approve", headers=hdr_admin).status_code,
+                200,
+            )
+            cov_b = client.get("/geo/markets/coverage").json()
+            self.assertEqual(cov_b["verified_point_count"], 297)
+            self.assertAlmostEqual(cov_b["verified_india_coverage_pct"], round((297 / 2327) * 100.0, 2), places=2)
+            self.assertAlmostEqual(cov_b["verified_point_pct"], round((297 / 2361) * 100.0, 2), places=2)
+
+            # Assert all 92 P1.7 baseline points still remain byte-for-byte intact after Cohort B
+            with self.app_db.connect(write=False) as conn:
+                for mid, (lat0, lng0, b0, st0) in baseline_92.items():
+                    cur = conn.execute(
+                        "SELECT lat, lng, batch_id, verification_status FROM market_coordinate_verifications WHERE market_id = ?",
+                        (mid,),
+                    ).fetchone()
+                    self.assertEqual((float(cur["lat"]), float(cur["lng"]), str(cur["batch_id"]), str(cur["verification_status"])), (lat0, lng0, b0, st0))
+
+            # 7. Sequential rollbacks of Cohort B (297 -> 174) and Cohort A (174 -> 92) restore exact baseline
+            self.assertEqual(client.post(f"/geo/enrichment/batches/{cohb_batch_id}/rollback", headers=hdr_admin).status_code, 200)
+            self.assertEqual(client.get("/geo/markets/coverage").json()["verified_point_count"], 174)
             rb = client.post(f"/geo/enrichment/batches/{coha_batch_id}/rollback", headers=hdr_admin)
             self.assertEqual(rb.status_code, 200)
             self.assertEqual(client.get("/geo/markets/coverage").json()["verified_point_count"], 92)
