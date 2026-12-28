@@ -175,7 +175,40 @@ DEFAULT_TRUSTED_SOURCES: Tuple[Dict[str, Any], ...] = (
         "requires_api_key": 0,
         "acquisition_status": "BASELINE_UNVERIFIED",
     },
+    {
+        "source_id": "tn_agrimarketing_dir",
+        "source_name": "Tamil Nadu Agricultural Marketing Board & Regulated Markets Directory",
+        "official_url": "https://www.agrimark.tn.gov.in/",
+        "data_owner": "Department of Agricultural Marketing & Agri Business, Govt. of Tamil Nadu",
+        "geographic_coverage": "Tamil Nadu Regulated Markets (266 canonical AGMARKNET markets)",
+        "available_fields": ["district", "regulated_market_name", "uzhavar_sandhai_directory"],
+        "coordinate_precision": "NONE_DIRECTORY_INVESTIGATED",
+        "last_updated_date": "2026-12-28",
+        "license_name": "Govt. of Tamil Nadu Public Agricultural Portal",
+        "commercial_use_allowed": None,
+        "attribution_required": 1,
+        "update_frequency": "Periodic portal directory",
+        "matching_quality_note": "Investigated for 257 unmatched TN markets: Bhuvan TN layer uses regional committee/sandhai naming that diverges from AGMARKNET market tuples.",
+        "known_limitations": "Public TN portal lists regulated markets and district offices without downloadable bulk WGS84 lat/lon shapefile; requires separate district/taluk reconciliation or official GIS release.",
+        "reliability_tier": "OFFICIAL_DIRECTORY_NO_BULK_GEO",
+        "requires_api_key": 0,
+        "acquisition_status": "RESEARCHED_TN_GAP",
+    },
 )
+
+
+def classify_geometry_rejection_reason(note: str, ext: Optional[Dict[str, Any]] = None) -> str:
+    """Classify a geometry rejection note into a deterministic audit category."""
+    low = (note or "").lower()
+    if "outside stored boundary polygon" in low:
+        return "OUTSIDE_STORED_DISTRICT_POLYGON"
+    if ext and int(ext.get("check_state") or 0) != 0:
+        return "CHECK_STATE_MISMATCH"
+    if "check_state=1" in low or "check_state!=0" in low:
+        return "CHECK_STATE_MISMATCH"
+    if "same_geometry" in low or "coord_dup" in low or (ext and (int(ext.get("same_geometry") or 0) != 0 or int(ext.get("coord_duplicate_count") or 1) > 1)):
+        return "DUPLICATE_COORDS_OR_SAME_GEOMETRY"
+    return "GEOMETRY_VALIDATION_FAILED"
 
 
 def parse_gpkg_point_blob(blob: Optional[bytes]) -> Tuple[Optional[float], Optional[float]]:
@@ -215,7 +248,7 @@ class PilotRunRequest(BaseModel):
     pilot_states: List[str] = Field(
         default_factory=lambda: ["Telangana", "Karnataka", "Gujarat", "Punjab"],
         min_length=1,
-        max_length=10,
+        max_length=25,
     )
     dataset_path: str = Field("", max_length=400)
     stage_exact_matches: bool = Field(True)
@@ -304,6 +337,29 @@ class MarketAcquisitionService:
         self.ensure_default_sources()
         with self.app_db.connect(write=False) as conn:
             rows = conn.execute("SELECT * FROM geo_source_catalog ORDER BY source_id ASC").fetchall()
+            verif_rows = conn.execute(
+                """
+                SELECT source_name, COUNT(*) AS cnt, MAX(verified_at) AS latest_verified
+                FROM market_coordinate_verifications
+                WHERE verification_status = 'VERIFIED'
+                GROUP BY source_name
+                """
+            ).fetchall()
+            batch_rows = conn.execute(
+                """
+                SELECT source_name, MAX(created_at) AS latest_acq, MAX(approved_at) AS latest_approved
+                FROM geo_enrichment_batches
+                GROUP BY source_name
+                """
+            ).fetchall()
+            pilot_latest = conn.execute(
+                "SELECT source_id, MAX(created_at) AS latest_pilot FROM geo_pilot_runs GROUP BY source_id"
+            ).fetchall()
+
+        verif_by_src = {str(r["source_name"]): {"count": int(r["cnt"]), "latest_verified": str(r["latest_verified"] or "")} for r in verif_rows}
+        batch_by_src = {str(r["source_name"]): {"latest_acq": str(r["latest_acq"] or ""), "latest_approved": str(r["latest_approved"] or "")} for r in batch_rows}
+        pilot_by_src = {str(r["source_id"]): str(r["latest_pilot"] or "") for r in pilot_latest}
+
         out = []
         for r in rows:
             d = dict(r)
@@ -313,6 +369,26 @@ class MarketAcquisitionService:
             )
             d["attribution_required"] = bool(d["attribution_required"])
             d["requires_api_key"] = bool(d["requires_api_key"])
+            sname = d["source_name"]
+            sid = d["source_id"]
+            # Match verified counts cleanly for Bhuvan primary + batch sources
+            v_info = verif_by_src.get(sname) or (
+                verif_by_src.get("ISRO Bhuvan Agricultural Markets (India Geodata 2026-12)")
+                if sid == "isro_bhuvan_mandis_iom"
+                else None
+            )
+            b_info = batch_by_src.get(sname) or (
+                batch_by_src.get("ISRO Bhuvan Agricultural Markets (India Geodata 2026-12)")
+                if sid == "isro_bhuvan_mandis_iom"
+                else None
+            )
+            d["source_publication_date"] = d["last_updated_date"]
+            d["last_acquisition_at"] = pilot_by_src.get(sid) or (b_info["latest_acq"] if b_info else None)
+            d["last_successful_verification_at"] = (
+                (v_info["latest_verified"] if v_info else None)
+                or (b_info["latest_approved"] if b_info and b_info["latest_approved"] else None)
+            )
+            d["verified_market_count"] = int(v_info["count"]) if v_info else 0
             out.append(d)
         return out
 
@@ -394,6 +470,14 @@ class MarketAcquisitionService:
         """
         self.ensure_default_sources()
         norm_targets = [normalize_state_token(s) for s in pilot_states]
+        existing_overlay = self.geo_intel._load_overlay_map()
+        with self.app_db.connect(write=False) as conn:
+            existing_queue_keys = {
+                (str(r[0]), str(r[1]), str(r[2]))
+                for r in conn.execute(
+                    "SELECT source_id, external_record_id, match_classification FROM market_identity_review_queue"
+                ).fetchall()
+            }
 
         with self.geo_intel._connect_market_ro() as mconn:
             all_in = [
@@ -428,6 +512,7 @@ class MarketAcquisitionService:
                         ext_groups[(dt_e, nm_e)].append(e)
 
                 exact_1to1_cnt = 0
+                already_verified_cnt = 0
                 ambiguous_cnt = 0
                 candidate_cnt = 0
                 geom_rejected_cnt = 0
@@ -437,6 +522,14 @@ class MarketAcquisitionService:
                     ehits = ext_groups.get((dt_m, nm_m), [])
                     if not ehits:
                         unmatched_cnt += len(mlist)
+                        continue
+
+                    # Preserve any canonical market already verified in overlay (idempotent non-overwrite guarantee)
+                    if all(
+                        (existing_overlay.get(str(m["market_id"])) or {}).get("verification_status") == "VERIFIED"
+                        for m in mlist
+                    ):
+                        already_verified_cnt += len(mlist)
                         continue
 
                     # Separate clean facility points from flagged/duplicate geometry rows
@@ -469,29 +562,38 @@ class MarketAcquisitionService:
                     if not clean_e:
                         geom_rejected_cnt += len(mlist)
                         first_rej = rej_e[0]
-                        review_entries.append(
-                            self._make_review_row(
-                                source_id=source_id,
-                                ext=first_rej,
-                                classification="GEOMETRY_REJECTED",
-                                matched_id="",
-                                candidate_ids=[m["market_id"] for m in mlist],
-                                note=first_rej.get("_bound_err")
-                                or f"Rejected: check_state={first_rej.get('check_state')}, same_geometry={first_rej.get('same_geometry')}, coord_dup={first_rej.get('coord_duplicate_count')}",
-                                pilot_state=st_norm.title(),
-                                now_iso=now_iso,
-                            )
+                        raw_note = first_rej.get("_bound_err") or (
+                            f"Rejected: check_state={first_rej.get('check_state')}, same_geometry={first_rej.get('same_geometry')}, coord_dup={first_rej.get('coord_duplicate_count')}"
                         )
+                        qkey = (source_id, str(first_rej.get("external_record_id") or ""), "GEOMETRY_REJECTED")
+                        if qkey not in existing_queue_keys:
+                            existing_queue_keys.add(qkey)
+                            review_entries.append(
+                                self._make_review_row(
+                                    source_id=source_id,
+                                    ext=first_rej,
+                                    classification="GEOMETRY_REJECTED",
+                                    matched_id="",
+                                    candidate_ids=[m["market_id"] for m in mlist],
+                                    note=raw_note,
+                                    pilot_state=st_norm.title(),
+                                    now_iso=now_iso,
+                                )
+                            )
                         continue
 
                     if len(mlist) == 1 and len(clean_e) == 1:
                         # Clean strict 1:1 bijective match + verified WGS84 facility coordinate
                         cm = mlist[0]
+                        mid = str(cm["market_id"])
+                        if (existing_overlay.get(mid) or {}).get("verification_status") == "VERIFIED":
+                            already_verified_cnt += 1
+                            continue
                         ex = clean_e[0]
                         exact_1to1_cnt += 1
                         staged_rows.append(
                             EnrichmentRowInput(
-                                market_id=str(cm["market_id"]),
+                                market_id=mid,
                                 market_name=str(cm["market_name"]),
                                 state=str(cm["admin_level_1"]),
                                 district=str(cm["admin_level_2"]),
@@ -509,18 +611,22 @@ class MarketAcquisitionService:
                         # Multiple canonical siblings (e.g. Babra vs Babra APMC) or multiple clean points -> NEVER auto-merge!
                         ambiguous_cnt += len(mlist)
                         ex0 = clean_e[0]
-                        review_entries.append(
-                            self._make_review_row(
-                                source_id=source_id,
-                                ext=ex0,
-                                classification="AMBIGUOUS_TWIN" if len(mlist) > 1 else "CANDIDATE_HIGH",
-                                matched_id="",
-                                candidate_ids=[str(m["market_id"]) for m in mlist],
-                                note=f"{len(mlist)} canonical market(s) matched {len(clean_e)} external point(s) on normalized name '{nm_m}'. Manual disambiguation required.",
-                                pilot_state=st_norm.title(),
-                                now_iso=now_iso,
+                        cls_lbl = "AMBIGUOUS_TWIN" if len(mlist) > 1 else "CANDIDATE_HIGH"
+                        qkey = (source_id, str(ex0.get("external_record_id") or ""), cls_lbl)
+                        if qkey not in existing_queue_keys:
+                            existing_queue_keys.add(qkey)
+                            review_entries.append(
+                                self._make_review_row(
+                                    source_id=source_id,
+                                    ext=ex0,
+                                    classification=cls_lbl,
+                                    matched_id="",
+                                    candidate_ids=[str(m["market_id"]) for m in mlist],
+                                    note=f"{len(mlist)} canonical market(s) matched {len(clean_e)} external point(s) on normalized name '{nm_m}'. Manual disambiguation required.",
+                                    pilot_state=st_norm.title(),
+                                    now_iso=now_iso,
+                                )
                             )
-                        )
 
                 state_summaries.append(
                     {
@@ -528,6 +634,7 @@ class MarketAcquisitionService:
                         "total_canonical_markets": len(mkts),
                         "external_source_records": len(exts),
                         "exact_1to1_matches": exact_1to1_cnt,
+                        "already_verified_preserved": already_verified_cnt,
                         "ambiguous_twin_holds": ambiguous_cnt,
                         "candidate_matches": candidate_cnt,
                         "geometry_rejected": geom_rejected_cnt,
@@ -542,7 +649,7 @@ class MarketAcquisitionService:
                 source_name="ISRO Bhuvan Agricultural Markets (India Geodata 2026-12)",
                 source_reference=source_reference,
                 verification_method="BHUVAN_FACILITY_1TO1_RECONCILIATION",
-                notes=f"P1.7 India pilot ({', '.join(s['state'] for s in state_summaries)})",
+                notes=f"Controlled India acquisition ({', '.join(s['state'] for s in state_summaries)})",
                 rows=staged_rows,
             )
             batch_result = self.geo_intel.stage_dry_run_batch(actor_user_id=actor_user_id, req=dry_req)
@@ -557,6 +664,7 @@ class MarketAcquisitionService:
                 "canonical_markets": sum(s["total_canonical_markets"] for s in state_summaries),
                 "external_source_records": sum(s["external_source_records"] for s in state_summaries),
                 "exact_1to1_staged": sum(s["exact_1to1_matches"] for s in state_summaries),
+                "already_verified_preserved": sum(s["already_verified_preserved"] for s in state_summaries),
                 "ambiguous_held_for_review": sum(s["ambiguous_twin_holds"] for s in state_summaries),
                 "geometry_rejected": sum(s["geometry_rejected"] for s in state_summaries),
                 "unmatched_canonical": sum(s["unmatched_canonical"] for s in state_summaries),
@@ -689,6 +797,12 @@ class MarketAcquisitionService:
         for r in rows:
             d = dict(r)
             d["candidate_market_ids"] = json.loads(d.pop("candidate_market_ids_json", "[]") or "[]")
+            d["affected_canonical_count"] = len(d["candidate_market_ids"])
+            d["rejection_category"] = (
+                classify_geometry_rejection_reason(d.get("resolution_note") or "")
+                if d.get("match_classification") == "GEOMETRY_REJECTED"
+                else None
+            )
             items.append(d)
         return {
             "total": int(total),
@@ -794,8 +908,9 @@ class MarketAcquisitionService:
     def get_acquisition_analytics(self) -> Dict[str, Any]:
         """Dynamic real analytics payload for Recharts dashboards (zero hardcoded percentages)."""
         cov = self.geo_intel.get_coverage_summary()
-        batches = self.geo_intel.list_batches(limit=20)
-        pilots = self.list_pilot_runs(limit=10)
+        batches = self.geo_intel.list_batches(limit=25)
+        pilots = self.list_pilot_runs(limit=15)
+        sources = self.list_sources()
         with self.app_db.connect(write=False) as conn:
             rev_cls = [
                 {"classification": str(r[0]), "count": int(r[1])}
@@ -809,12 +924,61 @@ class MarketAcquisitionService:
                     "SELECT resolution_status, COUNT(*) FROM market_identity_review_queue GROUP BY resolution_status"
                 ).fetchall()
             ]
+            geom_rows = conn.execute(
+                "SELECT resolution_note, candidate_market_ids_json FROM market_identity_review_queue WHERE match_classification = 'GEOMETRY_REJECTED'"
+            ).fetchall()
             hist_rows = [
                 {"batch_id": str(r["id"]), "created_at": str(r["created_at"])[:10], "status": str(r["status"]), "source_name": str(r["source_name"]), "counts": json.loads(r["counts_json"] or "{}")}
                 for r in conn.execute(
                     "SELECT id, created_at, status, source_name, counts_json FROM geo_enrichment_batches ORDER BY created_at ASC LIMIT 25"
                 ).fetchall()
             ]
+
+        rej_row_counts: Counter[str] = Counter()
+        rej_canon_counts: Counter[str] = Counter()
+        for gr in geom_rows:
+            cat = classify_geometry_rejection_reason(str(gr["resolution_note"] or ""))
+            cids = json.loads(gr["candidate_market_ids_json"] or "[]")
+            rej_row_counts[cat] += 1
+            rej_canon_counts[cat] += len(cids)
+
+        rejection_breakdown_series = [
+            {
+                "category": cat,
+                "queue_items": int(cnt),
+                "affected_canonical_markets": int(rej_canon_counts[cat]),
+            }
+            for cat, cnt in sorted(rej_row_counts.items(), key=lambda kv: (-kv[1], kv[0]))
+        ]
+
+        # Milestone cumulative verified progression computed strictly from approved enrichment batches
+        running_verified = 0
+        milestone_progression = [{"step": "Baseline (Seed)", "verified_points": 0, "batch_id": "baseline"}]
+        for idx_b, h in enumerate(hist_rows, start=1):
+            if h["status"] == "APPROVED":
+                added = int((h["counts"] or {}).get("APPLIED") or 0)
+                running_verified += added
+                milestone_progression.append(
+                    {
+                        "step": f"Batch #{idx_b} ({h['created_at']})",
+                        "verified_points": running_verified,
+                        "added_points": added,
+                        "batch_id": h["batch_id"],
+                    }
+                )
+
+        source_freshness_series = [
+            {
+                "source_id": s["source_id"],
+                "source_name": s["source_name"],
+                "publication_date": s["source_publication_date"],
+                "last_acquisition_at": s["last_acquisition_at"],
+                "last_successful_verification_at": s["last_successful_verification_at"],
+                "verified_market_count": s["verified_market_count"],
+                "acquisition_status": s["acquisition_status"],
+            }
+            for s in sources
+        ]
 
         verification_distribution = [
             {"status": "VERIFIED", "count": cov["verified_point_count"]},
@@ -843,9 +1007,12 @@ class MarketAcquisitionService:
             "verification_distribution": verification_distribution,
             "state_coverage_series": state_chart,
             "source_contribution_series": cov["source_breakdown"],
+            "source_freshness_series": source_freshness_series,
             "review_classification_series": rev_cls,
             "review_resolution_series": rev_status,
+            "rejection_breakdown_series": rejection_breakdown_series,
             "enrichment_history_series": hist_rows,
+            "milestone_coverage_progression": milestone_progression,
             "recent_batches": batches,
             "recent_pilot_runs": pilots,
             "quality_issues_summary": cov["quality_issues_summary"],

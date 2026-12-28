@@ -478,6 +478,8 @@ class GeospatialIntelligenceService:
 
         verified_points = status_counts.get("VERIFIED", 0)
         pct_verified = round((verified_points / total) * 100.0, 2) if total > 0 else 0.0
+        verified_india = sum(1 for m in india_rows if m["coordinates_verified"])
+        pct_verified_india = round((verified_india / len(india_rows)) * 100.0, 2) if india_rows else 0.0
         pct_any_coords = round(((total - status_counts.get("UNLOCATED", 0)) / total) * 100.0, 2) if total > 0 else 0.0
 
         return {
@@ -487,6 +489,7 @@ class GeospatialIntelligenceService:
             "newly_verified_coordinates_count": newly_verified_count,
             "verified_point_count": verified_points,
             "verified_point_pct": pct_verified,
+            "verified_india_coverage_pct": pct_verified_india,
             "candidate_count": status_counts.get("CANDIDATE", 0),
             "unverified_centroid_count": status_counts.get("UNVERIFIED", 0),
             "conflicted_count": status_counts.get("CONFLICTED", 0),
@@ -495,7 +498,8 @@ class GeospatialIntelligenceService:
             "granularity_breakdown": dict(gran_counts),
             "india_agmarknet_coverage": {
                 "total_markets": len(india_rows),
-                "verified_point_count": sum(1 for m in india_rows if m["coordinates_verified"]),
+                "verified_point_count": verified_india,
+                "verified_india_coverage_pct": pct_verified_india,
                 "unverified_centroid_count": sum(1 for m in india_rows if m["coord_verification_status"] == "UNVERIFIED"),
                 "candidate_count": sum(1 for m in india_rows if m["coord_verification_status"] == "CANDIDATE"),
                 "conflicted_count": sum(1 for m in india_rows if m["coord_verification_status"] == "CONFLICTED"),
@@ -1078,7 +1082,33 @@ class GeospatialIntelligenceService:
                                 )
                             )
                             continue
-                    if new_strength < prev_strength:
+                        if new_strength < prev_strength:
+                            counts["SKIPPED_WEAKER_THAN_EXISTING"] += 1
+                            staged_rows.append(
+                                self._make_staged_row(
+                                    batch_id, idx, resolved_id, item, eff_lat, eff_lng,
+                                    eff_status, eff_gran, "SKIPPED_WEAKER_THAN_EXISTING",
+                                    f"Skipped: existing record status '{prev_overlay['verification_status']}' is stronger than '{eff_status}'.",
+                                    prev_overlay, now_iso,
+                                )
+                            )
+                            continue
+                        if (
+                            prev_overlay["verification_status"] == "VERIFIED"
+                            and prev_overlay.get("coordinate_granularity") == "market_point"
+                            and sep_km <= 0.05
+                        ):
+                            counts["SKIPPED_ALREADY_VERIFIED"] += 1
+                            staged_rows.append(
+                                self._make_staged_row(
+                                    batch_id, idx, resolved_id, item, eff_lat, eff_lng,
+                                    eff_status, eff_gran, "SKIPPED_ALREADY_VERIFIED",
+                                    f"Preserved existing verified coordinate from batch '{prev_overlay.get('batch_id')}' ({prev_overlay.get('source_name')}).",
+                                    prev_overlay, now_iso,
+                                )
+                            )
+                            continue
+                    elif new_strength < prev_strength:
                         counts["SKIPPED_WEAKER_THAN_EXISTING"] += 1
                         staged_rows.append(
                             self._make_staged_row(
@@ -1328,18 +1358,31 @@ class GeospatialIntelligenceService:
                     else:
                         cands = json.loads(existing["candidate_coords_json"] or "[]")
                         cands.append(cand_entry)
-                        conn.execute(
-                            """
-                            UPDATE market_coordinate_verifications
-                            SET verification_status = 'CONFLICTED',
-                                confidence_classification = 'CONFLICTING_EVIDENCE',
-                                candidate_coords_json = ?,
-                                conflict_notes = ?,
-                                updated_at = ?
-                            WHERE market_id = ?
-                            """,
-                            (json.dumps(cands), str(it["validation_reason"]), now_iso, mid),
-                        )
+                        if str(existing["verification_status"]) == "VERIFIED":
+                            # Never downgrade already-VERIFIED baseline provenance; log competing candidate only
+                            conn.execute(
+                                """
+                                UPDATE market_coordinate_verifications
+                                SET candidate_coords_json = ?,
+                                    conflict_notes = ?,
+                                    updated_at = ?
+                                WHERE market_id = ?
+                                """,
+                                (json.dumps(cands), str(it["validation_reason"]), now_iso, mid),
+                            )
+                        else:
+                            conn.execute(
+                                """
+                                UPDATE market_coordinate_verifications
+                                SET verification_status = 'CONFLICTED',
+                                    confidence_classification = 'CONFLICTING_EVIDENCE',
+                                    candidate_coords_json = ?,
+                                    conflict_notes = ?,
+                                    updated_at = ?
+                                WHERE market_id = ?
+                                """,
+                                (json.dumps(cands), str(it["validation_reason"]), now_iso, mid),
+                            )
                     conflict_count += 1
 
             updated_counts = json.loads(batch["counts_json"] or "{}")
