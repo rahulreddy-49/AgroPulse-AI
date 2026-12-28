@@ -420,12 +420,16 @@ export const fetchIdentityReviewQueue = async (
     resolution_status?: string;
     match_classification?: string;
     pilot_state?: string;
+    pilot_district?: string;
+    search?: string;
+    rejection_category?: string;
     limit?: number;
     offset?: number;
   } = {},
   signal?: AbortSignal
 ): Promise<
   PaginatedResponse<MarketIdentityReviewItem> & {
+    available_states?: string[];
     counts_by_classification: Record<string, number>;
     counts_by_resolution: Record<string, number>;
   }

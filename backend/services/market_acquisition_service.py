@@ -197,6 +197,34 @@ DEFAULT_TRUSTED_SOURCES: Tuple[Dict[str, Any], ...] = (
 )
 
 
+def classify_source_freshness(
+    *,
+    last_updated_date: str,
+    acquisition_status: str,
+    last_successful_verification_at: Optional[str],
+    now_dt: Optional[datetime] = None,
+) -> str:
+    """Determine honest source freshness status from publication, acquisition & verification metadata."""
+    st_up = (acquisition_status or "").upper()
+    if any(tok in st_up for tok in ("NO_BULK_GEO", "NO_COORDS", "RESEARCHED_TN_GAP", "DOCUMENTED_LIMITED")):
+        return "UNAVAILABLE"
+    if not last_updated_date:
+        return "UNKNOWN"
+    try:
+        pub_dt = datetime.fromisoformat(f"{last_updated_date[:10]}T00:00:00+00:00")
+    except ValueError:
+        return "UNKNOWN"
+    ref_now = now_dt or datetime.now(timezone.utc)
+    age_days = (ref_now - pub_dt).days
+    if last_successful_verification_at and age_days <= 45:
+        return "CURRENT"
+    if age_days <= 90:
+        return "CURRENT" if st_up.startswith("ACTIVE") or st_up.startswith("PILOT") else "AGING"
+    if age_days <= 365:
+        return "AGING"
+    return "STALE"
+
+
 def classify_geometry_rejection_reason(note: str, ext: Optional[Dict[str, Any]] = None) -> str:
     """Classify a geometry rejection note into a deterministic audit category."""
     low = (note or "").lower()
@@ -389,6 +417,11 @@ class MarketAcquisitionService:
                 or (b_info["latest_approved"] if b_info and b_info["latest_approved"] else None)
             )
             d["verified_market_count"] = int(v_info["count"]) if v_info else 0
+            d["freshness_status"] = classify_source_freshness(
+                last_updated_date=str(d["last_updated_date"] or ""),
+                acquisition_status=str(d["acquisition_status"] or ""),
+                last_successful_verification_at=d["last_successful_verification_at"],
+            )
             out.append(d)
         return out
 
@@ -760,6 +793,9 @@ class MarketAcquisitionService:
         resolution_status: Optional[str] = None,
         match_classification: Optional[str] = None,
         pilot_state: Optional[str] = None,
+        pilot_district: Optional[str] = None,
+        search: Optional[str] = None,
+        rejection_category: Optional[str] = None,
         limit: int = 50,
         offset: int = 0,
     ) -> Dict[str, Any]:
@@ -772,14 +808,23 @@ class MarketAcquisitionService:
             clauses.append("match_classification = ?")
             params.append(match_classification.strip().upper())
         if pilot_state:
-            clauses.append("LOWER(pilot_state) = ?")
-            params.append(pilot_state.strip().lower())
+            clauses.append("(LOWER(pilot_state) = ? OR LOWER(external_state) = ?)")
+            ps_l = pilot_state.strip().lower()
+            params.extend([ps_l, ps_l])
+        if pilot_district:
+            clauses.append("LOWER(external_district) LIKE ?")
+            params.append(f"%{pilot_district.strip().lower()}%")
+        if search:
+            clauses.append(
+                "(LOWER(external_market_name) LIKE ? OR LOWER(external_district) LIKE ? OR LOWER(candidate_market_ids_json) LIKE ? OR LOWER(resolution_note) LIKE ?)"
+            )
+            q_like = f"%{search.strip().lower()}%"
+            params.extend([q_like, q_like, q_like, q_like])
         where = " AND ".join(clauses)
         with self.app_db.connect(write=False) as conn:
-            total = conn.execute(f"SELECT COUNT(*) FROM market_identity_review_queue WHERE {where}", params).fetchone()[0]
-            rows = conn.execute(
-                f"SELECT * FROM market_identity_review_queue WHERE {where} ORDER BY created_at DESC LIMIT ? OFFSET ?",
-                [*params, limit, offset],
+            all_matching = conn.execute(
+                f"SELECT * FROM market_identity_review_queue WHERE {where} ORDER BY created_at DESC",
+                params,
             ).fetchall()
             counts_cls = {
                 str(r[0]): int(r[1])
@@ -793,24 +838,36 @@ class MarketAcquisitionService:
                     "SELECT resolution_status, COUNT(*) FROM market_identity_review_queue GROUP BY resolution_status"
                 ).fetchall()
             }
-        items = []
-        for r in rows:
+            states_list = [
+                str(r[0])
+                for r in conn.execute(
+                    "SELECT DISTINCT pilot_state FROM market_identity_review_queue WHERE pilot_state != '' ORDER BY pilot_state ASC"
+                ).fetchall()
+            ]
+        enriched = []
+        rej_cat_u = rejection_category.strip().upper() if rejection_category else ""
+        for r in all_matching:
             d = dict(r)
             d["candidate_market_ids"] = json.loads(d.pop("candidate_market_ids_json", "[]") or "[]")
             d["affected_canonical_count"] = len(d["candidate_market_ids"])
-            d["rejection_category"] = (
+            cat = (
                 classify_geometry_rejection_reason(d.get("resolution_note") or "")
                 if d.get("match_classification") == "GEOMETRY_REJECTED"
                 else None
             )
-            items.append(d)
+            d["rejection_category"] = cat
+            if rej_cat_u and cat != rej_cat_u:
+                continue
+            enriched.append(d)
+        total = len(enriched)
         return {
             "total": int(total),
             "limit": limit,
             "offset": offset,
+            "available_states": states_list,
             "counts_by_classification": counts_cls,
             "counts_by_resolution": counts_res,
-            "items": items,
+            "items": enriched[offset : offset + limit],
         }
 
     def resolve_review_item(
@@ -976,6 +1033,7 @@ class MarketAcquisitionService:
                 "last_successful_verification_at": s["last_successful_verification_at"],
                 "verified_market_count": s["verified_market_count"],
                 "acquisition_status": s["acquisition_status"],
+                "freshness_status": s["freshness_status"],
             }
             for s in sources
         ]

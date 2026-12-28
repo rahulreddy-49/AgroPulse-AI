@@ -1,25 +1,35 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
+  AlertTriangle,
   ArrowLeft,
   BarChart3,
   Globe,
+  Loader2,
   Map as MapIcon,
   Moon,
+  RefreshCw,
   Store,
   Sun,
   Wheat,
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
-import { fetchGeoBoundaries, fetchGeoMarkets, fetchVerifiedGeoMarkets } from '../api/geoService';
+import {
+  fetchGeoBoundaries,
+  fetchGeoMarkets,
+  fetchMarketCoverageDashboard,
+  fetchVerifiedGeoMarkets,
+} from '../api/geoService';
 import AdminHierarchyPanel from '../components/explorer/AdminHierarchyPanel';
 import CoverageMatrixPanel from '../components/explorer/CoverageMatrixPanel';
 import CropUniversePanel from '../components/explorer/CropUniversePanel';
 import GlobalExplorerMap from '../components/explorer/GlobalExplorerMap';
+import IndianAgriVisualBanner from '../components/explorer/IndianAgriVisualBanner';
 import MarketIntelligencePanel from '../components/explorer/MarketIntelligencePanel';
 import type {
   AdminAreaItem,
   AgriculturalMarketItem,
   BoundaryItem,
+  MarketCoverageDashboardResponse,
   WorldCountryItem,
 } from '../types/geoExplorer';
 
@@ -56,23 +66,42 @@ export const GlobalExplorerPage: React.FC<GlobalExplorerPageProps> = ({
   const [selectedMarket, setSelectedMarket] = useState<AgriculturalMarketItem | null>(null);
   const [cropFilterForMarkets, setCropFilterForMarkets] = useState<string>('');
   const [mapStateFilter, setMapStateFilter] = useState<string>('');
+  const [mapDistrictFilter, setMapDistrictFilter] = useState<string>('');
+  const [mapSearchFilter, setMapSearchFilter] = useState<string>('');
   const [showCentroidRefs, setShowCentroidRefs] = useState<boolean>(false);
+  const [mapLoading, setMapLoading] = useState<boolean>(false);
+  const [mapError, setMapError] = useState<string | null>(null);
+  const [retrySeq, setRetrySeq] = useState<number>(0);
+  const [coverageOverview, setCoverageOverview] = useState<MarketCoverageDashboardResponse | null>(null);
+
+  useEffect(() => {
+    if (!fetchMarketCoverageDashboard) return;
+    const controller = new AbortController();
+    fetchMarketCoverageDashboard(controller.signal)
+      .then((res) => setCoverageOverview(res))
+      .catch(() => {});
+    return () => controller.abort();
+  }, [retrySeq]);
 
   // Load verified-coordinate markets (and optional explicit unverified centroid refs) bounded by country/viewport
   useEffect(() => {
     const controller = new AbortController();
+    setMapLoading(true);
+    setMapError(null);
     Promise.all([
       fetchVerifiedGeoMarkets
         ? fetchVerifiedGeoMarkets(
             {
               country_iso2: selectedCountryIso2 || undefined,
               admin_level_1: mapStateFilter.trim() || undefined,
+              admin_level_2: mapDistrictFilter.trim() || undefined,
+              search: mapSearchFilter.trim() || undefined,
               crop_id: cropFilterForMarkets || undefined,
               coord_status: 'PIN_ELIGIBLE',
               verified_only: !showCentroidRefs,
               include_centroid_references: showCentroidRefs,
               bbox: viewportBbox || undefined,
-              limit: 200,
+              limit: 500,
             },
             controller.signal
           )
@@ -94,9 +123,16 @@ export const GlobalExplorerPage: React.FC<GlobalExplorerPageProps> = ({
         setMapMarkets(mappableRes.items || []);
         setTotalMarketsUnfiltered(allRes.total || 0);
       })
-      .catch(() => {});
+      .catch((err) => {
+        if (!controller.signal.aborted) {
+          setMapError(err?.response?.data?.detail || 'Unable to load verified market pins. Check API connectivity or retry.');
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setMapLoading(false);
+      });
     return () => controller.abort();
-  }, [selectedCountryIso2, viewportBbox, showCentroidRefs, mapStateFilter, cropFilterForMarkets]);
+  }, [selectedCountryIso2, viewportBbox, showCentroidRefs, mapStateFilter, mapDistrictFilter, mapSearchFilter, cropFilterForMarkets, retrySeq]);
 
   const handleSelectCountryIso2 = useCallback(async (iso2: string) => {
     const code = iso2.toUpperCase();
@@ -232,32 +268,109 @@ export const GlobalExplorerPage: React.FC<GlobalExplorerPageProps> = ({
         </nav>
       </div>
 
+      {/* Farmer-Focused Indian Mandi Verification Banner */}
+      <IndianAgriVisualBanner
+        indiaVerifiedCount={coverageOverview?.india_agmarknet_coverage?.verified_point_count ?? null}
+        indiaTotalCount={coverageOverview?.india_agmarknet_coverage?.total_markets ?? null}
+        indiaCoveragePct={coverageOverview?.verified_india_coverage_pct ?? coverageOverview?.india_agmarknet_coverage?.verified_india_coverage_pct ?? null}
+        totalVerifiedCount={coverageOverview?.verified_point_count ?? null}
+        totalMarketsCount={coverageOverview?.total_markets ?? null}
+        totalCoveragePct={coverageOverview?.verified_point_pct ?? null}
+        latestObservedDate={coverageOverview?.freshness?.latest_observed_market_date ?? null}
+      />
+
       {/* Section Content */}
       {activeSection === 'map' && (
         <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start min-w-0">
           <div className="xl:col-span-7 space-y-4 min-w-0">
-            <div className="bg-white border border-stone-200 rounded-2xl p-3 flex flex-wrap items-center gap-2 text-xs min-w-0">
-              <input
-                id="explorer-map-state"
-                name="explorer_map_state"
-                type="text"
-                value={mapStateFilter}
-                onChange={(e) => setMapStateFilter(e.target.value)}
-                placeholder="Filter map pins by state..."
-                aria-label="Filter map pins by state"
-                className="flex-1 min-w-[140px] px-2.5 py-1.5 rounded-lg border border-stone-200 bg-stone-50"
-              />
-              <input
-                id="explorer-map-crop"
-                name="explorer_map_crop"
-                type="text"
-                value={cropFilterForMarkets}
-                onChange={(e) => setCropFilterForMarkets(e.target.value)}
-                placeholder="Filter by crop ID (e.g. wheat, turmeric)..."
-                aria-label="Filter map pins by crop"
-                className="flex-1 min-w-[140px] px-2.5 py-1.5 rounded-lg border border-stone-200 bg-stone-50"
-              />
+            <div className="bg-white border border-stone-200 rounded-2xl p-3 space-y-2 text-xs min-w-0">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+                <input
+                  id="explorer-map-state"
+                  name="explorer_map_state"
+                  type="text"
+                  value={mapStateFilter}
+                  onChange={(e) => setMapStateFilter(e.target.value)}
+                  placeholder="State (e.g. Maharashtra)..."
+                  aria-label="Filter map pins by state"
+                  className="w-full px-2.5 py-1.5 rounded-lg border border-stone-200 bg-stone-50"
+                />
+                <input
+                  id="explorer-map-district"
+                  name="explorer_map_district"
+                  type="text"
+                  value={mapDistrictFilter}
+                  onChange={(e) => setMapDistrictFilter(e.target.value)}
+                  placeholder="District (e.g. Pune)..."
+                  aria-label="Filter map pins by district"
+                  className="w-full px-2.5 py-1.5 rounded-lg border border-stone-200 bg-stone-50"
+                />
+                <input
+                  id="explorer-map-search"
+                  name="explorer_map_search"
+                  type="text"
+                  value={mapSearchFilter}
+                  onChange={(e) => setMapSearchFilter(e.target.value)}
+                  placeholder="Search mandi name..."
+                  aria-label="Search map pins by market name"
+                  className="w-full px-2.5 py-1.5 rounded-lg border border-stone-200 bg-stone-50"
+                />
+                <input
+                  id="explorer-map-crop"
+                  name="explorer_map_crop"
+                  type="text"
+                  value={cropFilterForMarkets}
+                  onChange={(e) => setCropFilterForMarkets(e.target.value)}
+                  placeholder="Crop ID (e.g. wheat)..."
+                  aria-label="Filter map pins by crop"
+                  className="w-full px-2.5 py-1.5 rounded-lg border border-stone-200 bg-stone-50"
+                />
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600">
+                <span>
+                  {mapLoading ? (
+                    <span className="inline-flex items-center gap-1 font-semibold text-emerald-700">
+                      <Loader2 size={12} className="animate-spin" /> Refreshing verified market pins...
+                    </span>
+                  ) : (
+                    <span>Showing {mapMarkets.length} map pins ({showCentroidRefs ? 'Verified + Centroid Refs' : 'Verified Facility Points Only'}).</span>
+                  )}
+                </span>
+                {(mapStateFilter || mapDistrictFilter || mapSearchFilter || cropFilterForMarkets) ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMapStateFilter('');
+                      setMapDistrictFilter('');
+                      setMapSearchFilter('');
+                      setCropFilterForMarkets('');
+                    }}
+                    className="px-2 py-0.5 rounded bg-stone-100 hover:bg-stone-200 font-semibold text-slate-700 cursor-pointer"
+                  >
+                    Clear Map Filters
+                  </button>
+                ) : null}
+              </div>
             </div>
+
+            {mapError ? (
+              <div role="alert" className="p-3 rounded-xl border border-rose-300 bg-rose-50 text-xs text-rose-900 flex flex-wrap items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 font-semibold">
+                  <AlertTriangle size={14} /> {mapError}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setRetrySeq((s) => s + 1)}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-600 text-white font-bold cursor-pointer"
+                >
+                  <RefreshCw size={12} /> Retry
+                </button>
+              </div>
+            ) : !mapLoading && mapMarkets.length === 0 ? (
+              <div className="p-3 rounded-xl border border-amber-300 bg-amber-50 text-xs text-amber-950">
+                No verified market facility pins matched your active filters in this map bounds. Unlocated and twin-held mandis appear in the <strong>Agricultural Markets</strong> directory instead of map pins.
+              </div>
+            ) : null}
             <GlobalExplorerMap
               selectedCountryIso2={selectedCountryIso2}
               selectedAreaId={selectedArea?.area_id || null}

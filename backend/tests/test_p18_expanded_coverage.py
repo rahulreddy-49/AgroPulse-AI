@@ -182,7 +182,7 @@ class P18ExpandedCoverageTests(unittest.TestCase):
                     ).fetchone()
                     self.assertEqual((float(cur["lat"]), float(cur["lng"]), str(cur["batch_id"]), str(cur["verification_status"])), (lat0, lng0, b0, st0))
 
-            # 5. Analytics & Source Freshness endpoints
+            # 5. Analytics, Source Freshness & Review Queue search/district/rejection filtering
             an = client.get("/geo/markets/analytics").json()
             self.assertGreaterEqual(len(an["source_freshness_series"]), 7)
             self.assertGreater(len(an["rejection_breakdown_series"]), 0)
@@ -190,8 +190,23 @@ class P18ExpandedCoverageTests(unittest.TestCase):
             bhuvan_src = next(s for s in an["source_freshness_series"] if s["source_id"] == "isro_bhuvan_mandis_iom")
             self.assertEqual(bhuvan_src["verified_market_count"], 174)
             self.assertEqual(bhuvan_src["publication_date"], "2026-12-17")
+            self.assertEqual(bhuvan_src["freshness_status"], "CURRENT")
             self.assertIsNotNone(bhuvan_src["last_acquisition_at"])
             self.assertIsNotNone(bhuvan_src["last_successful_verification_at"])
+            tn_src = next(s for s in an["source_freshness_series"] if s["source_id"] == "tn_agrimarketing_dir")
+            self.assertEqual(tn_src["freshness_status"], "UNAVAILABLE")
+
+            rq_filtered = client.get(
+                "/geo/reconciliation/review-queue?match_classification=GEOMETRY_REJECTED&rejection_category=OUTSIDE_STORED_DISTRICT_POLYGON&pilot_state=Telangana",
+                headers=hdr_admin,
+            )
+            self.assertEqual(rq_filtered.status_code, 200)
+            self.assertGreater(rq_filtered.json()["total"], 0)
+            self.assertIn("Telangana", rq_filtered.json()["available_states"])
+            self.assertEqual(
+                rq_filtered.json()["items"][0]["rejection_category"],
+                "OUTSIDE_STORED_DISTRICT_POLYGON",
+            )
 
             # 6. Execute Cohort B dry-run & approval on top of Cohort A -> 174 -> 297 verified points
             cohb_res = client.post(

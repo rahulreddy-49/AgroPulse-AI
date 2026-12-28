@@ -1,5 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  Area,
+  AreaChart,
   Bar,
   BarChart,
   CartesianGrid,
@@ -13,7 +15,16 @@ import { ExternalLink, Globe, ShieldCheck } from 'lucide-react';
 import { fetchGeoAcquisitionAnalytics, fetchGeoSourceCatalog } from '../../api/geoService';
 import type { GeoAcquisitionAnalyticsResponse, GeoSourceCatalogItem } from '../../types/geoExplorer';
 
+type StateViewMode = 'verified_states' | 'top15' | 'p17_pilot';
 const PILOT_STATES_SET = new Set(['telangana', 'karnataka', 'gujarat', 'punjab']);
+
+const FRESHNESS_STYLE: Record<string, string> = {
+  CURRENT: 'bg-emerald-50 text-emerald-800 border-emerald-200',
+  AGING: 'bg-amber-50 text-amber-900 border-amber-300',
+  STALE: 'bg-rose-50 text-rose-800 border-rose-200',
+  UNAVAILABLE: 'bg-stone-100 text-slate-700 border-stone-300',
+  UNKNOWN: 'bg-slate-100 text-slate-700 border-slate-300',
+};
 
 export const GeospatialSchemaBadgeSvg: React.FC = () => (
   <svg
@@ -35,7 +46,7 @@ export const GeospatialSchemaBadgeSvg: React.FC = () => (
 export const VerifiedGeoAnalyticsSection: React.FC = () => {
   const [analytics, setAnalytics] = useState<GeoAcquisitionAnalyticsResponse | null>(null);
   const [sources, setSources] = useState<GeoSourceCatalogItem[]>([]);
-  const [pilotOnly, setPilotOnly] = useState(true);
+  const [stateViewMode, setStateViewMode] = useState<StateViewMode>('verified_states');
   const [sourceFilter, setSourceFilter] = useState('');
   const [error, setError] = useState<string | null>(null);
 
@@ -60,11 +71,16 @@ export const VerifiedGeoAnalyticsSection: React.FC = () => {
 
   const stateSeries = useMemo(() => {
     if (!analytics) return [];
-    const base = pilotOnly
-      ? analytics.state_coverage_series.filter((s) => PILOT_STATES_SET.has(s.state.toLowerCase()))
-      : analytics.state_coverage_series.slice(0, 12);
-    return base.length > 0 ? base : analytics.state_coverage_series.slice(0, 12);
-  }, [analytics, pilotOnly]);
+    if (stateViewMode === 'p17_pilot') {
+      const pilot = analytics.state_coverage_series.filter((s) => PILOT_STATES_SET.has(s.state.toLowerCase()));
+      return pilot.length > 0 ? pilot : analytics.state_coverage_series.slice(0, 12);
+    }
+    if (stateViewMode === 'verified_states') {
+      const withVerified = analytics.state_coverage_series.filter((s) => s.verified_points > 0);
+      return withVerified.length > 0 ? withVerified : analytics.state_coverage_series.slice(0, 15);
+    }
+    return analytics.state_coverage_series.slice(0, 15);
+  }, [analytics, stateViewMode]);
 
   const filteredSources = useMemo(() => {
     if (!sourceFilter) return sources;
@@ -97,13 +113,48 @@ export const VerifiedGeoAnalyticsSection: React.FC = () => {
               </p>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={() => setPilotOnly((v) => !v)}
-            className="px-3 py-1.5 rounded-lg border border-stone-200 bg-stone-50 hover:bg-stone-100 text-xs font-semibold text-slate-800 cursor-pointer"
-          >
-            {pilotOnly ? 'Showing 4 Pilot States (Switch to Top 12 States)' : 'Showing Top 12 States (Switch to Pilot States)'}
-          </button>
+          <div className="flex flex-wrap gap-2">
+            <select
+              id="state-chart-scope"
+              name="state_chart_scope"
+              aria-label="Filter state coverage chart scope"
+              value={stateViewMode}
+              onChange={(e) => setStateViewMode(e.target.value as StateViewMode)}
+              className="px-3 py-1.5 rounded-lg border border-stone-200 bg-stone-50 text-xs font-semibold text-slate-800 cursor-pointer"
+            >
+              <option value="verified_states">States With Verified Points</option>
+              <option value="top15">Top 15 Canonical States</option>
+              <option value="p17_pilot">P1.7 4-State Pilot Baseline</option>
+            </select>
+          </div>
+        </div>
+
+        {/* Distinct India-Only vs Platform-Total Coverage Summary Strip */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+          <div className="p-3 rounded-xl border border-emerald-200 bg-emerald-50/70">
+            <div className="text-[10px] font-bold uppercase text-emerald-800">India-Only Verified Coverage</div>
+            <div className="text-lg font-extrabold text-emerald-950">
+              {analytics.coverage_summary.india_agmarknet_coverage.verified_point_count.toLocaleString()} / {analytics.coverage_summary.india_agmarknet_coverage.total_markets.toLocaleString()} (
+              {analytics.coverage_summary.verified_india_coverage_pct ??
+                analytics.coverage_summary.india_agmarknet_coverage.verified_india_coverage_pct ??
+                Number((analytics.coverage_summary.india_agmarknet_coverage.verified_point_count / Math.max(1, analytics.coverage_summary.india_agmarknet_coverage.total_markets)) * 100).toFixed(2)}%)
+            </div>
+            <div className="text-[10px] text-emerald-800">Excludes 34 non-India seed hubs cleanly</div>
+          </div>
+          <div className="p-3 rounded-xl border border-stone-200 bg-stone-50">
+            <div className="text-[10px] font-bold uppercase text-slate-600">Total Platform Coverage</div>
+            <div className="text-lg font-extrabold text-slate-900">
+              {analytics.coverage_summary.verified_point_count.toLocaleString()} / {analytics.coverage_summary.total_markets.toLocaleString()} ({analytics.coverage_summary.verified_point_pct}%)
+            </div>
+            <div className="text-[10px] text-slate-600">Includes India mandis + 34 global hub references</div>
+          </div>
+          <div className="p-3 rounded-xl border border-amber-200 bg-amber-50/70">
+            <div className="text-[10px] font-bold uppercase text-amber-900">Unverified &amp; Review Backlog</div>
+            <div className="text-lg font-extrabold text-amber-950">
+              {analytics.coverage_summary.unverified_centroid_count.toLocaleString()} centroids · {analytics.review_resolution_series.find((r) => r.status === 'PENDING')?.count?.toLocaleString() ?? '0'} pending reviews
+            </div>
+            <div className="text-[10px] text-amber-900">Strict 1:1 polygon gate keeps unverified centroids off pins</div>
+          </div>
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
@@ -155,6 +206,61 @@ export const VerifiedGeoAnalyticsSection: React.FC = () => {
                 </BarChart>
               </ResponsiveContainer>
             </div>
+          </div>
+        </div>
+
+        {/* Chart 3 & 4: Milestone Coverage Progression + Geometry Rejection Breakdown */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div className="p-3 rounded-xl border border-stone-200 bg-stone-50/60 space-y-2">
+            <div>
+              <h4 className="text-xs font-bold text-slate-900">
+                Milestone Verified Market Coverage Progression
+              </h4>
+              <p className="text-[10px] text-slate-500">
+                Unit: cumulative verified facility points from approved batches (Baseline {'->'} P1.7 {'->'} Cohort A {'->'} Cohort B)
+              </p>
+            </div>
+            <div className="h-52 w-full" aria-label="Milestone Verification Progression Chart">
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart data={analytics.milestone_coverage_progression || []} margin={{ top: 8, right: 12, left: 0, bottom: 8 }}>
+                  <CartesianGrid strokeDasharray="3 3" opacity={0.35} />
+                  <XAxis dataKey="step" tick={{ fontSize: 10 }} />
+                  <YAxis tick={{ fontSize: 10 }} />
+                  <Tooltip formatter={(val: any) => [`${Number(val).toLocaleString()} verified pins`, 'Cumulative']} />
+                  <Area type="monotone" dataKey="verified_points" name="Cumulative Verified Pins" stroke="#059669" fill="#10b981" fillOpacity={0.22} strokeWidth={2} />
+                </AreaChart>
+              </ResponsiveContainer>
+            </div>
+          </div>
+
+          <div className="p-3 rounded-xl border border-stone-200 bg-stone-50/60 space-y-2">
+            <div>
+              <h4 className="text-xs font-bold text-slate-900">
+                Geometry Rejection &amp; Conflict Cause Breakdown
+              </h4>
+              <p className="text-[10px] text-slate-500">
+                Unit: review queue items vs affected canonical markets
+              </p>
+            </div>
+            {analytics.rejection_breakdown_series && analytics.rejection_breakdown_series.length > 0 ? (
+              <div className="h-52 w-full" aria-label="Geometry Rejection Breakdown Chart">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={analytics.rejection_breakdown_series} margin={{ top: 8, right: 12, left: 0, bottom: 8 }}>
+                    <CartesianGrid strokeDasharray="3 3" opacity={0.35} />
+                    <XAxis dataKey="category" tick={{ fontSize: 9 }} />
+                    <YAxis tick={{ fontSize: 10 }} />
+                    <Tooltip />
+                    <Legend wrapperStyle={{ fontSize: 11 }} />
+                    <Bar dataKey="queue_items" name="Queue Items" fill="#d97706" radius={[4, 4, 0, 0]} />
+                    <Bar dataKey="affected_canonical_markets" name="Canonical Markets" fill="#dc2626" radius={[4, 4, 0, 0]} />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            ) : (
+              <div className="h-52 flex items-center justify-center text-xs text-slate-500">
+                No geometry rejection items currently queued.
+              </div>
+            )}
           </div>
         </div>
 
@@ -235,6 +341,7 @@ export const VerifiedGeoAnalyticsSection: React.FC = () => {
                 <tr>
                   <th className="px-3 py-2">Source &amp; Owner</th>
                   <th className="px-3 py-2">Precision</th>
+                  <th className="px-3 py-2">Freshness &amp; Verified</th>
                   <th className="px-3 py-2">License &amp; Status</th>
                   <th className="px-3 py-2">Known Limitations</th>
                 </tr>
@@ -260,6 +367,16 @@ export const VerifiedGeoAnalyticsSection: React.FC = () => {
                       ) : null}
                     </td>
                     <td className="px-3 py-2 font-mono text-[10px]">{s.coordinate_precision}</td>
+                    <td className="px-3 py-2 text-[10px] space-y-0.5">
+                      <div>
+                        <span className={`inline-block px-1.5 py-0.5 rounded border font-bold ${FRESHNESS_STYLE[s.freshness_status || 'UNKNOWN'] || FRESHNESS_STYLE.UNKNOWN}`}>
+                          {s.freshness_status || 'UNKNOWN'}
+                        </span>
+                      </div>
+                      <div>Pub: <span className="font-mono">{s.source_publication_date || s.last_updated_date || 'N/A'}</span></div>
+                      <div>Acq: <span className="font-mono">{s.last_acquisition_at ? s.last_acquisition_at.slice(0, 10) : 'None'}</span></div>
+                      <div>Verif: <span className="font-mono">{s.last_successful_verification_at ? s.last_successful_verification_at.slice(0, 10) : 'None'}</span> · <strong>{s.verified_market_count ?? 0}</strong> pins</div>
+                    </td>
                     <td className="px-3 py-2">
                       <span className="font-semibold text-slate-800 block">{s.license_name}</span>
                       <span className="inline-block mt-0.5 px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200 text-[10px] font-bold">

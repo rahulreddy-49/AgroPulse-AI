@@ -194,6 +194,7 @@ export interface MarketCoverageDashboardResponse {
   newly_verified_coordinates_count: number;
   verified_point_count: number;
   verified_point_pct: number;
+  verified_india_coverage_pct?: number;
   candidate_count: number;
   unverified_centroid_count: number;
   conflicted_count: number;
@@ -203,6 +204,7 @@ export interface MarketCoverageDashboardResponse {
   india_agmarknet_coverage: {
     total_markets: number;
     verified_point_count: number;
+    verified_india_coverage_pct?: number;
     unverified_centroid_count: number;
     candidate_count: number;
     conflicted_count: number;
@@ -373,6 +375,11 @@ export interface GeoSourceCatalogItem {
   reliability_tier: string;
   requires_api_key: boolean;
   acquisition_status: string;
+  source_publication_date?: string;
+  last_acquisition_at?: string | null;
+  last_successful_verification_at?: string | null;
+  verified_market_count?: number;
+  freshness_status?: 'CURRENT' | 'AGING' | 'STALE' | 'UNAVAILABLE' | 'UNKNOWN' | string;
   updated_at: string;
 }
 
@@ -394,6 +401,8 @@ export interface MarketIdentityReviewItem {
     | 'UNMATCHED';
   matched_market_id: string;
   candidate_market_ids: string[];
+  affected_canonical_count?: number;
+  rejection_category?: string | null;
   resolution_status: 'PENDING' | 'APPROVED_MATCH' | 'APPROVED_CANDIDATE' | 'REJECTED' | 'DEFERRED';
   resolution_note: string;
   resolved_by_user_id: string | null;
@@ -443,14 +452,35 @@ export interface GeoAcquisitionAnalyticsResponse {
     verified_pct: number;
   }>;
   source_contribution_series: Array<{ source_name: string; market_count: number }>;
+  source_freshness_series?: Array<{
+    source_id: string;
+    source_name: string;
+    publication_date: string;
+    last_acquisition_at: string | null;
+    last_successful_verification_at: string | null;
+    verified_market_count: number;
+    acquisition_status: string;
+    freshness_status: 'CURRENT' | 'AGING' | 'STALE' | 'UNAVAILABLE' | 'UNKNOWN' | string;
+  }>;
   review_classification_series: Array<{ classification: string; count: number }>;
   review_resolution_series: Array<{ status: string; count: number }>;
+  rejection_breakdown_series?: Array<{
+    category: string;
+    queue_items: number;
+    affected_canonical_markets: number;
+  }>;
   enrichment_history_series: Array<{
     batch_id: string;
     created_at: string;
     status: string;
     source_name: string;
     counts: Record<string, number>;
+  }>;
+  milestone_coverage_progression?: Array<{
+    step: string;
+    verified_points: number;
+    added_points?: number;
+    batch_id: string;
   }>;
   recent_batches: GeoEnrichmentBatch[];
   recent_pilot_runs: Array<{ id: string; source_id: string; pilot_states: string[]; summary: GeoPilotSummary; created_at: string }>;

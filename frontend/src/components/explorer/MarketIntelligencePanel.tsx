@@ -445,6 +445,12 @@ export const MarketIntelligencePanel: React.FC<MarketIntelligencePanelProps> = (
                     </span>
                   </div>
                   <p className="text-slate-600 break-words">{provenanceDetail.distance_eligibility.reason}</p>
+                  <p className="text-[11px] font-semibold text-emerald-800">
+                    Price Freshness:{' '}
+                    {selectedMarket.latest_observation
+                      ? `${selectedMarket.latest_observation.commodity} ₹${selectedMarket.latest_observation.modal_price.toLocaleString()} / ${selectedMarket.latest_observation.price_unit} (Observed ${selectedMarket.latest_observation.arrival_date})`
+                      : 'No official AGMARKNET price quote matched yet (Verified location does not imply live price quotes).'}
+                  </p>
                   {provenanceDetail.duplicate_candidates.length > 0 ? (
                     <p className="text-purple-800 font-semibold">
                       Potential normalized-name duplicate sibling(s):{' '}
