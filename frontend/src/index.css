@@ -185,6 +185,7 @@ html.dark .themed-subpage {
   border-color: rgba(244, 63, 94, 0.35);
 }
 
+:where(html.dark .themed-subpage .text-rose-950),
 :where(html.dark .themed-subpage .text-rose-900),
 :where(html.dark .themed-subpage .text-rose-800),
 :where(html.dark .themed-subpage .text-rose-700) {
@@ -201,10 +202,13 @@ html.dark .themed-subpage {
   border-color: rgba(16, 185, 129, 0.35);
 }
 
+:where(html.dark .themed-subpage .text-teal-950),
 :where(html.dark .themed-subpage .text-teal-900),
 :where(html.dark .themed-subpage .text-teal-800),
+:where(html.dark .themed-subpage .text-emerald-950),
+:where(html.dark .themed-subpage .text-emerald-900),
 :where(html.dark .themed-subpage .text-emerald-800),
-:where(html.dark .themed-subpage .text-emerald-900) {
+:where(html.dark .themed-subpage .text-emerald-700) {
   color: #6ee7b7;
 }
 
