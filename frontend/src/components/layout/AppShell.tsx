@@ -190,7 +190,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                   </Badge>
                 ) : null}
               </div>
-              <p className="text-xs text-[var(--ap-text-muted)] truncate">{resolvedSubtitle}</p>
+              <p className="text-xs text-[var(--ap-text-muted)] break-words sm:truncate">{resolvedSubtitle}</p>
             </div>
 
             <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto sm:justify-end shrink-0 min-w-0">

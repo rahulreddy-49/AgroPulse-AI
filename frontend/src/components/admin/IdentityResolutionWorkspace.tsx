@@ -47,7 +47,6 @@ import {
 } from './p19ReviewHelpers';
 import { ReviewPolygonPreviewMap } from './ReviewPolygonPreviewMap';
 
-type MobileWorkspaceTab = 'queue' | 'compare' | 'geometry' | 'history';
 type InvestigationSubTab = 'compare' | 'geometry' | 'history';
 
 interface IdentityResolutionWorkspaceProps {
@@ -81,13 +80,13 @@ export const IdentityResolutionWorkspace: React.FC<IdentityResolutionWorkspacePr
   const [queueLoading, setQueueLoading] = useState(false);
   const [queueError, setQueueError] = useState<string | null>(null);
 
-  // Active review context & mobile-app-style navigation
+  // Active review context & unified responsive tabs
   const [selectedId, setSelectedId] = useState<string>('');
   const [contextData, setContextData] = useState<ReviewItemContextResponse | null>(null);
   const [ctxLoading, setCtxLoading] = useState(false);
   const [ctxError, setCtxError] = useState<string | null>(null);
-  const [desktopTab, setDesktopTab] = useState<InvestigationSubTab>('compare');
-  const [mobileTab, setMobileTab] = useState<MobileWorkspaceTab>('queue');
+  const [investigationTab, setInvestigationTab] = useState<InvestigationSubTab>('compare');
+  const [mobileShowingDetail, setMobileShowingDetail] = useState<boolean>(false);
 
   // Global history tab toggle
   const [globalHistory, setGlobalHistory] = useState<ReviewResolutionHistoryItem[]>([]);
@@ -220,12 +219,12 @@ export const IdentityResolutionWorkspace: React.FC<IdentityResolutionWorkspacePr
   }, [loadContext, selectedId]);
 
   useEffect(() => {
-    if (desktopTab === 'history' || mobileTab === 'history') {
+    if (investigationTab === 'history') {
       const controller = new AbortController();
       void loadGlobalHistory(controller.signal);
       return () => controller.abort();
     }
-  }, [desktopTab, loadGlobalHistory, mobileTab]);
+  }, [investigationTab, loadGlobalHistory]);
 
   const outcomeSpec = useMemo(
     () => P19_PRIMARY_OUTCOMES.find((o) => o.value === selectedOutcome) || P19_PRIMARY_OUTCOMES[0],
@@ -527,7 +526,7 @@ export const IdentityResolutionWorkspace: React.FC<IdentityResolutionWorkspacePr
         <div
           role="tablist"
           aria-label="Mobile Reviewer Workspace Views"
-          className="lg:hidden grid grid-cols-4 gap-1 rounded-[var(--ap-radius-sm)] border border-[var(--ap-border-subtle)] bg-[var(--ap-bg-subtle)] p-1 text-[11px]"
+          className="lg:hidden grid grid-cols-4 gap-1 rounded-[var(--ap-radius-sm)] border border-[var(--ap-border-subtle)] bg-[var(--ap-bg-subtle)] p-1 text-[10px]"
         >
           {(
             [
@@ -538,15 +537,25 @@ export const IdentityResolutionWorkspace: React.FC<IdentityResolutionWorkspacePr
             ] as const
           ).map((t) => {
             const Icon = t.icon;
-            const active = mobileTab === t.id;
+            const active =
+              t.id === 'queue'
+                ? !mobileShowingDetail
+                : mobileShowingDetail && investigationTab === t.id;
             return (
               <button
                 key={t.id}
                 type="button"
                 role="tab"
                 aria-selected={active}
-                onClick={() => setMobileTab(t.id)}
-                className={`min-h-[44px] flex flex-col items-center justify-center gap-0.5 rounded px-1 py-1 font-semibold cursor-pointer ${
+                onClick={() => {
+                  if (t.id === 'queue') {
+                    setMobileShowingDetail(false);
+                  } else {
+                    setInvestigationTab(t.id);
+                    setMobileShowingDetail(true);
+                  }
+                }}
+                className={`min-h-[44px] flex flex-col items-center justify-center gap-0.5 rounded px-0.5 py-1 font-semibold cursor-pointer ${
                   active
                     ? 'bg-[var(--ap-accent-teal)] text-white'
                     : 'text-[var(--ap-text-secondary)]'
@@ -569,7 +578,7 @@ export const IdentityResolutionWorkspace: React.FC<IdentityResolutionWorkspacePr
         {/* Split Desktop / Tabbed Mobile Grid */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
           {/* LEFT PANE: Filterable Queue List */}
-          <div className={`lg:col-span-4 space-y-2.5 ${mobileTab !== 'queue' ? 'hidden lg:block' : 'block'}`}>
+          <div className={`lg:col-span-4 space-y-2.5 min-w-0 ${mobileShowingDetail ? 'hidden lg:block' : 'block'}`}>
             <div className="flex items-center justify-between text-xs font-bold text-[var(--ap-text-secondary)]">
               <span>Queue Items ({formatIndianNumber(total)})</span>
               <span>Page {Math.floor(offset / 12) + 1}</span>
@@ -592,7 +601,8 @@ export const IdentityResolutionWorkspace: React.FC<IdentityResolutionWorkspacePr
                       onClick={() => {
                         setSelectedId(it.id);
                         setActionError(null);
-                        setMobileTab('compare');
+                        setInvestigationTab('compare');
+                        setMobileShowingDetail(true);
                       }}
                       className={`w-full text-left rounded-[var(--ap-radius-sm)] border p-2.5 text-xs transition-colors cursor-pointer space-y-1.5 ${
                         selected
@@ -663,7 +673,7 @@ export const IdentityResolutionWorkspace: React.FC<IdentityResolutionWorkspacePr
           </div>
 
           {/* RIGHT PANE: Investigation & Resolution Workspace */}
-          <div className={`lg:col-span-8 space-y-3 ${mobileTab === 'queue' ? 'hidden lg:block' : 'block'}`}>
+          <div className={`lg:col-span-8 space-y-3 min-w-0 ${!mobileShowingDetail ? 'hidden lg:block' : 'block'}`}>
             {!activeItem ? (
               <EmptyState
                 title="Select a queue item to investigate"
@@ -755,12 +765,12 @@ export const IdentityResolutionWorkspace: React.FC<IdentityResolutionWorkspacePr
                     ] as const
                   ).map((tb) => {
                     const Icon = tb.icon;
-                    const active = desktopTab === tb.id;
+                    const active = investigationTab === tb.id;
                     return (
                       <button
                         key={tb.id}
                         type="button"
-                        onClick={() => setDesktopTab(tb.id)}
+                        onClick={() => setInvestigationTab(tb.id)}
                         className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[var(--ap-radius-sm)] font-semibold cursor-pointer ${
                           active
                             ? 'bg-[var(--ap-accent-teal)] text-white'
@@ -775,9 +785,7 @@ export const IdentityResolutionWorkspace: React.FC<IdentityResolutionWorkspacePr
                 </div>
 
                 {/* TAB 1: Side-by-Side Candidate Identity Comparison */}
-                {(mobileTab === 'compare' || (mobileTab !== 'queue' && desktopTab === 'compare')) &&
-                mobileTab !== 'geometry' &&
-                mobileTab !== 'history' ? (
+                {investigationTab === 'compare' ? (
                   <div className="space-y-3">
                     <div className="rounded-[var(--ap-radius-sm)] border border-[var(--ap-border-subtle)] p-2.5 text-xs space-y-1 bg-[var(--ap-bg-surface)]">
                       <div className="font-bold text-[var(--ap-text-primary)]">External Source & Rejection Context</div>
@@ -896,9 +904,7 @@ export const IdentityResolutionWorkspace: React.FC<IdentityResolutionWorkspacePr
                 ) : null}
 
                 {/* TAB 2: Geometry & Polygon Investigation */}
-                {(mobileTab === 'geometry' || (mobileTab !== 'queue' && desktopTab === 'geometry')) &&
-                mobileTab !== 'compare' &&
-                mobileTab !== 'history' ? (
+                {investigationTab === 'geometry' ? (
                   <div className="space-y-2.5">
                     <ReviewPolygonPreviewMap
                       externalLat={activeItem.external_lat}
@@ -920,9 +926,9 @@ export const IdentityResolutionWorkspace: React.FC<IdentityResolutionWorkspacePr
                               key={`${chk.geometry_id}_${idx}`}
                               className="flex flex-wrap items-center justify-between gap-2 text-[11px] border-b last:border-b-0 border-[var(--ap-border-subtle)] pb-1"
                             >
-                              <span>
+                              <span className="min-w-0 break-all">
                                 <strong>{chk.feature_name || chk.area_id}</strong> ({chk.adm_level}) · Candidate{' '}
-                                <span className="ap-font-mono">{chk.market_id}</span>
+                                <span className="ap-font-mono break-all">{chk.market_id}</span>
                               </span>
                               <div className="flex items-center gap-2">
                                 {chk.distance_to_boundary_centroid_km != null ? (
@@ -943,9 +949,7 @@ export const IdentityResolutionWorkspace: React.FC<IdentityResolutionWorkspacePr
                 ) : null}
 
                 {/* TAB 3: Item & Global Audit History */}
-                {(mobileTab === 'history' || (mobileTab !== 'queue' && desktopTab === 'history')) &&
-                mobileTab !== 'compare' &&
-                mobileTab !== 'geometry' ? (
+                {investigationTab === 'history' ? (
                   <div className="space-y-3 text-xs">
                     <div className="rounded-[var(--ap-radius-sm)] border border-[var(--ap-border-subtle)] p-2.5 space-y-2">
                       <div className="font-bold">Item Decision Timeline ({contextData.resolution_history.length})</div>

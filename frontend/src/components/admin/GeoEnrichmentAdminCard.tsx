@@ -200,14 +200,14 @@ export const GeoEnrichmentAdminCard: React.FC = () => {
       subtitle="Source Acquisition -> Identity Reconciliation -> Dry-Run -> Explicit Admin Approval -> Rollback"
       badge={<Badge tone="verified">Admin Audit Logged</Badge>}
       headerActions={
-        <div className="flex flex-wrap gap-2 items-center">
+        <div className="flex flex-wrap gap-2 items-center min-w-0 w-full sm:w-auto">
           <select
             id="pilot-cohort-select"
             name="pilot_cohort_select"
             aria-label="Select India acquisition cohort"
             value={pilotCohort}
             onChange={(e) => setPilotCohort(e.target.value as 'p17' | 'cohort_a' | 'cohort_b')}
-            className="px-2 py-1 text-xs rounded border border-[var(--ap-border-default)] bg-[var(--ap-bg-surface)] font-semibold"
+            className="w-full sm:w-auto max-w-full px-2 py-1 text-xs rounded border border-[var(--ap-border-default)] bg-[var(--ap-bg-surface)] font-semibold"
           >
             <option value="cohort_a">Cohort A (10 States/UTs)</option>
             <option value="cohort_b">Cohort B (MH, MP, UP)</option>
@@ -308,13 +308,13 @@ export const GeoEnrichmentAdminCard: React.FC = () => {
           <div className="space-y-2">
             {batches.map((b) => (
               <div key={b.id} className="rounded-[var(--ap-radius-sm)] border border-[var(--ap-border-subtle)] bg-[var(--ap-bg-subtle)] p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
-                <div className="min-w-0">
+                <div className="min-w-0 w-full sm:w-auto sm:flex-1">
                   <div className="flex flex-wrap items-center gap-1.5 font-bold">
                     <ShieldCheck size={13} className="text-[var(--ap-accent-teal)]" />
-                    <span>{b.source_name}</span>
+                    <span className="break-words">{b.source_name}</span>
                     <Badge tone={b.status === 'APPROVED' ? 'verified' : b.status === 'ROLLED_BACK' ? 'warning' : 'info'}>{b.status}</Badge>
                   </div>
-                  <p className="text-[11px] text-[var(--ap-text-muted)] mt-0.5">
+                  <p className="text-[11px] text-[var(--ap-text-muted)] mt-0.5 break-all">
                     {b.id} · Counts: {JSON.stringify(b.counts)}
                   </p>
                 </div>
