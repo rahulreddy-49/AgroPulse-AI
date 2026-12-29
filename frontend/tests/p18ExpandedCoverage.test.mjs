@@ -69,9 +69,12 @@ test('P1.8 farmer explorer, freshness monitoring, milestone charts, and review c
   assert.ok(analyticsSrc.includes('Freshness &amp; Verified'));
   assert.ok(analyticsSrc.includes('UNAVAILABLE'));
 
-  const adminSrc = fs.readFileSync(path.resolve('src/components/admin/GeoEnrichmentAdminCard.tsx'), 'utf8');
+  const adminSrc =
+    fs.readFileSync(path.resolve('src/components/admin/GeoEnrichmentAdminCard.tsx'), 'utf8') +
+    '\n' +
+    fs.readFileSync(path.resolve('src/components/admin/IdentityResolutionWorkspace.tsx'), 'utf8');
   assert.ok(adminSrc.includes('Cohort A (10 States/UTs)'));
   assert.ok(adminSrc.includes('Cohort B (MH, MP, UP)'));
-  assert.ok(adminSrc.includes('Confirm Canonical Market Match'));
-  assert.ok(adminSrc.includes('rev-district-filter'));
+  assert.ok(adminSrc.includes('Commit Atomic Decision'));
+  assert.ok(adminSrc.includes('p19-district-filter'));
 });

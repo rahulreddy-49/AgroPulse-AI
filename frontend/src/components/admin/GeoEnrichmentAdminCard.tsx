@@ -3,20 +3,20 @@ import { Link } from 'react-router-dom';
 import { CheckCircle2, FileSpreadsheet, PlayCircle, RotateCcw, ShieldCheck, Upload } from 'lucide-react';
 import {
   approveGeoEnrichmentBatch,
+  fetchGeoAcquisitionAnalytics,
   fetchGeoEnrichmentBatch,
   fetchGeoEnrichmentBatches,
-  fetchIdentityReviewQueue,
   fetchMarketCoverageDashboard,
-  resolveIdentityReviewItem,
   rollbackGeoEnrichmentBatch,
   runGeoPilotReconciliation,
   stageGeoEnrichmentCsvDryRun,
   stageGeoEnrichmentDryRun,
 } from '../../api/geoService';
+import { useAuth } from '../../context/AuthContext';
 import type {
+  GeoAcquisitionAnalyticsResponse,
   GeoEnrichmentBatch,
   MarketCoverageDashboardResponse,
-  MarketIdentityReviewItem,
 } from '../../types/geoExplorer';
 import {
   Badge,
@@ -28,22 +28,15 @@ import {
   FormField,
   SelectControl,
 } from '../ui';
+import { IdentityResolutionWorkspace } from './IdentityResolutionWorkspace';
 
 export const GeoEnrichmentAdminCard: React.FC = () => {
+  const { user } = useAuth();
   const [coverage, setCoverage] = useState<MarketCoverageDashboardResponse | null>(null);
+  const [analytics, setAnalytics] = useState<GeoAcquisitionAnalyticsResponse | null>(null);
   const [batches, setBatches] = useState<GeoEnrichmentBatch[]>([]);
   const [selectedBatch, setSelectedBatch] = useState<GeoEnrichmentBatch | null>(null);
-  const [reviewItems, setReviewItems] = useState<MarketIdentityReviewItem[]>([]);
-  const [reviewTotal, setReviewTotal] = useState(0);
-  const [availableStates, setAvailableStates] = useState<string[]>([]);
-  const [reviewStatusFilter, setReviewStatusFilter] = useState<'PENDING' | 'APPROVED_MATCH' | 'REJECTED' | 'DEFERRED' | ''>('PENDING');
-  const [reviewClassFilter, setReviewClassFilter] = useState<string>('');
-  const [reviewStateFilter, setReviewStateFilter] = useState<string>('');
-  const [reviewDistrictFilter, setReviewDistrictFilter] = useState<string>('');
-  const [reviewSearchFilter, setReviewSearchFilter] = useState<string>('');
-  const [reviewOffset, setReviewOffset] = useState<number>(0);
   const [pilotCohort, setPilotCohort] = useState<'p17' | 'cohort_a' | 'cohort_b'>('cohort_a');
-  const [selectedCandidateMap, setSelectedCandidateMap] = useState<Record<string, string>>({});
 
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -58,39 +51,28 @@ export const GeoEnrichmentAdminCard: React.FC = () => {
   const [proposedStatus, setProposedStatus] = useState<'CANDIDATE' | 'VERIFIED'>('CANDIDATE');
   const [csvFile, setCsvFile] = useState<File | null>(null);
   const [confirmAction, setConfirmAction] = useState<{
-    kind: 'approve' | 'rollback' | 'resolve_approve' | 'resolve_reject';
-    batchId?: string;
-    reviewItem?: MarketIdentityReviewItem;
+    kind: 'approve' | 'rollback';
+    batchId: string;
   } | null>(null);
 
   const loadState = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const [covRes, batchRes, revRes] = await Promise.all([
+      const [covRes, batchRes, anaRes] = await Promise.all([
         fetchMarketCoverageDashboard(),
         fetchGeoEnrichmentBatches(15),
-        fetchIdentityReviewQueue({
-          resolution_status: reviewStatusFilter || undefined,
-          match_classification: reviewClassFilter || undefined,
-          pilot_state: reviewStateFilter || undefined,
-          pilot_district: reviewDistrictFilter.trim() || undefined,
-          search: reviewSearchFilter.trim() || undefined,
-          limit: 15,
-          offset: reviewOffset,
-        }),
+        fetchGeoAcquisitionAnalytics(),
       ]);
       setCoverage(covRes);
       setBatches(batchRes.batches || []);
-      setReviewItems(revRes.items || []);
-      setReviewTotal(revRes.total || 0);
-      if (revRes.available_states) setAvailableStates(revRes.available_states);
+      setAnalytics(anaRes);
     } catch (err: any) {
       setError(err?.response?.data?.detail || 'Failed to load geospatial enrichment staging state.');
     } finally {
       setLoading(false);
     }
-  }, [reviewStatusFilter, reviewClassFilter, reviewStateFilter, reviewDistrictFilter, reviewSearchFilter, reviewOffset]);
+  }, []);
 
   useEffect(() => {
     void loadState();
@@ -188,38 +170,21 @@ export const GeoEnrichmentAdminCard: React.FC = () => {
   };
 
   const executeConfirmAction = async () => {
-    if (!confirmAction) return;
+    if (!confirmAction?.batchId) return;
     setBusy(true);
     setError(null);
     setNotice(null);
     try {
-      if ((confirmAction.kind === 'approve' || confirmAction.kind === 'rollback') && confirmAction.batchId) {
-        const updated =
-          confirmAction.kind === 'approve'
-            ? await approveGeoEnrichmentBatch(confirmAction.batchId, 'Approved via Admin Data Lab')
-            : await rollbackGeoEnrichmentBatch(confirmAction.batchId, 'Rolled back via Admin Data Lab');
-        setSelectedBatch(updated);
-        setNotice(
-          confirmAction.kind === 'approve'
-            ? `Approved enrichment batch ${updated.id}.`
-            : `Rolled back enrichment batch ${updated.id}.`
-        );
-      } else if (confirmAction.reviewItem) {
-        const rv = confirmAction.reviewItem;
-        const resolution = confirmAction.kind === 'resolve_approve' ? 'APPROVED_MATCH' : 'REJECTED';
-        const chosenId = selectedCandidateMap[rv.id] || rv.candidate_market_ids[0] || rv.matched_market_id;
-        if (resolution === 'APPROVED_MATCH' && !chosenId) {
-          setError('Select or enter a target canonical market ID to approve a review item.');
-          setBusy(false);
-          return;
-        }
-        const updated = await resolveIdentityReviewItem(rv.id, {
-          resolution_status: resolution,
-          matched_market_id: chosenId,
-          notes: `Admin confirmed review action: ${resolution}`,
-        });
-        setNotice(`Review item ${updated.external_market_name} marked ${updated.resolution_status}.`);
-      }
+      const updated =
+        confirmAction.kind === 'approve'
+          ? await approveGeoEnrichmentBatch(confirmAction.batchId, 'Approved via Admin Data Lab')
+          : await rollbackGeoEnrichmentBatch(confirmAction.batchId, 'Rolled back via Admin Data Lab');
+      setSelectedBatch(updated);
+      setNotice(
+        confirmAction.kind === 'approve'
+          ? `Approved enrichment batch ${updated.id}.`
+          : `Rolled back enrichment batch ${updated.id}.`
+      );
       setConfirmAction(null);
       await loadState();
     } catch (err: any) {
@@ -327,175 +292,14 @@ export const GeoEnrichmentAdminCard: React.FC = () => {
           </div>
         </div>
 
-        {/* Market Identity & Ambiguous Match Review Queue (Filterable & Paginated Backlog) */}
-        <div className="rounded-[var(--ap-radius-sm)] border border-[var(--ap-border-subtle)] p-3 space-y-2.5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="font-bold text-xs">
-              Market Identity &amp; Conflict Review Queue ({reviewTotal} matching items)
-            </div>
-            <span className="text-[11px] text-[var(--ap-text-muted)]">
-              Explicit confirmation required for every identity merge or rejection
-            </span>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2 text-xs">
-            <SelectControl
-              id="rev-status-filter"
-              label="Queue Status"
-              value={reviewStatusFilter}
-              options={[
-                { value: 'PENDING', label: 'Pending Review' },
-                { value: 'APPROVED_MATCH', label: 'Approved Matches' },
-                { value: 'REJECTED', label: 'Rejected' },
-                { value: 'DEFERRED', label: 'Deferred' },
-                { value: '', label: 'All Statuses' },
-              ]}
-              onChange={(e) => {
-                setReviewOffset(0);
-                setReviewStatusFilter(e.target.value as any);
-              }}
-            />
-            <SelectControl
-              id="rev-type-filter"
-              label="Review Type"
-              value={reviewClassFilter}
-              options={[
-                { value: '', label: 'All Types' },
-                { value: 'AMBIGUOUS_TWIN', label: 'AMBIGUOUS_TWIN' },
-                { value: 'GEOMETRY_REJECTED', label: 'GEOMETRY_REJECTED' },
-                { value: 'CANDIDATE_HIGH', label: 'CANDIDATE_HIGH' },
-              ]}
-              onChange={(e) => {
-                setReviewOffset(0);
-                setReviewClassFilter(e.target.value);
-              }}
-            />
-            <SelectControl
-              id="rev-state-filter"
-              label="State"
-              value={reviewStateFilter}
-              options={[
-                { value: '', label: 'All States' },
-                ...availableStates.map((st) => ({ value: st, label: st })),
-              ]}
-              onChange={(e) => {
-                setReviewOffset(0);
-                setReviewStateFilter(e.target.value);
-              }}
-            />
-            <FormField
-              id="rev-district-filter"
-              label="District"
-              inputProps={{
-                value: reviewDistrictFilter,
-                placeholder: 'Filter district...',
-                onChange: (e) => {
-                  setReviewOffset(0);
-                  setReviewDistrictFilter(e.target.value);
-                },
-              }}
-            />
-            <FormField
-              id="rev-search-filter"
-              label="Search Market / Note"
-              inputProps={{
-                value: reviewSearchFilter,
-                placeholder: 'Market name or ID...',
-                onChange: (e) => {
-                  setReviewOffset(0);
-                  setReviewSearchFilter(e.target.value);
-                },
-              }}
-            />
-          </div>
-
-          {reviewItems.length === 0 ? (
-            <EmptyState title="No items in selected review queue filter" description="Adjust state/district/type filters or switch status." />
-          ) : (
-            <>
-              <div className="space-y-2 max-h-72 overflow-y-auto">
-                {reviewItems.map((rv) => (
-                  <div key={rv.id} className="rounded border border-[var(--ap-border-subtle)] bg-[var(--ap-bg-subtle)] p-2.5 text-xs space-y-1.5">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div>
-                        <span className="font-bold">{rv.external_market_name}</span>{' '}
-                        <span className="text-[var(--ap-text-muted)]">({rv.external_district}, {rv.external_state})</span>
-                      </div>
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        {rv.rejection_category ? (
-                          <Badge tone="warning">{rv.rejection_category}</Badge>
-                        ) : null}
-                        <Badge tone={rv.match_classification === 'GEOMETRY_REJECTED' ? 'warning' : 'info'}>
-                          {rv.match_classification} ({rv.affected_canonical_count ?? rv.candidate_market_ids.length} cands)
-                        </Badge>
-                      </div>
-                    </div>
-                    <p className="text-[11px] text-[var(--ap-text-secondary)]">{rv.resolution_note}</p>
-                    {rv.resolution_status === 'PENDING' ? (
-                      <div className="flex flex-wrap items-center gap-2 pt-1">
-                        {rv.candidate_market_ids.length > 0 ? (
-                          <select
-                            id={`cand-${rv.id}`}
-                            name={`cand_${rv.id}`}
-                            aria-label={`Candidate market for ${rv.external_market_name}`}
-                            value={selectedCandidateMap[rv.id] || rv.candidate_market_ids[0]}
-                            onChange={(e) => setSelectedCandidateMap((prev) => ({ ...prev, [rv.id]: e.target.value }))}
-                            className="px-2 py-1 text-[11px] rounded border border-[var(--ap-border-default)] bg-[var(--ap-bg-surface)] max-w-full"
-                          >
-                            {rv.candidate_market_ids.map((cid) => (
-                              <option key={cid} value={cid}>{cid}</option>
-                            ))}
-                          </select>
-                        ) : null}
-                        {rv.external_lat != null && rv.external_lng != null && rv.match_classification !== 'GEOMETRY_REJECTED' ? (
-                          <Button
-                            size="sm"
-                            variant="primary"
-                            onClick={() => setConfirmAction({ kind: 'resolve_approve', reviewItem: rv })}
-                            disabled={busy}
-                          >
-                            Approve Match
-                          </Button>
-                        ) : null}
-                        <Button
-                          size="sm"
-                          variant="danger"
-                          onClick={() => setConfirmAction({ kind: 'resolve_reject', reviewItem: rv })}
-                          disabled={busy}
-                        >
-                          Reject
-                        </Button>
-                      </div>
-                    ) : null}
-                  </div>
-                ))}
-              </div>
-              <div className="flex items-center justify-between text-[11px] text-[var(--ap-text-muted)] pt-1">
-                <span>
-                  Showing {reviewOffset + 1}–{Math.min(reviewOffset + reviewItems.length, reviewTotal)} of {reviewTotal}
-                </span>
-                <div className="flex gap-1.5">
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    disabled={reviewOffset === 0 || busy}
-                    onClick={() => setReviewOffset((o) => Math.max(0, o - 15))}
-                  >
-                    Prev
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    disabled={reviewOffset + 15 >= reviewTotal || busy}
-                    onClick={() => setReviewOffset((o) => o + 15)}
-                  >
-                    Next
-                  </Button>
-                </div>
-              </div>
-            </>
-          )}
-        </div>
+        {/* P1.9 Human Market Identity Resolution Workspace */}
+        <IdentityResolutionWorkspace
+          analytics={analytics}
+          currentUserId={user?.id}
+          onQueueMutated={() => {
+            void loadState();
+          }}
+        />
 
         {/* Batches */}
         {loading ? null : batches.length === 0 ? (
@@ -559,33 +363,15 @@ export const GeoEnrichmentAdminCard: React.FC = () => {
         title={
           confirmAction?.kind === 'approve'
             ? 'Approve Coordinate Enrichment Batch'
-            : confirmAction?.kind === 'rollback'
-            ? 'Rollback Coordinate Enrichment Batch'
-            : confirmAction?.kind === 'resolve_approve'
-            ? 'Confirm Canonical Market Match'
-            : 'Confirm Review Item Rejection'
+            : 'Rollback Coordinate Enrichment Batch'
         }
         description={
           confirmAction?.kind === 'approve'
             ? `Apply validated coordinate verification items in batch ${confirmAction?.batchId ?? ''} to the verification overlay?`
-            : confirmAction?.kind === 'rollback'
-            ? `Restore all markets touched by batch ${confirmAction?.batchId ?? ''} to their exact previous verification state?`
-            : confirmAction?.kind === 'resolve_approve'
-            ? `Assign coordinates (${confirmAction?.reviewItem?.external_lat}, ${confirmAction?.reviewItem?.external_lng}) to canonical market '${
-                (confirmAction?.reviewItem && (selectedCandidateMap[confirmAction.reviewItem.id] || confirmAction.reviewItem.candidate_market_ids[0])) || ''
-              }' and log an immutable audit event?`
-            : `Mark review queue item '${confirmAction?.reviewItem?.external_market_name ?? ''}' as REJECTED and record the decision in audit logs?`
+            : `Restore all markets touched by batch ${confirmAction?.batchId ?? ''} to their exact previous verification state?`
         }
-        confirmLabel={
-          confirmAction?.kind === 'approve'
-            ? 'Approve & Apply'
-            : confirmAction?.kind === 'rollback'
-            ? 'Rollback Batch'
-            : confirmAction?.kind === 'resolve_approve'
-            ? 'Confirm Match'
-            : 'Confirm Reject'
-        }
-        danger={confirmAction?.kind === 'rollback' || confirmAction?.kind === 'resolve_reject'}
+        confirmLabel={confirmAction?.kind === 'approve' ? 'Approve & Apply' : 'Rollback Batch'}
+        danger={confirmAction?.kind === 'rollback'}
         onCancel={() => setConfirmAction(null)}
         onConfirm={executeConfirmAction}
       />

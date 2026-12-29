@@ -58,9 +58,12 @@ test('P1.7 analytics charts, source registry, and admin review queue enforce dat
   assert.ok(analyticsSrc.includes('Audited Geospatial &amp; Market Data Source Registry'));
   assert.ok(analyticsSrc.includes('aria-hidden="true"'));
 
-  const adminSrc = fs.readFileSync(path.resolve('src/components/admin/GeoEnrichmentAdminCard.tsx'), 'utf8');
+  const adminSrc =
+    fs.readFileSync(path.resolve('src/components/admin/GeoEnrichmentAdminCard.tsx'), 'utf8') +
+    '\n' +
+    fs.readFileSync(path.resolve('src/components/admin/IdentityResolutionWorkspace.tsx'), 'utf8');
   assert.ok(adminSrc.includes('Run 4-State Pilot Dry-Run'));
-  assert.ok(adminSrc.includes('Market Identity &amp; Conflict Review Queue'));
+  assert.ok(adminSrc.includes('Human Market Identity Resolution Workspace'));
   assert.ok(adminSrc.includes('Stage CSV'));
-  assert.ok(adminSrc.includes('Approve Match'));
+  assert.ok(adminSrc.includes('Review &amp; Confirm Decision') || adminSrc.includes('Review & Confirm Decision'));
 });

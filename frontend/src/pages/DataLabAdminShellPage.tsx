@@ -31,9 +31,9 @@ export const DataLabAdminShellPage: React.FC = () => {
     >
       <div className="space-y-4">
         <DataStateBanner
-          tone="warning"
-          title="P0.1 Governance Scope: Live Runtime Inspection + Existing CSV Lab Only"
-          detail="All metrics below are fetched dynamically from /health, /model-info, and /market/coverage (never hardcoded from Figma specimens). Multi-user RBAC, quality review queues, and persistent audit logs are scheduled for P0.2 / P4.1."
+          tone="info"
+          title="P1.9 Governance Workspace: Runtime Inspection, CSV Lab & Human Identity Resolution"
+          detail="Metrics, review queue counts, and audit trails are queried dynamically from /health, /model-info, /market/coverage, and /geo/reconciliation/* (strictly RBAC-gated to PLATFORM_ADMIN)."
         />
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">

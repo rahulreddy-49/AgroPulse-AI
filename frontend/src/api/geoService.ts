@@ -18,7 +18,10 @@ import type {
   MarketObservationItem,
   MarketProvenanceDetailResponse,
   MarketQualityIssueItem,
+  P19ReviewOutcome,
   PaginatedResponse,
+  ReviewItemContextResponse,
+  ReviewResolutionHistoryItem,
   SpatialLinkItem,
   WorldCountryItem,
 } from '../types/geoExplorer';
@@ -423,6 +426,9 @@ export const fetchIdentityReviewQueue = async (
     pilot_district?: string;
     search?: string;
     rejection_category?: string;
+    assigned_to_user_id?: string;
+    priority_tier?: string;
+    sort_by?: 'created_desc' | 'age_asc' | 'state_asc' | 'priority_desc' | 'candidates_desc' | string;
     limit?: number;
     offset?: number;
   } = {},
@@ -438,12 +444,45 @@ export const fetchIdentityReviewQueue = async (
   return data;
 };
 
+export const fetchIdentityReviewContext = async (
+  reviewId: string,
+  signal?: AbortSignal
+): Promise<ReviewItemContextResponse> => {
+  const { data } = await api.get(
+    `/geo/reconciliation/review-queue/${encodeURIComponent(reviewId)}/context`,
+    { signal }
+  );
+  return data;
+};
+
+export const assignIdentityReviewItem = async (
+  reviewId: string,
+  payload: {
+    assigned_to_user_id?: string | null;
+    priority_tier?: 'HIGH' | 'NORMAL' | 'LOW';
+    expected_version?: number;
+  },
+  signal?: AbortSignal
+): Promise<MarketIdentityReviewItem> => {
+  const { data } = await api.post(
+    `/geo/reconciliation/review-queue/${encodeURIComponent(reviewId)}/assign`,
+    payload,
+    { signal }
+  );
+  return data;
+};
+
 export const resolveIdentityReviewItem = async (
   reviewId: string,
   payload: {
-    resolution_status: 'APPROVED_MATCH' | 'APPROVED_CANDIDATE' | 'REJECTED' | 'DEFERRED';
+    resolution_status: P19ReviewOutcome;
     matched_market_id?: string;
-    notes?: string;
+    duplicate_market_ids?: string[];
+    notes: string;
+    evidence_refs?: string[];
+    apply_coordinates?: boolean;
+    expected_version?: number;
+    idempotency_key?: string;
   },
   signal?: AbortSignal
 ): Promise<MarketIdentityReviewItem> => {
@@ -452,6 +491,36 @@ export const resolveIdentityReviewItem = async (
     payload,
     { signal }
   );
+  return data;
+};
+
+export const rollbackIdentityReviewItem = async (
+  reviewId: string,
+  payload: {
+    notes: string;
+    expected_version?: number;
+  },
+  signal?: AbortSignal
+): Promise<MarketIdentityReviewItem> => {
+  const { data } = await api.post(
+    `/geo/reconciliation/review-queue/${encodeURIComponent(reviewId)}/rollback`,
+    payload,
+    { signal }
+  );
+  return data;
+};
+
+export const fetchIdentityReviewHistory = async (
+  params: {
+    review_id?: string;
+    actor_user_id?: string;
+    action_type?: 'RESOLVE' | 'ROLLBACK' | string;
+    limit?: number;
+    offset?: number;
+  } = {},
+  signal?: AbortSignal
+): Promise<PaginatedResponse<ReviewResolutionHistoryItem>> => {
+  const { data } = await api.get('/geo/reconciliation/review-history', { params, signal });
   return data;
 };
 

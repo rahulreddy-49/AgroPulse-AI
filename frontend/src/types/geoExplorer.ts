@@ -383,6 +383,19 @@ export interface GeoSourceCatalogItem {
   updated_at: string;
 }
 
+export type P19ReviewOutcome =
+  | 'PENDING'
+  | 'CONFIRMED_DISTINCT'
+  | 'CONFIRMED_DUPLICATE'
+  | 'NEEDS_MORE_EVIDENCE'
+  | 'GEOMETRY_RECHECK'
+  | 'SOURCE_CONFLICT'
+  | 'UNRESOLVED'
+  | 'APPROVED_MATCH'
+  | 'APPROVED_CANDIDATE'
+  | 'REJECTED'
+  | 'DEFERRED';
+
 export interface MarketIdentityReviewItem {
   id: string;
   source_id: string;
@@ -401,15 +414,127 @@ export interface MarketIdentityReviewItem {
     | 'UNMATCHED';
   matched_market_id: string;
   candidate_market_ids: string[];
+  duplicate_group_ids?: string[];
   affected_canonical_count?: number;
   rejection_category?: string | null;
-  resolution_status: 'PENDING' | 'APPROVED_MATCH' | 'APPROVED_CANDIDATE' | 'REJECTED' | 'DEFERRED';
+  resolution_status: P19ReviewOutcome;
   resolution_note: string;
   resolved_by_user_id: string | null;
   resolved_at: string | null;
   pilot_state: string;
+  assigned_to_user_id?: string | null;
+  assigned_to_email?: string;
+  assigned_to_name?: string;
+  assigned_at?: string | null;
+  priority_tier?: 'HIGH' | 'NORMAL' | 'LOW';
+  version?: number;
+  updated_at?: string | null;
   created_at: string;
   applied_batch_id?: string;
+  resolution_id?: string;
+  operation_id?: string;
+  idempotent_replay?: boolean;
+}
+
+export interface ReviewResolutionHistoryItem {
+  id: string;
+  review_id: string;
+  op_id: string;
+  action_type: 'RESOLVE' | 'ROLLBACK';
+  previous_resolution_status: string;
+  new_resolution_status: string;
+  previous_matched_market_id: string;
+  new_matched_market_id: string;
+  duplicate_market_ids: string[];
+  previous_resolution_note: string;
+  new_resolution_note: string;
+  evidence_refs: string[];
+  applied_batch_id: string;
+  actor_user_id: string;
+  actor_email?: string;
+  actor_name?: string;
+  version_before: number;
+  version_after: number;
+  created_at: string;
+  rolled_back_at: string | null;
+  rolled_back_by_user_id: string | null;
+  rollback_reason: string;
+  external_market_name?: string;
+  external_state?: string;
+  external_district?: string;
+}
+
+export interface ReviewContextCandidate extends AgriculturalMarketItem {
+  canonical_state: string;
+  canonical_district: string;
+  normalized_name: string;
+  observation_count: number;
+  latest_commodity: string | null;
+  latest_modal_price: number | null;
+  latest_observed_at: string | null;
+  distance_to_external_km: number | null;
+}
+
+export interface ReviewItemContextResponse {
+  review_item: MarketIdentityReviewItem;
+  external_source: GeoSourceCatalogItem | Record<string, any>;
+  candidates: ReviewContextCandidate[];
+  duplicate_investigation: {
+    sibling_queue_items: Array<{
+      id: string;
+      external_record_id: string;
+      external_market_name: string;
+      external_state: string;
+      external_district: string;
+      external_lat: number | null;
+      external_lng: number | null;
+      match_classification: string;
+      resolution_status: string;
+      matched_market_id: string;
+      distance_m: number;
+    }>;
+    active_duplicate_links: Array<{
+      id: string;
+      primary_market_id: string;
+      duplicate_market_id: string;
+      review_id: string;
+      resolution_id: string;
+      evidence_note: string;
+      created_at: string;
+      active: number;
+    }>;
+    nearby_canonical_within_5km: Array<{
+      market_id: string;
+      market_name: string;
+      state: string;
+      district: string;
+      verification_status: string;
+      distance_km: number;
+      lat: number;
+      lng: number;
+    }>;
+  };
+  geometry_investigation: {
+    rejection_category: string | null;
+    containment_checks: Array<{
+      market_id: string;
+      geometry_id: string;
+      area_id: string;
+      adm_level: string;
+      feature_name: string;
+      external_point_inside: boolean;
+      distance_to_boundary_centroid_km?: number | null;
+    }>;
+    boundary_geojson: {
+      type: 'FeatureCollection';
+      features: Array<{
+        type: 'Feature';
+        properties: Record<string, any>;
+        geometry: any;
+      }>;
+    };
+  };
+  resolution_history: ReviewResolutionHistoryItem[];
 }
 
 export interface GeoPilotSummary {
@@ -484,6 +609,23 @@ export interface GeoAcquisitionAnalyticsResponse {
   }>;
   recent_batches: GeoEnrichmentBatch[];
   recent_pilot_runs: Array<{ id: string; source_id: string; pilot_states: string[]; summary: GeoPilotSummary; created_at: string }>;
+  review_queue_analytics?: {
+    total_queue_items: number;
+    pending_count: number;
+    open_backlog_count: number;
+    total_resolutions: number;
+    total_rollbacks: number;
+    active_duplicate_links: number;
+    ageing_buckets: { under_24h: number; days_1_to_7: number; over_7d: number };
+    backlog_by_state: Array<{ state: string; count: number }>;
+    reviewer_workload: Array<{
+      assigned_to_user_id: string;
+      email: string;
+      full_name: string;
+      assigned_count: number;
+      pending_count: number;
+    }>;
+  };
   quality_issues_summary: MarketCoverageDashboardResponse['quality_issues_summary'];
 }
 
