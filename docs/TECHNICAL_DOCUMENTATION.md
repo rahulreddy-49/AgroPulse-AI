@@ -298,6 +298,25 @@ P1.7 operationalizes P1.6's verification overlay (`agropulse_app.db` v6) by cata
 - Admin-only (`Permission.ADMIN_INGEST_SOURCE` + audit logging): `GET/POST /geo/reconciliation/review-queue`, `POST /geo/reconciliation/review-queue/{review_id}/resolve`, `GET /geo/acquisition/pilots`, `POST /geo/acquisition/pilot-run`, and `POST /geo/enrichment/dry-run-csv`.
 - Detailed source research, matching rules, and pilot tables are documented in [P1_7_SOURCE_AND_PILOT_REPORT.md](file:///c:/AgroPulseAI/AgroPulse-AI/docs/P1_7_SOURCE_AND_PILOT_REPORT.md).
 
+## 15. P1.8 — Expanded Verified Market Coverage, Freshness Monitoring & Farmer Explorer
+
+P1.8 expands AgroPulse's verified point-level market footprint across India without lowering 1:1 coordinate reconciliation standards, separates India AGMARKNET coverage from global structural seed hubs, introduces deterministic source freshness classification, and delivers farmer-centric Desktop and Mobile Explorer improvements backed by Figma Page 13 (`61:4`).
+
+### 15.1 Two-Cohort Coverage Expansion & Zero-Downgrade Guard (`geospatial_intel_service.py`, `market_acquisition_service.py`)
+- **Cohort A (`pilot_3f529d7fe70c42` -> batch `geobatch_1e1b922d25d844`, `APPROVED`):** Added **+82** strict 1:1 Bhuvan facility coordinates across Rajasthan (`36`), West Bengal (`21`), Odisha (`7`), Kerala (`5`), Tamil Nadu (`4`), Haryana (`3`), Andhra Pradesh (`3`), Assam (`1`), Tripura (`1`), and Delhi (`1`), raising cumulative verified markets from `92` to `174` while preserving all `92` P1.7 records byte-for-byte.
+- **Cohort B (`pilot_621aafff1f0342` -> batch `geobatch_c42fad33dd264f`, `APPROVED`):** Added **+123** verified points across Maharashtra (`49`), Madhya Pradesh (`48`), and Uttar Pradesh (`26`), reaching **297 verified markets (`12.76%` of 2,327 India AGMARKNET mandis; `12.58%` of 2,361 platform markets)** across **17 Indian States/UTs** while preserving all `174` prior verifications byte-for-byte.
+- **Idempotency & Conflict Protection:** Repeated pilot runs mark already-verified markets as `SKIPPED_ALREADY_VERIFIED` cleanly; `approve_batch()` blocks coordinate degradation or overwriting existing `VERIFIED` coordinates via `CONFLICT_HOLD`; `PilotRunRequest.states` supports up to `25` states (`max_length=25`).
+
+### 15.2 Freshness Monitoring, Rejection Classification & Tamil Nadu Gap Documentation
+- **7-Source Catalog & Freshness Classification (`classify_source_freshness()`):** Classifies `geo_source_catalog` entries dynamically as `CURRENT`, `AGING`, `STALE`, `UNAVAILABLE`, or `UNKNOWN`. Adds `tn_agrimarketing_dir` (*Tamil Nadu Agricultural Marketing Board & Regulated Markets Directory*, `RESEARCHED_TN_GAP`, `UNAVAILABLE`) documenting the `257`-market Tamil Nadu 1:1 gap without synthetic matching.
+- **Review Queue Diagnostics & Extended Filtering (`GET /geo/reconciliation/review-queue`):** Classifies `129` `GEOMETRY_REJECTED` backlog items via `classify_geometry_rejection_reason()` (`102` `DUPLICATE_COORDS_OR_SAME_GEOMETRY` affecting `146` canonical markets; `27` `OUTSIDE_STORED_DISTRICT_POLYGON` affecting `40` canonical markets) alongside `362` `AMBIGUOUS_TWIN` items (`491` `PENDING` total). Supports filtering by `status`, `match_type`, `pilot_state`, `pilot_district`, `rejection_category`, `search`, and returns `available_states`.
+- **Analytics Telemetry (`GET /geo/markets/analytics`):** Adds `milestone_coverage_progression` (`0 -> 92 -> 174 -> 297`), `rejection_breakdown_series`, and `source_freshness_series`.
+
+### 15.3 Farmer Explorer UI, Contrast Accessibility & Visual Design Parity
+- **Frontend Modules (`/explorer`, `/admin/data`):** `IndianAgriVisualBanner.tsx` surfaces India (`297 / 2,327`, `12.76%`) vs Platform (`297 / 2,361`, `12.58%`) metrics and `Location != Live Price` honesty; `GlobalExplorerPage.tsx` raises verified map pin capacity (`limit: 500`) with State/District/Search/Crop filters; `VerifiedGeoAnalyticsSection.tsx` adds state filtering, milestone progression `AreaChart`, rejection `BarChart`, and Source Freshness table; `MarketIntelligencePanel.tsx` displays `Price Freshness` (`latest_observed_at`); `GeoEnrichmentAdminCard.tsx` exposes Cohort presets and paginated multi-filter queue review with confirmation dialogs. `frontend/src/index.css` maps `.text-emerald-950`, `.text-teal-950`, `.text-rose-950`, and `.text-emerald-700` to accessible high-contrast foregrounds in `.dark` mode.
+- **Design & Evidence Index:** Figma Page 13 (`13 — P1.8 Expanded Market Coverage`, `61:4`) contains `29` top-level frames and `22` exported PNGs under `docs/evidence/p1_8/figma/`; `11` verified live Chrome screenshots (`1440×900`, `1024×768`, `390×844`, `320×700` Light/Dark) reside under `docs/evidence/p1_8/`. Full breakdown is recorded in [P1_8_SOURCE_AND_COVERAGE_REPORT.md](file:///c:/AgroPulseAI/AgroPulse-AI/docs/P1_8_SOURCE_AND_COVERAGE_REPORT.md).
+
+
 
 
 
