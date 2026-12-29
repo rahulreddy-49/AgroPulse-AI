@@ -322,13 +322,13 @@ class P16GeospatialIntelTests(unittest.TestCase):
             self.assertIn("GEO_ENRICHMENT_ROLLBACK", actions)
 
     def test_v5_migration_and_rollback_preserve_v1_to_v4_and_market_db(self) -> None:
-        self.assertEqual(self.app_db.get_schema_version(), 6)
+        self.assertEqual(self.app_db.get_schema_version(), 7)
         reverted = self.app_db.rollback_migration(target_version=4)
-        self.assertEqual(reverted, [6, 5])
+        self.assertEqual(reverted, [7, 6, 5])
         self.assertEqual(self.app_db.get_schema_version(), 4)
         reapplied = self.app_db.ensure_migrated()
-        self.assertEqual(reapplied, [5, 6])
-        self.assertEqual(self.app_db.get_schema_version(), 6)
+        self.assertEqual(reapplied, [5, 6, 7])
+        self.assertEqual(self.app_db.get_schema_version(), 7)
 
         market_db = BACKEND_DIR / "data" / "agropulse_market.db"
         conn = sqlite3.connect(f"file:{market_db}?mode=ro", uri=True)

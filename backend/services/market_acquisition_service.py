@@ -21,6 +21,7 @@ import hashlib
 import html
 import json
 from pathlib import Path
+import re
 import sqlite3
 import struct
 from typing import Any, Dict, List, Optional, Sequence, Tuple
@@ -34,7 +35,9 @@ from services.geospatial_intel_service import (
     EnrichmentDryRunRequest,
     EnrichmentRowInput,
     GeospatialIntelligenceService,
+    haversine_km,
     normalize_market_identity_name,
+    point_in_geometry,
     validate_wgs84_coordinate,
 )
 from services.mandi_registry import (
@@ -57,7 +60,46 @@ REVIEW_CLASSIFICATIONS = (
     "GEOMETRY_REJECTED",
     "UNMATCHED",
 )
-RESOLUTION_STATUSES = ("PENDING", "APPROVED_MATCH", "APPROVED_CANDIDATE", "REJECTED", "DEFERRED")
+P19_RESOLUTION_STATUSES = (
+    "CONFIRMED_DISTINCT",
+    "CONFIRMED_DUPLICATE",
+    "NEEDS_MORE_EVIDENCE",
+    "GEOMETRY_RECHECK",
+    "SOURCE_CONFLICT",
+    "UNRESOLVED",
+)
+LEGACY_RESOLUTION_STATUSES = (
+    "APPROVED_MATCH",
+    "APPROVED_CANDIDATE",
+    "REJECTED",
+    "DEFERRED",
+)
+RESOLUTION_STATUSES = ("PENDING",) + P19_RESOLUTION_STATUSES + LEGACY_RESOLUTION_STATUSES
+SETTLED_RESOLUTION_STATUSES = ("CONFIRMED_DISTINCT", "CONFIRMED_DUPLICATE", "APPROVED_MATCH")
+PRIORITY_TIERS = ("HIGH", "NORMAL", "LOW")
+
+_PLACEHOLDER_RATIONALES = {
+    "test",
+    "testing",
+    "ok",
+    "okay",
+    "na",
+    "n/a",
+    "none",
+    "null",
+    "pending",
+    "done",
+    "approved",
+    "rejected",
+    "confirmed",
+    "resolved",
+    "tbd",
+    "placeholder",
+}
+
+
+class ReviewConflictError(RuntimeError):
+    """Raised when optimistic concurrency or coordinate/identity conflicts prevent resolution."""
 
 
 DEFAULT_TRUSTED_SOURCES: Tuple[Dict[str, Any], ...] = (
@@ -264,6 +306,18 @@ def _clean_note(value: Any, max_len: int = 240) -> str:
     return html.escape(raw[:max_len], quote=True)
 
 
+def _validate_reviewer_rationale(value: str) -> str:
+    cleaned = re.sub(r"\s+", " ", _clean_note(value, max_len=240)).strip()
+    if len(cleaned) < 8:
+        raise ValueError("Reviewer rationale is required and must contain at least 8 meaningful characters.")
+    low = cleaned.lower().strip(".!?:;-_")
+    if low in _PLACEHOLDER_RATIONALES or low.startswith("admin confirmed review action"):
+        raise ValueError("Reviewer rationale cannot be empty or a generic placeholder string.")
+    if not any(ch.isalpha() for ch in cleaned):
+        raise ValueError("Reviewer rationale must contain descriptive explanation text.")
+    return cleaned
+
+
 # =============================================================================
 # PYDANTIC SCHEMAS
 # =============================================================================
@@ -295,20 +349,66 @@ class ReviewResolutionRequest(BaseModel):
 
     resolution_status: str = Field(..., min_length=3, max_length=32)
     matched_market_id: str = Field("", max_length=180)
-    notes: str = Field("", max_length=240)
+    duplicate_market_ids: List[str] = Field(default_factory=list, max_length=25)
+    notes: str = Field(..., min_length=1, max_length=240)
+    evidence_refs: List[str] = Field(default_factory=list, max_length=20)
+    apply_coordinates: bool = Field(True)
+    expected_version: Optional[int] = Field(None, ge=1)
+    idempotency_key: str = Field("", max_length=80)
 
     @field_validator("resolution_status")
     @classmethod
     def val_status(cls, v: str) -> str:
         s = str(v or "").strip().upper()
-        if s not in ("APPROVED_MATCH", "APPROVED_CANDIDATE", "REJECTED", "DEFERRED"):
+        if s not in P19_RESOLUTION_STATUSES and s not in LEGACY_RESOLUTION_STATUSES:
             raise ValueError("Invalid resolution_status.")
         return s
 
-    @field_validator("matched_market_id", "notes")
+    @field_validator("matched_market_id", "idempotency_key")
     @classmethod
     def clean_txt(cls, v: str) -> str:
-        return _clean_note(v, max_len=240)
+        return _clean_note(v, max_len=180)
+
+    @field_validator("notes")
+    @classmethod
+    def val_rationale(cls, v: str) -> str:
+        return _validate_reviewer_rationale(v)
+
+    @field_validator("duplicate_market_ids", "evidence_refs")
+    @classmethod
+    def clean_str_list(cls, vals: List[str]) -> List[str]:
+        out = [_clean_note(x, max_len=180) for x in vals if str(x or "").strip()]
+        return list(dict.fromkeys(out))
+
+
+class ReviewAssignmentRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    assigned_to_user_id: Optional[str] = Field(None, max_length=80)
+    priority_tier: Optional[str] = Field(None, max_length=16)
+    expected_version: Optional[int] = Field(None, ge=1)
+
+    @field_validator("priority_tier")
+    @classmethod
+    def val_prio(cls, v: Optional[str]) -> Optional[str]:
+        if v is None:
+            return None
+        s = str(v).strip().upper()
+        if s not in PRIORITY_TIERS:
+            raise ValueError("priority_tier must be HIGH, NORMAL, or LOW.")
+        return s
+
+
+class ReviewRollbackRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    notes: str = Field(..., min_length=1, max_length=240)
+    expected_version: Optional[int] = Field(None, ge=1)
+
+    @field_validator("notes")
+    @classmethod
+    def val_rb_note(cls, v: str) -> str:
+        return _validate_reviewer_rationale(v)
 
 
 # =============================================================================
@@ -787,6 +887,20 @@ class MarketAcquisitionService:
             "created_at": now_iso,
         }
 
+    def _deserialize_queue_row(self, row: Any) -> Dict[str, Any]:
+        d = dict(row)
+        d["candidate_market_ids"] = json.loads(d.pop("candidate_market_ids_json", "[]") or "[]")
+        d["duplicate_group_ids"] = json.loads(d.pop("duplicate_group_ids_json", "[]") or "[]")
+        d["affected_canonical_count"] = len(d["candidate_market_ids"])
+        cat = d.get("rejection_category") or (
+            classify_geometry_rejection_reason(d.get("resolution_note") or "")
+            if d.get("match_classification") == "GEOMETRY_REJECTED"
+            else None
+        )
+        d["rejection_category"] = cat or None
+        d["version"] = int(d.get("version") or 1)
+        return d
+
     def list_review_queue(
         self,
         *,
@@ -796,34 +910,63 @@ class MarketAcquisitionService:
         pilot_district: Optional[str] = None,
         search: Optional[str] = None,
         rejection_category: Optional[str] = None,
+        assigned_to_user_id: Optional[str] = None,
+        priority_tier: Optional[str] = None,
+        sort_by: str = "created_desc",
         limit: int = 50,
         offset: int = 0,
     ) -> Dict[str, Any]:
         clauses = ["1=1"]
         params: List[Any] = []
         if resolution_status:
-            clauses.append("resolution_status = ?")
-            params.append(resolution_status.strip().upper())
+            st_u = resolution_status.strip().upper()
+            if st_u == "OPEN_BACKLOG":
+                clauses.append("q.resolution_status IN ('PENDING', 'NEEDS_MORE_EVIDENCE', 'GEOMETRY_RECHECK', 'SOURCE_CONFLICT')")
+            else:
+                clauses.append("q.resolution_status = ?")
+                params.append(st_u)
         if match_classification:
-            clauses.append("match_classification = ?")
+            clauses.append("q.match_classification = ?")
             params.append(match_classification.strip().upper())
         if pilot_state:
-            clauses.append("(LOWER(pilot_state) = ? OR LOWER(external_state) = ?)")
+            clauses.append("(LOWER(q.pilot_state) = ? OR LOWER(q.external_state) = ?)")
             ps_l = pilot_state.strip().lower()
             params.extend([ps_l, ps_l])
         if pilot_district:
-            clauses.append("LOWER(external_district) LIKE ?")
+            clauses.append("LOWER(q.external_district) LIKE ?")
             params.append(f"%{pilot_district.strip().lower()}%")
+        if assigned_to_user_id:
+            if assigned_to_user_id.strip().upper() == "UNASSIGNED":
+                clauses.append("(q.assigned_to_user_id IS NULL OR q.assigned_to_user_id = '')")
+            else:
+                clauses.append("q.assigned_to_user_id = ?")
+                params.append(assigned_to_user_id.strip())
+        if priority_tier:
+            clauses.append("q.priority_tier = ?")
+            params.append(priority_tier.strip().upper())
         if search:
             clauses.append(
-                "(LOWER(external_market_name) LIKE ? OR LOWER(external_district) LIKE ? OR LOWER(candidate_market_ids_json) LIKE ? OR LOWER(resolution_note) LIKE ?)"
+                "(LOWER(q.external_market_name) LIKE ? OR LOWER(q.external_district) LIKE ? OR LOWER(q.candidate_market_ids_json) LIKE ? OR LOWER(q.resolution_note) LIKE ? OR LOWER(q.id) LIKE ?)"
             )
             q_like = f"%{search.strip().lower()}%"
-            params.extend([q_like, q_like, q_like, q_like])
+            params.extend([q_like, q_like, q_like, q_like, q_like])
         where = " AND ".join(clauses)
+        order_map = {
+            "created_desc": "q.created_at DESC, q.id ASC",
+            "age_asc": "q.created_at ASC, q.id ASC",
+            "state_asc": "q.pilot_state ASC, q.external_district ASC, q.external_market_name ASC",
+            "priority_desc": "CASE q.priority_tier WHEN 'HIGH' THEN 1 WHEN 'NORMAL' THEN 2 ELSE 3 END ASC, q.created_at ASC",
+        }
+        order_sql = order_map.get(sort_by, order_map["created_desc"])
         with self.app_db.connect(write=False) as conn:
             all_matching = conn.execute(
-                f"SELECT * FROM market_identity_review_queue WHERE {where} ORDER BY created_at DESC",
+                f"""
+                SELECT q.*, COALESCE(u.email, '') AS assigned_to_email, COALESCE(u.display_name, '') AS assigned_to_name
+                FROM market_identity_review_queue q
+                LEFT JOIN users u ON u.id = q.assigned_to_user_id
+                WHERE {where}
+                ORDER BY {order_sql}
+                """,
                 params,
             ).fetchall()
             counts_cls = {
@@ -847,18 +990,12 @@ class MarketAcquisitionService:
         enriched = []
         rej_cat_u = rejection_category.strip().upper() if rejection_category else ""
         for r in all_matching:
-            d = dict(r)
-            d["candidate_market_ids"] = json.loads(d.pop("candidate_market_ids_json", "[]") or "[]")
-            d["affected_canonical_count"] = len(d["candidate_market_ids"])
-            cat = (
-                classify_geometry_rejection_reason(d.get("resolution_note") or "")
-                if d.get("match_classification") == "GEOMETRY_REJECTED"
-                else None
-            )
-            d["rejection_category"] = cat
-            if rej_cat_u and cat != rej_cat_u:
+            d = self._deserialize_queue_row(r)
+            if rej_cat_u and d.get("rejection_category") != rej_cat_u:
                 continue
             enriched.append(d)
+        if sort_by == "candidates_desc":
+            enriched.sort(key=lambda item: (-int(item.get("affected_canonical_count") or 0), item.get("external_market_name") or ""))
         total = len(enriched)
         return {
             "total": int(total),
@@ -870,83 +1007,736 @@ class MarketAcquisitionService:
             "items": enriched[offset : offset + limit],
         }
 
+    def get_review_item_context(self, review_id: str) -> Dict[str, Any]:
+        """Return full identity comparison, polygon geometry containment, duplicate collisions & resolution history."""
+        with self.app_db.connect(write=False) as conn:
+            row = conn.execute(
+                """
+                SELECT q.*, COALESCE(u.email, '') AS assigned_to_email, COALESCE(u.display_name, '') AS assigned_to_name
+                FROM market_identity_review_queue q
+                LEFT JOIN users u ON u.id = q.assigned_to_user_id
+                WHERE q.id = ?
+                """,
+                (review_id,),
+            ).fetchone()
+            if row is None:
+                raise LookupError(f"Review queue item '{review_id}' not found.")
+            item = self._deserialize_queue_row(row)
+            overlay_map = self.geo_intel._load_overlay_map_in_conn(conn)
+            src_row = conn.execute("SELECT * FROM geo_source_catalog WHERE source_id = ?", (item["source_id"],)).fetchone()
+            source_meta = dict(src_row) if src_row else {"source_id": item["source_id"]}
+            if isinstance(source_meta.get("available_fields_json"), str):
+                source_meta["available_fields"] = json.loads(source_meta.pop("available_fields_json") or "[]")
+
+            # Sibling queue entries sharing external coordinates (<= 10m) or external record
+            sibling_queue: List[Dict[str, Any]] = []
+            if item.get("external_lat") is not None and item.get("external_lng") is not None:
+                same_state_q = conn.execute(
+                    """
+                    SELECT id, external_record_id, external_market_name, external_state, external_district,
+                           external_lat, external_lng, match_classification, resolution_status, matched_market_id
+                    FROM market_identity_review_queue
+                    WHERE id != ? AND external_lat IS NOT NULL AND external_lng IS NOT NULL
+                      AND ABS(external_lat - ?) < 0.05 AND ABS(external_lng - ?) < 0.05
+                    """,
+                    (review_id, float(item["external_lat"]), float(item["external_lng"])),
+                ).fetchall()
+                for sr in same_state_q:
+                    dist_m = haversine_km(float(item["external_lat"]), float(item["external_lng"]), float(sr["external_lat"]), float(sr["external_lng"])) * 1000.0
+                    if dist_m <= 2000.0:
+                        sd = dict(sr)
+                        sd["distance_m"] = round(dist_m, 1)
+                        sibling_queue.append(sd)
+
+            dup_links = [
+                dict(dr)
+                for dr in conn.execute(
+                    "SELECT * FROM market_identity_duplicate_links WHERE review_id = ? ORDER BY created_at DESC",
+                    (review_id,),
+                ).fetchall()
+            ]
+            history = [
+                {
+                    **dict(hr),
+                    "duplicate_market_ids": json.loads(hr["duplicate_market_ids_json"] or "[]"),
+                    "evidence_refs": json.loads(hr["evidence_refs_json"] or "[]"),
+                }
+                for hr in conn.execute(
+                    """
+                    SELECT r.*, COALESCE(u.email, '') AS actor_email, COALESCE(u.display_name, '') AS actor_name
+                    FROM market_identity_review_resolutions r
+                    LEFT JOIN users u ON u.id = r.actor_user_id
+                    WHERE r.review_id = ?
+                    ORDER BY r.created_at DESC
+                    """,
+                    (review_id,),
+                ).fetchall()
+            ]
+            for h in history:
+                h.pop("duplicate_market_ids_json", None)
+                h.pop("evidence_refs_json", None)
+
+        ext_lat = item.get("external_lat")
+        ext_lng = item.get("external_lng")
+        cand_ids: List[str] = list(item.get("candidate_market_ids") or [])
+        candidates: List[Dict[str, Any]] = []
+        nearby_markets: List[Dict[str, Any]] = []
+        geometry_checks: List[Dict[str, Any]] = []
+        boundary_features: List[Dict[str, Any]] = []
+        seen_poly_ids: set[str] = set()
+
+        with self.geo_intel._connect_market_ro() as mconn:
+            for cid in cand_ids:
+                raw_m = mconn.execute("SELECT * FROM agricultural_markets WHERE market_id = ?", (cid,)).fetchone()
+                if raw_m is None:
+                    continue
+                md = dict(raw_m)
+                obs = mconn.execute(
+                    """
+                    SELECT COUNT(*) AS obs_count, MAX(arrival_date) AS latest_observed_at,
+                           (SELECT commodity FROM market_observations WHERE canonical_market_id = ? ORDER BY arrival_date DESC LIMIT 1) AS latest_commodity,
+                           (SELECT modal_price FROM market_observations WHERE canonical_market_id = ? ORDER BY arrival_date DESC LIMIT 1) AS latest_modal_price
+                    FROM market_observations WHERE canonical_market_id = ?
+                    """,
+                    (cid, cid, cid),
+                ).fetchone()
+                classified = self.geo_intel._classify_market_row(
+                    md,
+                    overlay_map.get(cid),
+                    latest_obs=dict(obs) if obs else None,
+                )
+                dist_km = None
+                if ext_lat is not None and ext_lng is not None and classified.get("lat") is not None and classified.get("lng") is not None:
+                    dist_km = round(haversine_km(float(ext_lat), float(ext_lng), float(classified["lat"]), float(classified["lng"])), 3)
+                classified["distance_to_external_km"] = dist_km
+                classified["canonical_state"] = md.get("admin_level_1") or ""
+                classified["canonical_district"] = md.get("admin_level_2") or ""
+                classified["normalized_name"] = normalize_market_identity_name(str(md.get("market_name") or ""))
+                classified["observation_count"] = int(obs["obs_count"]) if obs else 0
+                classified["latest_commodity"] = obs["latest_commodity"] if obs else None
+                classified["latest_modal_price"] = float(obs["latest_modal_price"]) if (obs and obs["latest_modal_price"] is not None) else None
+                classified["latest_observed_at"] = obs["latest_observed_at"] if obs else None
+                candidates.append(classified)
+
+                # District / State Polygon containment inspection
+                admin_area_id = str(md.get("admin_area_id") or "")
+                poly_rows = mconn.execute(
+                    """
+                    SELECT bg.geom_id, bg.area_id, bg.adm_level, bg.feature_name, bg.bbox_json,
+                           bg.centroid_lat, bg.centroid_lng, bg.geojson_geometry
+                    FROM admin_areas aa
+                    JOIN boundary_geometries bg ON bg.area_id = aa.area_id OR bg.area_id = aa.parent_area_id
+                    WHERE aa.area_id = ? AND bg.is_valid = 1 AND bg.geojson_geometry IS NOT NULL
+                    ORDER BY bg.adm_level DESC
+                    """,
+                    (admin_area_id,),
+                ).fetchall()
+                for pr in poly_rows:
+                    gid = str(pr["geom_id"])
+                    try:
+                        geom_obj = json.loads(pr["geojson_geometry"])
+                        bbox_obj = json.loads(pr["bbox_json"]) if pr["bbox_json"] else None
+                    except (TypeError, json.JSONDecodeError):
+                        continue
+                    inside = (
+                        bool(point_in_geometry(float(ext_lng), float(ext_lat), geom_obj, bbox=bbox_obj))
+                        if (ext_lat is not None and ext_lng is not None)
+                        else False
+                    )
+                    dist_centroid_km = (
+                        round(haversine_km(float(ext_lat), float(ext_lng), float(pr["centroid_lat"]), float(pr["centroid_lng"])), 3)
+                        if (ext_lat is not None and ext_lng is not None and pr["centroid_lat"] is not None and pr["centroid_lng"] is not None)
+                        else None
+                    )
+                    geometry_checks.append(
+                        {
+                            "market_id": cid,
+                            "geometry_id": gid,
+                            "area_id": str(pr["area_id"]),
+                            "adm_level": str(pr["adm_level"]),
+                            "feature_name": str(pr["feature_name"] or ""),
+                            "external_point_inside": inside,
+                            "distance_to_boundary_centroid_km": dist_centroid_km,
+                        }
+                    )
+                    if gid not in seen_poly_ids:
+                        seen_poly_ids.add(gid)
+                        boundary_features.append(
+                            {
+                                "type": "Feature",
+                                "properties": {
+                                    "geometry_id": gid,
+                                    "area_id": str(pr["area_id"]),
+                                    "adm_level": str(pr["adm_level"]),
+                                    "feature_name": str(pr["feature_name"] or ""),
+                                    "external_point_inside": inside,
+                                },
+                                "geometry": geom_obj,
+                            }
+                        )
+
+            # Nearby verified/centroid canonical markets within 5 km of external coordinate
+            if ext_lat is not None and ext_lng is not None:
+                all_base = mconn.execute("SELECT market_id, market_name, country_iso2, admin_level_1, admin_level_2, lat, lng FROM agricultural_markets").fetchall()
+                for bm in all_base:
+                    mid_b = str(bm["market_id"])
+                    ov = overlay_map.get(mid_b)
+                    blat = ov["lat"] if (ov and ov.get("lat") is not None) else bm["lat"]
+                    blng = ov["lng"] if (ov and ov.get("lng") is not None) else bm["lng"]
+                    if blat is None or blng is None:
+                        continue
+                    dkm = haversine_km(float(ext_lat), float(ext_lng), float(blat), float(blng))
+                    if dkm <= 5.0 and mid_b not in cand_ids:
+                        nearby_markets.append(
+                            {
+                                "market_id": mid_b,
+                                "market_name": str(bm["market_name"]),
+                                "state": str(bm["admin_level_1"] or ""),
+                                "district": str(bm["admin_level_2"] or ""),
+                                "verification_status": ov["verification_status"] if ov else "UNVERIFIED",
+                                "distance_km": round(dkm, 3),
+                                "lat": float(blat),
+                                "lng": float(blng),
+                            }
+                        )
+                nearby_markets.sort(key=lambda x: x["distance_km"])
+
+        return {
+            "review_item": item,
+            "external_source": source_meta,
+            "candidates": candidates,
+            "duplicate_investigation": {
+                "sibling_queue_items": sibling_queue,
+                "active_duplicate_links": dup_links,
+                "nearby_canonical_within_5km": nearby_markets[:15],
+            },
+            "geometry_investigation": {
+                "rejection_category": item.get("rejection_category"),
+                "containment_checks": geometry_checks,
+                "boundary_geojson": {
+                    "type": "FeatureCollection",
+                    "features": boundary_features[:4],
+                },
+            },
+            "resolution_history": history,
+        }
+
+    def assign_review_item(
+        self,
+        review_id: str,
+        *,
+        admin_user_id: str,
+        req: ReviewAssignmentRequest,
+    ) -> Dict[str, Any]:
+        now_iso = datetime.now(timezone.utc).isoformat()
+        with self.app_db._write_lock, self.app_db.connect(write=True) as conn:
+            row = conn.execute("SELECT * FROM market_identity_review_queue WHERE id = ?", (review_id,)).fetchone()
+            if row is None:
+                raise LookupError(f"Review queue item '{review_id}' not found.")
+            cur_ver = int(row["version"] or 1)
+            if req.expected_version is not None and cur_ver != req.expected_version:
+                raise ReviewConflictError(
+                    f"Version conflict on review item '{review_id}': expected v{req.expected_version}, found v{cur_ver}."
+                )
+            assignee = (req.assigned_to_user_id or "").strip() or None
+            if assignee is not None:
+                u = conn.execute("SELECT id, account_status FROM users WHERE id = ?", (assignee,)).fetchone()
+                if u is None or str(u["account_status"]).upper() != "ACTIVE":
+                    raise ValueError(f"Assigned reviewer user '{assignee}' was not found or is inactive.")
+            new_prio = req.priority_tier or str(row["priority_tier"] or "NORMAL")
+            conn.execute(
+                """
+                UPDATE market_identity_review_queue
+                SET assigned_to_user_id = ?,
+                    assigned_at = ?,
+                    priority_tier = ?,
+                    version = version + 1,
+                    updated_at = ?
+                WHERE id = ?
+                """,
+                (assignee, now_iso if assignee else None, new_prio, now_iso, review_id),
+            )
+            updated = conn.execute(
+                """
+                SELECT q.*, COALESCE(u.email, '') AS assigned_to_email, COALESCE(u.display_name, '') AS assigned_to_name
+                FROM market_identity_review_queue q
+                LEFT JOIN users u ON u.id = q.assigned_to_user_id
+                WHERE q.id = ?
+                """,
+                (review_id,),
+            ).fetchone()
+        return self._deserialize_queue_row(updated)
+
     def resolve_review_item(
         self,
         review_id: str,
         *,
         admin_user_id: str,
         req: ReviewResolutionRequest,
+        _fail_after_step: Optional[str] = None,
     ) -> Dict[str, Any]:
+        """
+        Atomically execute human market-identity resolution inside ONE serialized transaction
+        spanning the operation journal, optional enrichment verification batch, duplicate
+        relationship links, pre/post resolution history snapshot, and queue status transition.
+        """
         now_iso = datetime.now(timezone.utc).isoformat()
-        with self.app_db.connect(write=False) as conn:
-            row = conn.execute("SELECT * FROM market_identity_review_queue WHERE id = ?", (review_id,)).fetchone()
-        if row is None:
-            raise LookupError(f"Review queue item '{review_id}' not found.")
-        row_d = dict(row)
-
-        staged_batch_id = ""
-        if req.resolution_status in ("APPROVED_MATCH", "APPROVED_CANDIDATE"):
-            target_id = req.matched_market_id.strip()
-            if not target_id:
-                raise ValueError("matched_market_id is required when approving a review item.")
-            lat_v, lng_v = validate_wgs84_coordinate(row_d["external_lat"], row_d["external_lng"])
-            prop_status = "VERIFIED" if req.resolution_status == "APPROVED_MATCH" else "CANDIDATE"
-            batch = self.geo_intel.stage_dry_run_batch(
-                actor_user_id=admin_user_id,
-                req=EnrichmentDryRunRequest(
-                    source_name=f"Review Resolution ({row_d['source_id']})",
-                    source_reference=f"{row_d['source_id']}#{row_d['external_record_id']}",
-                    verification_method="ADMIN_IDENTITY_REVIEW_RESOLUTION",
-                    notes=req.notes or f"Resolved review {review_id}",
-                    rows=[
-                        EnrichmentRowInput(
-                            market_id=target_id,
-                            market_name=str(row_d["external_market_name"]),
-                            state=str(row_d["external_state"]),
-                            district=str(row_d["external_district"]),
-                            country_iso2="IN",
-                            lat=lat_v,
-                            lng=lng_v,
-                            coordinate_granularity="market_point",
-                            proposed_status=prop_status,
-                            source_reference=f"{row_d['source_id']}#{row_d['external_record_id']}",
-                        )
-                    ],
-                ),
-            )
-            approved = self.geo_intel.approve_batch(
-                batch["id"],
-                admin_user_id=admin_user_id,
-                notes=f"Approved via review queue {review_id}",
-            )
-            staged_batch_id = str(approved["id"])
+        op_id = f"revop_{uuid.uuid4().hex[:14]}"
+        res_id = f"revres_{uuid.uuid4().hex[:14]}"
+        status_u = req.resolution_status.upper()
 
         with self.app_db._write_lock, self.app_db.connect(write=True) as conn:
+            if req.idempotency_key:
+                prev_op = conn.execute(
+                    "SELECT * FROM market_identity_review_operations WHERE review_id = ? AND idempotency_key = ?",
+                    (review_id, req.idempotency_key),
+                ).fetchone()
+                if prev_op is not None:
+                    if str(prev_op["status"]) == "COMPLETED":
+                        cur_row = conn.execute("SELECT * FROM market_identity_review_queue WHERE id = ?", (review_id,)).fetchone()
+                        res_d = self._deserialize_queue_row(cur_row)
+                        res_d["applied_batch_id"] = str(prev_op["linked_batch_id"] or "")
+                        res_d["operation_id"] = str(prev_op["op_id"])
+                        res_d["idempotent_replay"] = True
+                        return res_d
+                    raise ReviewConflictError(f"Operation with idempotency_key '{req.idempotency_key}' already exists in status '{prev_op['status']}'.")
+
+            row = conn.execute("SELECT * FROM market_identity_review_queue WHERE id = ?", (review_id,)).fetchone()
+            if row is None:
+                raise LookupError(f"Review queue item '{review_id}' not found.")
+            row_d = self._deserialize_queue_row(row)
+            ver_before = int(row_d["version"])
+            if req.expected_version is not None and ver_before != req.expected_version:
+                raise ReviewConflictError(
+                    f"Concurrent modification detected on '{review_id}': expected v{req.expected_version}, actual v{ver_before}."
+                )
+            prev_status = str(row_d["resolution_status"])
+            if prev_status in SETTLED_RESOLUTION_STATUSES:
+                raise ReviewConflictError(
+                    f"Review item '{review_id}' is already settled as '{prev_status}'. Execute rollback before re-resolving."
+                )
+
+            cand_ids: List[str] = list(row_d["candidate_market_ids"])
+            target_id = req.matched_market_id.strip()
+            dup_ids: List[str] = [d for d in req.duplicate_market_ids if d]
+            requires_target = status_u in ("CONFIRMED_DISTINCT", "CONFIRMED_DUPLICATE", "APPROVED_MATCH", "APPROVED_CANDIDATE")
+            if requires_target and not target_id:
+                raise ValueError(f"matched_market_id is required when resolving as '{status_u}'.")
+
+            mkt_country = ""
+            mkt_state = ""
+            base_mkt: Optional[Dict[str, Any]] = None
+            with self.geo_intel._connect_market_ro() as mconn:
+                if target_id:
+                    mr = mconn.execute("SELECT * FROM agricultural_markets WHERE market_id = ?", (target_id,)).fetchone()
+                    if mr is None:
+                        raise ValueError(f"Canonical market_id '{target_id}' does not exist in canonical registry.")
+                    base_mkt = dict(mr)
+                    if cand_ids and target_id not in cand_ids:
+                        raise ValueError(
+                            f"Canonical market_id '{target_id}' does not belong to candidate set for '{review_id}'."
+                        )
+                    mkt_country = str(base_mkt.get("country_iso2") or "").upper()
+                    mkt_state = str(base_mkt.get("admin_level_1") or "")
+                    ext_state_norm = normalize_state_token(str(row_d.get("external_state") or ""))
+                    canon_state_norm = normalize_state_token(mkt_state)
+                    if ext_state_norm and canon_state_norm and ext_state_norm != canon_state_norm and status_u != "SOURCE_CONFLICT":
+                        raise ValueError(
+                            f"State mismatch between external record ('{row_d['external_state']}') and canonical market ('{mkt_state}'). Use SOURCE_CONFLICT if sources disagree."
+                        )
+
+                if status_u == "CONFIRMED_DUPLICATE":
+                    if not dup_ids and len(cand_ids) > 1:
+                        dup_ids = [c for c in cand_ids if c != target_id]
+                    if not dup_ids:
+                        raise ValueError("CONFIRMED_DUPLICATE requires at least one duplicate canonical market ID alongside the primary survivor.")
+                    if target_id in dup_ids:
+                        raise ValueError("Primary matched_market_id cannot also appear in duplicate_market_ids.")
+                    for did in dup_ids:
+                        dm = mconn.execute("SELECT market_id FROM agricultural_markets WHERE market_id = ?", (did,)).fetchone()
+                        if dm is None:
+                            raise ValueError(f"Duplicate canonical market_id '{did}' does not exist.")
+                        if cand_ids and did not in cand_ids:
+                            raise ValueError(f"Duplicate canonical market_id '{did}' does not belong to queue candidate set.")
+
+            # Step 1: Durable operation journal STARTED
+            conn.execute(
+                """
+                INSERT INTO market_identity_review_operations (
+                    op_id, review_id, actor_user_id, operation_type, idempotency_key,
+                    status, payload_json, linked_batch_id, error_detail, created_at, updated_at
+                ) VALUES (?, ?, ?, 'RESOLVE', ?, 'STARTED', ?, '', '', ?, ?)
+                """,
+                (
+                    op_id,
+                    review_id,
+                    admin_user_id,
+                    req.idempotency_key or None,
+                    json.dumps(
+                        {
+                            "resolution_status": status_u,
+                            "matched_market_id": target_id,
+                            "duplicate_market_ids": dup_ids,
+                            "apply_coordinates": req.apply_coordinates,
+                        }
+                    ),
+                    now_iso,
+                    now_iso,
+                ),
+            )
+            if _fail_after_step == "AFTER_OP_START":
+                raise RuntimeError("Injected interruption AFTER_OP_START")
+
+            # Step 2: Optional coordinate staging & approval on the SAME connection
+            staged_batch_id = ""
+            grants_coords = (
+                (status_u in ("CONFIRMED_DISTINCT", "APPROVED_MATCH") and req.apply_coordinates)
+                or status_u == "APPROVED_CANDIDATE"
+            )
+            if grants_coords:
+                if row_d.get("external_lat") is None or row_d.get("external_lng") is None:
+                    raise ValueError("External queue record has no valid coordinates to promote.")
+                lat_v, lng_v = validate_wgs84_coordinate(row_d["external_lat"], row_d["external_lng"])
+                prop_status = "CANDIDATE" if status_u == "APPROVED_CANDIDATE" else "VERIFIED"
+                if status_u in ("CONFIRMED_DISTINCT", "APPROVED_MATCH") and row_d["match_classification"] == "GEOMETRY_REJECTED":
+                    if row_d.get("rejection_category") in ("DUPLICATE_COORDS_OR_SAME_GEOMETRY", "CHECK_STATE_MISMATCH"):
+                        raise ReviewConflictError(
+                            f"Cannot promote {row_d.get('rejection_category')} item coordinates directly to VERIFIED; resolve identity without coordinate promotion or use GEOMETRY_RECHECK."
+                        )
+
+                batch = self.geo_intel.stage_dry_run_in_conn(
+                    conn,
+                    actor_user_id=admin_user_id,
+                    req=EnrichmentDryRunRequest(
+                        source_name=f"Review Resolution ({row_d['source_id']})",
+                        source_reference=f"{row_d['source_id']}#{row_d['external_record_id']}",
+                        verification_method="ADMIN_IDENTITY_REVIEW_RESOLUTION",
+                        notes=req.notes,
+                        rows=[
+                            EnrichmentRowInput(
+                                market_id=target_id,
+                                market_name=str(row_d["external_market_name"]),
+                                state=str(mkt_state or row_d["external_state"]),
+                                district=str(base_mkt.get("admin_level_2") or row_d["external_district"]) if base_mkt else str(row_d["external_district"]),
+                                country_iso2=mkt_country or "IN",
+                                lat=lat_v,
+                                lng=lng_v,
+                                coordinate_granularity="market_point",
+                                proposed_status=prop_status,
+                                source_reference=f"{row_d['source_id']}#{row_d['external_record_id']}",
+                            )
+                        ],
+                    ),
+                )
+                staged_batch_id = str(batch["id"])
+                conn.execute(
+                    "UPDATE market_identity_review_operations SET status = 'BATCH_STAGED', linked_batch_id = ?, updated_at = ? WHERE op_id = ?",
+                    (staged_batch_id, now_iso, op_id),
+                )
+                if _fail_after_step == "AFTER_BATCH_STAGE":
+                    raise RuntimeError("Injected interruption AFTER_BATCH_STAGE")
+
+                first_item = batch["items"][0] if batch["items"] else {}
+                disp = str(first_item.get("stage_disposition") or "")
+                if disp in ("CONFLICT_HOLD", "REJECTED_INVALID"):
+                    raise ReviewConflictError(
+                        str(first_item.get("validation_reason") or "Coordinate failed geometry or conflict check.")
+                    )
+                if disp.startswith("PROPOSED_"):
+                    approved = self.geo_intel.approve_batch_in_conn(
+                        conn,
+                        staged_batch_id,
+                        admin_user_id=admin_user_id,
+                        notes=f"Approved via P1.9 review {review_id}: {req.notes}",
+                    )
+                    staged_batch_id = str(approved["id"])
+                conn.execute(
+                    "UPDATE market_identity_review_operations SET status = 'APPLIED', linked_batch_id = ?, updated_at = ? WHERE op_id = ?",
+                    (staged_batch_id, now_iso, op_id),
+                )
+                if _fail_after_step == "AFTER_BATCH_APPROVE":
+                    raise RuntimeError("Injected interruption AFTER_BATCH_APPROVE")
+
+            # Step 3: Immutable pre/post resolution history snapshot (inserted before duplicate FK children)
+            ver_after = ver_before + 1
+            conn.execute(
+                """
+                INSERT INTO market_identity_review_resolutions (
+                    id, review_id, op_id, action_type, previous_resolution_status, new_resolution_status,
+                    previous_matched_market_id, new_matched_market_id, duplicate_market_ids_json,
+                    previous_resolution_note, new_resolution_note, evidence_refs_json, applied_batch_id,
+                    actor_user_id, version_before, version_after, created_at
+                ) VALUES (?, ?, ?, 'RESOLVE', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    res_id,
+                    review_id,
+                    op_id,
+                    prev_status,
+                    status_u,
+                    str(row_d.get("matched_market_id") or ""),
+                    target_id,
+                    json.dumps(dup_ids),
+                    str(row_d.get("resolution_note") or ""),
+                    req.notes,
+                    json.dumps(req.evidence_refs),
+                    staged_batch_id,
+                    admin_user_id,
+                    ver_before,
+                    ver_after,
+                    now_iso,
+                ),
+            )
+            if _fail_after_step == "AFTER_RESOLUTION_INSERT":
+                raise RuntimeError("Injected interruption AFTER_RESOLUTION_INSERT")
+
+            # Step 4: Non-destructive duplicate relationships (agropulse_app.db only)
+            if status_u == "CONFIRMED_DUPLICATE":
+                for did in dup_ids:
+                    link_id = f"duplink_{uuid.uuid4().hex[:14]}"
+                    conn.execute(
+                        """
+                        INSERT INTO market_identity_duplicate_links (
+                            id, primary_market_id, duplicate_market_id, review_id, resolution_id,
+                            source_id, evidence_note, created_by_user_id, created_at, active
+                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
+                        """,
+                        (link_id, target_id, did, review_id, res_id, row_d["source_id"], req.notes, admin_user_id, now_iso),
+                    )
+                if _fail_after_step == "AFTER_DUP_LINK":
+                    raise RuntimeError("Injected interruption AFTER_DUP_LINK")
+
+            # Step 5: Queue update & COMPLETED journal state
             conn.execute(
                 """
                 UPDATE market_identity_review_queue
                 SET resolution_status = ?,
                     matched_market_id = CASE WHEN ? != '' THEN ? ELSE matched_market_id END,
-                    resolution_note = CASE WHEN ? != '' THEN ? ELSE resolution_note END,
+                    duplicate_group_ids_json = CASE WHEN ? = 'CONFIRMED_DUPLICATE' THEN ? ELSE duplicate_group_ids_json END,
+                    resolution_note = ?,
                     resolved_by_user_id = ?,
-                    resolved_at = ?
+                    resolved_at = ?,
+                    version = ?,
+                    updated_at = ?
                 WHERE id = ?
                 """,
                 (
-                    req.resolution_status,
-                    req.matched_market_id,
-                    req.matched_market_id,
-                    req.notes,
+                    status_u,
+                    target_id,
+                    target_id,
+                    status_u,
+                    json.dumps(dup_ids),
                     req.notes,
                     admin_user_id,
+                    now_iso,
+                    ver_after,
                     now_iso,
                     review_id,
                 ),
             )
-            updated = dict(conn.execute("SELECT * FROM market_identity_review_queue WHERE id = ?", (review_id,)).fetchone())
-        updated["candidate_market_ids"] = json.loads(updated.pop("candidate_market_ids_json", "[]") or "[]")
-        updated["applied_batch_id"] = staged_batch_id
-        return updated
+            conn.execute(
+                "UPDATE market_identity_review_operations SET status = 'COMPLETED', updated_at = ? WHERE op_id = ?",
+                (now_iso, op_id),
+            )
+            updated = conn.execute("SELECT * FROM market_identity_review_queue WHERE id = ?", (review_id,)).fetchone()
+        out = self._deserialize_queue_row(updated)
+        out["applied_batch_id"] = staged_batch_id
+        out["resolution_id"] = res_id
+        out["operation_id"] = op_id
+        out["idempotent_replay"] = False
+        return out
+
+    def rollback_review_item(
+        self,
+        review_id: str,
+        *,
+        admin_user_id: str,
+        req: ReviewRollbackRequest,
+    ) -> Dict[str, Any]:
+        """Atomically reverse the latest non-rolled-back resolution for a review item."""
+        now_iso = datetime.now(timezone.utc).isoformat()
+        op_id = f"revop_{uuid.uuid4().hex[:14]}"
+        rb_res_id = f"revres_{uuid.uuid4().hex[:14]}"
+
+        with self.app_db._write_lock, self.app_db.connect(write=True) as conn:
+            row = conn.execute("SELECT * FROM market_identity_review_queue WHERE id = ?", (review_id,)).fetchone()
+            if row is None:
+                raise LookupError(f"Review queue item '{review_id}' not found.")
+            row_d = self._deserialize_queue_row(row)
+            ver_before = int(row_d["version"])
+            if req.expected_version is not None and ver_before != req.expected_version:
+                raise ReviewConflictError(
+                    f"Version conflict on rollback of '{review_id}': expected v{req.expected_version}, found v{ver_before}."
+                )
+
+            latest = conn.execute(
+                """
+                SELECT * FROM market_identity_review_resolutions
+                WHERE review_id = ? AND action_type = 'RESOLVE' AND rolled_back_at IS NULL
+                ORDER BY created_at DESC LIMIT 1
+                """,
+                (review_id,),
+            ).fetchone()
+            if latest is None:
+                raise ReviewConflictError(f"Review item '{review_id}' has no active resolution to roll back.")
+
+            conn.execute(
+                """
+                INSERT INTO market_identity_review_operations (
+                    op_id, review_id, actor_user_id, operation_type, idempotency_key,
+                    status, payload_json, linked_batch_id, error_detail, created_at, updated_at
+                ) VALUES (?, ?, ?, 'ROLLBACK', NULL, 'STARTED', ?, ?, '', ?, ?)
+                """,
+                (op_id, review_id, admin_user_id, json.dumps({"target_resolution_id": latest["id"]}), str(latest["applied_batch_id"] or ""), now_iso, now_iso),
+            )
+
+            batch_id = str(latest["applied_batch_id"] or "")
+            if batch_id:
+                b_row = conn.execute("SELECT status FROM geo_enrichment_batches WHERE id = ?", (batch_id,)).fetchone()
+                if b_row is not None and str(b_row["status"]) == "APPROVED":
+                    self.geo_intel.rollback_batch_in_conn(
+                        conn,
+                        batch_id,
+                        admin_user_id=admin_user_id,
+                        notes=f"Rolled back by review reversal {rb_res_id}: {req.notes}",
+                    )
+
+            conn.execute(
+                """
+                UPDATE market_identity_duplicate_links
+                SET active = 0, deactivated_at = ?, deactivated_by_user_id = ?, deactivation_reason = ?
+                WHERE review_id = ? AND resolution_id = ? AND active = 1
+                """,
+                (now_iso, admin_user_id, req.notes, review_id, latest["id"]),
+            )
+            conn.execute(
+                """
+                UPDATE market_identity_review_resolutions
+                SET rolled_back_at = ?, rolled_back_by_user_id = ?, rollback_reason = ?
+                WHERE id = ?
+                """,
+                (now_iso, admin_user_id, req.notes, latest["id"]),
+            )
+            ver_after = ver_before + 1
+            prev_status = str(latest["previous_resolution_status"])
+            prev_matched = str(latest["previous_matched_market_id"] or "")
+            prev_note = str(latest["previous_resolution_note"] or "")
+
+            conn.execute(
+                """
+                INSERT INTO market_identity_review_resolutions (
+                    id, review_id, op_id, action_type, previous_resolution_status, new_resolution_status,
+                    previous_matched_market_id, new_matched_market_id, duplicate_market_ids_json,
+                    previous_resolution_note, new_resolution_note, evidence_refs_json, applied_batch_id,
+                    actor_user_id, version_before, version_after, created_at
+                ) VALUES (?, ?, ?, 'ROLLBACK', ?, ?, ?, ?, '[]', ?, ?, '[]', ?, ?, ?, ?, ?)
+                """,
+                (
+                    rb_res_id,
+                    review_id,
+                    op_id,
+                    str(row_d["resolution_status"]),
+                    prev_status,
+                    str(row_d.get("matched_market_id") or ""),
+                    prev_matched,
+                    str(row_d.get("resolution_note") or ""),
+                    req.notes,
+                    batch_id,
+                    admin_user_id,
+                    ver_before,
+                    ver_after,
+                    now_iso,
+                ),
+            )
+            conn.execute(
+                """
+                UPDATE market_identity_review_queue
+                SET resolution_status = ?,
+                    matched_market_id = ?,
+                    duplicate_group_ids_json = '[]',
+                    resolution_note = ?,
+                    resolved_by_user_id = CASE WHEN ? = 'PENDING' THEN NULL ELSE resolved_by_user_id END,
+                    resolved_at = CASE WHEN ? = 'PENDING' THEN NULL ELSE resolved_at END,
+                    version = ?,
+                    updated_at = ?
+                WHERE id = ?
+                """,
+                (prev_status, prev_matched, prev_note, prev_status, prev_status, ver_after, now_iso, review_id),
+            )
+            conn.execute(
+                "UPDATE market_identity_review_operations SET status = 'COMPLETED', updated_at = ? WHERE op_id = ?",
+                (now_iso, op_id),
+            )
+            updated = conn.execute("SELECT * FROM market_identity_review_queue WHERE id = ?", (review_id,)).fetchone()
+        out = self._deserialize_queue_row(updated)
+        out["rolled_back_resolution_id"] = str(latest["id"])
+        out["rollback_event_id"] = rb_res_id
+        return out
+
+    def list_review_history(
+        self,
+        *,
+        review_id: Optional[str] = None,
+        actor_user_id: Optional[str] = None,
+        action_type: Optional[str] = None,
+        limit: int = 50,
+        offset: int = 0,
+    ) -> Dict[str, Any]:
+        clauses = ["1=1"]
+        params: List[Any] = []
+        if review_id:
+            clauses.append("r.review_id = ?")
+            params.append(review_id.strip())
+        if actor_user_id:
+            clauses.append("r.actor_user_id = ?")
+            params.append(actor_user_id.strip())
+        if action_type:
+            clauses.append("r.action_type = ?")
+            params.append(action_type.strip().upper())
+        where = " AND ".join(clauses)
+        with self.app_db.connect(write=False) as conn:
+            total = conn.execute(f"SELECT COUNT(*) FROM market_identity_review_resolutions r WHERE {where}", params).fetchone()[0]
+            rows = conn.execute(
+                f"""
+                SELECT r.*, q.external_market_name, q.external_state, q.external_district,
+                       COALESCE(u.email, '') AS actor_email, COALESCE(u.display_name, '') AS actor_name
+                FROM market_identity_review_resolutions r
+                LEFT JOIN market_identity_review_queue q ON q.id = r.review_id
+                LEFT JOIN users u ON u.id = r.actor_user_id
+                WHERE {where}
+                ORDER BY r.created_at DESC
+                LIMIT ? OFFSET ?
+                """,
+                [*params, limit, offset],
+            ).fetchall()
+        items = []
+        for r in rows:
+            d = dict(r)
+            d["duplicate_market_ids"] = json.loads(d.pop("duplicate_market_ids_json", "[]") or "[]")
+            d["evidence_refs"] = json.loads(d.pop("evidence_refs_json", "[]") or "[]")
+            items.append(d)
+        return {"total": int(total), "limit": limit, "offset": offset, "items": items}
+
+    def reconcile_interrupted_operations(self) -> Dict[str, Any]:
+        """Inspect and mark stale non-terminal journal rows left from interrupted executions."""
+        now_iso = datetime.now(timezone.utc).isoformat()
+        with self.app_db._write_lock, self.app_db.connect(write=True) as conn:
+            stuck = conn.execute(
+                "SELECT * FROM market_identity_review_operations WHERE status IN ('STARTED', 'BATCH_STAGED', 'APPLIED')"
+            ).fetchall()
+            reconciled = 0
+            for op in stuck:
+                res_exists = conn.execute(
+                    "SELECT id FROM market_identity_review_resolutions WHERE op_id = ?",
+                    (op["op_id"],),
+                ).fetchone()
+                new_status = "COMPLETED" if res_exists is not None else "FAILED"
+                conn.execute(
+                    "UPDATE market_identity_review_operations SET status = ?, error_detail = ?, updated_at = ? WHERE op_id = ?",
+                    (new_status, "" if res_exists else "Reconciled incomplete operation safely.", now_iso, op["op_id"]),
+                )
+                reconciled += 1
+        return {"inspected_incomplete": len(stuck), "reconciled": reconciled}
 
     def list_pilot_runs(self, *, limit: int = 10) -> List[Dict[str, Any]]:
         with self.app_db.connect(write=False) as conn:
@@ -990,6 +1780,64 @@ class MarketAcquisitionService:
                     "SELECT id, created_at, status, source_name, counts_json FROM geo_enrichment_batches ORDER BY created_at ASC LIMIT 25"
                 ).fetchall()
             ]
+            all_q_rows = conn.execute(
+                "SELECT pilot_state, external_district, resolution_status, created_at, assigned_to_user_id FROM market_identity_review_queue"
+            ).fetchall()
+            workload_rows = conn.execute(
+                """
+                SELECT q.assigned_to_user_id, COALESCE(u.email, '') AS email, COALESCE(u.display_name, '') AS full_name,
+                       COUNT(*) AS assigned_count,
+                       SUM(CASE WHEN q.resolution_status = 'PENDING' THEN 1 ELSE 0 END) AS pending_count
+                FROM market_identity_review_queue q
+                LEFT JOIN users u ON u.id = q.assigned_to_user_id
+                WHERE q.assigned_to_user_id IS NOT NULL AND q.assigned_to_user_id != ''
+                GROUP BY q.assigned_to_user_id
+                """
+            ).fetchall()
+            res_action_counts = {
+                str(r[0]): int(r[1])
+                for r in conn.execute(
+                    "SELECT action_type, COUNT(*) FROM market_identity_review_resolutions GROUP BY action_type"
+                ).fetchall()
+            }
+            active_dup_links = int(
+                conn.execute("SELECT COUNT(*) FROM market_identity_duplicate_links WHERE active = 1").fetchone()[0]
+            )
+
+        now_dt = datetime.now(timezone.utc)
+        age_buckets = {"under_24h": 0, "days_1_to_7": 0, "over_7d": 0}
+        state_backlog: Counter[str] = Counter()
+        for qr in all_q_rows:
+            st_r = str(qr["resolution_status"])
+            if st_r in ("PENDING", "NEEDS_MORE_EVIDENCE", "GEOMETRY_RECHECK", "SOURCE_CONFLICT"):
+                state_backlog[str(qr["pilot_state"] or "Unknown")] += 1
+                try:
+                    cdt = datetime.fromisoformat(str(qr["created_at"]).replace("Z", "+00:00"))
+                    if cdt.tzinfo is None:
+                        cdt = cdt.replace(tzinfo=timezone.utc)
+                    age_h = (now_dt - cdt).total_seconds() / 3600.0
+                    if age_h < 24.0:
+                        age_buckets["under_24h"] += 1
+                    elif age_h <= 168.0:
+                        age_buckets["days_1_to_7"] += 1
+                    else:
+                        age_buckets["over_7d"] += 1
+                except ValueError:
+                    age_buckets["days_1_to_7"] += 1
+
+        review_queue_analytics = {
+            "total_queue_items": len(all_q_rows),
+            "pending_count": sum(1 for r in all_q_rows if r["resolution_status"] == "PENDING"),
+            "open_backlog_count": sum(
+                1 for r in all_q_rows if r["resolution_status"] in ("PENDING", "NEEDS_MORE_EVIDENCE", "GEOMETRY_RECHECK", "SOURCE_CONFLICT")
+            ),
+            "total_resolutions": res_action_counts.get("RESOLVE", 0),
+            "total_rollbacks": res_action_counts.get("ROLLBACK", 0),
+            "active_duplicate_links": active_dup_links,
+            "ageing_buckets": age_buckets,
+            "backlog_by_state": [{"state": st, "count": cnt} for st, cnt in state_backlog.most_common()],
+            "reviewer_workload": [dict(wr) for wr in workload_rows],
+        }
 
         rej_row_counts: Counter[str] = Counter()
         rej_canon_counts: Counter[str] = Counter()
@@ -1073,5 +1921,6 @@ class MarketAcquisitionService:
             "milestone_coverage_progression": milestone_progression,
             "recent_batches": batches,
             "recent_pilot_runs": pilots,
+            "review_queue_analytics": review_queue_analytics,
             "quality_issues_summary": cov["quality_issues_summary"],
         }

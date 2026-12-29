@@ -191,9 +191,8 @@ class GeospatialIntelligenceService:
         conn.row_factory = sqlite3.Row
         return conn
 
-    def _load_overlay_map(self) -> Dict[str, Dict[str, Any]]:
-        with self.app_db.connect(write=False) as conn:
-            rows = conn.execute("SELECT * FROM market_coordinate_verifications").fetchall()
+    def _load_overlay_map_in_conn(self, conn: sqlite3.Connection) -> Dict[str, Dict[str, Any]]:
+        rows = conn.execute("SELECT * FROM market_coordinate_verifications").fetchall()
         out: Dict[str, Dict[str, Any]] = {}
         for r in rows:
             d = dict(r)
@@ -203,6 +202,10 @@ class GeospatialIntelligenceService:
                 d["candidate_coords"] = []
             out[str(d["market_id"])] = d
         return out
+
+    def _load_overlay_map(self) -> Dict[str, Dict[str, Any]]:
+        with self.app_db.connect(write=False) as conn:
+            return self._load_overlay_map_in_conn(conn)
 
     def _classify_market_row(
         self,
@@ -929,9 +932,19 @@ class GeospatialIntelligenceService:
         actor_user_id: str,
         req: EnrichmentDryRunRequest,
     ) -> Dict[str, Any]:
+        with self.app_db._write_lock, self.app_db.connect(write=True) as conn:
+            return self.stage_dry_run_in_conn(conn, actor_user_id=actor_user_id, req=req)
+
+    def stage_dry_run_in_conn(
+        self,
+        conn: sqlite3.Connection,
+        *,
+        actor_user_id: str,
+        req: EnrichmentDryRunRequest,
+    ) -> Dict[str, Any]:
         batch_id = f"geobatch_{uuid.uuid4().hex[:14]}"
         now_iso = datetime.now(timezone.utc).isoformat()
-        overlay_map = self._load_overlay_map()
+        overlay_map = self._load_overlay_map_in_conn(conn)
 
         with self._connect_market_ro() as mconn:
             all_mkts = mconn.execute("SELECT * FROM agricultural_markets").fetchall()
@@ -1133,46 +1146,45 @@ class GeospatialIntelligenceService:
                     )
                 )
 
-        with self.app_db._write_lock, self.app_db.connect(write=True) as conn:
+        conn.execute(
+            """
+            INSERT INTO geo_enrichment_batches (
+                id, actor_user_id, source_name, source_reference, verification_method,
+                status, counts_json, notes, created_at
+            ) VALUES (?, ?, ?, ?, ?, 'DRY_RUN', ?, ?, ?)
+            """,
+            (
+                batch_id,
+                actor_user_id,
+                req.source_name,
+                req.source_reference,
+                req.verification_method,
+                json.dumps(dict(counts)),
+                req.notes,
+                now_iso,
+            ),
+        )
+        for s in staged_rows:
             conn.execute(
                 """
-                INSERT INTO geo_enrichment_batches (
-                    id, actor_user_id, source_name, source_reference, verification_method,
-                    status, counts_json, notes, created_at
-                ) VALUES (?, ?, ?, ?, ?, 'DRY_RUN', ?, ?, ?)
+                INSERT INTO geo_enrichment_staged_items (
+                    id, batch_id, row_number, market_id, submitted_name, submitted_state,
+                    submitted_district, proposed_lat, proposed_lng, proposed_status,
+                    proposed_granularity, confidence_classification, stage_disposition,
+                    validation_reason, previous_record_json, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
-                    batch_id,
-                    actor_user_id,
-                    req.source_name,
-                    req.source_reference,
-                    req.verification_method,
-                    json.dumps(dict(counts)),
-                    req.notes,
+                    s["id"], batch_id, s["row_number"], s["market_id"], s["submitted_name"],
+                    s["submitted_state"], s["submitted_district"], s["proposed_lat"], s["proposed_lng"],
+                    s["proposed_status"], s["proposed_granularity"], s["confidence_classification"],
+                    s["stage_disposition"], s["validation_reason"],
+                    json.dumps(s["previous_record"]) if s["previous_record"] is not None else None,
                     now_iso,
                 ),
             )
-            for s in staged_rows:
-                conn.execute(
-                    """
-                    INSERT INTO geo_enrichment_staged_items (
-                        id, batch_id, row_number, market_id, submitted_name, submitted_state,
-                        submitted_district, proposed_lat, proposed_lng, proposed_status,
-                        proposed_granularity, confidence_classification, stage_disposition,
-                        validation_reason, previous_record_json, created_at
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                    """,
-                    (
-                        s["id"], batch_id, s["row_number"], s["market_id"], s["submitted_name"],
-                        s["submitted_state"], s["submitted_district"], s["proposed_lat"], s["proposed_lng"],
-                        s["proposed_status"], s["proposed_granularity"], s["confidence_classification"],
-                        s["stage_disposition"], s["validation_reason"],
-                        json.dumps(s["previous_record"]) if s["previous_record"] is not None else None,
-                        now_iso,
-                    ),
-                )
 
-        return self.get_batch(batch_id)
+        return self.get_batch_in_conn(conn, batch_id)
 
     def _make_staged_row(
         self,
@@ -1225,15 +1237,14 @@ class GeospatialIntelligenceService:
             out.append(d)
         return out
 
-    def get_batch(self, batch_id: str) -> Dict[str, Any]:
-        with self.app_db.connect(write=False) as conn:
-            b = conn.execute("SELECT * FROM geo_enrichment_batches WHERE id = ?", (batch_id,)).fetchone()
-            if b is None:
-                raise LookupError(f"Enrichment batch '{batch_id}' not found.")
-            items = conn.execute(
-                "SELECT * FROM geo_enrichment_staged_items WHERE batch_id = ? ORDER BY row_number ASC",
-                (batch_id,),
-            ).fetchall()
+    def get_batch_in_conn(self, conn: sqlite3.Connection, batch_id: str) -> Dict[str, Any]:
+        b = conn.execute("SELECT * FROM geo_enrichment_batches WHERE id = ?", (batch_id,)).fetchone()
+        if b is None:
+            raise LookupError(f"Enrichment batch '{batch_id}' not found.")
+        items = conn.execute(
+            "SELECT * FROM geo_enrichment_staged_items WHERE batch_id = ? ORDER BY row_number ASC",
+            (batch_id,),
+        ).fetchall()
         batch_dict = dict(b)
         batch_dict["counts"] = json.loads(batch_dict.pop("counts_json", "{}") or "{}")
         staged = []
@@ -1245,31 +1256,108 @@ class GeospatialIntelligenceService:
         batch_dict["items"] = staged
         return batch_dict
 
+    def get_batch(self, batch_id: str) -> Dict[str, Any]:
+        with self.app_db.connect(write=False) as conn:
+            return self.get_batch_in_conn(conn, batch_id)
+
     def approve_batch(self, batch_id: str, *, admin_user_id: str, notes: str = "") -> Dict[str, Any]:
-        now_iso = datetime.now(timezone.utc).isoformat()
         with self.app_db._write_lock, self.app_db.connect(write=True) as conn:
-            batch = conn.execute("SELECT * FROM geo_enrichment_batches WHERE id = ?", (batch_id,)).fetchone()
-            if batch is None:
-                raise LookupError(f"Enrichment batch '{batch_id}' not found.")
-            if batch["status"] != "DRY_RUN":
-                raise ValueError(f"Batch '{batch_id}' is in status '{batch['status']}' and cannot be approved.")
+            return self.approve_batch_in_conn(conn, batch_id, admin_user_id=admin_user_id, notes=notes)
 
-            items = conn.execute(
-                "SELECT * FROM geo_enrichment_staged_items WHERE batch_id = ? ORDER BY row_number ASC",
-                (batch_id,),
-            ).fetchall()
+    def approve_batch_in_conn(
+        self,
+        conn: sqlite3.Connection,
+        batch_id: str,
+        *,
+        admin_user_id: str,
+        notes: str = "",
+    ) -> Dict[str, Any]:
+        now_iso = datetime.now(timezone.utc).isoformat()
+        batch = conn.execute("SELECT * FROM geo_enrichment_batches WHERE id = ?", (batch_id,)).fetchone()
+        if batch is None:
+            raise LookupError(f"Enrichment batch '{batch_id}' not found.")
+        if batch["status"] != "DRY_RUN":
+            raise ValueError(f"Batch '{batch_id}' is in status '{batch['status']}' and cannot be approved.")
 
-            applied_count = 0
-            conflict_count = 0
-            for it in items:
-                disp = str(it["stage_disposition"])
-                mid = str(it["market_id"])
-                if not mid:
-                    continue
-                if disp.startswith("PROPOSED_"):
-                    status = str(it["proposed_status"])
-                    strength = EVIDENCE_STRENGTH.get(status, 0)
-                    src_ref = str(batch["source_reference"] or "")
+        items = conn.execute(
+            "SELECT * FROM geo_enrichment_staged_items WHERE batch_id = ? ORDER BY row_number ASC",
+            (batch_id,),
+        ).fetchall()
+
+        applied_count = 0
+        conflict_count = 0
+        for it in items:
+            disp = str(it["stage_disposition"])
+            mid = str(it["market_id"])
+            if not mid:
+                continue
+            if disp.startswith("PROPOSED_"):
+                status = str(it["proposed_status"])
+                strength = EVIDENCE_STRENGTH.get(status, 0)
+                src_ref = str(batch["source_reference"] or "")
+                conn.execute(
+                    """
+                    INSERT INTO market_coordinate_verifications (
+                        market_id, lat, lng, source_name, source_reference,
+                        verification_method, verified_at, verification_status,
+                        confidence_classification, coordinate_granularity, evidence_strength,
+                        candidate_coords_json, conflict_notes, approved_by_user_id, batch_id, updated_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    ON CONFLICT(market_id) DO UPDATE SET
+                        lat = excluded.lat,
+                        lng = excluded.lng,
+                        source_name = excluded.source_name,
+                        source_reference = excluded.source_reference,
+                        verification_method = excluded.verification_method,
+                        verified_at = excluded.verified_at,
+                        verification_status = excluded.verification_status,
+                        confidence_classification = excluded.confidence_classification,
+                        coordinate_granularity = excluded.coordinate_granularity,
+                        evidence_strength = excluded.evidence_strength,
+                        candidate_coords_json = excluded.candidate_coords_json,
+                        conflict_notes = excluded.conflict_notes,
+                        approved_by_user_id = excluded.approved_by_user_id,
+                        batch_id = excluded.batch_id,
+                        updated_at = excluded.updated_at
+                    """,
+                    (
+                        mid,
+                        it["proposed_lat"],
+                        it["proposed_lng"],
+                        str(batch["source_name"]),
+                        src_ref,
+                        str(batch["verification_method"]),
+                        now_iso,
+                        status,
+                        str(it["confidence_classification"]),
+                        str(it["proposed_granularity"]),
+                        strength,
+                        "[]",
+                        "",
+                        admin_user_id,
+                        batch_id,
+                        now_iso,
+                    ),
+                )
+                conn.execute(
+                    "UPDATE geo_enrichment_staged_items SET stage_disposition = 'APPLIED' WHERE id = ?",
+                    (it["id"],),
+                )
+                applied_count += 1
+            elif disp == "CONFLICT_HOLD":
+                # Record conflicting candidate without overwriting existing coords as verified
+                existing = conn.execute(
+                    "SELECT * FROM market_coordinate_verifications WHERE market_id = ?",
+                    (mid,),
+                ).fetchone()
+                cand_entry = {
+                    "lat": it["proposed_lat"],
+                    "lng": it["proposed_lng"],
+                    "source_name": str(batch["source_name"]),
+                    "reason": str(it["validation_reason"]),
+                    "batch_id": batch_id,
+                }
+                if existing is None:
                     conn.execute(
                         """
                         INSERT INTO market_coordinate_verifications (
@@ -1277,222 +1365,169 @@ class GeospatialIntelligenceService:
                             verification_method, verified_at, verification_status,
                             confidence_classification, coordinate_granularity, evidence_strength,
                             candidate_coords_json, conflict_notes, approved_by_user_id, batch_id, updated_at
-                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                        ON CONFLICT(market_id) DO UPDATE SET
-                            lat = excluded.lat,
-                            lng = excluded.lng,
-                            source_name = excluded.source_name,
-                            source_reference = excluded.source_reference,
-                            verification_method = excluded.verification_method,
-                            verified_at = excluded.verified_at,
-                            verification_status = excluded.verification_status,
-                            confidence_classification = excluded.confidence_classification,
-                            coordinate_granularity = excluded.coordinate_granularity,
-                            evidence_strength = excluded.evidence_strength,
-                            candidate_coords_json = excluded.candidate_coords_json,
-                            conflict_notes = excluded.conflict_notes,
-                            approved_by_user_id = excluded.approved_by_user_id,
-                            batch_id = excluded.batch_id,
-                            updated_at = excluded.updated_at
+                        ) VALUES (?, NULL, NULL, ?, ?, ?, ?, 'CONFLICTED', 'CONFLICTING_EVIDENCE', 'none', 20, ?, ?, ?, ?, ?)
                         """,
                         (
                             mid,
-                            it["proposed_lat"],
-                            it["proposed_lng"],
                             str(batch["source_name"]),
-                            src_ref,
+                            str(batch["source_reference"] or ""),
                             str(batch["verification_method"]),
                             now_iso,
-                            status,
-                            str(it["confidence_classification"]),
-                            str(it["proposed_granularity"]),
-                            strength,
-                            "[]",
-                            "",
+                            json.dumps([cand_entry]),
+                            str(it["validation_reason"]),
                             admin_user_id,
                             batch_id,
                             now_iso,
                         ),
                     )
-                    conn.execute(
-                        "UPDATE geo_enrichment_staged_items SET stage_disposition = 'APPLIED' WHERE id = ?",
-                        (it["id"],),
-                    )
-                    applied_count += 1
-                elif disp == "CONFLICT_HOLD":
-                    # Record conflicting candidate without overwriting existing coords as verified
-                    existing = conn.execute(
-                        "SELECT * FROM market_coordinate_verifications WHERE market_id = ?",
-                        (mid,),
-                    ).fetchone()
-                    cand_entry = {
-                        "lat": it["proposed_lat"],
-                        "lng": it["proposed_lng"],
-                        "source_name": str(batch["source_name"]),
-                        "reason": str(it["validation_reason"]),
-                        "batch_id": batch_id,
-                    }
-                    if existing is None:
+                else:
+                    cands = json.loads(existing["candidate_coords_json"] or "[]")
+                    cands.append(cand_entry)
+                    if str(existing["verification_status"]) == "VERIFIED":
+                        # Never downgrade already-VERIFIED baseline provenance; log competing candidate only
                         conn.execute(
                             """
-                            INSERT INTO market_coordinate_verifications (
-                                market_id, lat, lng, source_name, source_reference,
-                                verification_method, verified_at, verification_status,
-                                confidence_classification, coordinate_granularity, evidence_strength,
-                                candidate_coords_json, conflict_notes, approved_by_user_id, batch_id, updated_at
-                            ) VALUES (?, NULL, NULL, ?, ?, ?, ?, 'CONFLICTED', 'CONFLICTING_EVIDENCE', 'none', 20, ?, ?, ?, ?, ?)
+                            UPDATE market_coordinate_verifications
+                            SET candidate_coords_json = ?,
+                                conflict_notes = ?,
+                                updated_at = ?
+                            WHERE market_id = ?
                             """,
-                            (
-                                mid,
-                                str(batch["source_name"]),
-                                str(batch["source_reference"] or ""),
-                                str(batch["verification_method"]),
-                                now_iso,
-                                json.dumps([cand_entry]),
-                                str(it["validation_reason"]),
-                                admin_user_id,
-                                batch_id,
-                                now_iso,
-                            ),
+                            (json.dumps(cands), str(it["validation_reason"]), now_iso, mid),
                         )
                     else:
-                        cands = json.loads(existing["candidate_coords_json"] or "[]")
-                        cands.append(cand_entry)
-                        if str(existing["verification_status"]) == "VERIFIED":
-                            # Never downgrade already-VERIFIED baseline provenance; log competing candidate only
-                            conn.execute(
-                                """
-                                UPDATE market_coordinate_verifications
-                                SET candidate_coords_json = ?,
-                                    conflict_notes = ?,
-                                    updated_at = ?
-                                WHERE market_id = ?
-                                """,
-                                (json.dumps(cands), str(it["validation_reason"]), now_iso, mid),
-                            )
-                        else:
-                            conn.execute(
-                                """
-                                UPDATE market_coordinate_verifications
-                                SET verification_status = 'CONFLICTED',
-                                    confidence_classification = 'CONFLICTING_EVIDENCE',
-                                    candidate_coords_json = ?,
-                                    conflict_notes = ?,
-                                    updated_at = ?
-                                WHERE market_id = ?
-                                """,
-                                (json.dumps(cands), str(it["validation_reason"]), now_iso, mid),
-                            )
-                    conflict_count += 1
+                        conn.execute(
+                            """
+                            UPDATE market_coordinate_verifications
+                            SET verification_status = 'CONFLICTED',
+                                confidence_classification = 'CONFLICTING_EVIDENCE',
+                                candidate_coords_json = ?,
+                                conflict_notes = ?,
+                                updated_at = ?
+                            WHERE market_id = ?
+                            """,
+                            (json.dumps(cands), str(it["validation_reason"]), now_iso, mid),
+                        )
+                conflict_count += 1
 
-            updated_counts = json.loads(batch["counts_json"] or "{}")
-            updated_counts["APPLIED"] = applied_count
-            updated_counts["CONFLICTED_RECORDED"] = conflict_count
-            conn.execute(
-                """
-                UPDATE geo_enrichment_batches
-                SET status = 'APPROVED',
-                    approved_at = ?,
-                    approved_by_user_id = ?,
-                    counts_json = ?,
-                    notes = CASE WHEN ? != '' THEN ? ELSE notes END
-                WHERE id = ?
-                """,
-                (now_iso, admin_user_id, json.dumps(updated_counts), notes, notes, batch_id),
-            )
-        return self.get_batch(batch_id)
+        updated_counts = json.loads(batch["counts_json"] or "{}")
+        updated_counts["APPLIED"] = applied_count
+        updated_counts["CONFLICTED_RECORDED"] = conflict_count
+        conn.execute(
+            """
+            UPDATE geo_enrichment_batches
+            SET status = 'APPROVED',
+                approved_at = ?,
+                approved_by_user_id = ?,
+                counts_json = ?,
+                notes = CASE WHEN ? != '' THEN ? ELSE notes END
+            WHERE id = ?
+            """,
+            (now_iso, admin_user_id, json.dumps(updated_counts), notes, notes, batch_id),
+        )
+        return self.get_batch_in_conn(conn, batch_id)
 
     def rollback_batch(self, batch_id: str, *, admin_user_id: str, notes: str = "") -> Dict[str, Any]:
-        now_iso = datetime.now(timezone.utc).isoformat()
         with self.app_db._write_lock, self.app_db.connect(write=True) as conn:
-            batch = conn.execute("SELECT * FROM geo_enrichment_batches WHERE id = ?", (batch_id,)).fetchone()
-            if batch is None:
-                raise LookupError(f"Enrichment batch '{batch_id}' not found.")
-            if batch["status"] != "APPROVED":
-                raise ValueError(f"Only APPROVED batches can be rolled back (current status: '{batch['status']}').")
+            return self.rollback_batch_in_conn(conn, batch_id, admin_user_id=admin_user_id, notes=notes)
 
-            items = conn.execute(
-                "SELECT * FROM geo_enrichment_staged_items WHERE batch_id = ? ORDER BY row_number DESC",
-                (batch_id,),
-            ).fetchall()
+    def rollback_batch_in_conn(
+        self,
+        conn: sqlite3.Connection,
+        batch_id: str,
+        *,
+        admin_user_id: str,
+        notes: str = "",
+    ) -> Dict[str, Any]:
+        now_iso = datetime.now(timezone.utc).isoformat()
+        batch = conn.execute("SELECT * FROM geo_enrichment_batches WHERE id = ?", (batch_id,)).fetchone()
+        if batch is None:
+            raise LookupError(f"Enrichment batch '{batch_id}' not found.")
+        if batch["status"] != "APPROVED":
+            raise ValueError(f"Only APPROVED batches can be rolled back (current status: '{batch['status']}').")
 
-            restored = 0
-            for it in items:
-                mid = str(it["market_id"])
-                if not mid:
-                    continue
-                if it["stage_disposition"] not in ("APPLIED", "CONFLICT_HOLD"):
-                    continue
-                prev_raw = it["previous_record_json"]
-                if prev_raw:
-                    prev = json.loads(prev_raw)
-                    conn.execute(
-                        """
-                        INSERT INTO market_coordinate_verifications (
-                            market_id, lat, lng, source_name, source_reference,
-                            verification_method, verified_at, verification_status,
-                            confidence_classification, coordinate_granularity, evidence_strength,
-                            candidate_coords_json, conflict_notes, approved_by_user_id, batch_id, updated_at
-                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                        ON CONFLICT(market_id) DO UPDATE SET
-                            lat = excluded.lat,
-                            lng = excluded.lng,
-                            source_name = excluded.source_name,
-                            source_reference = excluded.source_reference,
-                            verification_method = excluded.verification_method,
-                            verified_at = excluded.verified_at,
-                            verification_status = excluded.verification_status,
-                            confidence_classification = excluded.confidence_classification,
-                            coordinate_granularity = excluded.coordinate_granularity,
-                            evidence_strength = excluded.evidence_strength,
-                            candidate_coords_json = excluded.candidate_coords_json,
-                            conflict_notes = excluded.conflict_notes,
-                            approved_by_user_id = excluded.approved_by_user_id,
-                            batch_id = excluded.batch_id,
-                            updated_at = excluded.updated_at
-                        """,
-                        (
-                            mid,
-                            prev["lat"],
-                            prev["lng"],
-                            prev["source_name"],
-                            prev.get("source_reference", ""),
-                            prev["verification_method"],
-                            prev["verified_at"],
-                            prev["verification_status"],
-                            prev["confidence_classification"],
-                            prev["coordinate_granularity"],
-                            prev.get("evidence_strength", 0),
-                            json.dumps(prev.get("candidate_coords", [])),
-                            prev.get("conflict_notes", ""),
-                            prev.get("approved_by_user_id"),
-                            prev.get("batch_id"),
-                            now_iso,
-                        ),
-                    )
-                else:
-                    conn.execute(
-                        "DELETE FROM market_coordinate_verifications WHERE market_id = ?",
-                        (mid,),
-                    )
+        items = conn.execute(
+            "SELECT * FROM geo_enrichment_staged_items WHERE batch_id = ? ORDER BY row_number DESC",
+            (batch_id,),
+        ).fetchall()
+
+        restored = 0
+        for it in items:
+            mid = str(it["market_id"])
+            if not mid:
+                continue
+            if it["stage_disposition"] not in ("APPLIED", "CONFLICT_HOLD"):
+                continue
+            prev_raw = it["previous_record_json"]
+            if prev_raw:
+                prev = json.loads(prev_raw)
                 conn.execute(
-                    "UPDATE geo_enrichment_staged_items SET stage_disposition = 'ROLLED_BACK' WHERE id = ?",
-                    (it["id"],),
+                    """
+                    INSERT INTO market_coordinate_verifications (
+                        market_id, lat, lng, source_name, source_reference,
+                        verification_method, verified_at, verification_status,
+                        confidence_classification, coordinate_granularity, evidence_strength,
+                        candidate_coords_json, conflict_notes, approved_by_user_id, batch_id, updated_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    ON CONFLICT(market_id) DO UPDATE SET
+                        lat = excluded.lat,
+                        lng = excluded.lng,
+                        source_name = excluded.source_name,
+                        source_reference = excluded.source_reference,
+                        verification_method = excluded.verification_method,
+                        verified_at = excluded.verified_at,
+                        verification_status = excluded.verification_status,
+                        confidence_classification = excluded.confidence_classification,
+                        coordinate_granularity = excluded.coordinate_granularity,
+                        evidence_strength = excluded.evidence_strength,
+                        candidate_coords_json = excluded.candidate_coords_json,
+                        conflict_notes = excluded.conflict_notes,
+                        approved_by_user_id = excluded.approved_by_user_id,
+                        batch_id = excluded.batch_id,
+                        updated_at = excluded.updated_at
+                    """,
+                    (
+                        mid,
+                        prev["lat"],
+                        prev["lng"],
+                        prev["source_name"],
+                        prev.get("source_reference", ""),
+                        prev["verification_method"],
+                        prev["verified_at"],
+                        prev["verification_status"],
+                        prev["confidence_classification"],
+                        prev["coordinate_granularity"],
+                        prev.get("evidence_strength", 0),
+                        json.dumps(prev.get("candidate_coords", [])),
+                        prev.get("conflict_notes", ""),
+                        prev.get("approved_by_user_id"),
+                        prev.get("batch_id"),
+                        now_iso,
+                    ),
                 )
-                restored += 1
-
-            updated_counts = json.loads(batch["counts_json"] or "{}")
-            updated_counts["ROLLED_BACK"] = restored
+            else:
+                conn.execute(
+                    "DELETE FROM market_coordinate_verifications WHERE market_id = ?",
+                    (mid,),
+                )
             conn.execute(
-                """
-                UPDATE geo_enrichment_batches
-                SET status = 'ROLLED_BACK',
-                    rolled_back_at = ?,
-                    rolled_back_by_user_id = ?,
-                    counts_json = ?,
-                    notes = CASE WHEN ? != '' THEN ? ELSE notes END
-                WHERE id = ?
-                """,
-                (now_iso, admin_user_id, json.dumps(updated_counts), notes, notes, batch_id),
+                "UPDATE geo_enrichment_staged_items SET stage_disposition = 'ROLLED_BACK' WHERE id = ?",
+                (it["id"],),
             )
-        return self.get_batch(batch_id)
+            restored += 1
+
+        updated_counts = json.loads(batch["counts_json"] or "{}")
+        updated_counts["ROLLED_BACK"] = restored
+        conn.execute(
+            """
+            UPDATE geo_enrichment_batches
+            SET status = 'ROLLED_BACK',
+                rolled_back_at = ?,
+                rolled_back_by_user_id = ?,
+                counts_json = ?,
+                notes = CASE WHEN ? != '' THEN ? ELSE notes END
+            WHERE id = ?
+            """,
+            (now_iso, admin_user_id, json.dumps(updated_counts), notes, notes, batch_id),
+        )
+        return self.get_batch_in_conn(conn, batch_id)

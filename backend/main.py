@@ -134,7 +134,10 @@ from services.market_acquisition_service import (
     BHUVAN_GPKG_URL,
     MarketAcquisitionService,
     PilotRunRequest,
+    ReviewAssignmentRequest,
+    ReviewConflictError,
     ReviewResolutionRequest,
+    ReviewRollbackRequest,
 )
 
 market_price_service = MarketPriceService()
@@ -2899,6 +2902,19 @@ def create_app(rate_limit_store: RateLimitStore | None = None) -> FastAPI:
         """Dynamic visualization analytics for verified coverage, states, sources, review & batches."""
         return _get_market_acquisition_service().get_acquisition_analytics()
 
+    def _validate_admin_mutation_csrf_and_origin(request: Request) -> None:
+        """Enforce Origin/Referer allowlist & CSRF checks cleanly without breaking Bearer API clients."""
+        has_origin = bool((request.headers.get("Origin") or "").strip() or (request.headers.get("Referer") or "").strip())
+        has_bearer = bool(_extract_bearer_token(request))
+        has_cookie = bool(request.cookies.get(CSRF_COOKIE_NAME) or request.cookies.get(REFRESH_COOKIE_NAME))
+        if has_origin or (has_cookie and not has_bearer):
+            _validate_cookie_request_origin(request)
+        csrf_hdr = (request.headers.get("X-CSRF-Token") or "").strip()
+        csrf_cookie = (request.cookies.get(CSRF_COOKIE_NAME) or "").strip()
+        if (has_origin and csrf_cookie) or (has_cookie and not has_bearer):
+            if not csrf_hdr or not csrf_cookie or not hmac.compare_digest(csrf_hdr, csrf_cookie):
+                raise HTTPException(status_code=403, detail="CSRF token verification failed for admin mutation.")
+
     @application.get("/geo/reconciliation/review-queue")
     def list_market_identity_review_queue(
         resolution_status: str = Query(""),
@@ -2907,6 +2923,9 @@ def create_app(rate_limit_store: RateLimitStore | None = None) -> FastAPI:
         pilot_district: str = Query(""),
         search: str = Query(""),
         rejection_category: str = Query(""),
+        assigned_to_user_id: str = Query(""),
+        priority_tier: str = Query(""),
+        sort_by: str = Query("created_desc"),
         limit: int = Query(50, ge=1, le=200),
         offset: int = Query(0, ge=0),
         user: dict = Depends(make_permission_dependency(Permission.ADMIN_INGEST_SOURCE)),
@@ -2919,9 +2938,53 @@ def create_app(rate_limit_store: RateLimitStore | None = None) -> FastAPI:
             pilot_district=pilot_district.strip() or None,
             search=search.strip() or None,
             rejection_category=rejection_category.strip() or None,
+            assigned_to_user_id=assigned_to_user_id.strip() or None,
+            priority_tier=priority_tier.strip() or None,
+            sort_by=sort_by.strip() or "created_desc",
             limit=limit,
             offset=offset,
         )
+
+    @application.get("/geo/reconciliation/review-queue/{review_id}/context")
+    def get_market_identity_review_context(
+        review_id: str,
+        user: dict = Depends(make_permission_dependency(Permission.ADMIN_INGEST_SOURCE)),
+    ):
+        _ = user
+        try:
+            return _get_market_acquisition_service().get_review_item_context(review_id)
+        except LookupError as exc:
+            raise HTTPException(status_code=404, detail=str(exc))
+
+    @application.post("/geo/reconciliation/review-queue/{review_id}/assign")
+    def assign_market_identity_review_item(
+        review_id: str,
+        payload: ReviewAssignmentRequest,
+        request: Request,
+        user: dict = Depends(make_permission_dependency(Permission.ADMIN_INGEST_SOURCE)),
+    ):
+        _validate_admin_mutation_csrf_and_origin(request)
+        corr_id = getattr(request.state, "correlation_id", "")
+        svc = _get_market_acquisition_service()
+        try:
+            updated = svc.assign_review_item(review_id, admin_user_id=user["id"], req=payload)
+        except LookupError as exc:
+            raise HTTPException(status_code=404, detail=str(exc))
+        except ReviewConflictError as exc:
+            raise HTTPException(status_code=409, detail=str(exc))
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc))
+        auth_service.record_audit_event(
+            actor_user_id=user["id"],
+            actor_role=user["role"],
+            action="GEO_IDENTITY_REVIEW_ASSIGN",
+            resource_type="market_identity_review_queue",
+            resource_id=review_id,
+            outcome="SUCCESS",
+            metadata={"assigned_to_user_id": payload.assigned_to_user_id or "", "priority_tier": payload.priority_tier or ""},
+            correlation_id=corr_id,
+        )
+        return updated
 
     @application.post("/geo/reconciliation/review-queue/{review_id}/resolve")
     def resolve_market_identity_review_item(
@@ -2930,12 +2993,15 @@ def create_app(rate_limit_store: RateLimitStore | None = None) -> FastAPI:
         request: Request,
         user: dict = Depends(make_permission_dependency(Permission.ADMIN_INGEST_SOURCE)),
     ):
+        _validate_admin_mutation_csrf_and_origin(request)
         corr_id = getattr(request.state, "correlation_id", "")
         svc = _get_market_acquisition_service()
         try:
             updated = svc.resolve_review_item(review_id, admin_user_id=user["id"], req=payload)
         except LookupError as exc:
             raise HTTPException(status_code=404, detail=str(exc))
+        except ReviewConflictError as exc:
+            raise HTTPException(status_code=409, detail=str(exc))
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc))
         auth_service.record_audit_event(
@@ -2945,10 +3011,67 @@ def create_app(rate_limit_store: RateLimitStore | None = None) -> FastAPI:
             resource_type="market_identity_review_queue",
             resource_id=review_id,
             outcome="SUCCESS",
-            metadata={"resolution_status": payload.resolution_status, "matched_market_id": payload.matched_market_id},
+            metadata={
+                "resolution_status": payload.resolution_status,
+                "matched_market_id": payload.matched_market_id,
+                "applied_batch_id": updated.get("applied_batch_id", ""),
+                "operation_id": updated.get("operation_id", ""),
+                "resolution_id": updated.get("resolution_id", ""),
+            },
             correlation_id=corr_id,
         )
         return updated
+
+    @application.post("/geo/reconciliation/review-queue/{review_id}/rollback")
+    def rollback_market_identity_review_item(
+        review_id: str,
+        payload: ReviewRollbackRequest,
+        request: Request,
+        user: dict = Depends(make_permission_dependency(Permission.ADMIN_INGEST_SOURCE)),
+    ):
+        _validate_admin_mutation_csrf_and_origin(request)
+        corr_id = getattr(request.state, "correlation_id", "")
+        svc = _get_market_acquisition_service()
+        try:
+            updated = svc.rollback_review_item(review_id, admin_user_id=user["id"], req=payload)
+        except LookupError as exc:
+            raise HTTPException(status_code=404, detail=str(exc))
+        except ReviewConflictError as exc:
+            raise HTTPException(status_code=409, detail=str(exc))
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc))
+        auth_service.record_audit_event(
+            actor_user_id=user["id"],
+            actor_role=user["role"],
+            action="GEO_IDENTITY_REVIEW_ROLLBACK",
+            resource_type="market_identity_review_queue",
+            resource_id=review_id,
+            outcome="SUCCESS",
+            metadata={
+                "rolled_back_resolution_id": updated.get("rolled_back_resolution_id", ""),
+                "rollback_event_id": updated.get("rollback_event_id", ""),
+            },
+            correlation_id=corr_id,
+        )
+        return updated
+
+    @application.get("/geo/reconciliation/review-history")
+    def list_market_identity_review_history(
+        review_id: str = Query(""),
+        actor_user_id: str = Query(""),
+        action_type: str = Query(""),
+        limit: int = Query(50, ge=1, le=200),
+        offset: int = Query(0, ge=0),
+        user: dict = Depends(make_permission_dependency(Permission.ADMIN_INGEST_SOURCE)),
+    ):
+        _ = user
+        return _get_market_acquisition_service().list_review_history(
+            review_id=review_id.strip() or None,
+            actor_user_id=actor_user_id.strip() or None,
+            action_type=action_type.strip() or None,
+            limit=limit,
+            offset=offset,
+        )
 
     @application.get("/geo/acquisition/pilots")
     def list_geo_acquisition_pilots(

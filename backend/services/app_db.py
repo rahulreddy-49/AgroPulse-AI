@@ -499,6 +499,222 @@ DROP TABLE IF EXISTS market_identity_review_queue;
 DROP TABLE IF EXISTS geo_source_catalog;
 """
 
+MIGRATION_007_UP = """
+CREATE TABLE IF NOT EXISTS market_identity_review_queue_v7 (
+    id TEXT PRIMARY KEY,
+    source_id TEXT NOT NULL,
+    external_record_id TEXT NOT NULL,
+    external_market_name TEXT NOT NULL,
+    external_state TEXT NOT NULL,
+    external_district TEXT NOT NULL,
+    external_lat REAL,
+    external_lng REAL,
+    match_classification TEXT NOT NULL CHECK (
+        match_classification IN (
+            'EXACT_1TO1',
+            'CANDIDATE_HIGH',
+            'AMBIGUOUS_TWIN',
+            'CONFLICTING_ADMIN',
+            'GEOMETRY_REJECTED',
+            'UNMATCHED'
+        )
+    ),
+    matched_market_id TEXT NOT NULL DEFAULT '',
+    candidate_market_ids_json TEXT NOT NULL DEFAULT '[]',
+    resolution_status TEXT NOT NULL DEFAULT 'PENDING' CHECK (
+        resolution_status IN (
+            'PENDING',
+            'CONFIRMED_DISTINCT',
+            'CONFIRMED_DUPLICATE',
+            'NEEDS_MORE_EVIDENCE',
+            'GEOMETRY_RECHECK',
+            'SOURCE_CONFLICT',
+            'UNRESOLVED',
+            'APPROVED_MATCH',
+            'APPROVED_CANDIDATE',
+            'REJECTED',
+            'DEFERRED'
+        )
+    ),
+    resolution_note TEXT NOT NULL DEFAULT '',
+    resolved_by_user_id TEXT,
+    resolved_at TEXT,
+    pilot_state TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL,
+    assigned_to_user_id TEXT REFERENCES users (id) ON DELETE SET NULL,
+    assigned_at TEXT,
+    priority_tier TEXT NOT NULL DEFAULT 'NORMAL' CHECK (priority_tier IN ('HIGH', 'NORMAL', 'LOW')),
+    rejection_category TEXT NOT NULL DEFAULT '',
+    duplicate_group_ids_json TEXT NOT NULL DEFAULT '[]',
+    version INTEGER NOT NULL DEFAULT 1,
+    updated_at TEXT
+);
+
+INSERT INTO market_identity_review_queue_v7 (
+    id, source_id, external_record_id, external_market_name, external_state,
+    external_district, external_lat, external_lng, match_classification,
+    matched_market_id, candidate_market_ids_json, resolution_status,
+    resolution_note, resolved_by_user_id, resolved_at, pilot_state, created_at,
+    rejection_category, updated_at
+)
+SELECT
+    id, source_id, external_record_id, external_market_name, external_state,
+    external_district, external_lat, external_lng, match_classification,
+    matched_market_id, candidate_market_ids_json, resolution_status,
+    resolution_note, resolved_by_user_id, resolved_at, pilot_state, created_at,
+    CASE
+        WHEN match_classification = 'GEOMETRY_REJECTED' AND lower(resolution_note) LIKE '%outside stored boundary polygon%' THEN 'OUTSIDE_STORED_DISTRICT_POLYGON'
+        WHEN match_classification = 'GEOMETRY_REJECTED' AND (lower(resolution_note) LIKE '%same_geometry%' OR lower(resolution_note) LIKE '%coord_dup%') THEN 'DUPLICATE_COORDS_OR_SAME_GEOMETRY'
+        WHEN match_classification = 'GEOMETRY_REJECTED' AND (lower(resolution_note) LIKE '%check_state=1%' OR lower(resolution_note) LIKE '%check_state!=0%') THEN 'CHECK_STATE_MISMATCH'
+        WHEN match_classification = 'GEOMETRY_REJECTED' THEN 'GEOMETRY_VALIDATION_FAILED'
+        ELSE ''
+    END,
+    COALESCE(resolved_at, created_at)
+FROM market_identity_review_queue;
+
+DROP TABLE market_identity_review_queue;
+ALTER TABLE market_identity_review_queue_v7 RENAME TO market_identity_review_queue;
+
+CREATE INDEX IF NOT EXISTS idx_mkt_review_status ON market_identity_review_queue (resolution_status, match_classification, pilot_state);
+CREATE INDEX IF NOT EXISTS idx_mkt_review_ext ON market_identity_review_queue (source_id, external_record_id);
+CREATE INDEX IF NOT EXISTS idx_mkt_review_assigned ON market_identity_review_queue (assigned_to_user_id, priority_tier, resolution_status);
+
+CREATE TABLE IF NOT EXISTS market_identity_review_operations (
+    op_id TEXT PRIMARY KEY,
+    review_id TEXT NOT NULL,
+    actor_user_id TEXT NOT NULL,
+    operation_type TEXT NOT NULL,
+    idempotency_key TEXT,
+    status TEXT NOT NULL CHECK (status IN ('STARTED', 'BATCH_STAGED', 'APPLIED', 'COMPLETED', 'FAILED', 'ROLLED_BACK')),
+    payload_json TEXT NOT NULL DEFAULT '{}',
+    linked_batch_id TEXT NOT NULL DEFAULT '',
+    error_detail TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    FOREIGN KEY (review_id) REFERENCES market_identity_review_queue (id) ON DELETE CASCADE
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_mkt_review_op_idem
+ON market_identity_review_operations (review_id, idempotency_key)
+WHERE idempotency_key IS NOT NULL AND idempotency_key != '';
+
+CREATE TABLE IF NOT EXISTS market_identity_review_resolutions (
+    id TEXT PRIMARY KEY,
+    review_id TEXT NOT NULL,
+    op_id TEXT NOT NULL,
+    action_type TEXT NOT NULL CHECK (action_type IN ('RESOLVE', 'ROLLBACK')),
+    previous_resolution_status TEXT NOT NULL,
+    new_resolution_status TEXT NOT NULL,
+    previous_matched_market_id TEXT NOT NULL DEFAULT '',
+    new_matched_market_id TEXT NOT NULL DEFAULT '',
+    duplicate_market_ids_json TEXT NOT NULL DEFAULT '[]',
+    previous_resolution_note TEXT NOT NULL DEFAULT '',
+    new_resolution_note TEXT NOT NULL DEFAULT '',
+    evidence_refs_json TEXT NOT NULL DEFAULT '[]',
+    applied_batch_id TEXT NOT NULL DEFAULT '',
+    actor_user_id TEXT NOT NULL,
+    version_before INTEGER NOT NULL,
+    version_after INTEGER NOT NULL,
+    created_at TEXT NOT NULL,
+    rolled_back_at TEXT,
+    rolled_back_by_user_id TEXT,
+    rollback_reason TEXT NOT NULL DEFAULT '',
+    FOREIGN KEY (review_id) REFERENCES market_identity_review_queue (id) ON DELETE CASCADE,
+    FOREIGN KEY (actor_user_id) REFERENCES users (id) ON DELETE RESTRICT
+);
+
+CREATE INDEX IF NOT EXISTS idx_mkt_res_review ON market_identity_review_resolutions (review_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_mkt_res_actor ON market_identity_review_resolutions (actor_user_id, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS market_identity_duplicate_links (
+    id TEXT PRIMARY KEY,
+    primary_market_id TEXT NOT NULL,
+    duplicate_market_id TEXT NOT NULL,
+    review_id TEXT NOT NULL,
+    resolution_id TEXT NOT NULL,
+    source_id TEXT NOT NULL DEFAULT '',
+    evidence_note TEXT NOT NULL DEFAULT '',
+    created_by_user_id TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    active INTEGER NOT NULL DEFAULT 1,
+    deactivated_at TEXT,
+    deactivated_by_user_id TEXT,
+    deactivation_reason TEXT NOT NULL DEFAULT '',
+    FOREIGN KEY (review_id) REFERENCES market_identity_review_queue (id) ON DELETE CASCADE,
+    FOREIGN KEY (resolution_id) REFERENCES market_identity_review_resolutions (id) ON DELETE CASCADE
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_mkt_dup_active
+ON market_identity_duplicate_links (primary_market_id, duplicate_market_id)
+WHERE active = 1;
+CREATE INDEX IF NOT EXISTS idx_mkt_dup_rev ON market_identity_duplicate_links (review_id, active);
+"""
+
+MIGRATION_007_DOWN = """
+DROP TABLE IF EXISTS market_identity_duplicate_links;
+DROP TABLE IF EXISTS market_identity_review_resolutions;
+DROP TABLE IF EXISTS market_identity_review_operations;
+
+CREATE TABLE IF NOT EXISTS market_identity_review_queue_v6 (
+    id TEXT PRIMARY KEY,
+    source_id TEXT NOT NULL,
+    external_record_id TEXT NOT NULL,
+    external_market_name TEXT NOT NULL,
+    external_state TEXT NOT NULL,
+    external_district TEXT NOT NULL,
+    external_lat REAL,
+    external_lng REAL,
+    match_classification TEXT NOT NULL CHECK (
+        match_classification IN (
+            'EXACT_1TO1',
+            'CANDIDATE_HIGH',
+            'AMBIGUOUS_TWIN',
+            'CONFLICTING_ADMIN',
+            'GEOMETRY_REJECTED',
+            'UNMATCHED'
+        )
+    ),
+    matched_market_id TEXT NOT NULL DEFAULT '',
+    candidate_market_ids_json TEXT NOT NULL DEFAULT '[]',
+    resolution_status TEXT NOT NULL DEFAULT 'PENDING' CHECK (
+        resolution_status IN ('PENDING', 'APPROVED_MATCH', 'APPROVED_CANDIDATE', 'REJECTED', 'DEFERRED')
+    ),
+    resolution_note TEXT NOT NULL DEFAULT '',
+    resolved_by_user_id TEXT,
+    resolved_at TEXT,
+    pilot_state TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL
+);
+
+INSERT INTO market_identity_review_queue_v6 (
+    id, source_id, external_record_id, external_market_name, external_state,
+    external_district, external_lat, external_lng, match_classification,
+    matched_market_id, candidate_market_ids_json, resolution_status,
+    resolution_note, resolved_by_user_id, resolved_at, pilot_state, created_at
+)
+SELECT
+    id, source_id, external_record_id, external_market_name, external_state,
+    external_district, external_lat, external_lng, match_classification,
+    matched_market_id, candidate_market_ids_json,
+    CASE resolution_status
+        WHEN 'CONFIRMED_DISTINCT' THEN 'APPROVED_MATCH'
+        WHEN 'CONFIRMED_DUPLICATE' THEN 'APPROVED_MATCH'
+        WHEN 'NEEDS_MORE_EVIDENCE' THEN 'DEFERRED'
+        WHEN 'GEOMETRY_RECHECK' THEN 'REJECTED'
+        WHEN 'SOURCE_CONFLICT' THEN 'REJECTED'
+        WHEN 'UNRESOLVED' THEN 'DEFERRED'
+        ELSE resolution_status
+    END,
+    resolution_note, resolved_by_user_id, resolved_at, pilot_state, created_at
+FROM market_identity_review_queue;
+
+DROP TABLE market_identity_review_queue;
+ALTER TABLE market_identity_review_queue_v6 RENAME TO market_identity_review_queue;
+
+CREATE INDEX IF NOT EXISTS idx_mkt_review_status ON market_identity_review_queue (resolution_status, match_classification, pilot_state);
+CREATE INDEX IF NOT EXISTS idx_mkt_review_ext ON market_identity_review_queue (source_id, external_record_id);
+"""
+
 APP_MIGRATIONS: tuple[MigrationStep, ...] = (
     MigrationStep(
         version=1,
@@ -535,6 +751,12 @@ APP_MIGRATIONS: tuple[MigrationStep, ...] = (
         name="006_p17_trusted_source_acquisition_and_review",
         up_sql=MIGRATION_006_UP,
         down_sql=MIGRATION_006_DOWN,
+    ),
+    MigrationStep(
+        version=7,
+        name="007_p19_human_identity_resolution_operations",
+        up_sql=MIGRATION_007_UP,
+        down_sql=MIGRATION_007_DOWN,
     ),
 )
 
