@@ -349,6 +349,17 @@ Stage 2.1 standardizes AgroPulse-AI's semantic token layer, original agricultura
 - Strictly excludes administrative routes (`/admin`) from the farmer Mobile App bottom bar and filters directory/search access dynamically through `getVisibleModules(hasPermission)`.
 - **Figma & QA Index:** Figma Page 15 (`15 — Phase 2 Unified Platform Design Foundation`, `74:4`) includes `14` top-level nodes (`14` PNGs under `docs/evidence/phase_2/stage_2_1/figma/`); `7` live multi-experience Chrome QA screenshots reside under `docs/evidence/phase_2/stage_2_1/`. Full breakdown is documented in [PHASE_2_STAGE_2_1_IMPLEMENTATION_REPORT.md](file:///c:/AgroPulseAI/AgroPulse-AI/docs/PHASE_2_STAGE_2_1_IMPLEMENTATION_REPORT.md).
 
+## 18. Phase 2 Stage 2.2 — Farmer Dashboard & Farm Management Redesign
+
+Stage 2.2 modernizes `/dashboard` onto Stage 2.1's `AppShell` and adds `FarmerDashboardOverview` anchored on real Workspace, AGMARKNET, Open-Meteo, Farm Economics, and Marketplace Prep APIs without fabricating crop acreage, yields, or profit margins.
+
+### 18.1 Farmer Dashboard Modules & Pure Derivation Helpers (`FarmerDashboardOverview.tsx`, `farmerDashboardHelpers.ts`)
+- **Greeting, Micro-Weather & Readiness Hero:** Combines time-based greeting, configured farm location vs active mandi focus, live `getWeather()` snapshot (`°C`, humidity, wind speed, `WeatherConditionIcon`), and 4-pillar `RadialProgressRing` readiness indicator.
+- **Data-Backed KPIs, Crops & Yield Boundary:** `deriveFarmDashboardKpis()`, `aggregateCropDistribution()` (Recharts `PieChart`), `extractUserProductionEntries()`, and `buildFarmSetupChecklist()` strictly distinguish `AGMARKNET Observed`, `User Profile`, `User Input`, `Incomplete Inputs` (`Withheld`), and `Setup Required`, showing guided onboarding or explicit planned disclosures when user records are absent.
+- **Shell & Responsive Parity (`Dashboard.tsx`):** Eliminates legacy duplicate sidebar/drawer code in `Dashboard.tsx`, wraps all `?tab=` routes inside `<AppShell>`, adds a horizontal `My Crops` carousel inside `isMobileAppShell`, and wraps `TabBar` controls cleanly (`xl:flex-row xl:flex-wrap`) across `1440px`, `1024px`, `390px`, and `320px`.
+- **Figma & QA Index:** Figma Page 16 (`16 — Phase 2.2 Farmer Dashboard & Farm Management`, `78:4`) spans `10` top-level nodes (`10` PNGs under `docs/evidence/phase_2/stage_2_2/figma/`); `7` live Chrome QA renders reside under `docs/evidence/phase_2/stage_2_2/`. Full report in [PHASE_2_STAGE_2_2_IMPLEMENTATION_REPORT.md](file:///c:/AgroPulseAI/AgroPulse-AI/docs/PHASE_2_STAGE_2_2_IMPLEMENTATION_REPORT.md).
+
+
 
 
 

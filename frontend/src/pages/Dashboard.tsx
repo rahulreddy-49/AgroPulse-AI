@@ -647,7 +647,7 @@ const Dashboard: React.FC<DashboardProps> = ({ toggleDarkMode, isDarkMode }) => 
 
         {/* Sub-view Tabs + Quick Search + Collapsible Market Target Selector */}
         <div className="rounded-[var(--ap-radius-md)] border border-[var(--ap-border-subtle)] bg-[var(--ap-bg-surface)] p-3 sm:p-4 shadow-[var(--ap-shadow-card)] space-y-3 min-w-0">
-          <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 min-w-0">
+          <div className="flex flex-col xl:flex-row xl:flex-wrap xl:items-center xl:justify-between gap-3 min-w-0">
             <TabBar
               ariaLabel="Dashboard views"
               activeId={activeTab}
