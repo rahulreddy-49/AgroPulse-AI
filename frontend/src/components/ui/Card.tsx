@@ -92,7 +92,11 @@ export const Card: React.FC<CardProps> = ({
               <p className="mt-0.5 text-xs text-[var(--ap-text-muted)] break-words">{subtitle}</p>
             ) : null}
           </div>
-          {headerActions ? <div className="flex items-center gap-2 shrink-0">{headerActions}</div> : null}
+          {headerActions ? (
+            <div className="flex flex-wrap items-center gap-2 min-w-0 max-w-full w-full sm:w-auto">
+              {headerActions}
+            </div>
+          ) : null}
         </header>
       ) : null}
       {children}

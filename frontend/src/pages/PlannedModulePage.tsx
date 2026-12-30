@@ -1,8 +1,9 @@
 import React from 'react';
 import { ArrowRight, Layers, ShieldAlert } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import type { AgriSceneId } from '../assets/agri/cropVisuals';
 import { AppShell } from '../components/layout/AppShell';
-import { Badge, Button, Card, DataStateBanner } from '../components/ui';
+import { Badge, Button, Card, DataStateBanner, PageHeader } from '../components/ui';
 
 export interface PlannedModulePageProps {
   moduleName: string;
@@ -14,6 +15,14 @@ export interface PlannedModulePageProps {
     to: string;
   };
   prerequisites: string[];
+}
+
+function resolvePlannedScene(milestone: string): AgriSceneId {
+  if (milestone === 'P1.1') return 'mandi-market';
+  if (milestone === 'P2.1') return 'weather-sky';
+  if (milestone === 'P2.3') return 'soil-parcels';
+  if (milestone === 'P3.1') return 'assistant-pulse';
+  return 'farm-panorama';
 }
 
 export const PlannedModulePage: React.FC<PlannedModulePageProps> = ({
@@ -33,10 +42,18 @@ export const PlannedModulePage: React.FC<PlannedModulePageProps> = ({
       breadcrumbs={[{ label: 'AgroPulse AI', to: '/' }, { label: moduleName }]}
     >
       <div className="space-y-4">
+        <PageHeader
+          title={moduleName}
+          subtitle={description}
+          breadcrumbs={[{ label: 'Modules', to: '/dashboard' }, { label: moduleName }]}
+          statusBadge={{ label: `Planned ${milestone}`, tone: 'planned' }}
+          heroScene={resolvePlannedScene(milestone)}
+        />
+
         <DataStateBanner
           tone="info"
           title={`Route Prepared in Shared Shell — Full Workflow Scheduled for ${milestone}`}
-          detail={`Approved design reference: Figma page "${figmaPage}". P0.1 establishes the shared semantic tokens, navigation, and route boundary without fabricating unimplemented backend calculations or directories.`}
+          detail={`Approved design reference: Figma page "${figmaPage}". Shared semantic tokens, visual asset framing, and route boundaries are active without fabricating unimplemented backend metrics.`}
         />
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">

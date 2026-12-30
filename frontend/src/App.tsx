@@ -3,6 +3,7 @@ import { BrowserRouter as Router, Route, Routes } from 'react-router-dom';
 import { ProtectedRoute } from './components/auth/ProtectedRoute';
 import { AppShell } from './components/layout/AppShell';
 import { AuthProvider } from './context/AuthContext';
+import { ShellProvider } from './context/ShellContext';
 import { ThemeProvider, useTheme } from './context/ThemeContext';
 import LandingPage from './pages/LandingPage';
 
@@ -215,11 +216,13 @@ const AppRoutes: React.FC = () => {
 function App() {
   return (
     <ThemeProvider>
-      <Router>
-        <AuthProvider>
-          <AppRoutes />
-        </AuthProvider>
-      </Router>
+      <ShellProvider>
+        <Router>
+          <AuthProvider>
+            <AppRoutes />
+          </AuthProvider>
+        </Router>
+      </ShellProvider>
     </ThemeProvider>
   );
 }

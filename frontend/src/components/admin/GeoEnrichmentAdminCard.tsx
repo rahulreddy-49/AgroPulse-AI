@@ -217,7 +217,7 @@ export const GeoEnrichmentAdminCard: React.FC = () => {
             <Button size="sm" variant="secondary" iconLeft={<PlayCircle size={13} />} onClick={handleRunPilotDryRun} disabled={busy}>
               Run Selected Dry-Run
             </Button>
-            <Link to="/explorer" className="text-xs font-bold text-[var(--ap-accent-teal)] underline whitespace-nowrap">
+            <Link to="/explorer" className="text-xs font-bold text-[var(--ap-accent-teal)] underline sm:whitespace-nowrap break-words">
               Open Global Explorer
             </Link>
           </div>

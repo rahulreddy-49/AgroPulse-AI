@@ -1,5 +1,7 @@
 export type ModuleImplementationStatus = 'implemented' | 'partial' | 'planned';
 
+export type ExperienceShellMode = 'web' | 'mobile_app';
+
 export type NavIconKey =
   | 'dashboard'
   | 'markets'
@@ -206,5 +208,85 @@ export function filterModulesByQuery(query: string): AppModuleNavItem[] {
       item.subLabel.toLowerCase().includes(q) ||
       item.figmaPage.toLowerCase().includes(q) ||
       item.keywords.some((kw) => kw.toLowerCase().includes(q))
+  );
+}
+
+/**
+ * RBAC-safe navigation filter: excludes permission-gated entries (e.g. Data Lab & Admin)
+ * from Farmer/Buyer/Guest navigation bars, drawers, and search jump lists.
+ */
+export function getVisibleModules(
+  hasPermission: (permission: string) => boolean
+): AppModuleNavItem[] {
+  return AGROPULSE_MODULES.filter(
+    (item) => !item.requiredPermission || hasPermission(item.requiredPermission)
+  );
+}
+
+export interface AppStyleNavItem {
+  key: 'home' | 'markets' | 'farm' | 'marketplace' | 'assistant';
+  moduleId: string;
+  label: string;
+  route: string;
+  icon: NavIconKey;
+  matchRoutes: string[];
+}
+
+export const MOBILE_APP_NAV_ITEMS: readonly AppStyleNavItem[] = [
+  {
+    key: 'home',
+    moduleId: 'workspace',
+    label: 'Home',
+    route: '/dashboard',
+    icon: 'dashboard',
+    matchRoutes: ['/dashboard', '/workspace'],
+  },
+  {
+    key: 'markets',
+    moduleId: 'markets',
+    label: 'Markets',
+    route: '/markets',
+    icon: 'markets',
+    matchRoutes: ['/markets', '/markets/compare', '/forecasts'],
+  },
+  {
+    key: 'farm',
+    moduleId: 'economics',
+    label: 'Farm',
+    route: '/farm-economics',
+    icon: 'cropSoil',
+    matchRoutes: ['/farm-economics', '/crop-soil', '/weather'],
+  },
+  {
+    key: 'marketplace',
+    moduleId: 'marketplace',
+    label: 'Marketplace',
+    route: '/marketplace',
+    icon: 'marketplace',
+    matchRoutes: ['/marketplace'],
+  },
+  {
+    key: 'assistant',
+    moduleId: 'assistant',
+    label: 'Assistant',
+    route: '/assistant',
+    icon: 'assistant',
+    matchRoutes: ['/assistant', '/services'],
+  },
+] as const;
+
+/**
+ * Returns the 5 farmer-centric Mobile App-Style bottom navigation tabs.
+ * Never exposes administrative tooling in the farmer bottom bar.
+ */
+export function getAppStyleBottomNavModules(): readonly AppStyleNavItem[] {
+  return MOBILE_APP_NAV_ITEMS;
+}
+
+export function isAppNavTabActive(pathname: string, item: AppStyleNavItem): boolean {
+  return item.matchRoutes.some((route) =>
+    route === '/markets'
+      ? pathname === '/markets'
+      : pathname === route || pathname.startsWith(`${route}/`)
   );
 }
