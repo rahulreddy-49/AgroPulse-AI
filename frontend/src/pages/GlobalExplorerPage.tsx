@@ -199,8 +199,8 @@ export const GlobalExplorerPage: React.FC<GlobalExplorerPageProps> = ({
       } themed-subpage bg-[#FAF9F6] dark:bg-slate-950 text-slate-900 dark:text-slate-100 space-y-5 overflow-x-hidden min-w-0 w-full max-w-full`}
     >
       {/* Top Explorer Banner */}
-      <div className="bg-white border border-stone-200 rounded-2xl shadow-sm p-3.5 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 min-w-0">
-        <div className="space-y-1 min-w-0 flex-1">
+      <div className="bg-white border border-stone-200 rounded-2xl shadow-sm p-3.5 sm:p-5 flex flex-col lg:flex-row lg:flex-wrap lg:items-center justify-between gap-4 min-w-0">
+        <div className="space-y-1 min-w-[min(100%,18rem)] flex-1">
           <div className="flex flex-wrap items-center gap-2">
             {!embedded && (
               <>

@@ -127,7 +127,7 @@ export const AppShell: React.FC<AppShellProps> = ({
       subtitle={
         isMobileAppShell
           ? 'All farmer & intelligence modules (admin strictly RBAC-gated)'
-          : 'Single unified registry across 12 designed capabilities'
+          : 'Single unified AgroPulse module registry'
       }
       onClose={() => setMobileMoreOpen(false)}
     >
@@ -303,7 +303,7 @@ export const AppShell: React.FC<AppShellProps> = ({
         {/* Centered Mobile App-Style Shell Frame on desktop viewports, full bleed on mobile */}
         <div
           data-shell-mode="mobile_app"
-          className="min-h-screen md:min-h-[calc(100vh-2.5rem)] w-full md:max-w-[var(--ap-shell-max-mobile-app)] mx-auto bg-[var(--ap-bg-canvas)] md:rounded-[28px] md:border md:border-[var(--ap-border-strong)] md:shadow-[var(--ap-shadow-elevated)] flex flex-col overflow-x-hidden"
+          className="min-h-screen md:min-h-0 md:h-[min(844px,calc(100vh-2.5rem))] w-full md:max-w-[var(--ap-shell-max-mobile-app)] mx-auto bg-[var(--ap-bg-canvas)] md:rounded-[28px] md:border md:border-[var(--ap-border-strong)] md:shadow-[var(--ap-shadow-elevated)] flex flex-col md:overflow-y-auto md:overflow-x-hidden custom-scrollbar"
         >
           <header
             style={{ background: 'var(--ap-bg-hero-emerald)' }}
@@ -404,7 +404,7 @@ export const AppShell: React.FC<AppShellProps> = ({
           <main
             id="main-content"
             tabIndex={-1}
-            className="flex-1 min-w-0 w-full px-3 py-4 pb-24 overflow-x-hidden space-y-3"
+            className="flex-1 min-w-0 w-full px-3 py-4 pb-24 md:pb-6 overflow-x-hidden space-y-3"
           >
             {headerActions ? (
               <div className="flex flex-wrap items-center gap-2 min-w-0">{headerActions}</div>
@@ -414,7 +414,7 @@ export const AppShell: React.FC<AppShellProps> = ({
 
           <nav
             aria-label="Mobile app-style primary navigation"
-            className="sticky bottom-0 z-40 border-t border-[var(--ap-border-subtle)] bg-[var(--ap-bg-surface)] px-1.5 py-1.5 flex items-center justify-around gap-1 shadow-[var(--ap-shadow-nav)]"
+            className="fixed md:sticky bottom-0 inset-x-0 z-40 border-t border-[var(--ap-border-subtle)] bg-[var(--ap-bg-surface)] px-1.5 py-1.5 flex items-center justify-around gap-1 shadow-[var(--ap-shadow-nav)] shrink-0"
           >
             {appStyleTabs.map((tab) => {
               const active = isAppNavTabActive(pathname, tab);

@@ -291,3 +291,21 @@ html.dark .leaflet-draw-actions li a {
   background-color: #334155 !important;
   color: white !important;
 }
+
+/* Force single-column mobile flow inside Desktop Mobile App Preview frame (430px) */
+@media (min-width: 768px) {
+  [data-shell-mode="mobile_app"] main .md\:flex-row,
+  [data-shell-mode="mobile_app"] main .lg\:flex-row,
+  [data-shell-mode="mobile_app"] main .xl\:flex-row {
+    flex-direction: column !important;
+    align-items: stretch !important;
+  }
+
+  [data-shell-mode="mobile_app"] main .md\:grid-cols-2,
+  [data-shell-mode="mobile_app"] main .lg\:grid-cols-2,
+  [data-shell-mode="mobile_app"] main .lg\:grid-cols-3,
+  [data-shell-mode="mobile_app"] main .lg\:grid-cols-4,
+  [data-shell-mode="mobile_app"] main .xl\:grid-cols-12 {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+}

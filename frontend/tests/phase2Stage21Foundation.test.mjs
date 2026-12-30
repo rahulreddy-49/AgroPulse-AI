@@ -270,4 +270,12 @@ test('AppShell switches cleanly between Web Shell and RBAC-isolated Mobile App-S
     })
   );
   assert.ok(adminTree.includes('Data Lab & Admin'), 'Platform admin should retain directory access');
+
+  const appShellSrc = fs.readFileSync(path.resolve('src/components/layout/AppShell.tsx'), 'utf8');
+  assert.ok(appShellSrc.includes('fixed md:sticky bottom-0'), 'Mobile app bottom bar must stay fixed on mobile and sticky inside desktop preview frame');
+  assert.ok(appShellSrc.includes('md:overflow-y-auto'), 'Desktop mobile-app frame needs internal vertical scroll for sticky nav pinning');
+  const indexCssSrc = fs.readFileSync(path.resolve('src/index.css'), 'utf8');
+  assert.ok(indexCssSrc.includes('[data-shell-mode="mobile_app"] main .lg\\:flex-row'), 'Mobile app desktop preview must override multi-column lg flex-row');
+  const explorerSrc = fs.readFileSync(path.resolve('src/pages/GlobalExplorerPage.tsx'), 'utf8');
+  assert.ok(explorerSrc.includes('min-w-[min(100%,18rem)]'), 'Explorer top banner must prevent flex-1 text squeeze in narrow app preview');
 });
