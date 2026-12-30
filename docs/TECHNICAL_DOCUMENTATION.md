@@ -332,6 +332,24 @@ P1.9 converts the `491` `PENDING` geospatial identity & geometry review items (`
 - **Frontend (`/admin`):** `IdentityResolutionWorkspace.tsx`, `ReviewPolygonPreviewMap.tsx`, and `p19ReviewHelpers.ts` deliver SLA telemetry, 8-control filtering/sorting, side-by-side candidate cards, React-Leaflet stored polygon preview, mandatory rationale confirmation (`ConfirmDialog` / mobile `DetailSheet`), audit timeline & one-click rollback, plus mobile app-style tabs (`Queue | Compare | Polygon | History`) safely formatting FastAPI `422` error arrays via `formatApiError()`.
 - **Figma & QA Index:** Figma Page 14 (`14 — P1.9 Human Identity Resolution`, `71:10`) spans `21` top-level nodes (`20` PNG exports under `docs/evidence/p1_9/figma/`); `8` authenticated live Chrome QA screenshots (`1440×900`, `1024×768`, `390×844`, `320×700` Light/Dark) reside under `docs/evidence/p1_9/`. Full metrics and test results are documented in [P1_9_IMPLEMENTATION_REPORT.md](file:///c:/AgroPulseAI/AgroPulse-AI/docs/P1_9_IMPLEMENTATION_REPORT.md).
 
+## 17. Phase 2 Stage 2.1 — Unified Design Foundation, Visual Assets & Three-Experience AppShell
+
+Stage 2.1 standardizes AgroPulse-AI's semantic token layer, original agricultural visual assets, shared UI primitive library, and synchronized Desktop/Tablet/Mobile Web/Mobile App-Style shell architecture without altering backend logic or individual module business flows (deferred to Stages 2.2+).
+
+### 17.1 Extended Semantic Tokens & Original Visual Assets (`tokens.css`, `assets/agri/`)
+- Extends [`frontend/src/styles/tokens.css`](file:///c:/AgroPulseAI/AgroPulse-AI/frontend/src/styles/tokens.css) with `--ap-shadow-nav`, `--ap-surface-glass`, `--ap-bg-hero-emerald`, `--ap-bg-hero-sky`, 6 semantic crop accents (`--ap-crop-grain`..`--ap-crop-horticulture`), and `--ap-shell-max-mobile-app: 430px`.
+- Establishes [`frontend/src/assets/agri/cropVisuals.ts`](file:///c:/AgroPulseAI/AgroPulse-AI/frontend/src/assets/agri/cropVisuals.ts), [`ASSET_MANIFEST.md`](file:///c:/AgroPulseAI/AgroPulse-AI/frontend/src/assets/agri/ASSET_MANIFEST.md), and [`AgriVisualAsset.tsx`](file:///c:/AgroPulseAI/AgroPulse-AI/frontend/src/components/ui/AgriVisualAsset.tsx) providing original Light/Dark-safe SVG commodity emblems and domain hero banners without third-party assets or baked-in numbers.
+
+### 17.2 Shared Cross-Module Primitives & `320px` Card Header Fix (`components/ui/`)
+- Adds `PageHeader.tsx`, `KpiCard.tsx`, `ChartContainer.tsx`, `FilterBar.tsx` (`FilterBar` + `TabBar`), and `RadialProgressRing.tsx` (`semicircle` and `circle`, clamped `[0, 100]%`).
+- Fixes the `320px` `Open Global Explorer` header wrapping clip carried forward from P1.9 via `Card.tsx` (`flex-wrap items-center gap-2 min-w-0 max-w-full w-full sm:w-auto`) and `GeoEnrichmentAdminCard.tsx` (`sm:whitespace-nowrap break-words`).
+
+### 17.3 Synchronized Three-Experience Shell (`ShellContext.tsx`, `navigation.ts`, `AppShell.tsx`)
+- Supports `'web'` mode (Desktop `248px` sidebar at `1440px`, Tablet `72px` compact rail at `1024px`, Mobile Web `4 + More` sticky bar at `390px`/`320px`) alongside `'mobile_app'` mode (`AgroPulse Kisan App` emerald top bar, centered `430px` phone preview on desktop viewports with single-column `main` responsive overrides in `index.css`, and sticky `fixed md:sticky bottom-0` 5-tab farmer navigation: `Home`, `Markets`, `Farm`, `Marketplace`, `Assistant`).
+- Strictly excludes administrative routes (`/admin`) from the farmer Mobile App bottom bar and filters directory/search access dynamically through `getVisibleModules(hasPermission)`.
+- **Figma & QA Index:** Figma Page 15 (`15 — Phase 2 Unified Platform Design Foundation`, `74:4`) includes `14` top-level nodes (`14` PNGs under `docs/evidence/phase_2/stage_2_1/figma/`); `7` live multi-experience Chrome QA screenshots reside under `docs/evidence/phase_2/stage_2_1/`. Full breakdown is documented in [PHASE_2_STAGE_2_1_IMPLEMENTATION_REPORT.md](file:///c:/AgroPulseAI/AgroPulse-AI/docs/PHASE_2_STAGE_2_1_IMPLEMENTATION_REPORT.md).
+
+
 
 
 
