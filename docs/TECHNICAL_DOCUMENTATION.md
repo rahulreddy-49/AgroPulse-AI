@@ -359,6 +359,19 @@ Stage 2.2 modernizes `/dashboard` onto Stage 2.1's `AppShell` and adds `FarmerDa
 - **Shell & Responsive Parity (`Dashboard.tsx`):** Eliminates legacy duplicate sidebar/drawer code in `Dashboard.tsx`, wraps all `?tab=` routes inside `<AppShell>`, adds a horizontal `My Crops` carousel inside `isMobileAppShell`, and wraps `TabBar` controls cleanly (`xl:flex-row xl:flex-wrap`) across `1440px`, `1024px`, `390px`, and `320px`.
 - **Figma & QA Index:** Figma Page 16 (`16 — Phase 2.2 Farmer Dashboard & Farm Management`, `78:4`) spans `10` top-level nodes (`10` PNGs under `docs/evidence/phase_2/stage_2_2/figma/`); `7` live Chrome QA renders reside under `docs/evidence/phase_2/stage_2_2/`. Full report in [PHASE_2_STAGE_2_2_IMPLEMENTATION_REPORT.md](file:///c:/AgroPulseAI/AgroPulse-AI/docs/PHASE_2_STAGE_2_2_IMPLEMENTATION_REPORT.md).
 
+## 19. Phase 2 Stage 2.3 — Market Intelligence, Multi-Mandi Comparison & Farm Economics Redesign
+
+Stage 2.3 promotes `/markets` off `PlannedModulePage`, upgrades multi-mandi comparison responsiveness on `/markets/compare`, and modernizes `/farm-economics` around Reference 02 financial KPI cards and interactive expense composition visuals without modifying backend formulas or duplicating financial arithmetic.
+
+### 19.1 Standalone Market Intelligence & Multi-Mandi Comparison (`/markets`, `/markets/compare`)
+- **Standalone Market Intelligence (`MarketIntelligencePage.tsx`, `MarketIntelligenceView.tsx`, `marketIntelligenceHelpers.ts`):** Surfaces platform dataset coverage KPIs, searchable commodity & strict separated variety/grade selectors, Reference 02 headline spot card with freshness classification (`FRESH`/`RECENT`/`STALE`/`UNKNOWN`), clickable mandi cards, Recharts historical trajectory curves (`MarketCharts`), native-currency external benchmarks (`BenchmarkReferenceCards`), and authenticated `/workspace/markets` bookmarking. Updates [`App.tsx`](file:///c:/AgroPulseAI/AgroPulse-AI/frontend/src/App.tsx) and [`navigation.ts`](file:///c:/AgroPulseAI/AgroPulse-AI/frontend/src/config/navigation.ts) (`markets.status = 'implemented'`).
+- **Comparison Responsive Parity (`MarketComparisonPage.tsx`, `CrossMandiIntelligenceView.tsx`):** Wraps `/markets/compare` in Stage 2.1 `<PageHeader>` and introduces `md:hidden` mobile mandi comparison cards paired with the `hidden md:block` desktop `ResponsiveTable`, preserving existing `CrossMandiIntelligenceView` hook ordering and strict variety/unit/transport exclusions.
+
+### 19.2 Farm Economics Redesign & Analytics (`FarmEconomicsView.tsx`, `phase2Stage23MarketsEconomics.test.mjs`)
+- **Financial Summary & Charts:** Integrates `<PageHeader>` (`heroScene="farm-panorama"`, crop `AgriVisualAsset`), accessible `<TabBar>`, Reference 02 `3×2` `<KpiCard>` summary grid (`Withheld / Incomplete` when `calculation_status !== 'COMPLETE'`), `<ChartContainer>` Revenue vs Expense `BarChart`, Recharts **Expense Category Breakdown (`PieChart` Donut)** derived directly from `costBreakdownChartData`, and Break-Even `LineChart`.
+- **Verification & Design Evidence Index:** Passes `81 / 81` frontend tests (including `phase2Stage23MarketsEconomics.test.mjs`), `0` tsc/eslint/npm-audit errors, and `185 / 185` backend tests with `6 / 6` baseline SHA-256 matches. Figma Page 17 (`17 — Phase 2.3 Market Intelligence & Farm Economics`, `81:6`) contains `9` section groups (`899` editable nodes, `0` complete-UI rasters, `9` PNGs in `docs/evidence/phase_2/stage_2_3/figma/`); `10` live Chrome QA renders reside under `docs/evidence/phase_2/stage_2_3/`. Full breakdown in [PHASE_2_STAGE_2_3_IMPLEMENTATION_REPORT.md](file:///c:/AgroPulseAI/AgroPulse-AI/docs/PHASE_2_STAGE_2_3_IMPLEMENTATION_REPORT.md).
+
+
 
 
 
