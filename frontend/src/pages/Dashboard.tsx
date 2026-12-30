@@ -1,5 +1,5 @@
-import React, { useState, useEffect, useCallback, lazy, Suspense, useMemo, useRef } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import React, { useState, useEffect, useCallback, lazy, Suspense, useMemo } from 'react';
+import { Link, useLocation } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   LayoutDashboard,
@@ -9,20 +9,16 @@ import {
   MessageSquare,
   UploadCloud,
   Search,
-  Sprout,
-  Sun,
-  Moon,
-  LogOut,
-  ChevronRight,
   RefreshCcw,
   Zap,
   AlertTriangle,
   Sparkles,
   Globe,
-  Menu,
-  X,
-  Bookmark,
+  MapPin,
 } from 'lucide-react';
+import { AppShell } from '../components/layout/AppShell';
+import { TabBar } from '../components/ui';
+import FarmerDashboardOverview from '../components/dashboard/FarmerDashboardOverview';
 import LocationSelector from '../components/LocationSelector';
 import CropSelector from '../components/CropSelector';
 import cropsData from '../data/crops.json';
@@ -170,9 +166,8 @@ const VALID_DASHBOARD_TABS = new Set([
 ]);
 
 const Dashboard: React.FC<DashboardProps> = ({ toggleDarkMode, isDarkMode }) => {
-  const navigate = useNavigate();
   const locationPath = useLocation();
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, hasPermission } = useAuth();
   const searchParams = new URLSearchParams(locationPath.search);
   const isDemo = searchParams.get('mode') === 'demo';
   const requestedTab = searchParams.get('tab');
@@ -198,10 +193,7 @@ const Dashboard: React.FC<DashboardProps> = ({ toggleDarkMode, isDarkMode }) => 
       setActiveTab(requestedTab);
     }
   }, [requestedTab]);
-  const [isMobileNavOpen, setIsMobileNavOpen] = useState(false);
   const [isMobileLocationOpen, setIsMobileLocationOpen] = useState(false);
-  const mobileMenuButtonRef = useRef<HTMLButtonElement | null>(null);
-  const mobileDrawerCloseRef = useRef<HTMLButtonElement | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [selectedCrop, setSelectedCrop] = useState(VERIFIED_MARKET_PRESETS[0].crop);
   const [selectedVariety, setSelectedVariety] = useState<string | null>(VERIFIED_MARKET_PRESETS[0].variety);
@@ -532,34 +524,25 @@ const Dashboard: React.FC<DashboardProps> = ({ toggleDarkMode, isDarkMode }) => 
     return () => clearInterval(interval);
   }, [fetchMetrics, isDemo]);
 
-  useEffect(() => {
-    if (!isMobileNavOpen) return;
-    mobileDrawerCloseRef.current?.focus();
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        setIsMobileNavOpen(false);
-        mobileMenuButtonRef.current?.focus();
-      }
-    };
-    document.addEventListener('keydown', handleKeyDown, true);
-    return () => document.removeEventListener('keydown', handleKeyDown, true);
-  }, [isMobileNavOpen]);
-
-  const menuItems = [
-    { id: 'overview', icon: LayoutDashboard, label: 'Enterprise Overview', sub: 'Market & Weather' },
-    { id: 'global-explorer', icon: Globe, label: 'Global Explorer', sub: 'Geo, LGD & 198 Crops' },
-    { id: 'statistical-forecast', icon: TrendingUp, label: 'Statistical Forecasts', sub: 'Verified Baselines' },
-    { id: 'ai-health', icon: Sparkles, label: 'AI Crop Health', sub: 'Leaf Scanner' },
-    isDemo
-      ? { id: 'arbitrage', icon: TrendingUp, label: 'Market Arbitrage', sub: 'Simulated Spreads' }
-      : { id: 'arbitrage', icon: TrendingUp, label: 'Cross-Mandi Intel', sub: 'Verified Spreads' },
-    { id: 'prediction', icon: Zap, label: 'ML Price Engine', sub: 'Forecast & Simulator' },
-    { id: 'weather', icon: CloudRain, label: 'Climate Intelligence', sub: 'Weather & Advice' },
-    { id: 'market', icon: ShoppingCart, label: 'Market Analytics', sub: 'Price Trend Curves' },
-    { id: 'tutor', icon: MessageSquare, label: 'AI Strategy Tutor', sub: 'Agronomy Chat' },
-    { id: 'upload', icon: UploadCloud, label: 'Data Lab', sub: 'CSV Retraining' },
-  ];
+  const menuItems = useMemo(
+    () => [
+      { id: 'overview', icon: LayoutDashboard, label: 'Farmer Overview', sub: 'Farm & Market Hub' },
+      { id: 'market', icon: ShoppingCart, label: 'Market Analytics', sub: 'Price Trend Curves' },
+      { id: 'weather', icon: CloudRain, label: 'Climate Intel', sub: 'Weather & Advice' },
+      isDemo
+        ? { id: 'arbitrage', icon: TrendingUp, label: 'Market Arbitrage', sub: 'Simulated Spreads' }
+        : { id: 'arbitrage', icon: TrendingUp, label: 'Cross-Mandi Intel', sub: 'Verified Spreads' },
+      { id: 'statistical-forecast', icon: TrendingUp, label: 'Forecasts', sub: 'Verified Baselines' },
+      { id: 'global-explorer', icon: Globe, label: 'Global Explorer', sub: 'Geo, LGD & 198 Crops' },
+      { id: 'prediction', icon: Zap, label: 'ML Price Engine', sub: 'Forecast & Simulator' },
+      { id: 'ai-health', icon: Sparkles, label: 'Leaf Screening', sub: 'Heuristic Scanner' },
+      { id: 'tutor', icon: MessageSquare, label: 'AI Strategy Tutor', sub: 'Agronomy Chat' },
+      ...(isDemo || hasPermission('ADMIN_ML_UPLOAD')
+        ? [{ id: 'upload', icon: UploadCloud, label: 'Data Lab', sub: 'CSV Retraining' }]
+        : []),
+    ],
+    [hasPermission, isDemo]
+  );
 
   const marketProvenance = resolveMarketProvenance(marketData, isDemo);
   const isNoVerifiedMarket =
@@ -637,427 +620,130 @@ const Dashboard: React.FC<DashboardProps> = ({ toggleDarkMode, isDarkMode }) => 
   );
 
   return (
-    <div
-      className={`flex min-h-screen transition-colors duration-500 ${
-        isDarkMode ? 'bg-slate-950 text-slate-50' : 'bg-slate-50 text-slate-900'
-      }`}
-    >
-      {/* Desktop / Tablet Sidebar */}
-      <aside
-        aria-label="Primary dashboard navigation"
-        className={`hidden md:flex md:w-16 xl:w-68 border-r transition-colors flex-col md:p-3 xl:p-5 z-20 shrink-0 sticky top-0 max-h-screen overflow-y-auto no-scrollbar ${
-          isDarkMode ? 'bg-slate-900/60 border-slate-800' : 'bg-white border-slate-200'
-        }`}
-      >
+    <AppShell
+      title="Farmer Dashboard & Workspace"
+      subtitle="Unified farm operations, crop portfolio, weather, market curves & economics snapshot"
+      breadcrumbs={[{ label: 'AgroPulse AI', to: '/' }, { label: 'Farmer Dashboard' }]}
+      headerActions={
         <button
-          onClick={() => navigate('/')}
-          className="flex items-center justify-center xl:justify-start gap-3 mb-6 px-1 text-left cursor-pointer"
+          type="button"
+          onClick={fetchMetrics}
+          className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[var(--ap-accent-teal)] bg-[var(--ap-accent-teal-soft)] px-3 py-2 rounded-[var(--ap-radius-sm)] border border-[var(--ap-status-success-border)] hover:opacity-90 cursor-pointer min-h-[44px]"
         >
-          <div className="w-10 h-10 sm:w-11 sm:h-11 bg-linear-to-tr from-emerald-600 to-emerald-400 rounded-2xl flex items-center justify-center shadow-lg shadow-emerald-500/25 shrink-0">
-            <Sprout className="text-white" size={20} />
-          </div>
-          <span className="hidden xl:block font-black text-xl tracking-tight text-emerald-500">
-            AgroPulse AI
-          </span>
+          <RefreshCcw size={12} className={isLoading ? 'animate-spin' : ''} />
+          <span>{lastUpdated.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
         </button>
-
-        <nav className="flex-1 space-y-1.5 overflow-y-auto no-scrollbar">
-          {menuItems.map((item) => (
-            <button
-              key={item.id}
-              title={item.label}
-              onClick={() => setActiveTab(item.id)}
-              className={`w-full flex items-center justify-center xl:justify-start gap-3 p-2.5 sm:p-3 rounded-2xl transition-all cursor-pointer ${
-                activeTab === item.id
-                  ? 'bg-emerald-500 text-white shadow-lg shadow-emerald-500/25'
-                  : 'text-slate-600 dark:text-slate-400 hover:bg-emerald-500/10 hover:text-emerald-600 dark:hover:text-emerald-400'
-              }`}
-            >
-              <item.icon size={19} className="shrink-0" />
-              <div className="hidden xl:flex flex-col items-start overflow-hidden min-w-0">
-                <span className="font-black text-xs tracking-tight uppercase truncate max-w-full">
-                  {item.label}
-                </span>
-                <span
-                  className={`text-[9px] font-bold uppercase tracking-wider truncate max-w-full ${
-                    activeTab === item.id ? 'text-white/75' : 'text-slate-500'
-                  }`}
-                >
-                  {item.sub}
-                </span>
-              </div>
-              {activeTab === item.id && <ChevronRight size={14} className="ml-auto hidden xl:block shrink-0" />}
-            </button>
-          ))}
-
-          <div className="mt-5 pt-5 border-t border-emerald-500/15 hidden xl:block">
-            <div className="flex items-center justify-between mb-3 px-1">
-              <h4 className="text-[10px] font-black uppercase tracking-widest text-slate-600 dark:text-slate-400">
-                Location Target
-              </h4>
-              <span className="text-[9px] bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 px-2 py-0.5 rounded-full font-bold">
-                {location.district}
-              </span>
-            </div>
-            <LocationSelector
-              idPrefix="sidebar-location"
-              isDarkMode={isDarkMode}
-              currentLocation={location}
-              onLocationChange={handleManualLocationChange}
-            />
-          </div>
-        </nav>
-
-        <div
-          className={`mt-4 p-4 rounded-2xl hidden xl:block border ${
-            isDarkMode ? 'bg-slate-800/50 border-white/5' : 'bg-slate-100 border-slate-200'
-          }`}
-        >
-          <div className="flex items-center gap-3 mb-3">
-            <div className="w-9 h-9 bg-emerald-500/20 rounded-full flex items-center justify-center font-black text-emerald-500 text-xs">
-              AP
-            </div>
-            <div>
-              <p className="text-xs font-black">AgroPulse Operator</p>
-              <p className="text-[10px] text-emerald-500 font-bold uppercase tracking-wider">
-                ML v{modelHealth.version}
-              </p>
-            </div>
-          </div>
-          <button
-            onClick={() => navigate('/')}
-            className="w-full flex items-center justify-center gap-2 p-2 text-[10px] font-black uppercase tracking-widest text-red-400 hover:bg-red-500/10 rounded-xl transition-all cursor-pointer"
-          >
-            <LogOut size={12} /> Exit to Home
-          </button>
-        </div>
-      </aside>
-
-      {/* Mobile Navigation Drawer (< md) */}
-      <AnimatePresence>
-        {isMobileNavOpen && (
-          <div className="fixed inset-0 z-50 md:hidden flex">
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              onClick={() => {
-                setIsMobileNavOpen(false);
-                mobileMenuButtonRef.current?.focus();
-              }}
-              aria-hidden="true"
-              className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs"
-            />
-            <motion.aside
-              id="mobile-dashboard-nav"
-              role="dialog"
-              aria-modal="true"
-              aria-label="Mobile dashboard navigation"
-              tabIndex={-1}
-              onKeyDown={(e) => {
-                if (e.key === 'Escape') {
-                  e.stopPropagation();
-                  setIsMobileNavOpen(false);
-                  mobileMenuButtonRef.current?.focus();
-                }
-              }}
-              initial={{ x: '-100%' }}
-              animate={{ x: 0 }}
-              exit={{ x: '-100%' }}
-              transition={{ type: 'tween', duration: 0.2 }}
-              className={`relative w-[min(86vw,320px)] max-w-full h-full border-r flex flex-col p-4 overflow-y-auto shadow-2xl z-10 ${
-                isDarkMode ? 'bg-slate-900 border-slate-800 text-slate-50' : 'bg-white border-slate-200 text-slate-900'
-              }`}
-            >
-              <div className="flex items-center justify-between gap-3 mb-5 pb-3 border-b border-slate-200 dark:border-slate-800">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsMobileNavOpen(false);
-                    navigate('/');
-                  }}
-                  className="flex items-center gap-2.5 text-left cursor-pointer min-w-0"
-                >
-                  <div className="w-9 h-9 bg-linear-to-tr from-emerald-600 to-emerald-400 rounded-xl flex items-center justify-center shadow-md shadow-emerald-500/25 shrink-0">
-                    <Sprout className="text-white" size={18} />
-                  </div>
-                  <span className="font-black text-lg tracking-tight text-emerald-500 truncate">
-                    AgroPulse AI
-                  </span>
-                </button>
-                <button
-                  ref={mobileDrawerCloseRef}
-                  type="button"
-                  aria-label="Close navigation menu"
-                  onClick={() => {
-                    setIsMobileNavOpen(false);
-                    mobileMenuButtonRef.current?.focus();
-                  }}
-                  className="p-2 rounded-xl border border-slate-200 dark:border-white/10 hover:bg-slate-100 dark:hover:bg-white/10 cursor-pointer shrink-0"
-                >
-                  <X size={18} />
-                </button>
-              </div>
-
-              <div className="mb-4 relative">
-                <div
-                  className={`flex items-center gap-2 px-3 py-2 rounded-xl border ${
-                    isDarkMode ? 'bg-slate-950 border-white/10' : 'bg-slate-50 border-slate-200'
-                  }`}
-                >
-                  <Search size={14} className="text-slate-400 shrink-0" />
-                  <input
-                    id="dashboard-mobile-quick-search"
-                    name="mobile_quick_search"
-                    type="text"
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Jump to crop or module..."
-                    aria-label="Jump to crop or module"
-                    className="bg-transparent border-none outline-none text-xs w-full min-w-0 font-semibold"
-                  />
-                </div>
-                {searchQuery.trim() && (searchMatches.tabs.length > 0 || searchMatches.crops.length > 0) && (
-                  <div className="mt-2 glass-premium rounded-xl p-2 shadow-lg space-y-1">
-                    {searchMatches.tabs.map((tab) => (
-                      <button
-                        key={tab.id}
-                        type="button"
-                        onClick={() => {
-                          setActiveTab(tab.id);
-                          setSearchQuery('');
-                          setIsMobileNavOpen(false);
-                        }}
-                        className="w-full text-left px-3 py-2 rounded-lg text-xs font-bold hover:bg-emerald-500/15 flex items-center justify-between gap-2"
-                      >
-                        <span className="truncate">{tab.label}</span>
-                        <span className="text-[9px] uppercase text-emerald-400 shrink-0">Module</span>
-                      </button>
-                    ))}
-                    {searchMatches.crops.map((crop) => (
-                      <button
-                        key={crop}
-                        type="button"
-                        onClick={() => {
-                          handleManualCropChange(crop);
-                          setSearchQuery('');
-                          setIsMobileNavOpen(false);
-                        }}
-                        className="w-full text-left px-3 py-2 rounded-lg text-xs font-bold hover:bg-emerald-500/15 flex items-center justify-between gap-2"
-                      >
-                        <span className="truncate">{crop}</span>
-                        <span className="text-[9px] uppercase text-amber-400 shrink-0">Crop</span>
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              <nav className="space-y-1.5" aria-label="Mobile sections">
-                {menuItems.map((item) => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => {
-                      setActiveTab(item.id);
-                      setIsMobileNavOpen(false);
-                    }}
-                    className={`w-full flex items-center justify-between gap-3 p-2.5 rounded-2xl transition-all cursor-pointer ${
-                      activeTab === item.id
-                        ? 'bg-emerald-500 text-white shadow-md shadow-emerald-500/25'
-                        : 'text-slate-600 dark:text-slate-300 hover:bg-emerald-500/10'
-                    }`}
-                  >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <item.icon size={18} className="shrink-0" />
-                      <div className="flex flex-col items-start min-w-0 text-left">
-                        <span className="font-black text-xs tracking-tight uppercase truncate max-w-full">
-                          {item.label}
-                        </span>
-                        <span
-                          className={`text-[9px] font-bold uppercase tracking-wider truncate max-w-full ${
-                            activeTab === item.id ? 'text-white/80' : 'text-slate-500'
-                          }`}
-                        >
-                          {item.sub}
-                        </span>
-                      </div>
-                    </div>
-                    {activeTab === item.id && <ChevronRight size={14} className="shrink-0" />}
-                  </button>
-                ))}
-              </nav>
-
-              <div className="mt-5 pt-4 border-t border-emerald-500/15">
-                <div className="flex items-center justify-between mb-3 px-1 gap-2">
-                  <h4 className="text-[10px] font-black uppercase tracking-widest text-slate-600 dark:text-slate-400">
-                    Location Target
-                  </h4>
-                  <span className="text-[9px] bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 px-2 py-0.5 rounded-full font-bold truncate">
-                    {location.district}
-                  </span>
-                </div>
-                <LocationSelector
-                  idPrefix="drawer-location"
-                  isDarkMode={isDarkMode}
-                  currentLocation={location}
-                  onLocationChange={handleManualLocationChange}
-                />
-              </div>
-
-              <div
-                className={`mt-5 p-3.5 rounded-2xl border ${
-                  isDarkMode ? 'bg-slate-800/50 border-white/5' : 'bg-slate-100 border-slate-200'
-                }`}
-              >
-                <div className="flex items-center gap-3 mb-2.5">
-                  <div className="w-8 h-8 bg-emerald-500/20 rounded-full flex items-center justify-center font-black text-emerald-500 text-xs shrink-0">
-                    AP
-                  </div>
-                  <div className="min-w-0">
-                    <p className="text-xs font-black truncate">AgroPulse Operator</p>
-                    <p className="text-[10px] text-emerald-500 font-bold uppercase tracking-wider">
-                      ML v{modelHealth.version}
-                    </p>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsMobileNavOpen(false);
-                    navigate('/');
-                  }}
-                  className="w-full flex items-center justify-center gap-2 p-2 text-[10px] font-black uppercase tracking-widest text-red-400 hover:bg-red-500/10 rounded-xl transition-all cursor-pointer"
-                >
-                  <LogOut size={12} /> Exit to Home
-                </button>
-              </div>
-            </motion.aside>
-          </div>
-        )}
-      </AnimatePresence>
-
-      {/* Main Content */}
-      <main className="flex-1 overflow-x-hidden overflow-y-auto relative flex flex-col min-w-0">
+      }
+    >
+      <div className="space-y-4 sm:space-y-6 min-w-0">
         {isDemo && (
-          <div className="bg-amber-500/15 border-b border-amber-500/25 px-3 sm:px-6 py-2.5 flex items-center justify-center gap-2 text-center">
+          <div className="rounded-[var(--ap-radius-sm)] bg-amber-500/15 border border-amber-500/25 px-3 sm:px-5 py-2.5 flex items-center justify-center gap-2 text-center">
             <Zap size={14} className="text-amber-500 shrink-0" />
-            <span className="text-[10px] font-black uppercase tracking-[0.14em] sm:tracking-[0.2em] text-amber-600 dark:text-amber-400 break-words">
+            <span className="text-[10px] font-black uppercase tracking-[0.14em] sm:tracking-[0.2em] text-amber-700 dark:text-amber-400 break-words">
               DEMO MODE ACTIVE — Simulated Telemetry (Switch to Live Dashboard for Backend API)
             </span>
           </div>
         )}
 
-        {/* Top Header */}
-        <header
-          className={`sticky top-0 z-10 px-3 sm:px-6 lg:px-8 py-3 sm:py-4 flex items-center justify-between gap-2 sm:gap-4 backdrop-blur-xl border-b min-w-0 ${
-            isDarkMode ? 'bg-slate-950/85 border-white/5' : 'bg-slate-50/90 border-slate-200'
-          }`}
-        >
-          <div className="flex items-center gap-2 sm:gap-4 min-w-0 flex-1">
-            <button
-              ref={mobileMenuButtonRef}
-              type="button"
-              onClick={() => setIsMobileNavOpen(true)}
-              aria-label="Open navigation menu"
-              aria-expanded={isMobileNavOpen}
-              aria-controls="mobile-dashboard-nav"
-              className={`md:hidden p-2 rounded-xl border cursor-pointer shrink-0 ${
-                isDarkMode ? 'bg-white/5 border-white/10 text-slate-200' : 'bg-white border-slate-200 text-slate-800'
-              }`}
-            >
-              <Menu size={18} />
-            </button>
-            <h1 className="text-sm sm:text-lg lg:text-xl font-black uppercase tracking-tight leading-tight break-words min-w-0">
-              {menuItems.find((m) => m.id === activeTab)?.label || activeTab}
-            </h1>
-            <button
-              onClick={fetchMetrics}
-              className="hidden sm:flex items-center gap-1.5 text-[10px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider bg-emerald-500/10 px-3 py-1.5 rounded-full border border-emerald-500/20 hover:text-emerald-600 dark:hover:text-emerald-400 cursor-pointer"
-            >
-              <RefreshCcw size={10} className={isLoading ? 'animate-spin' : ''} />
-              {lastUpdated.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-            </button>
-          </div>
+        {/* Sub-view Tabs + Quick Search + Collapsible Market Target Selector */}
+        <div className="rounded-[var(--ap-radius-md)] border border-[var(--ap-border-subtle)] bg-[var(--ap-bg-surface)] p-3 sm:p-4 shadow-[var(--ap-shadow-card)] space-y-3 min-w-0">
+          <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 min-w-0">
+            <TabBar
+              ariaLabel="Dashboard views"
+              activeId={activeTab}
+              onChange={(nextId) => setActiveTab(nextId)}
+              items={menuItems.map((m) => ({
+                id: m.id,
+                label: m.label,
+                icon: <m.icon size={14} />,
+              }))}
+            />
 
-          <div className="flex items-center gap-2 sm:gap-3 relative shrink-0">
-            {/* Functional Quick Search */}
-            <div className="relative hidden md:block">
-              <div
-                className={`flex items-center gap-2 px-3.5 py-2 rounded-xl border ${
-                  isDarkMode ? 'bg-slate-900 border-white/10' : 'bg-white border-slate-200'
-                }`}
-              >
-                <Search size={15} className="text-slate-400" />
+            <div className="relative flex flex-wrap items-center gap-2 min-w-0">
+              <div className="flex items-center gap-2 px-3 py-2 rounded-[var(--ap-radius-sm)] border border-[var(--ap-border-strong)] bg-[var(--ap-bg-subtle)] min-w-0 flex-1 sm:flex-initial min-h-[44px]">
+                <Search size={14} className="text-[var(--ap-text-muted)] shrink-0" />
                 <input
                   id="dashboard-quick-search"
                   name="quick_search"
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Jump to crop or module..."
+                  placeholder="Jump to crop or tab..."
                   aria-label="Jump to crop or module"
-                  className="bg-transparent border-none outline-none text-xs w-48 font-semibold"
+                  className="bg-transparent border-none outline-none text-xs w-full sm:w-44 font-semibold text-[var(--ap-text-primary)] placeholder:text-[var(--ap-text-muted)]"
                 />
               </div>
 
+              <button
+                type="button"
+                onClick={() => setIsMobileLocationOpen((prev) => !prev)}
+                aria-expanded={isMobileLocationOpen}
+                aria-controls="mobile-location-target-panel"
+                className="min-h-[44px] inline-flex items-center gap-1.5 rounded-[var(--ap-radius-sm)] border border-[var(--ap-border-strong)] bg-[var(--ap-bg-subtle)] px-3 py-2 text-xs font-bold text-[var(--ap-text-primary)] hover:border-[var(--ap-accent-teal)] cursor-pointer max-w-full"
+              >
+                <MapPin size={14} className="text-[var(--ap-accent-teal)] shrink-0" />
+                <span className="truncate max-w-[165px]">
+                  {location.market}, {location.district}
+                </span>
+                <span className="text-[10px] text-[var(--ap-accent-teal)] shrink-0">
+                  {isMobileLocationOpen ? 'Hide' : 'Change'}
+                </span>
+              </button>
+
               {searchQuery.trim() && (searchMatches.tabs.length > 0 || searchMatches.crops.length > 0) && (
-                <div className="absolute right-0 mt-2 w-64 glass-premium rounded-2xl p-2 shadow-2xl z-50 space-y-1">
+                <div className="absolute right-0 top-full mt-2 w-64 rounded-[var(--ap-radius-md)] border border-[var(--ap-border-strong)] bg-[var(--ap-bg-surface)] p-2 shadow-[var(--ap-shadow-elevated)] z-40 space-y-1">
                   {searchMatches.tabs.map((tab) => (
                     <button
                       key={tab.id}
+                      type="button"
                       onClick={() => {
                         setActiveTab(tab.id);
                         setSearchQuery('');
                       }}
-                      className="w-full text-left px-3 py-2 rounded-xl text-xs font-bold hover:bg-emerald-500/15 flex items-center justify-between"
+                      className="w-full text-left px-3 py-2 rounded-lg text-xs font-bold hover:bg-[var(--ap-accent-teal-soft)] flex items-center justify-between cursor-pointer"
                     >
                       <span>{tab.label}</span>
-                      <span className="text-[9px] uppercase text-emerald-400">Module</span>
+                      <span className="text-[9px] uppercase text-[var(--ap-accent-teal)]">Tab</span>
                     </button>
                   ))}
                   {searchMatches.crops.map((crop) => (
                     <button
                       key={crop}
+                      type="button"
                       onClick={() => {
                         handleManualCropChange(crop);
                         setSearchQuery('');
                       }}
-                      className="w-full text-left px-3 py-2 rounded-xl text-xs font-bold hover:bg-emerald-500/15 flex items-center justify-between"
+                      className="w-full text-left px-3 py-2 rounded-lg text-xs font-bold hover:bg-[var(--ap-accent-teal-soft)] flex items-center justify-between cursor-pointer"
                     >
                       <span>{crop}</span>
-                      <span className="text-[9px] uppercase text-amber-400">Select Crop</span>
+                      <span className="text-[9px] uppercase text-[var(--ap-accent-gold)]">Crop</span>
                     </button>
                   ))}
                 </div>
               )}
             </div>
-
-            {isAuthenticated ? (
-              <Link
-                to="/workspace"
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 text-xs font-bold hover:bg-emerald-500/20 transition-colors"
-              >
-                <Bookmark size={14} />
-                <span className="hidden sm:inline">My Workspace</span>
-              </Link>
-            ) : null}
-            <button
-              onClick={toggleDarkMode}
-              aria-label="Toggle dark mode"
-              className={`p-2.5 rounded-xl border cursor-pointer ${
-                isDarkMode ? 'bg-white/5 border-white/10' : 'bg-white border-slate-200'
-              }`}
-            >
-              {isDarkMode ? <Sun size={18} className="text-amber-400" /> : <Moon size={18} className="text-slate-700" />}
-            </button>
           </div>
-        </header>
+
+          {isMobileLocationOpen && (
+            <div
+              id="mobile-location-target-panel"
+              className="pt-3 border-t border-[var(--ap-border-subtle)] max-h-[65vh] overflow-y-auto overflow-x-hidden min-w-0 max-w-full"
+            >
+              <LocationSelector
+                idPrefix="mobile-panel-location"
+                isDarkMode={isDarkMode}
+                currentLocation={location}
+                onLocationChange={handleManualLocationChange}
+              />
+            </div>
+          )}
+        </div>
 
         <div
-          className={`p-3 sm:p-6 lg:p-8 ${
-            activeTab !== 'tutor' ? 'pb-24 sm:pb-24 lg:pb-10' : ''
-          } space-y-6 sm:space-y-8 flex-1 min-w-0`}
+          className={`${
+            activeTab !== 'tutor' ? 'pb-24 sm:pb-12' : ''
+          } space-y-6 flex-1 min-w-0`}
         >
           <AnimatePresence mode="wait">
             <motion.div
@@ -1070,10 +756,23 @@ const Dashboard: React.FC<DashboardProps> = ({ toggleDarkMode, isDarkMode }) => 
             >
               {activeTab === 'overview' && (
                 <div className="space-y-6 sm:space-y-8 min-w-0">
+                  <FarmerDashboardOverview
+                    isDemo={isDemo}
+                    selectedCrop={selectedCrop}
+                    location={location}
+                    metrics={metrics}
+                    marketData={marketData}
+                    workspaceOverview={workspaceOverview}
+                    onRefreshDashboard={fetchMetrics}
+                    onSelectCrop={handleManualCropChange}
+                    onOpenMarketTab={() => setActiveTab('market')}
+                    onOpenWeatherTab={() => setActiveTab('weather')}
+                  />
+
                   {isAuthenticated && !isDemo && workspaceOverview?.dashboard_layout?.is_customized ? (
                     <section
                       aria-label="Personalized Workspace Widgets"
-                      className="glass rounded-2xl border border-emerald-500/25 p-4 space-y-3"
+                      className="rounded-[var(--ap-radius-md)] border border-[var(--ap-status-success-border)] bg-[var(--ap-bg-surface)] p-4 space-y-3"
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div>
@@ -1186,120 +885,6 @@ const Dashboard: React.FC<DashboardProps> = ({ toggleDarkMode, isDarkMode }) => 
                       <span className="break-words">{error}</span>
                     </div>
                   )}
-
-                  <div className="xl:hidden glass rounded-2xl border border-emerald-500/20 overflow-visible">
-                    <button
-                      type="button"
-                      onClick={() => setIsMobileLocationOpen((prev) => !prev)}
-                      aria-expanded={isMobileLocationOpen}
-                      aria-controls="mobile-location-target-panel"
-                      className="w-full p-3.5 sm:p-4 text-left text-xs font-black uppercase tracking-wider text-slate-800 dark:text-slate-100 cursor-pointer flex items-center justify-between gap-2 min-w-0"
-                    >
-                      <span className="min-w-0 flex-1 break-words leading-snug">
-                        Location Target: {location.market}, {location.district}
-                      </span>
-                      <span className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 shrink-0 px-2 py-1 rounded-lg bg-emerald-500/10 border border-emerald-500/20">
-                        {isMobileLocationOpen ? 'Hide' : 'Change'}
-                      </span>
-                    </button>
-                    {isMobileLocationOpen && (
-                      <div
-                        id="mobile-location-target-panel"
-                        className="px-3.5 sm:px-4 pb-4 pt-1 border-t border-emerald-500/15 max-h-[65vh] overflow-y-auto overflow-x-hidden min-w-0 max-w-full"
-                      >
-                        <LocationSelector
-                          idPrefix="mobile-panel-location"
-                          isDarkMode={isDarkMode}
-                          currentLocation={location}
-                          onLocationChange={handleManualLocationChange}
-                        />
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 lg:gap-5">
-                    <MetricCard
-                      title={
-                        marketProvenance.isSynthetic
-                          ? `${selectedCrop} Demo Benchmark (Quintal)`
-                          : `${selectedCrop} Market Price (Quintal)`
-                      }
-                      value={isNoVerifiedMarket ? 'No Verified Data' : metrics.avg_price_inr}
-                      icon={TrendingUp}
-                      subLabel={marketProvenance.label}
-                      detailText={
-                        isNoVerifiedMarket
-                          ? `Unavailable at ${location.market}`
-                          : marketData?.as_of_date
-                          ? `As of ${marketData.as_of_date} • ${marketData.market || location.market}`
-                          : marketProvenance.isSynthetic
-                          ? 'Simulated monthly benchmark'
-                          : marketProvenance.sourceName
-                      }
-                      colorClass="bg-emerald-500"
-                      isCurrency={!isNoVerifiedMarket}
-                    />
-                    <MetricCard
-                      title={marketProvenance.isSynthetic ? 'Market Volatility (Demo)' : 'Price Volatility'}
-                      value={
-                        isNoVerifiedMarket
-                          ? 'Unavailable'
-                          : !hasVolatilityHistory
-                          ? 'Insufficient history'
-                          : marketData
-                          ? `${marketData.volatility}%`
-                          : `${(metrics.volatility_index * 100).toFixed(1)}%`
-                      }
-                      icon={LayoutDashboard}
-                      subLabel={marketProvenance.label}
-                      detailText={
-                        marketProvenance.isSynthetic
-                          ? '12-month demo variance'
-                          : isNoVerifiedMarket
-                          ? 'No verified observations'
-                          : hasVolatilityHistory
-                          ? `Across ${marketData?.distinct_dates_count ?? marketData?.monthly_prices?.length ?? 0} arrival dates`
-                          : `Requires 2+ dates (${marketData?.distinct_dates_count ?? marketData?.monthly_prices?.length ?? 0} present)`
-                      }
-                      colorClass="bg-amber-500"
-                    />
-                    <MetricCard
-                      title={marketProvenance.isSynthetic ? 'Demand Index (Demo)' : 'Demand Signal'}
-                      value={
-                        marketProvenance.isSynthetic
-                          ? `${marketData?.demand_index ?? metrics.demand_score.toFixed(1)} / 10`
-                          : hasDemandData
-                          ? `${marketData?.demand_index} / 10`
-                          : 'Unavailable in AGMARKNET'
-                      }
-                      icon={ShoppingCart}
-                      subLabel={marketProvenance.label}
-                      detailText={
-                        marketProvenance.isSynthetic
-                          ? 'Simulated buyer score'
-                          : hasDemandData
-                          ? 'Observed buyer demand'
-                          : 'Buyer demand is not reported by AGMARKNET'
-                      }
-                      colorClass="bg-emerald-600"
-                    />
-                    <MetricCard
-                      title={
-                        modelHealth.isSynthetic
-                          ? `Synthetic Baseline Fit (v${modelHealth.version})`
-                          : `CSV Holdout Fit (v${modelHealth.version})`
-                      }
-                      value={`R² ${modelHealth.r2.toFixed(2)}`}
-                      icon={Sprout}
-                      subLabel={modelProvenance.label}
-                      detailText={
-                        modelHealth.isSynthetic
-                          ? 'Illustrative baseline regression fit'
-                          : 'Holdout metric on user CSV'
-                      }
-                      colorClass="bg-emerald-400"
-                    />
-                  </div>
 
                   {!isDemo && (isNoVerifiedMarket || viewScope === 'state_aggregate') && (
                     <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex flex-wrap items-center justify-between gap-3">
@@ -1798,8 +1383,8 @@ const Dashboard: React.FC<DashboardProps> = ({ toggleDarkMode, isDarkMode }) => 
             <AITutor mode="floating" crop={selectedCrop} locationName={location.district} />
           </Suspense>
         )}
-      </main>
-    </div>
+      </div>
+    </AppShell>
   );
 };
 

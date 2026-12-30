@@ -134,8 +134,8 @@ test('WeatherPanel removes external weather images and renders WeatherStat with 
 
 test('Milestone 2 responsive hardening across Dashboard, Landing, Explorer, Forecasts, LocationSelector, and GeoMap', () => {
   const dashboardSrc = fs.readFileSync(path.resolve('src/pages/Dashboard.tsx'), 'utf8');
-  assert.ok(dashboardSrc.includes('hidden md:flex md:w-16 xl:w-68'), 'Desktop sidebar rail must hide below md breakpoint');
-  assert.ok(dashboardSrc.includes('id="mobile-dashboard-nav"'), 'Mobile navigation drawer must exist');
+  assert.ok(dashboardSrc.includes('<AppShell'), 'Dashboard must use unified Stage 2.1 AppShell navigation');
+  assert.ok(dashboardSrc.includes('FarmerDashboardOverview'), 'Dashboard overview must render Stage 2.2 FarmerDashboardOverview');
   assert.ok(dashboardSrc.includes('aria-controls="mobile-location-target-panel"'), 'Mobile Location Target toggle must be explicit button');
   assert.ok(dashboardSrc.includes("activeTab !== 'tutor' ? 'pb-24"), 'Main content must reserve clearance for floating AI Tutor FAB');
 
