@@ -56,7 +56,7 @@ export const AGROPULSE_MODULES: readonly AppModuleNavItem[] = [
     route: '/markets',
     subLabel: 'Observed Curves & Benchmarks',
     icon: 'markets',
-    status: 'partial',
+    status: 'implemented',
     mobilePrimary: true,
     keywords: ['market', 'agmarknet', 'benchmarks', 'ec', 'world bank', 'spread'],
   },

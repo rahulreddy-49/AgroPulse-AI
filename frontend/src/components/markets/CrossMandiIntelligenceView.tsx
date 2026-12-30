@@ -685,13 +685,53 @@ export const CrossMandiIntelligenceView: React.FC<CrossMandiIntelligenceViewProp
             )}
           </Card>
 
-          {/* Comparable Markets Table */}
+          {/* Comparable Markets Mobile Cards (< md) + Desktop ResponsiveTable (md+) */}
           <Card
             title="Verified Market Price Table"
             subtitle={`Showing ${comparison.markets.length} comparable mandis for ${comparison.query_context.display_crop} (${comparison.query_context.variety}/${comparison.query_context.grade})`}
             badge={<Badge tone="verified">{comparison.spread_summary.price_unit}</Badge>}
           >
-            <ResponsiveTable caption="Verified cross-mandi wholesale prices and freshness coverage">
+            <div className="md:hidden space-y-2.5 mb-1">
+              {comparison.markets.map((m) => (
+                <div
+                  key={`mobile-${m.market_key}`}
+                  className="rounded-[var(--ap-radius-sm)] border border-[var(--ap-border-subtle)] bg-[var(--ap-bg-subtle)] p-3 space-y-1.5"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="font-bold text-xs text-[var(--ap-text-primary)] truncate">
+                        {m.market_name}
+                      </div>
+                      <div className="text-[11px] text-[var(--ap-text-muted)] truncate">
+                        {m.district}, {m.state}
+                      </div>
+                    </div>
+                    <Badge tone={freshnessBadgeTone(m.freshness_status)}>
+                      {m.freshness_status}
+                    </Badge>
+                  </div>
+                  <div className="flex items-baseline justify-between gap-2 text-xs">
+                    <strong className="ap-font-mono text-sm text-[var(--ap-accent-teal)]">
+                      {formatInrCurrency(m.latest_modal_price)}
+                    </strong>
+                    <span className="text-[11px] text-[var(--ap-text-secondary)]">
+                      Range: {formatInrCurrency(m.latest_min_price)} – {formatInrCurrency(m.latest_max_price)}
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] text-[var(--ap-text-muted)]">
+                    <span>
+                      {m.observation_count} obs · {m.latest_arrival_date}
+                    </span>
+                    <Badge tone={m.coordinates_verified ? 'verified' : 'neutral'}>
+                      {m.coordinates_verified ? 'Coords Verified' : 'Admin Area Only'}
+                    </Badge>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div className="hidden md:block">
+              <ResponsiveTable caption="Verified cross-mandi wholesale prices and freshness coverage">
               <thead>
                 <tr className="border-b border-[var(--ap-border-subtle)] bg-[var(--ap-bg-subtle)] text-[11px] uppercase tracking-wider text-[var(--ap-text-muted)]">
                   <th className="py-2.5 px-3">Market</th>
@@ -745,6 +785,7 @@ export const CrossMandiIntelligenceView: React.FC<CrossMandiIntelligenceViewProp
                 ))}
               </tbody>
             </ResponsiveTable>
+            </div>
           </Card>
 
           {/* Exclusions & Provenance Footer */}

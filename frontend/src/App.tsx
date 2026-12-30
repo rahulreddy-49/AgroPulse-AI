@@ -12,6 +12,7 @@ const GlobalExplorerPage = lazy(() => import('./pages/GlobalExplorerPage'));
 const StatisticalForecastPage = lazy(() => import('./pages/StatisticalForecastPage'));
 const DataLabAdminShellPage = lazy(() => import('./pages/DataLabAdminShellPage'));
 const MarketComparisonPage = lazy(() => import('./pages/MarketComparisonPage'));
+const MarketIntelligencePage = lazy(() => import('./pages/MarketIntelligencePage'));
 const FarmEconomicsPage = lazy(() => import('./pages/FarmEconomicsPage'));
 const WorkspacePage = lazy(() => import('./pages/WorkspacePage'));
 const MarketplacePrepPage = lazy(() => import('./pages/MarketplacePrepPage'));
@@ -98,26 +99,8 @@ const AppRoutes: React.FC = () => {
           <Route path="/register" element={<RegisterPage />} />
           <Route path="/access-denied" element={<AccessDeniedPage />} />
 
-          {/* Planned Phase 2C Module Routes in Unified AppShell */}
-          <Route
-            path="/markets"
-            element={
-              <PlannedModulePage
-                moduleName="Market Intelligence"
-                figmaPage="02 — Market Intelligence"
-                milestone="P1.1"
-                description="Spot, historical & stage-segregated international market intelligence"
-                legacyDashboardLink={{
-                  label: 'Open Market Trend Curves (Dashboard)',
-                  to: '/dashboard?tab=market',
-                }}
-                prerequisites={[
-                  'P0.1 establishes the shared AppShell and navigation architecture first.',
-                  'P1.1 migrates MarketCharts and BenchmarkReferenceCards into this dedicated standalone route with persisted watched mandis.',
-                ]}
-              />
-            }
-          />
+          {/* Dedicated Standalone Stage 2.3 Market Intelligence Route */}
+          <Route path="/markets" element={<MarketIntelligencePage />} />
           <Route
             path="/markets/compare"
             element={<MarketComparisonPage />}

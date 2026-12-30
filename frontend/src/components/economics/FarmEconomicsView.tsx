@@ -2,7 +2,9 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   AlertTriangle,
+  BarChart3,
   Calculator,
+  Coins,
   Copy,
   Layers,
   Lock,
@@ -11,14 +13,19 @@ import {
   Save,
   Scale,
   Trash2,
+  TrendingUp,
+  Wallet,
 } from 'lucide-react';
 import {
   Bar,
   BarChart,
   CartesianGrid,
+  Cell,
   Legend,
   Line,
   LineChart,
+  Pie,
+  PieChart,
   ReferenceLine,
   ResponsiveContainer,
   Tooltip,
@@ -57,18 +64,34 @@ import type { ComparableCommodityItem, ComparableMarketEntry } from '../../types
 import { formatInrCurrency } from '../../utils/formatters';
 import { isRequestCancellation } from '../../utils/geoRequestLifecycle';
 import {
+  AgriVisualAsset,
   Badge,
   Button,
   Card,
+  ChartContainer,
   ConfirmDialog,
   DataStateBanner,
   EmptyState,
   ErrorState,
   FormField,
+  KpiCard,
   LoadingState,
+  PageHeader,
   ResponsiveTable,
   SelectControl,
+  TabBar,
 } from '../ui';
+
+const EXPENSE_DONUT_COLORS = [
+  '#14B8A6',
+  '#0EA5E9',
+  '#F59E0B',
+  '#F43F5E',
+  '#8B5CF6',
+  '#10B981',
+  '#EC4899',
+  '#64748B',
+];
 
 const SEASONS = [
   { value: 'Kharif', label: 'Kharif' },
@@ -493,10 +516,46 @@ export const FarmEconomicsView: React.FC = () => {
     });
   }, [activeEvaluation]);
 
+  const expenseShareTotal = useMemo(
+    () => costBreakdownChartData.reduce((acc, row) => acc + (Number.isFinite(row.cost) ? row.cost : 0), 0),
+    [costBreakdownChartData],
+  );
+
   const m = activeEvaluation.metrics;
+  const calculationComplete = m.calculation_status === 'COMPLETE';
+  const netReturnPositive = (m.net_estimated_return ?? 0) >= 0;
 
   return (
     <div className="space-y-5 min-w-0">
+      <PageHeader
+        title={scenario.title?.trim() || 'Farm Economics & Financial Planner'}
+        subtitle={`Scenario budgeting for ${scenario.farm_details.crop_id || 'crop'} (${scenario.farm_details.cultivation_season || 'Season'}) • User-entered costs separated cleanly from observed mandi prices.`}
+        heroScene="farm-panorama"
+        statusBadge={{
+          label: calculationComplete ? 'Illustrative Scenario Ready' : 'Incomplete Inputs',
+          tone: calculationComplete ? 'illustrative' : 'warning',
+        }}
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <AgriVisualAsset
+              variant="crop"
+              commodity={scenario.farm_details.crop_id || 'wheat'}
+              size="sm"
+            />
+            <Link to="/markets">
+              <Button size="sm" variant="secondary">
+                Market Intelligence
+              </Button>
+            </Link>
+            <Link to="/markets/compare">
+              <Button size="sm" variant="subtle">
+                Multi-Mandi Compare
+              </Button>
+            </Link>
+          </div>
+        }
+      />
+
       <DataStateBanner
         tone="warning"
         title="Transparent Cost & Return Estimator (No Invented Costs or Profit Guarantees)"
@@ -505,27 +564,18 @@ export const FarmEconomicsView: React.FC = () => {
 
       {/* Action & Navigation Strip */}
       <Card>
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2">
-            {(
-              [
-                ['calculator', 'Cost & Profit Planner'],
-                ['sensitivity', 'Sensitivity'],
-                ['comparison', `Compare (${comparisonDrafts.length})`],
-                ['crossMandi', 'Cross-Mandi Preview'],
-                ['saved', `Saved (${savedScenarios.length})`],
-              ] as const
-            ).map(([tabKey, tabLabel]) => (
-              <Button
-                key={tabKey}
-                size="sm"
-                variant={activeTab === tabKey ? 'primary' : 'secondary'}
-                onClick={() => setActiveTab(tabKey)}
-              >
-                {tabLabel}
-              </Button>
-            ))}
-          </div>
+        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+          <TabBar
+            activeId={activeTab}
+            onChange={(id) => setActiveTab(id as typeof activeTab)}
+            items={[
+              { id: 'calculator', label: 'Cost & Profit Planner' },
+              { id: 'sensitivity', label: 'Sensitivity' },
+              { id: 'comparison', label: 'Compare', count: comparisonDrafts.length },
+              { id: 'crossMandi', label: 'Cross-Mandi Preview' },
+              { id: 'saved', label: 'Saved', count: savedScenarios.length },
+            ]}
+          />
           <div className="flex flex-wrap items-center gap-2">
             <Button size="sm" variant="subtle" onClick={loadIllustrativeExample}>
               Load ₹1L / ₹40k / ₹10k Example
@@ -563,6 +613,80 @@ export const FarmEconomicsView: React.FC = () => {
           </div>
         ) : null}
       </Card>
+
+      {/* Reference 02 3x2 Financial Summary Grid */}
+      <section aria-label="Financial KPI Summary" className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3.5">
+        <KpiCard
+          title="Gross Revenue (Expected)"
+          value={calculationComplete ? formatAmount(m.gross_revenue, scenario.currency) : 'Withheld / Incomplete'}
+          caption={
+            activeEvaluation.normalized_units.quantity_expected_to_sell_quintals != null
+              ? `${activeEvaluation.normalized_units.quantity_expected_to_sell_quintals} qtl sellable output`
+              : 'Enter expected yield & price'
+          }
+          provenance={{
+            label:
+              activeEvaluation.provenance.price_source_classification === 'PLATFORM_OBSERVATION'
+                ? 'Observed Mandi Price'
+                : 'User Assumption',
+            tone: activeEvaluation.provenance.price_source_classification === 'PLATFORM_OBSERVATION' ? 'verified' : 'illustrative',
+          }}
+          icon={<TrendingUp size={16} />}
+          tone="teal"
+        />
+        <KpiCard
+          title="Cultivation Cost"
+          value={formatAmount(m.total_cultivation_cost, scenario.currency)}
+          caption={`Cash ${formatAmount(m.cultivation_cash_cost, scenario.currency)}`}
+          provenance={{ label: 'User-Entered', tone: 'neutral' }}
+          icon={<Wallet size={16} />}
+          tone="orange"
+        />
+        <KpiCard
+          title="Selling & Mandi Expenses"
+          value={formatAmount(m.total_selling_cost, scenario.currency)}
+          caption="Transport, mandi fee, weighing & storage"
+          provenance={{ label: 'User-Entered', tone: 'neutral' }}
+          icon={<Coins size={16} />}
+          tone="coral"
+        />
+        <KpiCard
+          title="Estimated Net Return"
+          value={calculationComplete ? formatAmount(m.net_estimated_return, scenario.currency) : 'Withheld / Incomplete'}
+          caption="Before financing & taxes"
+          delta={{
+            label: m.profit_margin_pct != null ? `${m.profit_margin_pct}% margin` : 'Margin incomplete',
+            tone: !calculationComplete ? 'warning' : netReturnPositive ? 'verified' : 'error',
+          }}
+          provenance={{ label: 'Illustrative', tone: 'illustrative' }}
+          icon={<Scale size={16} />}
+          tone="blue"
+        />
+        <KpiCard
+          title="Break-Even Price"
+          value={
+            m.break_even_price_per_quintal != null
+              ? `${formatAmount(m.break_even_price_per_quintal, scenario.currency)}/qtl`
+              : 'Withheld / Incomplete'
+          }
+          caption="Minimum selling price to cover total costs"
+          provenance={{ label: 'Derived', tone: 'neutral' }}
+          icon={<BarChart3 size={16} />}
+          tone="gold"
+        />
+        <KpiCard
+          title="Cost Per Quintal & Acre"
+          value={
+            m.cost_per_quintal != null
+              ? `${formatAmount(m.cost_per_quintal, scenario.currency)}/qtl`
+              : 'Withheld / Incomplete'
+          }
+          caption={`Net / acre: ${calculationComplete ? formatAmount(m.net_return_per_acre, scenario.currency) : 'Incomplete'}`}
+          provenance={{ label: 'Derived', tone: 'neutral' }}
+          icon={<Calculator size={16} />}
+          tone="violet"
+        />
+      </section>
 
       {activeTab === 'calculator' ? (
         <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
@@ -1309,8 +1433,13 @@ export const FarmEconomicsView: React.FC = () => {
               </div>
             </Card>
 
-            {/* Charts: Revenue vs Cost + Cost Breakdown + Break-even */}
-            <Card title="Revenue vs Cost Summary Chart" badge={<Badge tone="neutral">Actual Scenario</Badge>}>
+            {/* Charts: Revenue vs Expense + Expense Breakdown Donut + Break-even */}
+            <ChartContainer
+              title="Revenue vs Expense Comparison"
+              subtitle="User-entered costs compared against gross scenario revenue"
+              badge={{ label: 'Actual Scenario', tone: 'neutral' }}
+              footnote="Positive net return bars appear in ocean blue when expected revenue exceeds combined cultivation and selling expenses."
+            >
               <div className="h-56 w-full">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={revenueVsCostChartData}>
@@ -1318,48 +1447,118 @@ export const FarmEconomicsView: React.FC = () => {
                     <XAxis dataKey="metric" tick={{ fontSize: 11 }} />
                     <YAxis tick={{ fontSize: 11 }} />
                     <Tooltip />
-                    <Bar dataKey="amount" fill="#0d9488" radius={[4, 4, 0, 0]} />
+                    <Bar dataKey="amount" radius={[6, 6, 0, 0]}>
+                      {revenueVsCostChartData.map((entry) => {
+                        const fill =
+                          entry.metric === 'Gross Revenue'
+                            ? '#14B8A6'
+                            : entry.metric === 'Net Return'
+                              ? entry.amount >= 0
+                                ? '#0EA5E9'
+                                : '#F43F5E'
+                              : '#F59E0B';
+                        return <Cell key={entry.metric} fill={fill} />;
+                      })}
+                    </Bar>
                   </BarChart>
                 </ResponsiveContainer>
               </div>
-            </Card>
+            </ChartContainer>
 
-            <Card title="Itemized Cost Breakdown">
-              {costBreakdownChartData.length === 0 ? (
-                <EmptyState title="No expenses to chart" description="Add cultivation or selling items to view cost composition." />
-              ) : (
-                <div className="h-56 w-full">
+            <ChartContainer
+              title="Expense Category Breakdown"
+              subtitle="Proportional distribution across cultivation and selling expenses"
+              badge={{ label: `${costBreakdownChartData.length} Categories`, tone: 'neutral' }}
+              empty={
+                costBreakdownChartData.length === 0
+                  ? {
+                      title: 'No expenses to chart',
+                      description: 'Add cultivation or selling items to view cost composition.',
+                    }
+                  : null
+              }
+              footnote="Shares reflect only line items entered in this scenario; unentered cost categories are never estimated automatically."
+            >
+              <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-center">
+                <div className="sm:col-span-6 h-52 w-full">
                   <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={costBreakdownChartData}>
-                      <CartesianGrid strokeDasharray="3 3" opacity={0.25} />
-                      <XAxis dataKey="label" tick={{ fontSize: 10 }} />
-                      <YAxis tick={{ fontSize: 11 }} />
+                    <PieChart>
+                      <Pie
+                        data={costBreakdownChartData}
+                        dataKey="cost"
+                        nameKey="label"
+                        cx="50%"
+                        cy="50%"
+                        innerRadius={48}
+                        outerRadius={76}
+                        paddingAngle={2}
+                      >
+                        {costBreakdownChartData.map((entry, idx) => (
+                          <Cell
+                            key={`${entry.label}-${entry.group}`}
+                            fill={EXPENSE_DONUT_COLORS[idx % EXPENSE_DONUT_COLORS.length]}
+                          />
+                        ))}
+                      </Pie>
                       <Tooltip />
-                      <Bar dataKey="cost" fill="#d97706" radius={[4, 4, 0, 0]} />
-                    </BarChart>
+                    </PieChart>
                   </ResponsiveContainer>
                 </div>
-              )}
-            </Card>
-
-            <Card title="Break-Even Price Curve">
-              {breakEvenChartData.length === 0 ? (
-                <EmptyState title="Break-even curve unavailable" description="Enter yield/quantity and expected selling price to plot the break-even curve." />
-              ) : (
-                <div className="h-56 w-full">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <LineChart data={breakEvenChartData}>
-                      <CartesianGrid strokeDasharray="3 3" opacity={0.25} />
-                      <XAxis dataKey="priceLabel" tick={{ fontSize: 11 }} />
-                      <YAxis tick={{ fontSize: 11 }} />
-                      <Tooltip />
-                      <ReferenceLine y={0} stroke="#dc2626" strokeDasharray="4 4" />
-                      <Line type="monotone" dataKey="netReturn" stroke="#2563eb" strokeWidth={2.5} dot={{ r: 3 }} />
-                    </LineChart>
-                  </ResponsiveContainer>
+                <div className="sm:col-span-6 space-y-1.5 max-h-52 overflow-y-auto pr-1">
+                  {costBreakdownChartData.map((entry, idx) => {
+                    const pct = expenseShareTotal > 0 ? Math.round((entry.cost / expenseShareTotal) * 100) : 0;
+                    const dotColor = EXPENSE_DONUT_COLORS[idx % EXPENSE_DONUT_COLORS.length];
+                    return (
+                      <div
+                        key={`${entry.label}-${entry.group}`}
+                        className="flex items-center justify-between gap-2 rounded-[var(--ap-radius-sm)] border border-[var(--ap-border-subtle)] bg-[var(--ap-bg-subtle)] px-2.5 py-1.5 text-xs"
+                      >
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span
+                            className="h-2.5 w-2.5 shrink-0 rounded-full"
+                            style={{ backgroundColor: dotColor }}
+                            aria-hidden="true"
+                          />
+                          <span className="truncate font-medium text-[var(--ap-text-primary)] capitalize">
+                            {entry.label}
+                          </span>
+                        </div>
+                        <span className="ap-font-mono shrink-0 font-semibold text-[var(--ap-text-secondary)]">
+                          {pct}% ({formatAmount(entry.cost, scenario.currency)})
+                        </span>
+                      </div>
+                    );
+                  })}
                 </div>
-              )}
-            </Card>
+              </div>
+            </ChartContainer>
+
+            <ChartContainer
+              title="Break-Even Price Curve"
+              subtitle="Net estimated return across sensitivity price steps"
+              badge={{ label: 'Illustrative', tone: 'illustrative' }}
+              empty={
+                breakEvenChartData.length === 0
+                  ? {
+                      title: 'Break-even curve unavailable',
+                      description: 'Enter yield/quantity and expected selling price to plot the break-even curve.',
+                    }
+                  : null
+              }
+            >
+              <div className="h-56 w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <LineChart data={breakEvenChartData}>
+                    <CartesianGrid strokeDasharray="3 3" opacity={0.25} />
+                    <XAxis dataKey="priceLabel" tick={{ fontSize: 11 }} />
+                    <YAxis tick={{ fontSize: 11 }} />
+                    <Tooltip />
+                    <ReferenceLine y={0} stroke="#dc2626" strokeDasharray="4 4" />
+                    <Line type="monotone" dataKey="netReturn" stroke="#2563eb" strokeWidth={2.5} dot={{ r: 3 }} />
+                  </LineChart>
+                </ResponsiveContainer>
+              </div>
+            </ChartContainer>
           </div>
         </div>
       ) : null}
