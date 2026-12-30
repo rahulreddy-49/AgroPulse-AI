@@ -354,7 +354,7 @@ class ReviewResolutionRequest(BaseModel):
     evidence_refs: List[str] = Field(default_factory=list, max_length=20)
     apply_coordinates: bool = Field(True)
     expected_version: Optional[int] = Field(None, ge=1)
-    idempotency_key: str = Field("", max_length=80)
+    idempotency_key: str = Field("", max_length=160)
 
     @field_validator("resolution_status")
     @classmethod

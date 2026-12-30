@@ -213,12 +213,14 @@ export const GeoEnrichmentAdminCard: React.FC = () => {
             <option value="cohort_b">Cohort B (MH, MP, UP)</option>
             <option value="p17">Run 4-State Pilot Dry-Run (P1.7: TG, KA, GJ, PB)</option>
           </select>
-          <Button size="sm" variant="secondary" iconLeft={<PlayCircle size={13} />} onClick={handleRunPilotDryRun} disabled={busy}>
-            Run Selected Dry-Run
-          </Button>
-          <Link to="/explorer" className="text-xs font-bold text-[var(--ap-accent-teal)] underline">
-            Open Global Explorer
-          </Link>
+          <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+            <Button size="sm" variant="secondary" iconLeft={<PlayCircle size={13} />} onClick={handleRunPilotDryRun} disabled={busy}>
+              Run Selected Dry-Run
+            </Button>
+            <Link to="/explorer" className="text-xs font-bold text-[var(--ap-accent-teal)] underline whitespace-nowrap">
+              Open Global Explorer
+            </Link>
+          </div>
         </div>
       }
     >

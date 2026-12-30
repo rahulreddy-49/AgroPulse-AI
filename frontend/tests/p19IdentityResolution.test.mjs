@@ -28,6 +28,7 @@ test('P1.9 review helpers enforce non-empty non-placeholder rationale and all 6 
     P19_PRIMARY_OUTCOMES,
     badgeToneForGeoStatus,
     badgeToneForReviewOutcome,
+    formatApiError,
     validateReviewRationale,
   } = await compileTsModule('src/components/admin/p19ReviewHelpers.ts');
 
@@ -57,6 +58,13 @@ test('P1.9 review helpers enforce non-empty non-placeholder rationale and all 6 
   assert.equal(badgeToneForReviewOutcome('SOURCE_CONFLICT'), 'error');
   assert.equal(badgeToneForGeoStatus('VERIFIED'), 'verified');
   assert.equal(badgeToneForGeoStatus('CONFLICTED'), 'error');
+
+  assert.equal(
+    formatApiError({ response: { data: { detail: [{ type: 'value_error', loc: ['body', 'notes'], msg: 'Too short' }] } } }, 'fallback'),
+    'notes: Too short'
+  );
+  assert.equal(formatApiError({ response: { data: { detail: 'Conflict detected' } } }, 'fallback'), 'Conflict detected');
+  assert.equal(formatApiError({}, 'fallback'), 'fallback');
 });
 
 test('P1.9 geoService exposes context, assign, resolve, rollback & history endpoints cleanly', async () => {

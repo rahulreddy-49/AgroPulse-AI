@@ -134,6 +134,34 @@ export function badgeToneForReviewOutcome(
   }
 }
 
+export function formatApiError(err: any, fallback: string): string {
+  const detail = err?.response?.data?.detail;
+  if (typeof detail === 'string' && detail.trim()) {
+    return detail;
+  }
+  if (Array.isArray(detail) && detail.length > 0) {
+    const msgs = detail
+      .map((item) => {
+        if (typeof item === 'string') return item;
+        if (item && typeof item === 'object') {
+          const loc = Array.isArray(item.loc) ? item.loc.slice(-1)[0] : '';
+          const msg = typeof item.msg === 'string' ? item.msg : JSON.stringify(item);
+          return loc ? `${String(loc)}: ${msg}` : msg;
+        }
+        return '';
+      })
+      .filter(Boolean);
+    if (msgs.length > 0) return msgs.join(' · ');
+  }
+  if (detail && typeof detail === 'object' && typeof detail.msg === 'string') {
+    return detail.msg;
+  }
+  if (typeof err?.message === 'string' && err.message.trim()) {
+    return err.message;
+  }
+  return fallback;
+}
+
 export function badgeToneForGeoStatus(
   status: string
 ): 'verified' | 'info' | 'warning' | 'error' | 'neutral' {

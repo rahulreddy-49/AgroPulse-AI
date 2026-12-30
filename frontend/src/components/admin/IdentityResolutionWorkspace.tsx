@@ -43,6 +43,7 @@ import {
   P19_PRIMARY_OUTCOMES,
   badgeToneForGeoStatus,
   badgeToneForReviewOutcome,
+  formatApiError,
   validateReviewRationale,
 } from './p19ReviewHelpers';
 import { ReviewPolygonPreviewMap } from './ReviewPolygonPreviewMap';
@@ -142,7 +143,7 @@ export const IdentityResolutionWorkspace: React.FC<IdentityResolutionWorkspacePr
       }
     } catch (err: any) {
       if (err?.name === 'AbortError' || err?.name === 'CanceledError') return;
-      setQueueError(err?.response?.data?.detail || 'Failed to load identity review queue.');
+      setQueueError(formatApiError(err, 'Failed to load identity review queue.'));
     } finally {
       setQueueLoading(false);
     }
@@ -185,7 +186,7 @@ export const IdentityResolutionWorkspace: React.FC<IdentityResolutionWorkspacePr
       }
     } catch (err: any) {
       if (err?.name === 'AbortError' || err?.name === 'CanceledError') return;
-      setCtxError(err?.response?.data?.detail || 'Failed to load investigation context.');
+      setCtxError(formatApiError(err, 'Failed to load investigation context.'));
     } finally {
       setCtxLoading(false);
     }
@@ -260,7 +261,7 @@ export const IdentityResolutionWorkspace: React.FC<IdentityResolutionWorkspacePr
       await loadQueue();
       await loadContext(activeItem.id);
     } catch (err: any) {
-      setActionError(err?.response?.data?.detail || 'Reviewer assignment failed.');
+      setActionError(formatApiError(err, 'Reviewer assignment failed.'));
     } finally {
       setBusy(false);
     }
@@ -285,7 +286,7 @@ export const IdentityResolutionWorkspace: React.FC<IdentityResolutionWorkspacePr
     setActionError(null);
     setActionNotice(null);
     try {
-      const idemKey = `ui_${activeItem.id}_v${activeItem.version ?? 1}_${selectedOutcome}_${chosenTargetId || 'none'}`;
+      const idemKey = `ui_${activeItem.id}_v${activeItem.version ?? 1}_${selectedOutcome}`.slice(0, 72);
       const res = await resolveIdentityReviewItem(activeItem.id, {
         resolution_status: selectedOutcome,
         matched_market_id:
@@ -310,7 +311,9 @@ export const IdentityResolutionWorkspace: React.FC<IdentityResolutionWorkspacePr
       await loadGlobalHistory();
       onQueueMutated?.();
     } catch (err: any) {
-      setActionError(err?.response?.data?.detail || 'Resolution failed.');
+      setConfirmResolveOpen(false);
+      setMobileActionSheetOpen(false);
+      setActionError(formatApiError(err, 'Resolution failed.'));
     } finally {
       setBusy(false);
     }
@@ -336,7 +339,7 @@ export const IdentityResolutionWorkspace: React.FC<IdentityResolutionWorkspacePr
       await loadGlobalHistory();
       onQueueMutated?.();
     } catch (err: any) {
-      setActionError(err?.response?.data?.detail || 'Rollback failed.');
+      setActionError(formatApiError(err, 'Rollback failed.'));
     } finally {
       setBusy(false);
     }
