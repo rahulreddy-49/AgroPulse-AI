@@ -15,6 +15,7 @@ const MarketComparisonPage = lazy(() => import('./pages/MarketComparisonPage'));
 const MarketIntelligencePage = lazy(() => import('./pages/MarketIntelligencePage'));
 const WeatherIntelligencePage = lazy(() => import('./pages/WeatherIntelligencePage'));
 const CropSoilIntelligencePage = lazy(() => import('./pages/CropSoilIntelligencePage'));
+const RuralServicesPage = lazy(() => import('./pages/RuralServicesPage'));
 const FarmEconomicsPage = lazy(() => import('./pages/FarmEconomicsPage'));
 const WorkspacePage = lazy(() => import('./pages/WorkspacePage'));
 const MarketplacePrepPage = lazy(() => import('./pages/MarketplacePrepPage'));
@@ -133,18 +134,7 @@ const AppRoutes: React.FC = () => {
           />
           <Route
             path="/services"
-            element={
-              <PlannedModulePage
-                moduleName="Rural Services & Kisan Suvidha"
-                figmaPage="08 — Rural Services & Kisan Suvidha"
-                milestone="P3.3"
-                description="Kisan Call Center helpline, PMFBY calculator, schemes & verified facility directories"
-                prerequisites={[
-                  'Static offline KCC helpline reference (1800-180-1551) and PMFBY calculator ship cleanly with P3.3.',
-                  'Input dealers, WDRA cold storages, soil labs & veterinary directories require official dataset licensing audits.',
-                ]}
-              />
-            }
+            element={<RuralServicesPage />}
           />
           <Route
             path="/assistant"
