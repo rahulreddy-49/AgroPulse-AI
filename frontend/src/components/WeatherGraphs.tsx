@@ -238,9 +238,9 @@ export const WeatherGraphs: React.FC<WeatherGraphsProps> = ({
                             contentStyle={{ backgroundColor: '#0f172a', borderColor: '#334155', borderRadius: 12, fontSize: 11, color: '#f8fafc' }}
                             formatter={(val: any, name: any) => [val != null ? `${val} °C` : 'Missing', name]}
                           />
-                          <Line type="monotone" dataKey="temp_max_c" name="Max Temp (°C)" stroke="#f59e0b" strokeWidth={1.8} dot={false} connectNulls={false} />
-                          <Line type="monotone" dataKey="temp_avg_c" name="Mean Temp (°C)" stroke="#10b981" strokeWidth={2.2} dot={false} connectNulls={false} />
-                          <Line type="monotone" dataKey="temp_min_c" name="Min Temp (°C)" stroke="#38bdf8" strokeWidth={1.8} dot={false} connectNulls={false} />
+                          <Line isAnimationActive={false} type="monotone" dataKey="temp_max_c" name="Max Temp (°C)" stroke="#f59e0b" strokeWidth={1.8} dot={false} connectNulls={false} />
+                          <Line isAnimationActive={false} type="monotone" dataKey="temp_avg_c" name="Mean Temp (°C)" stroke="#10b981" strokeWidth={2.2} dot={false} connectNulls={false} />
+                          <Line isAnimationActive={false} type="monotone" dataKey="temp_min_c" name="Min Temp (°C)" stroke="#38bdf8" strokeWidth={1.8} dot={false} connectNulls={false} />
                         </LineChart>
                       </ResponsiveContainer>
                     </div>
@@ -264,7 +264,7 @@ export const WeatherGraphs: React.FC<WeatherGraphsProps> = ({
                             contentStyle={{ backgroundColor: '#0f172a', borderColor: '#334155', borderRadius: 12, fontSize: 11, color: '#f8fafc' }}
                             formatter={(val: any) => [val != null ? `${val} mm/day` : 'Missing', 'Rainfall']}
                           />
-                          <Bar dataKey="rainfall_mm" name="Rainfall (mm/day)" fill="#0ea5e9" radius={[3, 3, 0, 0]} />
+                          <Bar isAnimationActive={false} dataKey="rainfall_mm" name="Rainfall (mm/day)" fill="#0ea5e9" radius={[3, 3, 0, 0]} />
                         </BarChart>
                       </ResponsiveContainer>
                     </div>
@@ -285,8 +285,8 @@ export const WeatherGraphs: React.FC<WeatherGraphsProps> = ({
                           <YAxis yAxisId="hum" tick={{ fill: '#94a3b8', fontSize: 10, fontWeight: 700 }} axisLine={false} tickLine={false} tickFormatter={(v) => `${v}%`} />
                           <YAxis yAxisId="wind" orientation="right" tick={{ fill: '#94a3b8', fontSize: 10, fontWeight: 700 }} axisLine={false} tickLine={false} tickFormatter={(v) => `${v}m/s`} />
                           <Tooltip contentStyle={{ backgroundColor: '#0f172a', borderColor: '#334155', borderRadius: 12, fontSize: 11, color: '#f8fafc' }} />
-                          <Line yAxisId="hum" type="monotone" dataKey="humidity_pct" name="Humidity (%)" stroke="#10b981" strokeWidth={2} dot={false} connectNulls={false} />
-                          <Line yAxisId="wind" type="monotone" dataKey="wind_ms" name="Wind (m/s)" stroke="#f59e0b" strokeWidth={1.8} dot={false} connectNulls={false} />
+                          <Line isAnimationActive={false} yAxisId="hum" type="monotone" dataKey="humidity_pct" name="Humidity (%)" stroke="#10b981" strokeWidth={2} dot={false} connectNulls={false} />
+                          <Line isAnimationActive={false} yAxisId="wind" type="monotone" dataKey="wind_ms" name="Wind (m/s)" stroke="#f59e0b" strokeWidth={1.8} dot={false} connectNulls={false} />
                         </ComposedChart>
                       </ResponsiveContainer>
                     </div>
@@ -304,7 +304,7 @@ export const WeatherGraphs: React.FC<WeatherGraphsProps> = ({
                           <XAxis dataKey="date" minTickGap={26} tick={{ fill: '#94a3b8', fontSize: 10, fontWeight: 700 }} axisLine={false} tickLine={false} />
                           <YAxis domain={[0, 1]} tick={{ fill: '#94a3b8', fontSize: 10, fontWeight: 700 }} axisLine={false} tickLine={false} />
                           <Tooltip contentStyle={{ backgroundColor: '#0f172a', borderColor: '#334155', borderRadius: 12, fontSize: 11, color: '#f8fafc' }} />
-                          <Line type="monotone" dataKey="root_wetness" name="Root Wetness (0–1)" stroke="#8b5cf6" strokeWidth={2.2} dot={false} connectNulls={false} />
+                          <Line isAnimationActive={false} type="monotone" dataKey="root_wetness" name="Root Wetness (0–1)" stroke="#8b5cf6" strokeWidth={2.2} dot={false} connectNulls={false} />
                         </LineChart>
                       </ResponsiveContainer>
                     </div>
@@ -365,8 +365,8 @@ export const WeatherGraphs: React.FC<WeatherGraphsProps> = ({
                           contentStyle={{ backgroundColor: '#0f172a', borderColor: '#334155', borderRadius: 12, fontSize: 11, color: '#f8fafc' }}
                           formatter={(val: any, name: any) => [val != null ? `${val} °C` : 'N/A', name]}
                         />
-                        <Line type="monotone" dataKey="temp_max_c" name="Forecast High (°C)" stroke="#f59e0b" strokeWidth={2.2} dot={{ r: 3 }} connectNulls={false} />
-                        <Line type="monotone" dataKey="temp_min_c" name="Forecast Low (°C)" stroke="#38bdf8" strokeWidth={2.2} dot={{ r: 3 }} connectNulls={false} />
+                        <Line isAnimationActive={false} type="monotone" dataKey="temp_max_c" name="Forecast High (°C)" stroke="#f59e0b" strokeWidth={2.2} dot={{ r: 3 }} connectNulls={false} />
+                        <Line isAnimationActive={false} type="monotone" dataKey="temp_min_c" name="Forecast Low (°C)" stroke="#38bdf8" strokeWidth={2.2} dot={{ r: 3 }} connectNulls={false} />
                       </LineChart>
                     </ResponsiveContainer>
                   </div>
@@ -389,7 +389,7 @@ export const WeatherGraphs: React.FC<WeatherGraphsProps> = ({
                           contentStyle={{ backgroundColor: '#0f172a', borderColor: '#334155', borderRadius: 12, fontSize: 11, color: '#f8fafc' }}
                           formatter={(val: any) => [val != null ? `${val} mm/day` : 'N/A', 'Forecast Rain']}
                         />
-                        <Bar dataKey="precipitation_mm" name="Forecast Precipitation (mm/day)" fill="#38bdf8" radius={[6, 6, 0, 0]} />
+                        <Bar isAnimationActive={false} dataKey="precipitation_mm" name="Forecast Precipitation (mm/day)" fill="#38bdf8" radius={[6, 6, 0, 0]} />
                       </BarChart>
                     </ResponsiveContainer>
                   </div>
