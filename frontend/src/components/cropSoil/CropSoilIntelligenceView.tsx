@@ -528,24 +528,25 @@ export const CropSoilIntelligenceView: React.FC = () => {
                               : 'bg-[var(--ap-bg-subtle)] border-[var(--ap-border-subtle)] hover:border-[var(--ap-border-strong)]'
                           }`}
                         >
-                          <div className="flex items-start justify-between gap-2">
-                            <div className="flex items-center gap-2 min-w-0">
-                              <AgriVisualAsset variant="crop" commodity={crop.display_name} size="sm" />
-                              <div className="min-w-0">
-                                <h4 className="text-xs font-bold text-[var(--ap-text-primary)] truncate">
-                                  {crop.display_name}
-                                </h4>
-                                <p className="text-[11px] text-[var(--ap-text-muted)] truncate capitalize">
-                                  {crop.category.replace(/_/g, ' ')}
-                                </p>
-                              </div>
+                          <div className="flex items-center gap-2 min-w-0">
+                            <AgriVisualAsset variant="crop" commodity={crop.display_name} size="sm" />
+                            <div className="min-w-0 flex-1">
+                              <h4 className="text-xs font-bold text-[var(--ap-text-primary)] truncate">
+                                {crop.display_name}
+                              </h4>
+                              <p className="text-[11px] text-[var(--ap-text-muted)] truncate capitalize">
+                                {crop.category.replace(/_/g, ' ')}
+                              </p>
                             </div>
-                            <Badge tone={clsBadge.tone}>{clsBadge.label}</Badge>
                           </div>
 
-                          <div className="text-[11px] text-[var(--ap-text-secondary)] flex flex-wrap items-center justify-between gap-1">
-                            <span>Season: {crop.season || 'Unspecified'}</span>
-                            <span className="ap-font-mono">{crop.price_unit}</span>
+                          <div className="flex flex-wrap items-center justify-between gap-1.5">
+                            <Badge tone={clsBadge.tone} className="whitespace-nowrap shrink-0">
+                              {clsBadge.label}
+                            </Badge>
+                            <span className="text-[11px] text-[var(--ap-text-secondary)]">
+                              {crop.season || 'Unspecified'} · <span className="ap-font-mono">{crop.price_unit}</span>
+                            </span>
                           </div>
 
                           <div className="pt-1 flex items-center justify-between gap-2">
