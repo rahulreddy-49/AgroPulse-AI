@@ -49,6 +49,11 @@ import {
   type WorkspaceCandidateContext,
 } from '../../utils/ruralServicesHelpers';
 import {
+  CROSS_MODULE_HANDOFF_CONTRACTS,
+  FARMER_NAVIGATION_JOURNEYS,
+  type InternalDestinationId,
+} from './servicesNavigationMeta';
+import {
   Badge,
   Button,
   Card,
@@ -351,7 +356,7 @@ export const RuralServicesView: React.FC = () => {
   const showGuidesSection = activeTab === 'all' || activeTab === 'guides';
 
   return (
-    <div className="space-y-5 min-w-0">
+    <div className="space-y-5 min-w-0 w-full max-w-full">
       {/* A. Page Header & Farmer Context */}
       <PageHeader
         title={pageTitleTxt.text}
@@ -370,7 +375,7 @@ export const RuralServicesView: React.FC = () => {
             <div
               role="group"
               aria-label="Service UI Language Selector"
-              className="inline-flex items-center gap-1 rounded-[var(--ap-radius-sm)] border border-[var(--ap-border-subtle)] bg-[var(--ap-bg-subtle)] p-1"
+              className="inline-flex flex-wrap max-w-full items-center gap-1 rounded-[var(--ap-radius-sm)] border border-[var(--ap-border-subtle)] bg-[var(--ap-bg-subtle)] p-1"
             >
               <Languages size={14} className="ml-1.5 text-[var(--ap-text-muted)] shrink-0" aria-hidden="true" />
               {LOCALE_OPTIONS.map((opt) => {
@@ -394,6 +399,7 @@ export const RuralServicesView: React.FC = () => {
             </div>
             <Button
               variant="primary"
+              wrap
               onClick={() => setKccDrawerOpen(true)}
               iconLeft={<Phone size={15} />}
             >
@@ -411,7 +417,7 @@ export const RuralServicesView: React.FC = () => {
       />
 
       {/* Top Matrix KPI Summary */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 min-w-0">
+      <div className="grid grid-cols-1 min-[360px]:grid-cols-2 lg:grid-cols-4 gap-3 min-w-0">
         <KpiCard
           title="Independent Utilities"
           value={matrixSummary.independentUtilitiesCount}
@@ -464,7 +470,7 @@ export const RuralServicesView: React.FC = () => {
           </Badge>
         </div>
 
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 min-w-0">
+        <div className="grid grid-cols-1 min-[360px]:grid-cols-2 lg:grid-cols-4 gap-3 min-w-0">
           {/* Tile 1: KCC Helpline */}
           <article className="min-w-0 rounded-[var(--ap-radius-md)] border border-[var(--ap-border-subtle)] bg-[var(--ap-bg-surface)] p-3.5 sm:p-4 shadow-[var(--ap-shadow-card)] flex flex-col justify-between gap-3">
             <div className="space-y-2 min-w-0">
@@ -472,7 +478,7 @@ export const RuralServicesView: React.FC = () => {
                 <span className="inline-flex h-9 w-9 items-center justify-center rounded-[var(--ap-radius-sm)] bg-[var(--ap-accent-teal-soft)] text-[var(--ap-accent-teal)]">
                   <Phone size={18} />
                 </span>
-                <Badge tone="verified" className="whitespace-nowrap">
+                <Badge tone="verified">
                   Verified Static Ref
                 </Badge>
               </div>
@@ -495,10 +501,10 @@ export const RuralServicesView: React.FC = () => {
               </Button>
               <a
                 href={KCC_HELPLINE_REFERENCE.telHref}
-                className="min-h-[44px] w-full inline-flex items-center justify-center gap-1.5 rounded-[var(--ap-radius-sm)] border border-[var(--ap-border-strong)] bg-[var(--ap-bg-subtle)] px-2.5 py-2 text-xs font-semibold text-[var(--ap-text-primary)] hover:bg-[var(--ap-bg-surface)] text-center break-words"
+                className="min-h-[44px] w-full max-w-full inline-flex items-center justify-center gap-1.5 rounded-[var(--ap-radius-sm)] border border-[var(--ap-border-strong)] bg-[var(--ap-bg-subtle)] px-2.5 py-2 text-xs font-semibold text-[var(--ap-text-primary)] hover:bg-[var(--ap-bg-surface)] text-center whitespace-normal [overflow-wrap:anywhere]"
               >
                 <Phone size={13} className="shrink-0" />
-                <span>{callActionTxt.text}</span>
+                <span className="min-w-0 [overflow-wrap:anywhere]">{callActionTxt.text}</span>
               </a>
             </div>
           </article>
@@ -510,7 +516,7 @@ export const RuralServicesView: React.FC = () => {
                 <span className="inline-flex h-9 w-9 items-center justify-center rounded-[var(--ap-radius-sm)] bg-[var(--ap-accent-blue-soft)] text-[var(--ap-accent-blue)]">
                   <Calculator size={18} />
                 </span>
-                <Badge tone="live" className="whitespace-nowrap">
+                <Badge tone="live">
                   Ceiling Estimator
                 </Badge>
               </div>
@@ -539,7 +545,7 @@ export const RuralServicesView: React.FC = () => {
                 <span className="inline-flex h-9 w-9 items-center justify-center rounded-[var(--ap-radius-sm)] bg-[var(--ap-accent-gold-soft)] text-[var(--ap-accent-gold)]">
                   <Warehouse size={18} />
                 </span>
-                <Badge tone="info" className="whitespace-nowrap">
+                <Badge tone="info">
                   Prep Handoff
                 </Badge>
               </div>
@@ -552,9 +558,9 @@ export const RuralServicesView: React.FC = () => {
             </div>
             <Link
               to="/marketplace"
-              className="min-h-[44px] w-full inline-flex items-center justify-center gap-1.5 rounded-[var(--ap-radius-sm)] border border-[var(--ap-border-strong)] bg-[var(--ap-bg-subtle)] px-2.5 py-2 text-xs font-semibold text-[var(--ap-text-primary)] hover:bg-[var(--ap-bg-surface)] text-center"
+              className="min-h-[44px] w-full max-w-full inline-flex items-center justify-center gap-1.5 rounded-[var(--ap-radius-sm)] border border-[var(--ap-border-strong)] bg-[var(--ap-bg-subtle)] px-2.5 py-2 text-xs font-semibold text-[var(--ap-text-primary)] hover:bg-[var(--ap-bg-surface)] text-center whitespace-normal [overflow-wrap:anywhere]"
             >
-              <span>Open Marketplace Prep</span>
+              <span className="min-w-0 [overflow-wrap:anywhere]">Open Marketplace Prep</span>
               <ArrowUpRight size={13} className="shrink-0" />
             </Link>
           </article>
@@ -566,7 +572,7 @@ export const RuralServicesView: React.FC = () => {
                 <span className="inline-flex h-9 w-9 items-center justify-center rounded-[var(--ap-radius-sm)] bg-[var(--ap-accent-violet-soft)] text-[var(--ap-accent-violet)]">
                   <BookOpen size={18} />
                 </span>
-                <Badge tone="info" className="whitespace-nowrap">
+                <Badge tone="info">
                   7 Central Portals
                 </Badge>
               </div>
@@ -668,7 +674,7 @@ export const RuralServicesView: React.FC = () => {
 
       {/* E & F: PMFBY Statutory Ceiling Estimator + Separate Loss-Intimation Preparation */}
       {showPmfbySection ? (
-        <section aria-labelledby="pmfby-section-heading" className="grid grid-cols-1 xl:grid-cols-2 gap-4 min-w-0">
+        <section aria-labelledby="pmfby-section-heading" className="grid grid-cols-1 min-[1320px]:grid-cols-2 gap-4 min-w-0">
           <h2 id="pmfby-section-heading" className="sr-only">
             PMFBY Estimator and Loss Intimation Preparation
           </h2>
@@ -920,7 +926,7 @@ export const RuralServicesView: React.FC = () => {
                       </li>
                     ))}
                   </ul>
-                  <div className="flex flex-wrap items-center gap-2 pt-1">
+                  <div className="flex flex-wrap items-center gap-2 pt-1 min-w-0">
                     {lossPrepResult.officialChannels.map((ch) =>
                       ch.officialUrl ? (
                         <a
@@ -928,19 +934,21 @@ export const RuralServicesView: React.FC = () => {
                           href={ch.officialUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="min-h-[44px] inline-flex items-center gap-1.5 rounded-[var(--ap-radius-sm)] border border-[var(--ap-border-strong)] bg-[var(--ap-bg-subtle)] px-3 py-2 text-xs font-semibold text-[var(--ap-text-primary)] hover:bg-[var(--ap-bg-surface)]"
+                          className="min-h-[44px] max-w-full inline-flex items-center justify-center gap-1.5 rounded-[var(--ap-radius-sm)] border border-[var(--ap-border-strong)] bg-[var(--ap-bg-subtle)] px-3 py-2 text-xs font-semibold text-[var(--ap-text-primary)] hover:bg-[var(--ap-bg-surface)] text-center whitespace-normal [overflow-wrap:anywhere]"
                         >
-                          <span>External Official Portal: {ch.label}</span>
-                          <ArrowUpRight size={13} />
+                          <span className="min-w-0 [overflow-wrap:anywhere]">
+                            External Official Portal: {ch.label}
+                          </span>
+                          <ArrowUpRight size={13} className="shrink-0" />
                         </a>
                       ) : ch.telHref ? (
                         <a
                           key={ch.label}
                           href={ch.telHref}
-                          className="min-h-[44px] inline-flex items-center gap-1.5 rounded-[var(--ap-radius-sm)] border border-[var(--ap-border-strong)] bg-[var(--ap-bg-subtle)] px-3 py-2 text-xs font-semibold text-[var(--ap-text-primary)] hover:bg-[var(--ap-bg-surface)]"
+                          className="min-h-[44px] max-w-full inline-flex items-center justify-center gap-1.5 rounded-[var(--ap-radius-sm)] border border-[var(--ap-border-strong)] bg-[var(--ap-bg-subtle)] px-3 py-2 text-xs font-semibold text-[var(--ap-text-primary)] hover:bg-[var(--ap-bg-surface)] text-center whitespace-normal [overflow-wrap:anywhere]"
                         >
-                          <Phone size={13} />
-                          <span>{ch.label}</span>
+                          <Phone size={13} className="shrink-0" />
+                          <span className="min-w-0 [overflow-wrap:anywhere]">{ch.label}</span>
                         </a>
                       ) : null
                     )}
@@ -1111,9 +1119,11 @@ export const RuralServicesView: React.FC = () => {
                           href={scheme.officialUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="min-h-[44px] w-full inline-flex items-center justify-center gap-1.5 rounded-[var(--ap-radius-sm)] border border-[var(--ap-border-strong)] bg-[var(--ap-bg-surface)] px-3 py-2 text-xs font-semibold text-[var(--ap-text-primary)] hover:bg-[var(--ap-bg-subtle)]"
+                          className="min-h-[44px] w-full inline-flex items-center justify-center gap-1.5 rounded-[var(--ap-radius-sm)] border border-[var(--ap-border-strong)] bg-[var(--ap-bg-surface)] px-3 py-2 text-xs font-semibold text-[var(--ap-text-primary)] hover:bg-[var(--ap-bg-subtle)] text-center whitespace-normal break-words"
                         >
-                          <span>{portalActionTxt.text} ({scheme.shortName})</span>
+                          <span className="min-w-0 break-words">
+                            {portalActionTxt.text} ({scheme.shortName})
+                          </span>
                           <ArrowUpRight size={14} className="shrink-0" />
                         </a>
                       </div>
@@ -1170,9 +1180,9 @@ export const RuralServicesView: React.FC = () => {
                         {dir.description}
                       </p>
 
-                      <div className="rounded-[var(--ap-radius-sm)] border border-[var(--ap-status-warning-border)] bg-[var(--ap-bg-surface)] p-2.5 text-[11px] space-y-1">
+                      <div className="rounded-[var(--ap-radius-sm)] border border-[var(--ap-status-warning-border)] bg-[var(--ap-bg-surface)] p-2.5 text-[11px] space-y-1 min-w-0">
                         {dir.warnings.map((w, idx) => (
-                          <p key={idx} className="text-[var(--ap-text-secondary)] break-words">
+                          <p key={idx} className="text-[var(--ap-text-secondary)] [overflow-wrap:anywhere] break-all">
                             • {w}
                           </p>
                         ))}
@@ -1188,18 +1198,20 @@ export const RuralServicesView: React.FC = () => {
                           </p>
                           <a
                             href={MVU_VET_HELPLINE_REFERENCE.telHref}
-                            className="min-h-[44px] inline-flex items-center gap-1.5 rounded-[var(--ap-radius-sm)] border border-[var(--ap-border-strong)] bg-[var(--ap-bg-surface)] px-3 py-1.5 text-xs font-semibold text-[var(--ap-text-primary)]"
+                            className="min-h-[44px] max-w-full inline-flex items-center justify-center gap-1.5 rounded-[var(--ap-radius-sm)] border border-[var(--ap-border-strong)] bg-[var(--ap-bg-surface)] px-3 py-1.5 text-xs font-semibold text-[var(--ap-text-primary)] text-center whitespace-normal [overflow-wrap:anywhere]"
                           >
-                            <Phone size={13} />
-                            <span>Dial {MVU_VET_HELPLINE_REFERENCE.tollFreeNumber} (User-Initiated)</span>
+                            <Phone size={13} className="shrink-0" />
+                            <span className="min-w-0 [overflow-wrap:anywhere]">
+                              Dial {MVU_VET_HELPLINE_REFERENCE.tollFreeNumber} (User-Initiated)
+                            </span>
                           </a>
                         </div>
                       ) : null}
                     </div>
 
-                    <div className="space-y-2 pt-1">
+                    <div className="space-y-2 pt-1 min-w-0">
                       {dir.source ? (
-                        <p className="text-[10px] text-[var(--ap-text-muted)] break-words">
+                        <p className="text-[10px] text-[var(--ap-text-muted)] [overflow-wrap:anywhere]">
                           Source: {dir.source.sourceTitle} ({dir.source.verificationDate})
                         </p>
                       ) : null}
@@ -1208,18 +1220,22 @@ export const RuralServicesView: React.FC = () => {
                           href={dir.officialPortalUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="min-h-[44px] w-full inline-flex items-center justify-center gap-1.5 rounded-[var(--ap-radius-sm)] border border-[var(--ap-border-strong)] bg-[var(--ap-bg-surface)] px-3 py-2 text-xs font-semibold text-[var(--ap-text-primary)] hover:bg-[var(--ap-bg-subtle)]"
+                          className="min-h-[44px] w-full max-w-full inline-flex items-center justify-center gap-1.5 rounded-[var(--ap-radius-sm)] border border-[var(--ap-border-strong)] bg-[var(--ap-bg-surface)] px-3 py-2 text-xs font-semibold text-[var(--ap-text-primary)] hover:bg-[var(--ap-bg-subtle)] text-center whitespace-normal [overflow-wrap:anywhere]"
                         >
-                          <span>External Official Portal (Leaves AgroPulse)</span>
+                          <span className="min-w-0 [overflow-wrap:anywhere]">
+                            External Official Portal (Leaves AgroPulse)
+                          </span>
                           <ArrowUpRight size={14} className="shrink-0" />
                         </a>
                       ) : null}
                       {dir.internalRoute ? (
                         <Link
                           to={dir.internalRoute}
-                          className="min-h-[44px] w-full inline-flex items-center justify-center gap-1.5 rounded-[var(--ap-radius-sm)] border border-[var(--ap-border-subtle)] bg-[var(--ap-bg-surface)] px-3 py-2 text-xs font-semibold text-[var(--ap-accent-teal)] hover:bg-[var(--ap-bg-subtle)]"
+                          className="min-h-[44px] w-full max-w-full inline-flex items-center justify-center gap-1.5 rounded-[var(--ap-radius-sm)] border border-[var(--ap-border-subtle)] bg-[var(--ap-bg-surface)] px-3 py-2 text-xs font-semibold text-[var(--ap-accent-teal)] hover:bg-[var(--ap-bg-subtle)] text-center whitespace-normal [overflow-wrap:anywhere]"
                         >
-                          <span>Open AgroPulse {dir.internalRoute} Tool</span>
+                          <span className="min-w-0 [overflow-wrap:anywhere]">
+                            Open AgroPulse {dir.internalRoute} Tool
+                          </span>
                           <ArrowUpRight size={13} className="shrink-0" />
                         </Link>
                       ) : null}
@@ -1231,7 +1247,7 @@ export const RuralServicesView: React.FC = () => {
           </Card>
 
           {/* Category 13: User-Entered Facility Notes vs Verified Govt Gate + All 13 Category Matrix */}
-          <div className="grid grid-cols-1 xl:grid-cols-2 gap-4 min-w-0">
+          <div className="grid grid-cols-1 min-[1320px]:grid-cols-2 gap-4 min-w-0">
             <Card
               title="Personal Facility Note Boundary Check (Category 13)"
               subtitle="Classifies optional user notes strictly as UNVERIFIED — never promoted to official government directories"
@@ -1294,8 +1310,8 @@ export const RuralServicesView: React.FC = () => {
                   }}
                 />
                 <div className="rounded-[var(--ap-radius-sm)] border border-[var(--ap-status-warning-border)] bg-[var(--ap-status-warning-bg)] p-3 space-y-1.5 text-xs">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <Badge tone="warning" className="whitespace-nowrap">
+                  <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
+                    <Badge tone="warning" className="[overflow-wrap:anywhere] break-all text-left">
                       {classifiedFacilityNote.verificationBadge}
                     </Badge>
                     <span className="text-[11px] font-semibold text-[var(--ap-text-secondary)]">
@@ -1325,14 +1341,14 @@ export const RuralServicesView: React.FC = () => {
                       className="rounded-[var(--ap-radius-sm)] border border-[var(--ap-border-subtle)] bg-[var(--ap-bg-subtle)] p-2.5 flex items-start justify-between gap-2"
                     >
                       <div className="min-w-0 flex-1">
-                        <p className="text-xs font-bold text-[var(--ap-text-primary)] break-words">
+                        <p className="text-xs font-bold text-[var(--ap-text-primary)] [overflow-wrap:anywhere]">
                           {cat.order}. {cat.title}
                         </p>
-                        <p className="text-[11px] text-[var(--ap-text-muted)] break-words mt-0.5">
+                        <p className="text-[11px] text-[var(--ap-text-muted)] [overflow-wrap:anywhere] break-all mt-0.5">
                           {cat.primaryClassification} • Public no sign-in: {cat.usableWithoutSignIn ? 'Yes' : 'Auth'}
                         </p>
                       </div>
-                      <Badge tone={statusBadge.tone} className="shrink-0 whitespace-nowrap">
+                      <Badge tone={statusBadge.tone} className="shrink-0">
                         {statusBadge.label}
                       </Badge>
                     </div>
@@ -1346,7 +1362,7 @@ export const RuralServicesView: React.FC = () => {
 
       {/* H & Guides: Educational Preparation Checklists & EN/HI/TE Farmer Quick Glossary */}
       {showGuidesSection ? (
-        <section aria-labelledby="guides-glossary-heading" className="grid grid-cols-1 xl:grid-cols-2 gap-4 min-w-0">
+        <section aria-labelledby="guides-glossary-heading" className="grid grid-cols-1 min-[1320px]:grid-cols-2 gap-4 min-w-0">
           <h2 id="guides-glossary-heading" className="sr-only">
             Educational Checklists and Bilingual Farmer Glossary
           </h2>
@@ -1462,66 +1478,175 @@ export const RuralServicesView: React.FC = () => {
         </section>
       ) : null}
 
-      {/* I. Cross-Module Handoff Readiness Links (Zero changes to target modules) */}
+      {/* I. Cross-Module Farmer Journeys & Authoritative Handoffs (Workstream 3) */}
       <Card
-        title="Platform Module Handoffs"
-        subtitle="Direct links to verified Weather, Crop & Soil, Markets, Economics, and Pre-Mandi Preparation modules"
+        title="Farmer Journeys & Platform Module Handoffs"
+        subtitle="Context-aware pathways across Weather, Crop & Soil, Market Comparison, Farm Economics, and Pre-Mandi Prep"
         badge={
           <Badge tone="verified" className="whitespace-nowrap">
-            Ready Links
+            Authoritative Modules
           </Badge>
         }
       >
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
-          {[
-            {
-              to: '/weather',
-              label: 'Weather & Climate',
-              desc: 'Open-Meteo 7-day spray/rain windows & NASA POWER',
-              icon: <HelpCircle size={15} />,
-            },
-            {
-              to: '/crop-soil',
-              label: 'Crop & Soil Intel',
-              desc: '198-crop catalog, SHC calculator & IPM guides',
-              icon: <Sprout size={15} />,
-            },
-            {
-              to: '/marketplace',
-              label: 'Marketplace Prep',
-              desc: 'Pre-mandi lots, dispatch & personal warehouse notes',
-              icon: <Warehouse size={15} />,
-            },
-            {
-              to: '/markets/compare',
-              label: 'Market Comparison',
-              desc: 'Verified cross-mandi spread & freight comparator',
-              icon: <AlertTriangle size={15} />,
-            },
-            {
-              to: '/farm-economics',
-              label: 'Farm Economics',
-              desc: 'Cost budgets, break-even yield & sensitivity scenarios',
-              icon: <Calculator size={15} />,
-            },
-          ].map((mod) => (
-            <Link
-              key={mod.to}
-              to={mod.to}
-              className="min-h-[44px] rounded-[var(--ap-radius-sm)] border border-[var(--ap-border-subtle)] bg-[var(--ap-bg-subtle)] p-3 hover:bg-[var(--ap-bg-surface)] transition-colors flex flex-col justify-between gap-1.5"
-            >
-              <div className="flex items-center justify-between gap-1.5 text-xs font-bold text-[var(--ap-text-primary)]">
-                <span className="inline-flex items-center gap-1.5 min-w-0">
-                  <span className="text-[var(--ap-accent-teal)] shrink-0">{mod.icon}</span>
-                  <span className="truncate">{mod.label}</span>
-                </span>
-                <ArrowUpRight size={13} className="shrink-0 text-[var(--ap-text-muted)]" />
-              </div>
-              <p className="text-[11px] text-[var(--ap-text-secondary)] break-words">
-                {mod.desc}
-              </p>
-            </Link>
-          ))}
+        <div className="space-y-5 min-w-0">
+          <DataStateBanner
+            tone="info"
+            title="Context-Free Privacy-Preserving Navigation"
+            detail="Internal handoffs navigate directly to AgroPulse destinations without placing Aadhaar/bank info, insurance policy IDs, farm budgets, or coordinates into URLs or browser history. Select crops, budgets, and lots explicitly inside each destination module; browser Back returns smoothly."
+          />
+
+          {/* 4 Structured End-to-End Farmer Pathways */}
+          <div className="space-y-2.5 min-w-0">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-xs sm:text-sm font-bold text-[var(--ap-text-primary)]">
+                Coherent Farmer Planning Journeys (4 Workflows)
+              </h3>
+              <Badge tone="neutral" className="whitespace-nowrap">
+                Planning Links Only
+              </Badge>
+            </div>
+
+            <div className="grid grid-cols-1 min-[1320px]:grid-cols-2 gap-3 min-w-0">
+              {FARMER_NAVIGATION_JOURNEYS.map((journey) => (
+                <article
+                  key={journey.id}
+                  className="min-w-0 rounded-[var(--ap-radius-md)] border border-[var(--ap-border-subtle)] bg-[var(--ap-bg-subtle)] p-3.5 space-y-2.5"
+                >
+                  <div className="space-y-1">
+                    <h4 className="text-xs sm:text-sm font-bold text-[var(--ap-text-primary)] break-words">
+                      {journey.title}
+                    </h4>
+                    <p className="text-[11px] font-medium text-[var(--ap-text-secondary)] break-words">
+                      {journey.summary}
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                    {journey.steps.map((step, idx) => {
+                      const key = `${journey.id}-${idx}`;
+                      if (step.kind === 'INTERNAL_MODULE' && step.to) {
+                        return (
+                          <Link
+                            key={key}
+                            to={step.to}
+                            className="min-h-[44px] inline-flex items-center gap-1.5 rounded-[var(--ap-radius-sm)] border border-[var(--ap-status-success-border)] bg-[var(--ap-bg-surface)] px-2.5 py-1.5 text-[11px] font-semibold text-[var(--ap-accent-teal)] hover:bg-[var(--ap-accent-teal-soft)] break-words text-left"
+                          >
+                            <span className="break-words">{step.label}</span>
+                            <ArrowUpRight size={12} className="shrink-0" />
+                          </Link>
+                        );
+                      }
+                      if (step.kind === 'EXTERNAL_OFFICIAL_PORTAL' && step.officialUrl) {
+                        return (
+                          <a
+                            key={key}
+                            href={step.officialUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="min-h-[44px] inline-flex items-center gap-1.5 rounded-[var(--ap-radius-sm)] border border-[var(--ap-border-strong)] bg-[var(--ap-bg-surface)] px-2.5 py-1.5 text-[11px] font-semibold text-[var(--ap-text-primary)] hover:bg-[var(--ap-bg-subtle)] break-words text-left"
+                          >
+                            <Globe size={12} className="shrink-0 text-[var(--ap-accent-blue)]" />
+                            <span className="break-words">{step.label}</span>
+                            <ArrowUpRight size={12} className="shrink-0" />
+                          </a>
+                        );
+                      }
+                      return (
+                        <button
+                          key={key}
+                          type="button"
+                          onClick={() => {
+                            if (step.sectionHint === 'kcc') {
+                              setKccDrawerOpen(true);
+                            } else if (step.sectionHint === 'pmfby') {
+                              setActiveTab('pmfby');
+                            } else if (step.sectionHint === 'guides') {
+                              setActiveTab('guides');
+                            }
+                          }}
+                          className="min-h-[44px] inline-flex items-center gap-1 rounded-[var(--ap-radius-sm)] border border-[var(--ap-border-subtle)] bg-[var(--ap-bg-surface)] px-2.5 py-1.5 text-[11px] font-semibold text-[var(--ap-text-secondary)] hover:text-[var(--ap-text-primary)] cursor-pointer text-left break-words"
+                        >
+                          <span className="break-words">{step.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <p className="text-[11px] text-[var(--ap-text-muted)] break-words">
+                    • {journey.disclaimer}
+                  </p>
+                </article>
+              ))}
+            </div>
+          </div>
+
+          {/* 5 Authoritative Internal Destination Contracts */}
+          <div className="grid grid-cols-1 md:grid-cols-2 min-[1320px]:grid-cols-3 gap-3.5 min-w-0">
+            {CROSS_MODULE_HANDOFF_CONTRACTS.map((contract) => {
+              const iconMap: Record<InternalDestinationId, React.ReactNode> = {
+                weather: <HelpCircle size={15} />,
+                'crop-soil': <Sprout size={15} />,
+                marketplace: <Warehouse size={15} />,
+                'markets-compare': <AlertTriangle size={15} />,
+                'farm-economics': <Calculator size={15} />,
+              };
+              return (
+                <article
+                  key={contract.id}
+                  className="min-w-0 rounded-[var(--ap-radius-md)] border border-[var(--ap-border-subtle)] bg-[var(--ap-bg-subtle)] p-3.5 flex flex-col justify-between gap-2.5"
+                >
+                  <div className="space-y-2 min-w-0">
+                    <div className="flex flex-wrap items-center justify-between gap-1.5 min-w-0">
+                      <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--ap-text-primary)] min-w-0">
+                        <span className="text-[var(--ap-accent-teal)] shrink-0">
+                          {iconMap[contract.id]}
+                        </span>
+                        <span className="[overflow-wrap:anywhere]">{contract.label}</span>
+                      </span>
+                      <Badge tone="verified" className="whitespace-nowrap shrink-0">
+                        Internal Tool
+                      </Badge>
+                    </div>
+                    <p className="text-[11px] text-[var(--ap-text-secondary)] [overflow-wrap:anywhere] leading-relaxed">
+                      {contract.description}
+                    </p>
+                    <div className="min-w-0 rounded-[var(--ap-radius-xs)] border border-[var(--ap-border-subtle)] bg-[var(--ap-bg-surface)] p-2 text-[10px] text-[var(--ap-text-muted)] space-y-1">
+                      <p className="font-semibold text-[var(--ap-text-primary)] [overflow-wrap:anywhere]">
+                        {contract.provenanceBadge}
+                      </p>
+                      <p className="[overflow-wrap:anywhere] break-all">
+                        {contract.authorityNote}
+                      </p>
+                      {contract.requiresSignInRole ? (
+                        <p className="font-semibold text-[var(--ap-status-warning)] [overflow-wrap:anywhere]">
+                          • {contract.requiresSignInRole}
+                        </p>
+                      ) : null}
+                    </div>
+                  </div>
+
+                  <div className="space-y-1.5 pt-1 min-w-0">
+                    <Link
+                      to={contract.route}
+                      className="min-h-[44px] w-full inline-flex items-center justify-center gap-1.5 rounded-[var(--ap-radius-sm)] border border-[var(--ap-border-strong)] bg-[var(--ap-bg-surface)] px-2.5 py-2 text-xs font-semibold text-[var(--ap-text-primary)] hover:bg-[var(--ap-bg-subtle)] text-center whitespace-normal break-words"
+                    >
+                      <span className="break-words">{contract.actionLabel}</span>
+                      <ArrowUpRight size={13} className="shrink-0" />
+                    </Link>
+                    {contract.secondaryRoute && contract.secondaryLabel ? (
+                      <Link
+                        to={contract.secondaryRoute}
+                        className="min-h-[44px] w-full inline-flex items-center justify-center gap-1.5 rounded-[var(--ap-radius-sm)] border border-[var(--ap-border-subtle)] bg-[var(--ap-bg-surface)] px-2.5 py-1.5 text-[11px] font-semibold text-[var(--ap-accent-teal)] hover:bg-[var(--ap-accent-teal-soft)] text-center whitespace-normal break-words"
+                      >
+                        <span className="break-words">{contract.secondaryLabel}</span>
+                        <ArrowUpRight size={12} className="shrink-0" />
+                      </Link>
+                    ) : null}
+                  </div>
+                </article>
+              );
+            })}
+          </div>
         </div>
       </Card>
 

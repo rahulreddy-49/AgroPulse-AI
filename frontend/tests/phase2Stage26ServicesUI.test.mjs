@@ -87,6 +87,7 @@ function renderTreeFully(node, reactStub) {
 
 async function loadUiWithMocks(reactStub) {
   const servicesHelpers = await compileTsModule('src/utils/ruralServicesHelpers.ts');
+  const navMeta = await compileTsModule('src/components/services/servicesNavigationMeta.ts');
   const formatters = await compileTsModule('src/utils/formatters.ts');
   const uiProxy = new Proxy(
     {},
@@ -109,6 +110,7 @@ async function loadUiWithMocks(reactStub) {
     if (id === 'react-router-dom') return routerMock;
     if (id === 'lucide-react') return iconProxy;
     if (id === '../../utils/ruralServicesHelpers') return servicesHelpers;
+    if (id === './servicesNavigationMeta') return navMeta;
     if (id === '../../utils/formatters') return formatters;
     if (id === '../ui') return uiProxy;
     return {};
