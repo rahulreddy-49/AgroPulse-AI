@@ -193,6 +193,63 @@ class GroqService:
 
         return self._local_chat_reply(message, context), "rule_based_fallback"
 
+    async def structured_chat_completion(
+        self,
+        *,
+        system_prompt: str,
+        user_prompt: str,
+        timeout: float | None = None,
+        max_tokens: int = 900,
+    ) -> str | None:
+        """
+        Execute a bounded Groq completion for pre-assembled grounded prompts while
+        honoring shared auth disable and quota cooldown states.
+        """
+        if not self.client or self._disabled_due_to_auth or time.monotonic() < self._quota_cooldown_until:
+            return None
+
+        eff_budget = min(float(timeout or self.total_budget_seconds), self.total_budget_seconds)
+        deadline = time.monotonic() + max(0.3, eff_budget)
+
+        for model_name in self._candidate_models():
+            remaining = deadline - time.monotonic()
+            if remaining <= 0.4:
+                break
+            call_timeout = min(self.request_timeout, remaining)
+            try:
+                completion = await asyncio.wait_for(
+                    asyncio.to_thread(
+                        self.client.chat.completions.create,
+                        model=model_name,
+                        messages=[
+                            {"role": "system", "content": system_prompt},
+                            {"role": "user", "content": user_prompt},
+                        ],
+                        temperature=0.2,
+                        max_tokens=max_tokens,
+                    ),
+                    timeout=call_timeout,
+                )
+                cleaned = _extract_groq_content(completion)
+                if cleaned:
+                    return cleaned
+                logger.debug(f"Groq grounded model '{model_name}' returned empty content.")
+            except asyncio.TimeoutError:
+                logger.warning(f"Groq grounded request timed out for '{model_name}' ({call_timeout:.1f}s).")
+                break
+            except Exception as exc:
+                kind = self._classify_exception(exc)
+                if kind == "auth":
+                    self._disabled_due_to_auth = True
+                    logger.warning("Groq API key rejected during grounded request; disabling Groq client.")
+                    break
+                if kind == "quota":
+                    self._quota_cooldown_until = time.monotonic() + self.quota_cooldown_seconds
+                    logger.warning("Groq quota/rate-limit reached during grounded request; entering cooldown.")
+                    break
+                logger.warning(f"Groq grounded model '{model_name}' failed ({type(exc).__name__}).")
+        return None
+
     async def chat(self, message: str, context: dict | None = None) -> str:
         text, _provider = await self.chat_with_provider(message, context=context)
         return text

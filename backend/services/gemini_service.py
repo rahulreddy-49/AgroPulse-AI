@@ -319,5 +319,19 @@ class GeminiService:
         )
         return await self._generate_content(prompt, timeout=timeout)
 
+    async def structured_completion(
+        self,
+        *,
+        system_prompt: str,
+        user_prompt: str,
+        timeout: float | None = None,
+    ) -> str | None:
+        """
+        Execute a bounded Gemini REST completion for pre-assembled grounded prompts while
+        honoring shared auth disable, quota cooldown, and shutdown lifecycle guards.
+        """
+        combined_prompt = f"{system_prompt}\n\n{user_prompt}"
+        return await self._generate_content(combined_prompt, timeout=timeout)
+
 
 gemini_service = GeminiService()

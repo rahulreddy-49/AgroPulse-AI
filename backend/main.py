@@ -18,6 +18,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, PlainTextResponse
 from loguru import logger
 import numpy as np
+from pydantic import ValidationError
 
 from schemas.auth import (
     AdminCreateUserRequest,
@@ -56,7 +57,10 @@ from schemas.market_comparison import (
     CrossMandiComparisonResponse,
     MarketTrendsResponse,
 )
+from schemas.grounded_assistant import GroundedChatRequest, GroundedChatResponse
 from services.ai_service import router as ai_router
+from services.assistant_context_service import AssistantContextAssembler
+from services.grounded_assistant_service import GroundedAssistantOrchestrator
 from services.app_db import AppDatabase, probe_sqlite_state
 from services.auth_service import (
     AuthService,
@@ -151,6 +155,19 @@ external_data_repository = ExternalDataRepository(db_path=market_price_service.r
 cross_mandi_service = CrossMandiIntelligenceService(db_path=market_price_service.repository.db_path)
 app_database = AppDatabase()
 auth_service = AuthService(app_db=app_database)
+assistant_context_assembler = AssistantContextAssembler(
+    market_price_service=market_price_service,
+    statistical_forecast_service=statistical_forecast_service,
+    external_data_repository=external_data_repository,
+    crop_registry=crop_registry,
+    mandi_registry=mandi_registry,
+    weather_fetcher=fetch_weather_data,
+)
+grounded_assistant_service = GroundedAssistantOrchestrator(
+    context_assembler=assistant_context_assembler,
+    groq_service=groq_service,
+    gemini_service=gemini_service,
+)
 
 DEFAULT_MAX_UPLOAD_BYTES = 5 * 1024 * 1024  # 5 MB
 UPLOAD_CHUNK_BYTES = 64 * 1024  # 64 KB
@@ -2282,6 +2299,47 @@ def create_app(rate_limit_store: RateLimitStore | None = None) -> FastAPI:
             "provider": provider,
             "fallback_used": fallback_used,
         }
+
+    @application.post(
+        "/chat/grounded",
+        response_model=GroundedChatResponse,
+        dependencies=[Depends(rate_limit_chat)],
+    )
+    async def grounded_chat_with_ai(request: Request):
+        """
+        Phase 2 Stage 2.7 source-grounded agricultural assistant endpoint.
+        Enforces strict opt-in consent scopes (all default False), separates verified data,
+        user-entered/derived calculations, AI explanations, and unknown gaps, and isolates
+        provider telemetry from agricultural evidence without persistence.
+        """
+        limiter: RateLimiter | None = getattr(request.app.state, "rate_limiter", None)
+        max_body_bytes = limiter.config.max_chat_body_bytes if limiter is not None else DEFAULT_MAX_CHAT_BODY_BYTES
+        max_msg_chars = limiter.config.max_chat_message_chars if limiter is not None else DEFAULT_MAX_CHAT_MESSAGE_CHARS
+
+        body = await read_bounded_json_body(request, max_body_bytes)
+        if not isinstance(body, dict):
+            raise HTTPException(status_code=400, detail="Request payload must be a JSON object")
+
+        raw_question = body.get("question")
+        if isinstance(raw_question, str) and len(raw_question.strip()) > max_msg_chars:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Question must not exceed {max_msg_chars} characters.",
+            )
+
+        try:
+            payload = GroundedChatRequest.model_validate(body)
+        except ValidationError as exc:
+            raise HTTPException(status_code=422, detail=json.loads(exc.json()))
+
+        try:
+            return await grounded_assistant_service.answer(payload)
+        except Exception as exc:
+            logger.error(f"/chat/grounded orchestration failed cleanly ({type(exc).__name__}).")
+            raise HTTPException(
+                status_code=503,
+                detail="Grounded agricultural advisor is temporarily unavailable. Please try again.",
+            )
 
     @application.get("/registry/summary")
     def get_registry_summary():
