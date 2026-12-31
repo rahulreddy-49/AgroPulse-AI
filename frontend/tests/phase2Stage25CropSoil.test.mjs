@@ -191,3 +191,27 @@ test('Stage 2.5 Workstream 1: fertilizer nutrient carrier math (Urea 46%, SSP 16
   assert.ok(disclosures.some((d) => d.id === 'no-ndvi' && d.status === 'UNAVAILABLE'));
   assert.ok(disclosures.some((d) => d.id === 'heuristic-cv' && d.status === 'HEURISTIC_ONLY'));
 });
+
+test('Stage 2.5 Workstream 2 & 3: promotes /crop-soil off PlannedModulePage and preserves SHC, NDVI & DiseaseScanner guardrails', () => {
+  const appSrc = fs.readFileSync(path.resolve('src/App.tsx'), 'utf8');
+  const navSrc = fs.readFileSync(path.resolve('src/config/navigation.ts'), 'utf8');
+  const pageSrc = fs.readFileSync(path.resolve('src/pages/CropSoilIntelligencePage.tsx'), 'utf8');
+  const viewSrc = fs.readFileSync(path.resolve('src/components/cropSoil/CropSoilIntelligenceView.tsx'), 'utf8');
+
+  assert.ok(appSrc.includes("const CropSoilIntelligencePage = lazy(() => import('./pages/CropSoilIntelligencePage'));"));
+  assert.ok(appSrc.includes('path="/crop-soil"'));
+  assert.ok(appSrc.includes('element={<CropSoilIntelligencePage />}'));
+  assert.ok(navSrc.includes("id: 'cropSoil',"));
+  assert.ok(navSrc.includes("route: '/crop-soil',"));
+  assert.ok(pageSrc.includes('<AppShell'));
+  assert.ok(pageSrc.includes('<CropSoilIntelligenceView />'));
+
+  assert.ok(viewSrc.includes('heroScene="soil-parcels"'));
+  assert.ok(viewSrc.includes('Withheld — Enter Lab Values'));
+  assert.ok(viewSrc.includes('Heuristic Simulation — Not Verified Pathology CV Model'));
+  assert.ok(viewSrc.includes('Field Parcel Boundaries &amp; NDVI Telemetry Unavailable'));
+  assert.ok(viewSrc.includes('NASA POWER Root-Zone Soil Wetness (GWETROOT · 7 Anchors Only)'));
+  assert.ok(viewSrc.includes('Educational Integrated Pest Management (IPM) Reference Library'));
+  assert.ok(viewSrc.includes('<DiseaseScanner />'));
+});
+

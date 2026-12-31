@@ -136,9 +136,8 @@ export const AGROPULSE_MODULES: readonly AppModuleNavItem[] = [
     route: '/crop-soil',
     subLabel: 'Soil Health Card, IPM & Pathology',
     icon: 'cropSoil',
-    status: 'planned',
-    plannedPhase: 'P2.3',
-    keywords: ['soil', 'shc', 'fertilizer', 'npk', 'disease', 'ipm'],
+    status: 'implemented',
+    keywords: ['soil', 'shc', 'fertilizer', 'npk', 'disease', 'ipm', 'crops'],
   },
   {
     id: 'services',

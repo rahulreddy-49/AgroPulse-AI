@@ -14,6 +14,7 @@ const DataLabAdminShellPage = lazy(() => import('./pages/DataLabAdminShellPage')
 const MarketComparisonPage = lazy(() => import('./pages/MarketComparisonPage'));
 const MarketIntelligencePage = lazy(() => import('./pages/MarketIntelligencePage'));
 const WeatherIntelligencePage = lazy(() => import('./pages/WeatherIntelligencePage'));
+const CropSoilIntelligencePage = lazy(() => import('./pages/CropSoilIntelligencePage'));
 const FarmEconomicsPage = lazy(() => import('./pages/FarmEconomicsPage'));
 const WorkspacePage = lazy(() => import('./pages/WorkspacePage'));
 const MarketplacePrepPage = lazy(() => import('./pages/MarketplacePrepPage'));
@@ -128,22 +129,7 @@ const AppRoutes: React.FC = () => {
           />
           <Route
             path="/crop-soil"
-            element={
-              <PlannedModulePage
-                moduleName="Crop & Soil Intelligence"
-                figmaPage="07 — Crop & Soil Intelligence"
-                milestone="P2.3"
-                description="Soil Health Card N/P/K/pH dosage calculator, IPM library & leaf screening triage"
-                legacyDashboardLink={{
-                  label: 'Open Heuristic Leaf Screening (Dashboard)',
-                  to: '/dashboard?tab=ai-health',
-                }}
-                prerequisites={[
-                  'Current leaf scanner is explicitly heuristic (byte-hash placeholder) and not validated computer vision.',
-                  'P2.3 implements the Soil Health Card fertilizer bag math engine and curated IPM safety library.',
-                ]}
-              />
-            }
+            element={<CropSoilIntelligencePage />}
           />
           <Route
             path="/services"
