@@ -13,6 +13,7 @@ const StatisticalForecastPage = lazy(() => import('./pages/StatisticalForecastPa
 const DataLabAdminShellPage = lazy(() => import('./pages/DataLabAdminShellPage'));
 const MarketComparisonPage = lazy(() => import('./pages/MarketComparisonPage'));
 const MarketIntelligencePage = lazy(() => import('./pages/MarketIntelligencePage'));
+const WeatherIntelligencePage = lazy(() => import('./pages/WeatherIntelligencePage'));
 const FarmEconomicsPage = lazy(() => import('./pages/FarmEconomicsPage'));
 const WorkspacePage = lazy(() => import('./pages/WorkspacePage'));
 const MarketplacePrepPage = lazy(() => import('./pages/MarketplacePrepPage'));
@@ -115,22 +116,11 @@ const AppRoutes: React.FC = () => {
           />
           <Route
             path="/weather"
-            element={
-              <PlannedModulePage
-                moduleName="Weather & Climate Intelligence"
-                figmaPage="05 — Weather & Climate Intelligence"
-                milestone="P2.1"
-                description="7-day live forecasts, spray/harvest suitability & gridded NASA POWER agroclimatology"
-                legacyDashboardLink={{
-                  label: 'Open Climate & Weather Panels (Dashboard)',
-                  to: '/dashboard?tab=weather',
-                }}
-                prerequisites={[
-                  'NASA POWER daily history currently anchors 7 verified markets and is strictly tagged gridded/non-station.',
-                  'P2.1 migrates WeatherPanel + WeatherGraphs and adds deterministic Spray/Irrigation/Harvest suitability rules.',
-                ]}
-              />
-            }
+            element={<WeatherIntelligencePage initialTab="overview" />}
+          />
+          <Route
+            path="/climate-history"
+            element={<WeatherIntelligencePage initialTab="historical" />}
           />
           <Route
             path="/farm-economics"

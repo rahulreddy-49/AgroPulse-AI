@@ -163,3 +163,34 @@ test('Workstream 1: conservative spray awareness & NASA POWER derived summaries 
   assert.equal(avail.find((f) => f.key === 'feels_like').available, false);
   assert.equal(avail.find((f) => f.key === 'pressure').available, false);
 });
+
+test('Workstream 2 & 3: promotes /weather & /climate-history, preserves 7-anchor NASA POWER disclosure, and keeps AI advice separated', () => {
+  const appSrc = fs.readFileSync(path.resolve('src/App.tsx'), 'utf8');
+  const navSrc = fs.readFileSync(path.resolve('src/config/navigation.ts'), 'utf8');
+  const pageSrc = fs.readFileSync(path.resolve('src/pages/WeatherIntelligencePage.tsx'), 'utf8');
+  const viewSrc = fs.readFileSync(path.resolve('src/components/weather/WeatherIntelligenceView.tsx'), 'utf8');
+
+  assert.ok(appSrc.includes("const WeatherIntelligencePage = lazy(() => import('./pages/WeatherIntelligencePage'));"));
+  assert.ok(appSrc.includes('path="/weather"'));
+  assert.ok(appSrc.includes('element={<WeatherIntelligencePage initialTab="overview" />}'));
+  assert.ok(appSrc.includes('path="/climate-history"'));
+  assert.ok(appSrc.includes('element={<WeatherIntelligencePage initialTab="historical" />}'));
+
+  assert.ok(navSrc.includes("route: '/weather',"));
+  assert.ok(navSrc.includes("'/climate-history'"));
+
+  assert.ok(pageSrc.includes('<AppShell'));
+  assert.ok(pageSrc.includes('<WeatherIntelligenceView initialTab={initialTab} />'));
+
+  assert.ok(viewSrc.includes('heroScene="weather-sky"'));
+  assert.ok(viewSrc.includes('Hourly Forecast Breakdown Unavailable Under Current Provider Contract'));
+  assert.ok(viewSrc.includes('Weather-Driven Operational Awareness (Deterministic Rules)'));
+  assert.ok(viewSrc.includes('AI Agricultural Insights (/advice)'));
+  assert.ok(viewSrc.includes('AI-Generated Estimate'));
+  assert.ok(viewSrc.includes('WeatherGraphs'));
+  assert.ok(viewSrc.includes('LocationSelector'));
+  assert.ok(viewSrc.includes('VERIFIED_NASA_POWER_PRESETS'));
+  assert.equal(viewSrc.toLowerCase().includes('safe to spray'), false);
+  assert.equal(viewSrc.toLowerCase().includes('spraying approved'), false);
+});
+

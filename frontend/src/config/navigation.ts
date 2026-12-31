@@ -114,9 +114,8 @@ export const AGROPULSE_MODULES: readonly AppModuleNavItem[] = [
     route: '/weather',
     subLabel: 'Open-Meteo Forecast & NASA POWER',
     icon: 'weather',
-    status: 'partial',
-    plannedPhase: 'P2.1',
-    keywords: ['weather', 'climate', 'nasa', 'open-meteo', 'rain', 'spray'],
+    status: 'implemented',
+    keywords: ['weather', 'climate', 'climate-history', 'nasa', 'open-meteo', 'rain', 'spray'],
   },
   {
     id: 'economics',
@@ -255,7 +254,7 @@ export const MOBILE_APP_NAV_ITEMS: readonly AppStyleNavItem[] = [
     label: 'Farm',
     route: '/farm-economics',
     icon: 'cropSoil',
-    matchRoutes: ['/farm-economics', '/crop-soil', '/weather'],
+    matchRoutes: ['/farm-economics', '/crop-soil', '/weather', '/climate-history'],
   },
   {
     key: 'marketplace',
