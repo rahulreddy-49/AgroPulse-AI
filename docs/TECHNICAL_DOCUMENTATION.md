@@ -371,6 +371,20 @@ Stage 2.3 promotes `/markets` off `PlannedModulePage`, upgrades multi-mandi comp
 - **Financial Summary & Charts:** Integrates `<PageHeader>` (`heroScene="farm-panorama"`, crop `AgriVisualAsset`), accessible `<TabBar>`, Reference 02 `3×2` `<KpiCard>` summary grid (`Withheld / Incomplete` when `calculation_status !== 'COMPLETE'`), `<ChartContainer>` Revenue vs Expense `BarChart`, Recharts **Expense Category Breakdown (`PieChart` Donut)** derived directly from `costBreakdownChartData`, and Break-Even `LineChart`.
 - **Verification & Design Evidence Index:** Passes `81 / 81` frontend tests (including `phase2Stage23MarketsEconomics.test.mjs`), `0` tsc/eslint/npm-audit errors, and `185 / 185` backend tests with `6 / 6` baseline SHA-256 matches. Figma Page 17 (`17 — Phase 2.3 Market Intelligence & Farm Economics`, `81:6`) contains `9` section groups (`899` editable nodes, `0` complete-UI rasters, `9` PNGs in `docs/evidence/phase_2/stage_2_3/figma/`); `10` live Chrome QA renders reside under `docs/evidence/phase_2/stage_2_3/`. Full breakdown in [PHASE_2_STAGE_2_3_IMPLEMENTATION_REPORT.md](file:///c:/AgroPulseAI/AgroPulse-AI/docs/PHASE_2_STAGE_2_3_IMPLEMENTATION_REPORT.md).
 
+## 20. Phase 2 Stage 2.4 — Weather & Climate Intelligence (`Partially Complete — Figma Page 18 Deferred`)
+
+Stage 2.4 promotes `/weather` off `PlannedModulePage`, introduces `/climate-history`, hardens synthetic weather fallback handling in both Dashboard (`WeatherPanel`) and standalone experiences (`WeatherIntelligenceView`), and enforces strict meteorological provenance across Open-Meteo and NASA POWER data sources without schema migrations or invented endpoints.
+
+### 20.1 Data Integrity, Freshness & Fallback Elimination (`weatherIntelligenceHelpers.ts`, `WeatherPanel.tsx`)
+- **Timestamp & Cache Age Separation:** `buildWeatherTimestampMeta()` and `evaluateLiveWeatherPayload()` distinguish Open-Meteo `observationTimestamp` (`as_of_date`), preserved client `retrievalTimestampIso`, cache age thresholds (`FRESH <= 15m`, `RECENT 16–120m`, `STALE > 120m`, `UNAVAILABLE`), and `forecastValidStart..forecastValidEnd`.
+- **Upstream Fallback Rejection:** Live mode detects `is_synthetic === true` or `source === 'regional-model'` and refuses to display synthetic `_fallback_weather` numbers; retains last real in-memory observation with visible age + `Retry Live Fetch`, or renders `Live Open-Meteo Weather Unavailable` when uncached.
+
+### 20.2 Standalone Routes, Conservative Awareness & Historical Boundaries (`WeatherIntelligenceView.tsx`, `WeatherGraphs.tsx`)
+- **Routes (`App.tsx`, `navigation.ts`, `WeatherIntelligencePage.tsx`):** `/weather` (`overview`) and `/climate-history` (`historical`) share one `AppShell` module with Reference 03 atmospheric hero, 4 weather KPIs, permission-aware browser geolocation fallback, `LocationSelector`, saved workspace mandis, and quick selectors for the **7 verified NASA POWER anchors** (`410d` / `14d`).
+- **Explicit Unavailable & Separation Disclosures:** Clearly marks **Hourly Forecast**, feels-like, pressure, cloud cover %, and rain probability % unavailable (`WeatherGraphs.tsx` updated with `isAnimationActive={false}` so 410-day SVG paths render immediately). Separates deterministic conservative field awareness (never `"Safe to Spray"`, auto-suppressed on stale/missing telemetry) from `/advice` `AI-Generated Estimate` panels and marks client-computed climate totals as `Derived from NASA POWER Gridded Series`.
+- **Verification & Figma Backlog:** Passes `85 / 85` frontend tests (including `phase2Stage24Weather.test.mjs`), `0` tsc/eslint/npm-audit errors, `185 / 185` backend tests, `6 / 6` baseline SHA-256 matches, and `11` live Chrome QA renders (`docs/evidence/phase_2/stage_2_4/live_*.png`; commits `4bc60df`, `acb8b36`, `15eb7cb`, `4dc6169`). **Figma Page 18 (`18 — Phase 2.4 Weather & Climate Intelligence`)** is **DEFERRED** pending Education account (`24eg107c49@anurag.edu.in`) reconnect in Antigravity Plugins Manager. Full report in [PHASE_2_STAGE_2_4_IMPLEMENTATION_REPORT.md](file:///c:/AgroPulseAI/AgroPulse-AI/docs/PHASE_2_STAGE_2_4_IMPLEMENTATION_REPORT.md).
+
+
 
 
 
