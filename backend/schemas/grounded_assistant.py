@@ -185,6 +185,11 @@ class VerifiedDataFact(BaseModel):
     data_classification: Optional[str] = None
     is_direct_station_measurement: Optional[bool] = None
     is_fresh: Optional[bool] = None
+    scheme_id: Optional[str] = None
+    portal_review_status: Optional[Literal["VERIFIED", "NEEDS_REVIEW", "UNAVAILABLE"]] = None
+    eligibility_review_status: Optional[Literal["VERIFIED", "NEEDS_REVIEW", "UNAVAILABLE"]] = None
+    required_documents_review_status: Optional[Literal["VERIFIED", "NEEDS_REVIEW", "UNAVAILABLE"]] = None
+    live_status_lookup_available: Optional[bool] = None
 
 
 class UserInputAndDerivedItem(BaseModel):

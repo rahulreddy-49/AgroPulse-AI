@@ -1034,37 +1034,61 @@ class AssistantContextAssembler:
         retrieved_at: str,
     ) -> None:
         q_tokens = set(re.findall(r"[a-z0-9-]+", question.lower()))
-        scored: List[Tuple[int, Dict[str, str]]] = []
+        scored: List[Tuple[int, Dict[str, Any]]] = []
         for entry in CURATED_RURAL_REFERENCES:
-            kws = set(entry["keywords"].split())
+            kws = set(str(entry["keywords"]).split())
             score = len(q_tokens.intersection(kws))
             scored.append((score, entry))
-        scored.sort(key=lambda pair: (-pair[0], pair[1]["id"]))
+        scored.sort(key=lambda pair: (-pair[0], str(pair[1]["id"])))
 
-        selected = [entry for s, entry in scored if s > 0][:3]
+        selected = [entry for s, entry in scored if s > 0][:4]
         if not selected:
-            selected = [CURATED_RURAL_REFERENCES[0], CURATED_RURAL_REFERENCES[1]]
+            # Default safe starter refs: KCC helpline + PMFBY scheme
+            selected = [CURATED_RURAL_REFERENCES[0], CURATED_RURAL_REFERENCES[2]]
 
+        any_needs_review = False
         for idx, entry in enumerate(selected, start=1):
+            portal_status = str(entry.get("review_status") or "VERIFIED")
+            elig_status = entry.get("eligibility_review_status")
+            doc_status = entry.get("required_documents_review_status")
+            if elig_status == "NEEDS_REVIEW" or doc_status == "NEEDS_REVIEW":
+                any_needs_review = True
+
+            review_note = (
+                f" | Portal Reference Status: {portal_status}"
+                + (f" | Eligibility Review: {elig_status}" if elig_status else "")
+                + (f" | Required Documents Review: {doc_status}" if doc_status else "")
+                + " | NOTE: Curated reference only; portal VERIFIED never establishes individual eligibility or document approval."
+            )
+            detail_value = (
+                f"{entry['summary']} Eligibility: {entry.get('eligibility_summary', '')} "
+                f"Documents: {entry.get('required_document_note', '')}{review_note}"
+            ).strip()
+
             ctx.verified_data.append(
                 VerifiedDataFact(
                     fact_id=f"scheme_ref_{idx}",
                     category="scheme_reference",
-                    label=entry["title"],
-                    value=entry["summary"],
-                    source_name=entry["source_title"],
+                    label=str(entry["title"]),
+                    value=detail_value,
+                    source_name=str(entry["source_title"]),
                     source_type="curated_static_reference",
-                    source_reference=entry["source_url"],
-                    as_of_date=entry["verification_date"],
+                    source_reference=str(entry["source_url"]),
+                    as_of_date=str(entry["verification_date"]),
                     retrieved_at=retrieved_at,
                     geographic_scope="India Central Framework (state notifications vary)",
                     verification_status="VERIFIED_STATIC_REFERENCE",
                     data_classification="VERIFIED_OFFICIAL_REFERENCE",
+                    scheme_id=str(entry["scheme_id"]) if entry.get("scheme_id") else None,
+                    portal_review_status=portal_status,  # type: ignore[arg-type]
+                    eligibility_review_status=str(elig_status) if elig_status else None,  # type: ignore[arg-type]
+                    required_documents_review_status=str(doc_status) if doc_status else None,  # type: ignore[arg-type]
+                    live_status_lookup_available=False,
                 )
             )
-            ctx.allowed_urls.add(entry["source_url"])
+            ctx.allowed_urls.add(str(entry["source_url"]))
 
-        if any(e["id"] == "pmfby-scheme" for e in selected):
+        if any(str(e["id"]) == "pmfby" for e in selected):
             caps_str = "; ".join(f"{c['label']}: max {c['max_farmer_share_pct']}%" for c in PMFBY_STATUTORY_CAPS)
             ctx.verified_data.append(
                 VerifiedDataFact(
@@ -1080,9 +1104,28 @@ class AssistantContextAssembler:
                     retrieved_at=retrieved_at,
                     geographic_scope="National Statutory Ceiling",
                     verification_status="VERIFIED_STATIC_REFERENCE",
+                    scheme_id="pmfby",
+                    portal_review_status="VERIFIED",
+                    eligibility_review_status="VERIFIED",
+                    required_documents_review_status="NEEDS_REVIEW",
+                    live_status_lookup_available=False,
                 )
             )
             ctx.allowed_urls.add("https://pmfby.gov.in/")
+
+        if any_needs_review:
+            ctx.unknown_gaps.append(
+                UnknownGapItem(
+                    gap_id="gap_scheme_eligibility_docs_needs_review",
+                    category="rural_services",
+                    reason=(
+                        "Portal VERIFIED status confirms only the official .gov.in reference URL; individual eligibility rules "
+                        "and state/lender required document lists marked NEEDS_REVIEW require direct official portal verification."
+                    ),
+                    status="UNVERIFIED_REQUIREMENT",
+                    next_step="Verify exact eligibility, cut-off dates, and required documents on the linked official .gov.in portal.",
+                )
+            )
 
         ctx.as_of_dates["rural_services_reference"] = STAGE_2_6_REFERENCE_VERIFICATION_DATE
         ctx.unknown_gaps.append(
@@ -1090,7 +1133,7 @@ class AssistantContextAssembler:
                 gap_id="gap_rural_live_ops_unavailable",
                 category="rural_services",
                 reason=(
-                    "Live government operations (PM-KISAN DBT/e-KYC, PMFBY claims/enrollment, e-NAM live auctions) "
+                    "Live government operations (PM-KISAN DBT/e-KYC, PMFBY claims/enrollment, KCC/AIF lending, PM-KUSUM quotas, e-NAM live auctions) "
                     "and live local directories (" + "; ".join(UNAVAILABLE_RURAL_DIRECTORIES) + ") are UNAVAILABLE."
                 ),
                 status="UNAVAILABLE_INTEGRATION",
@@ -1118,6 +1161,17 @@ class AssistantContextAssembler:
                     "source_name": f.source_name,
                     "as_of_date": f.as_of_date,
                     "verification_status": f.verification_status,
+                    **(
+                        {
+                            "scheme_id": f.scheme_id,
+                            "portal_review_status": f.portal_review_status,
+                            "eligibility_review_status": f.eligibility_review_status,
+                            "required_documents_review_status": f.required_documents_review_status,
+                            "live_status_lookup_available": f.live_status_lookup_available,
+                        }
+                        if f.category == "scheme_reference"
+                        else {}
+                    ),
                 }
                 for f in ctx.verified_data
             ],

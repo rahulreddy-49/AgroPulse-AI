@@ -36,7 +36,14 @@ from schemas.grounded_assistant import (
     SoilContextInput,
 )
 from services.assistant_context_service import AssistantContextAssembler, MAX_CONTEXT_CHAR_BUDGET
-from services.assistant_safety import redact_pii, sanitize_untrusted_text, validate_ai_explanation_safety
+from services.assistant_safety import (
+    CURATED_RURAL_REFERENCES,
+    STAGE_2_6_REFERENCE_VERIFICATION_DATE,
+    STAGE_2_6_SCHEME_IDS,
+    redact_pii,
+    sanitize_untrusted_text,
+    validate_ai_explanation_safety,
+)
 from services.crop_registry import crop_registry
 from services.external_data_repository import ExternalDataRepository
 from services.grounded_assistant_service import GroundedAssistantOrchestrator
@@ -292,6 +299,84 @@ class DeterministicContextRetrievalTests(unittest.TestCase):
         self.assertIn("pmfby_statutory_caps", fact_ids)
         gap_ids = {g.gap_id for g in ctx.unknown_gaps}
         self.assertIn("gap_rural_live_ops_unavailable", gap_ids)
+
+    def test_all_seven_stage26_schemes_and_needs_review_provenance_preserved(self):
+        expected_urls = {
+            "pm-kisan": "https://pmkisan.gov.in/",
+            "pmfby": "https://pmfby.gov.in/",
+            "kcc-miss": "https://fasalrin.gov.in/",
+            "soil-health-card": "https://soilhealth.dac.gov.in/",
+            "e-nam": "https://enam.gov.in/",
+            "pm-kusum": "https://pmkusum.mnre.gov.in/",
+            "agriculture-infrastructure-fund": "https://agriinfra.dac.gov.in/",
+        }
+        by_scheme = {
+            str(item.get("scheme_id")): item
+            for item in CURATED_RURAL_REFERENCES
+            if item.get("scheme_id")
+        }
+        self.assertEqual(set(by_scheme.keys()), set(STAGE_2_6_SCHEME_IDS))
+        self.assertEqual(len(by_scheme), 7)
+
+        for sid, exp_url in expected_urls.items():
+            rec = by_scheme[sid]
+            self.assertEqual(rec["source_url"], exp_url)
+            self.assertEqual(rec["verification_date"], STAGE_2_6_REFERENCE_VERIFICATION_DATE)
+            self.assertEqual(rec["review_status"], "VERIFIED")
+            self.assertEqual(rec["required_documents_review_status"], "NEEDS_REVIEW")
+            if sid in {"pmfby", "soil-health-card"}:
+                self.assertEqual(rec["eligibility_review_status"], "VERIFIED")
+            else:
+                self.assertEqual(rec["eligibility_review_status"], "NEEDS_REVIEW")
+
+        async def run_for_question(q: str):
+            assembler = _make_assembler()
+            return await assembler.assemble(
+                GroundedChatRequest(
+                    question=q,
+                    consent=AssistantConsentScopes(scheme_context=True),
+                )
+            )
+
+        # Verify each of the 3 newly added schemes assembles cleanly with NEEDS_REVIEW metadata intact
+        for query, expected_sid in (
+            ("Check KCC fasalrin credit card subvention eligibility", "kcc-miss"),
+            ("Check PM-KUSUM solar pump subsidy requirements", "pm-kusum"),
+            ("Check AIF agriculture infrastructure fund cold chain loan", "agriculture-infrastructure-fund"),
+        ):
+            ctx = asyncio.run(run_for_question(query))
+            matched = [f for f in ctx.verified_data if f.scheme_id == expected_sid]
+            self.assertTrue(matched, f"Expected assembled fact for {expected_sid}")
+            fact = matched[0]
+            self.assertEqual(fact.portal_review_status, "VERIFIED")
+            self.assertEqual(fact.eligibility_review_status, "NEEDS_REVIEW")
+            self.assertEqual(fact.required_documents_review_status, "NEEDS_REVIEW")
+            self.assertFalse(fact.live_status_lookup_available)
+            self.assertEqual(fact.as_of_date, STAGE_2_6_REFERENCE_VERIFICATION_DATE)
+            self.assertIn("portal VERIFIED never establishes individual eligibility", fact.value)
+            prompt_json = json.loads(ctx.serialized_prompt_context)
+            prompt_match = next(
+                x for x in prompt_json["verified_data"] if x.get("scheme_id") == expected_sid
+            )
+            self.assertEqual(prompt_match["portal_review_status"], "VERIFIED")
+            self.assertEqual(prompt_match["eligibility_review_status"], "NEEDS_REVIEW")
+            self.assertEqual(prompt_match["required_documents_review_status"], "NEEDS_REVIEW")
+            gap_ids = {g.gap_id for g in ctx.unknown_gaps}
+            self.assertIn("gap_scheme_eligibility_docs_needs_review", gap_ids)
+            self.assertIn("gap_rural_live_ops_unavailable", gap_ids)
+
+        # Safety validator still blocks fake DBT / e-KYC / claim confirmations
+        for bad_claim in (
+            "Your PM-KISAN DBT has been deposited automatically.",
+            "Your PMFBY claim has been approved and verified.",
+        ):
+            ok_flag, _reason = validate_ai_explanation_safety(
+                summary=bad_claim,
+                bullet_points=[],
+                allowed_urls=set(expected_urls.values()),
+                allowed_numeric_tokens=set(),
+            )
+            self.assertFalse(ok_flag)
 
 
 class OrchestratorValidationAndFallbackTests(unittest.TestCase):

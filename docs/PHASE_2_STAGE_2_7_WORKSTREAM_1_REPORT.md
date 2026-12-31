@@ -78,3 +78,17 @@ Workstream 1 implements a deterministic, source-grounded context assembly and fo
 
 - Workstream 2 (`/assistant` React workspace, granular consent toggles UI, EN/HI/TE localization chrome, optional signed-in persistence review) has **NOT** started and awaits formal review and acceptance of this Workstream 1 deliverable.
 - Live voice STT/TTS (Bhashini), ML plant-pathology CV inference, and live government DBT/PMFBY/WDRA/e-NAM integrations remain explicitly `UNAVAILABLE` / excluded in Stage 2.7.
+
+---
+
+## 7. Targeted Scheme Provenance Correction (`fix(phase2): preserve complete Stage 2.7 scheme provenance`)
+
+- **Original Discrepancies Caught During Clarification Audit**:
+  1. `CURATED_RURAL_REFERENCES` included 4 of the 7 `GOVERNMENT_SCHEMES_CATALOG` entries (`pmfby`, `pm-kisan`, `soil-health-card`, `e-nam`) alongside KCC helpline, WDRA, and KVK, omitting `kcc-miss` (`https://fasalrin.gov.in/`), `pm-kusum` (`https://pmkusum.mnre.gov.in/`), and `agriculture-infrastructure-fund` (`https://agriinfra.dac.gov.in/`).
+  2. `_assemble_scheme_context` emitted `verification_status="VERIFIED_STATIC_REFERENCE"` without carrying per-scheme `eligibility_review_status` (`NEEDS_REVIEW` on 5 schemes) and `required_documents_review_status` (`NEEDS_REVIEW` on all 7 schemes).
+- **Exact Correction Implemented**:
+  - Updated `backend/services/assistant_safety.py` with explicit `STAGE_2_6_SCHEME_IDS` and all 7 Stage 2.6 schemes (`pm-kisan`, `pmfby`, `kcc-miss`, `soil-health-card`, `e-nam`, `pm-kusum`, `agriculture-infrastructure-fund`) plus existing KCC helpline `1800-180-1551`, WDRA, and KVK disclosures.
+  - Extended `VerifiedDataFact` (`backend/schemas/grounded_assistant.py`) and `AssistantContextAssembler._assemble_scheme_context` / `_finalize_prompt_package` (`backend/services/assistant_context_service.py`) to preserve `scheme_id`, `portal_review_status`, `eligibility_review_status`, `required_documents_review_status`, `live_status_lookup_available = False`, and explicit `UNVERIFIED_REQUIREMENT` (`gap_scheme_eligibility_docs_needs_review`) gaps in both API responses and serialized `CONTEXT_JSON`.
+- **Correction Verification**:
+  - `python -m unittest tests/test_stage27_grounded_assistant.py -v`: **`16 / 16` passed** (`3.705s`).
+  - `python -m unittest discover -s tests -p "test_*.py"`: **`201 / 201` passed** (`360.235s`).
