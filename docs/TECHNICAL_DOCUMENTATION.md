@@ -397,6 +397,53 @@ Stage 2.5 promotes `/crop-soil` off `PlannedModulePage` into a standalone `AppSh
 - **Honest Boundary Disclosures:** Enforces exact 7-anchor `GWETROOT` matching via `NASA_POWER_VERIFIED_ANCHOR_IDS` (`Gridded Index != Probe`), explicit `Field Parcel Boundaries & NDVI Telemetry Unavailable`, and educational IPM guides requiring KVK/CIBRC verification.
 - **Verification & Figma Backlog:** Passes `89 / 89` frontend tests (`phase2Stage25CropSoil.test.mjs`), `0` tsc/eslint/npm-audit errors, `185 / 185` backend tests, `6 / 6` baseline SHA-256 matches, and `10` live Chrome QA renders (`docs/evidence/phase_2/stage_2_5/live_*.png`; commits `f8f514b`, `b4915ec`, `1397d1a`). **Figma Page 19 (`19 — Phase 2.5 Crop & Soil Intelligence`)** remains **DEFERRED** pending Education account reconnect. Full report in [PHASE_2_STAGE_2_5_IMPLEMENTATION_REPORT.md](file:///c:/AgroPulseAI/AgroPulse-AI/docs/PHASE_2_STAGE_2_5_IMPLEMENTATION_REPORT.md).
 
+## 22. Phase 2 Stage 2.6 — Rural Services & Kisan Suvidha (`Partially Complete — Figma Page 20 Deferred`)
+
+Stage 2.6 promotes `/services` off `PlannedModulePage` into a public, non-fabricated **Rural Services & Kisan Suvidha** workspace integrated inside `AppShell`, keeping unimplemented rural facility directories and live government scheme APIs honestly disclosed without backend schema churn or fabricated provider data.
+
+### A. Product Architecture
+- **Route & Shell Integration (`frontend/src/App.tsx`, `frontend/src/config/navigation.ts`, `RuralServicesPage.tsx`):** Promotes `/services` to lazy `<RuralServicesPage />`, marks `services.status = 'implemented'`, and omits `requiredPermission` so educational references and offline utilities work without sign-in across Desktop (`1440px`), Tablet (`1024px`), Mobile Web (`390px` / `320px`), and Mobile App-Style (`?shell=mobile_app`) shells.
+- **13-Category Structure:** Partitioned into **4 Independent Utilities** (`kcc-helpline-hub`, `pmfby-estimator-loss-prep`, `post-harvest-pre-mandi-checklist`, `bilingual-field-glossary`), **6 Directory / Knowledge Modules** (`input-dealers-directory`, `soil-testing-labs-directory`, `cold-storage-wdra-directory`, `kvk-extension-directory`, `veterinary-livestock-care`, `govt-schemes-navigator`), and **3 Consent / Preparation Workflows** (`consent-gated-call-composer`, `pmfby-claim-readiness-handoff`, `facility-notes-vs-verified-gate`).
+
+### B. Domain Engine (`frontend/src/utils/ruralServicesHelpers.ts`)
+- **Zero-Side-Effect Type Model:** Exports strongly typed union classes (`CapabilityClassification`, `ServiceAvailabilityStatus`, `DataClassification`, `VerificationReviewStatus`, `HelperOperationStatus`) instead of ambiguous booleans.
+- **PMFBY Statutory Ceiling (`estimatePmfbyFarmerPremiumCeiling`):** Applies statutory maximum farmer-share caps (`2.0%` `KHARIF_FOOD_OILSEED`, `1.5%` `RABI_FOOD_OILSEED`, `5.0%` `ANNUAL_COMMERCIAL_HORTICULTURAL`) strictly labeled as indicative maximum ceilings (`isExactPayablePremium: false`, `actuarialRateInrPercent: null`, `coverageConfirmed: false`), rejecting empty (`insufficient_information`) and `0`/negative/`NaN`/`Infinity`/ambiguous category inputs (`invalid_input`).
+- **KCC & Helpline References:** Records Ministry-verified `1800-180-1551` (`6:00 AM–10:00 PM`, `22` local/official languages, verified `2026-12-31`), `14447` (`pmfby.gov.in`), and `1962` DAHD Mobile Veterinary Units (`pib.gov.in`), with pure whitespace-normalizing `formatKccCallBrief()`.
+- **Schemes, Checklists & Localization:** Curates `7` central `.gov.in` schemes (`pm-kisan`, `pmfby`, `kcc-miss`, `soil-health-card`, `e-nam`, `pm-kusum`, `agriculture-infrastructure-fund`), `7` non-prescriptive educational checklist families (including verified DAC/ICAR soil sampling depth `0–15 cm` annual / `30–60 cm` orchards), and `translateServiceLabel()` across `'en' | 'hi' | 'te'` with deterministic English fallback.
+
+### C. UI Architecture (`frontend/src/components/services/RuralServicesView.tsx`)
+- Reuses shared UI primitives (`PageHeader` with `heroScene="farm-panorama"`, `DataStateBanner`, `KpiCard`, `Card`, `Badge`, `TabBar`, `FilterBar`, `FormField`, `SelectControl`, `DetailSheet`, `Button`, `EmptyState`) aligned with Reference 04 and References 01/02/03/05/06.
+- Exposes quick-access 4-tile utilities (`min-[360px]:grid-cols-2 lg:grid-cols-4`), inline KCC card + opt-in Call-Prep `DetailSheet`, searchable 7-scheme Explorer with explicit `Needs Review` tags, separate PMFBY Calculator & Loss-Intimation cards, 5 `Live Directory Unavailable` cards, Category 13 personal facility note boundary check, and EN/HI/TE glossary.
+
+### D. Navigation Integration (`frontend/src/components/services/servicesNavigationMeta.ts`)
+- **4 Coherent Farmer Journeys:** *(1) Before Selling Produce*, *(2) Soil & Crop Support*, *(3) Post-Harvest & Storage Preparation*, *(4) Agricultural Support & Helpline Context*.
+- **5 Authoritative Destination Contracts & Context-Free Privacy:** Links via clean React Router `<Link>` transitions to `/weather` (plus sibling `/climate-history`), `/crop-soil`, `/marketplace` (`ProtectedRoute` required), `/markets/compare`, and `/farm-economics` with zero query parameters (`containsSensitiveUrlLeakage()` verified) and natural browser `Back` navigation.
+
+### E. Data Availability & Provenance
+- **Verified Static References:** Helpline numbers (`1800-180-1551`, `14447`, `1962`), PMFBY statutory caps (`2%`/`1.5%`/`5%`), official central `.gov.in` scheme URLs (`verificationDate: 2026-12-31`), and Soil Health Card `0–15 cm` / `30–60 cm` sampling guidelines.
+- **User-Entered Data & Prep Workflows:** Pre-call context inputs, local loss checklists, and optional personal facility notes tagged `USER_ENTERED_NOT_VERIFIED_DIRECTORY` (`isVerifiedGovernmentRecord: false`).
+- **External Official Portals Only:** Outbound links navigate off-platform to `pmkisan.gov.in`, `pmfby.gov.in`, `fasalrin.gov.in`, `soilhealth.dac.gov.in`, `enam.gov.in`, `pmkusum.mnre.gov.in`, `agriinfra.dac.gov.in`, `wdra.gov.in`, and `kvk.icar.gov.in`.
+- **Unavailable Live Directories & Prohibited Operations:** Zero live records for agro-input dealers, soil labs, WDRA/NHB cold storages, KVK offices, or veterinary clinics (`UNAVAILABLE_LIVE_DIRECTORY`); zero official government claim submission, policy lookup, DBT/e-KYC status, pesticide dosage prescribing, or livestock medical diagnosis.
+
+### F. PMFBY & Government Limitations
+- Clearly separates statutory maximum farmer-share ceiling (`sum insured × cap %`) from actual payable premium (which may be lower when bidded district actuarial rates are below the cap).
+- Explicitly warns that actuarial rates, notified Insurance Units (`IU`), and District Scales of Finance are not fetched dynamically.
+- Distinguishes the conditional **72-hour individual loss intimation** guidance from the **maximum 14-day cut-and-spread post-harvest drying coverage window**, preventing misrepresentation of 14 days as an intimation deadline.
+
+### G. Privacy & Security
+- `createDefaultCallContextConsent()` initializes all opt-in flags (`hasExplicitUserConsent`, `includeCrop`, `includeLocation`, `includeGrowthStage`, `includeWeatherSummary`) to `false`; `composeConsentedCallBrief()` never silently pulls workspace/geolocation data, strips personal identifiers / policy IDs, and transmits nothing (`transmitted: false`).
+- `/marketplace` retains existing `ProtectedRoute requiredPermission="MARKET_PREP_WORKFLOW"` enforcement; anonymous visitors accessing `/marketplace` from `/services` redirect cleanly to `/login`.
+
+### H. Testing & Evidence
+- **Frontend Tests:** `100 / 100` passing (`node --test tests/*.test.mjs`, including `11 / 11` Stage 2.6 tests across `phase2Stage26Services.test.mjs`, `phase2Stage26ServicesUI.test.mjs`, and `phase2Stage26ServicesIntegration.test.mjs`).
+- **Quality Gates:** `npx tsc --noEmit` (`0` errors), `npm run lint` (`0` errors), `npm run build` (`vite build`, `2996` modules in `46.63 s`), `npm audit --omit=dev` (`0` vulnerabilities).
+- **Backend Regression:** `python -m unittest discover -s tests -p "test_*.py"` passed `185 / 185` (`314.271 s`, `0` schema/API changes).
+- **Visual & Responsive Evidence (`27` PNGs):** Verified `1440×900` Light/Dark, `1024×768` Tablet (`scrollWidth === 1024`), `390×844` Mobile Web Light/Dark, `320×700` Narrow Mobile Light & Telugu (`scrollWidth === 320`), `?shell=mobile_app` (`390×844` Light/Dark/Telugu), KCC Consent Drawer, PMFBY invalid-input rejection (`-500`), and all 5 handoffs + browser `Back` across `docs/evidence/phase_2/stage_2_6/workstream_2/`, `workstream_3/`, and `workstream_4/`.
+
+### I. Known Limitations
+- No live rural facility directories (dealers, soil labs, cold storages, KVKs, veterinary clinics) or global directory coverage; no live PMFBY, PM-KISAN DBT, e-KYC, or e-NAM transaction APIs; state-specific scheme rules remain flagged `NEEDS_REVIEW`.
+- **Deferred Figma Backlog:** Figma Pages **18** (`Weather & Climate`), **19** (`Crop & Soil`), and **20** (`08 — Rural Services & Kisan Suvidha`) in [`Tr4IOGOReXXiRbXMjXwFIU`](https://www.figma.com/design/Tr4IOGOReXXiRbXMjXwFIU) remain **DEFERRED** pending re-authentication of the Education account (`24eg107c49@anurag.edu.in`). Full closure report in [PHASE_2_STAGE_2_6_IMPLEMENTATION_REPORT.md](file:///c:/AgroPulseAI/AgroPulse-AI/docs/PHASE_2_STAGE_2_6_IMPLEMENTATION_REPORT.md).
+
 
 
 
