@@ -156,10 +156,9 @@ export const AGROPULSE_MODULES: readonly AppModuleNavItem[] = [
     label: 'AI Strategy Assistant',
     shortLabel: 'AI Tutor',
     route: '/assistant',
-    subLabel: 'Grounded Agronomy Copilot',
+    subLabel: 'Grounded 4-Part Decision Copilot',
     icon: 'assistant',
-    status: 'partial',
-    plannedPhase: 'P3.1',
+    status: 'implemented',
     keywords: ['ai', 'tutor', 'assistant', 'copilot', 'groq', 'gemini'],
   },
   {

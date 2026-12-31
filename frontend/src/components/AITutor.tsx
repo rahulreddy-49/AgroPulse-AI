@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { useLocation } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { X, Send, Bot, Sparkles, Trash2 } from 'lucide-react';
+import { X, Send, Bot, Sparkles, Trash2, ArrowUpRight } from 'lucide-react';
 import { sendChatMessage } from '../api/service';
 
 interface AITutorProps {
@@ -90,7 +90,8 @@ const AITutor: React.FC<AITutorProps> = ({
         if (text.toLowerCase().includes('weather') || text.toLowerCase().includes('irrigat')) {
           botContent = `DEMO CLIMATE (${locationName}): Water early morning (6–8 AM) to reduce evaporation loss by ~25% and pause foliar sprays before heavy rain.`;
         } else if (text.toLowerCase().includes('disease') || text.toLowerCase().includes('rust')) {
-          botContent = `DEMO CROP HEALTH: Upload a leaf photo in AI Crop Health to classify rust/blight lesions and get targeted treatment dosages.`;
+          botContent =
+            'DEMO GUIDANCE: Open Crop & Soil Intelligence (/crop-soil) for non-prescriptive ICAR IPM checklists or use the Grounded Assistant (/assistant).';
         }
         setMessages((prev) => [...prev, { role: 'bot', content: botContent }]);
         setIsTyping(false);
@@ -207,6 +208,14 @@ const AITutor: React.FC<AITutorProps> = ({
           </div>
         </div>
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <Link
+            to="/assistant"
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-[11px] font-bold text-emerald-700 dark:text-emerald-300 transition-colors"
+            title="Open Full Source-Grounded Assistant"
+          >
+            <span>Grounded Assistant</span>
+            <ArrowUpRight size={13} aria-hidden="true" />
+          </Link>
           <button
             type="button"
             onClick={resetChat}

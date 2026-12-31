@@ -19,7 +19,7 @@ const RuralServicesPage = lazy(() => import('./pages/RuralServicesPage'));
 const FarmEconomicsPage = lazy(() => import('./pages/FarmEconomicsPage'));
 const WorkspacePage = lazy(() => import('./pages/WorkspacePage'));
 const MarketplacePrepPage = lazy(() => import('./pages/MarketplacePrepPage'));
-const PlannedModulePage = lazy(() => import('./pages/PlannedModulePage'));
+const GroundedAssistantPage = lazy(() => import('./pages/GroundedAssistantPage'));
 const LoginPage = lazy(() => import('./pages/LoginPage'));
 const RegisterPage = lazy(() => import('./pages/RegisterPage'));
 const AccessDeniedPage = lazy(() => import('./pages/AccessDeniedPage'));
@@ -138,22 +138,7 @@ const AppRoutes: React.FC = () => {
           />
           <Route
             path="/assistant"
-            element={
-              <PlannedModulePage
-                moduleName="AI Agricultural Assistant"
-                figmaPage="09 — AI Agricultural Assistant"
-                milestone="P3.1"
-                description="4-part epistemic grounding, consent context toggles, citations & fallback transparency"
-                legacyDashboardLink={{
-                  label: 'Open Live AI Strategy Tutor (Dashboard)',
-                  to: '/dashboard?tab=tutor',
-                }}
-                prerequisites={[
-                  'P3.1 upgrades AITutor into structured 4-part cards (Data / Calculated / AI Explains / Unknown Gaps) with consent permissions.',
-                  'Multilingual STT/TTS voice remains contingent on external Bhashini/speech API verification.',
-                ]}
-              />
-            }
+            element={<GroundedAssistantPage />}
           />
           <Route path="*" element={<NotFoundPage />} />
         </Routes>

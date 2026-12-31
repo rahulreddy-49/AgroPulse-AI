@@ -444,15 +444,11 @@ Stage 2.6 promotes `/services` off `PlannedModulePage` into a public, non-fabric
 - No live rural facility directories (dealers, soil labs, cold storages, KVKs, veterinary clinics) or global directory coverage; no live PMFBY, PM-KISAN DBT, e-KYC, or e-NAM transaction APIs; state-specific scheme rules remain flagged `NEEDS_REVIEW`.
 - **Deferred Figma Backlog:** Figma Pages **18** (`Weather & Climate`), **19** (`Crop & Soil`), and **20** (`08 — Rural Services & Kisan Suvidha`) in [`Tr4IOGOReXXiRbXMjXwFIU`](https://www.figma.com/design/Tr4IOGOReXXiRbXMjXwFIU) remain **DEFERRED** pending re-authentication of the Education account (`24eg107c49@anurag.edu.in`). Full closure report in [PHASE_2_STAGE_2_6_IMPLEMENTATION_REPORT.md](file:///c:/AgroPulseAI/AgroPulse-AI/docs/PHASE_2_STAGE_2_6_IMPLEMENTATION_REPORT.md).
 
+## 23. Phase 2 Stage 2.7 Workstream 2 — Source-Grounded AI Agricultural Assistant (`/assistant`, Figma Deferred)
 
+Stage 2.7 Workstreams 1–2 replace the `/assistant` placeholder with a source-grounded agricultural decision workspace backed deterministically by `POST /chat/grounded` (`backend/schemas/grounded_assistant.py`, `assistant_safety.py`, `assistant_context_service.py`, `grounded_assistant_service.py`), leaving legacy `POST /chat` backward-compatible.
 
-
-
-
-
-
-
-
-
-
-
+- **Dedicated Workspace & Navigation (`GroundedAssistantPage.tsx`, `GroundedAssistantView.tsx`, `GroundedConsentPanel.tsx`, `GroundedResponseCard.tsx`, `App.tsx`, `navigation.ts`):** Promotes `/assistant` to lazy `<GroundedAssistantPage />` (`assistant.status = 'implemented'`), unblocking Tab 5 (`Assistant`) of the `?shell=mobile_app` 5-tab bar without refactoring `Dashboard.tsx`. Legacy `AITutor.tsx` adds a clean link to `/assistant` and removes stale demo disease-dosage wording.
+- **Granular Consent & Zero Persistence (`assistantService.ts`, `groundedAssistantHelpers.ts`):** All 7 scopes (`crop_context`, `location_context`, `market_context`, `weather_context`, `soil_context`, `economics_context`, `scheme_context`) initialize strictly `false` in session React state only (`0` `localStorage`, `sessionStorage`, or chat-history DB writes). Disabled scopes are stripped before network transmission.
+- **Four-Part Epistemic UI & Review Preservation:** Separately renders **1. Verified Data** (`VERIFIED_OFFICIAL`, `LIVE_EXTERNAL_FORECAST`, `GRIDDED_CLIMATOLOGY`, and all 7 Stage 2.6 scheme references with separate `Portal: Verified` vs `Eligibility: Needs Review` / `Required Docs: Needs Review` badges), **2. User Inputs & Derived Calculations** (`USER_ENTERED_DATA` vs `DETERMINISTIC_CALCULATION`), **3. AI Explanation** with isolated runtime telemetry badge, and **4. Unknown Gaps & Next Steps**.
+- **Languages & Verification:** Supports English (`en`), Hindi (`hi`), and Telugu (`te`). Verified with `104 / 104` frontend unit tests, `0` tsc/eslint/npm-audit errors, `vite build` (`27.49 s`), `201 / 201` backend tests, and `11` Chromium screenshots (`docs/evidence/phase_2/stage_2_7/workstream_2/`). Figma updates for Page `09` remain **DEFERRED** alongside Pages `18–20` due to `figma_figma` plugin sign-in unavailable (`24eg107c49@anurag.edu.in`). Full Workstream 2 report in [PHASE_2_STAGE_2_7_WORKSTREAM_2_REPORT.md](file:///c:/AgroPulseAI/AgroPulse-AI/docs/PHASE_2_STAGE_2_7_WORKSTREAM_2_REPORT.md).
