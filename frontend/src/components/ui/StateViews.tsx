@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { AlertCircle, Inbox, RefreshCw, X } from 'lucide-react';
 import { Button, IconButton } from './Button';
 
@@ -146,13 +146,56 @@ export const DetailSheet: React.FC<{
   onClose: () => void;
   children: React.ReactNode;
 }> = ({ open, title, subtitle, onClose, children }) => {
+  const panelRef = useRef<HTMLDivElement>(null);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
+
   useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    if (open) {
+      previousFocusRef.current =
+        typeof document !== 'undefined' && document.activeElement instanceof HTMLElement
+          ? document.activeElement
+          : null;
+      const timer = setTimeout(() => {
+        panelRef.current?.focus();
+      }, 0);
+      const onKey = (e: KeyboardEvent) => {
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          onClose();
+          return;
+        }
+        if (e.key === 'Tab' && panelRef.current) {
+          const focusables = Array.from(
+            panelRef.current.querySelectorAll<HTMLElement>(
+              'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+            )
+          ).filter((el) => el.offsetParent !== null || el === document.activeElement);
+          if (focusables.length === 0) {
+            e.preventDefault();
+            panelRef.current.focus();
+            return;
+          }
+          const first = focusables[0];
+          const last = focusables[focusables.length - 1];
+          if (e.shiftKey && (document.activeElement === first || document.activeElement === panelRef.current)) {
+            e.preventDefault();
+            last.focus();
+          } else if (!e.shiftKey && document.activeElement === last) {
+            e.preventDefault();
+            first.focus();
+          }
+        }
+      };
+      window.addEventListener('keydown', onKey, { capture: true });
+      return () => {
+        clearTimeout(timer);
+        window.removeEventListener('keydown', onKey, { capture: true });
+      };
+    } else if (previousFocusRef.current) {
+      previousFocusRef.current.focus();
+      previousFocusRef.current = null;
+    }
+    return undefined;
   }, [open, onClose]);
 
   if (!open) return null;
@@ -165,7 +208,9 @@ export const DetailSheet: React.FC<{
       onClick={onClose}
     >
       <div
-        className="w-full max-w-[100vw] min-w-0 box-border max-h-[85vh] md:h-full md:max-h-full md:max-w-md overflow-y-auto overflow-x-hidden rounded-t-[var(--ap-radius-lg)] md:rounded-t-none md:rounded-l-[var(--ap-radius-lg)] border-t md:border-l border-[var(--ap-border-strong)] bg-[var(--ap-bg-surface)] p-4 sm:p-5 shadow-[var(--ap-shadow-elevated)] space-y-4"
+        ref={panelRef}
+        tabIndex={-1}
+        className="w-full max-w-[100vw] min-w-0 box-border max-h-[85vh] md:h-full md:max-h-full md:max-w-md overflow-y-auto overflow-x-hidden rounded-t-[var(--ap-radius-lg)] md:rounded-t-none md:rounded-l-[var(--ap-radius-lg)] border-t md:border-l border-[var(--ap-border-strong)] bg-[var(--ap-bg-surface)] p-4 sm:p-5 shadow-[var(--ap-shadow-elevated)] space-y-4 outline-none"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-2.5 min-w-0">

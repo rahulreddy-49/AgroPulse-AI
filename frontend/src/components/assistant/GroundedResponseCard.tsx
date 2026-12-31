@@ -139,7 +139,7 @@ export const GroundedResponseCard: React.FC<GroundedResponseCardProps> = ({
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="flex items-center gap-1.5 text-xs sm:text-sm font-bold text-[var(--ap-text-primary)]">
-                <Database size={15} className="text-[var(--ap-accent-teal)] shrink-0" />
+                <Database size={15} className="text-[var(--ap-accent-teal)] shrink-0" aria-hidden="true" />
                 <span>{translateAssistantText(language, 'sec_verified')}</span>
               </h3>
               <Badge tone={turn.response.sections.verified_data.length > 0 ? 'verified' : 'neutral'}>
@@ -194,7 +194,7 @@ export const GroundedResponseCard: React.FC<GroundedResponseCardProps> = ({
                       ) : null}
 
                       {/* Genuine provenance line */}
-                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[var(--ap-text-muted)] pt-1 border-t border-[var(--ap-border-subtle)]">
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[var(--ap-text-muted)] pt-1 border-t border-[var(--ap-border-subtle)] [overflow-wrap:anywhere]">
                         <span>Source: {fact.source_name}</span>
                         {fact.as_of_date ? <span>As of: {fact.as_of_date}</span> : null}
                         {fact.observed_at && fact.observed_at !== fact.as_of_date ? (
@@ -233,7 +233,7 @@ export const GroundedResponseCard: React.FC<GroundedResponseCardProps> = ({
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="flex items-center gap-1.5 text-xs sm:text-sm font-bold text-[var(--ap-text-primary)]">
-                <Calculator size={15} className="text-[var(--ap-accent-orange)] shrink-0" />
+                <Calculator size={15} className="text-[var(--ap-accent-orange)] shrink-0" aria-hidden="true" />
                 <span>{translateAssistantText(language, 'sec_user')}</span>
               </h3>
               <Badge tone="illustrative">
@@ -286,7 +286,7 @@ export const GroundedResponseCard: React.FC<GroundedResponseCardProps> = ({
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="flex items-center gap-1.5 text-xs sm:text-sm font-bold text-[var(--ap-text-primary)]">
-                <Bot size={15} className="text-[var(--ap-accent-blue)] shrink-0" />
+                <Bot size={15} className="text-[var(--ap-accent-blue)] shrink-0" aria-hidden="true" />
                 <span>{translateAssistantText(language, 'sec_ai')}</span>
               </h3>
               <Badge tone="forecast">
@@ -337,7 +337,7 @@ export const GroundedResponseCard: React.FC<GroundedResponseCardProps> = ({
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="flex items-center gap-1.5 text-xs sm:text-sm font-bold text-[var(--ap-text-primary)]">
-                <ShieldAlert size={15} className="text-[var(--ap-accent-gold)] shrink-0" />
+                <ShieldAlert size={15} className="text-[var(--ap-accent-gold)] shrink-0" aria-hidden="true" />
                 <span>{translateAssistantText(language, 'sec_gaps')}</span>
               </h3>
               <Badge tone={turn.response.sections.unknown_gaps_and_next_steps.length > 0 ? 'warning' : 'verified'}>
@@ -359,7 +359,7 @@ export const GroundedResponseCard: React.FC<GroundedResponseCardProps> = ({
                       className="rounded-[var(--ap-radius-sm)] border border-[var(--ap-border-subtle)] bg-[var(--ap-bg-surface)] p-2.5 space-y-1 min-w-0"
                     >
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <AlertTriangle size={13} className="text-[var(--ap-accent-gold)] shrink-0" />
+                        <AlertTriangle size={13} className="text-[var(--ap-accent-gold)] shrink-0" aria-hidden="true" />
                         <Badge tone={gBadge.tone}>{gBadge.label}</Badge>
                         <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--ap-text-muted)]">
                           {gap.category}
@@ -389,7 +389,7 @@ export const GroundedResponseCard: React.FC<GroundedResponseCardProps> = ({
                   onClick={() => onFollowupSelect(fq)}
                   className="min-h-[36px] inline-flex items-center gap-1.5 rounded-[var(--ap-radius-sm)] border border-[var(--ap-border-strong)] bg-[var(--ap-bg-subtle)] hover:border-[var(--ap-accent-teal)] px-2.5 py-1.5 text-left text-xs font-medium text-[var(--ap-text-primary)] cursor-pointer transition-colors break-words"
                 >
-                  <Sparkles size={12} className="text-[var(--ap-accent-teal)] shrink-0" />
+                  <Sparkles size={12} className="text-[var(--ap-accent-teal)] shrink-0" aria-hidden="true" />
                   <span>{fq}</span>
                 </button>
               ))}

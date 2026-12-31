@@ -397,7 +397,7 @@ export const GroundedConsentPanel: React.FC<GroundedConsentPanelProps> = ({
         ) : null}
 
         <div className="flex items-start gap-2 rounded-[var(--ap-radius-sm)] border border-[var(--ap-border-subtle)] bg-[var(--ap-bg-subtle)] px-2.5 py-2 text-[11px] text-[var(--ap-text-muted)]">
-          <ShieldCheck size={14} className="text-[var(--ap-accent-teal)] mt-0.5 shrink-0" />
+          <ShieldCheck size={14} className="text-[var(--ap-accent-teal)] mt-0.5 shrink-0" aria-hidden="true" />
           <span>
             Privacy boundary: Conversations stay strictly in this session memory (`0` localStorage or DB persistence).
           </span>

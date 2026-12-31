@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { motion, AnimatePresence } from 'framer-motion';
-import { X, Send, Bot, Sparkles, Trash2, ArrowUpRight } from 'lucide-react';
+import { Send, Bot, Sparkles, Trash2, ArrowUpRight, ShieldCheck } from 'lucide-react';
 import { sendChatMessage } from '../api/service';
 
 interface AITutorProps {
@@ -60,7 +59,7 @@ const AITutor: React.FC<AITutorProps> = ({
   const [messages, setMessages] = useState([
     {
       role: 'bot',
-      content: `AgroPulse Strategy Advisor online for ${crop} in ${locationName}. Ask me about mandi pricing, irrigation timing, crop diseases, or fertilizer splits.`,
+      content: `Transitional legacy tutor view (${crop} · ${locationName}). For 4-part source-grounded evidence, 7-scope privacy consent, and EN/HI/TE localization, use the main Grounded Assistant (/assistant).`,
     },
   ]);
   const [isTyping, setIsTyping] = useState(false);
@@ -225,18 +224,26 @@ const AITutor: React.FC<AITutorProps> = ({
           >
             <Trash2 size={16} />
           </button>
-          {mode === 'floating' && (
-            <button
-              type="button"
-              onClick={() => setIsOpen(false)}
-              title="Close AI Tutor"
-              aria-label="Close AI Tutor"
-              className="p-2.5 bg-slate-100 dark:bg-white/5 hover:bg-red-500/20 hover:text-red-500 rounded-xl transition-all border border-slate-200 dark:border-white/10 text-slate-600 dark:text-slate-300 cursor-pointer focus-visible:ring-2 focus-visible:ring-emerald-500"
-            >
-              <X size={16} />
-            </button>
-          )}
+          {mode === 'floating' ? null : null}
         </div>
+      </div>
+
+      {/* Grounded Assistant Primary Migration Banner */}
+      <div className="px-3.5 sm:px-5 py-2.5 bg-emerald-500/10 border-b border-emerald-500/25 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2 min-w-0 text-xs text-slate-800 dark:text-slate-200">
+          <ShieldCheck size={15} className="text-emerald-600 dark:text-emerald-400 shrink-0" aria-hidden="true" />
+          <span className="font-semibold">
+            Legacy fallback chat only — primary assistant lives at{' '}
+            <strong className="font-bold">/assistant</strong> with opt-in consent &amp; 4-part provenance.
+          </span>
+        </div>
+        <Link
+          to="/assistant"
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition-colors"
+        >
+          <span>Open Grounded Assistant</span>
+          <ArrowUpRight size={14} aria-hidden="true" />
+        </Link>
       </div>
 
       {/* Quick Prompts */}
@@ -258,10 +265,8 @@ const AITutor: React.FC<AITutorProps> = ({
       {/* Messages */}
       <div ref={scrollRef} className="flex-1 overflow-y-auto p-5 space-y-4 custom-scrollbar">
         {messages.map((msg, i) => (
-          <motion.div
+          <div
             key={i}
-            initial={{ opacity: 0, y: 6 }}
-            animate={{ opacity: 1, y: 0 }}
             className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}
           >
             <div
@@ -273,7 +278,7 @@ const AITutor: React.FC<AITutorProps> = ({
             >
               {msg.role === 'user' ? msg.content : renderInlineMarkdown(msg.content)}
             </div>
-          </motion.div>
+          </div>
         ))}
         {isTyping && (
           <div className="flex justify-start">
@@ -330,32 +335,19 @@ const AITutor: React.FC<AITutorProps> = ({
     return ChatContent;
   }
 
+  // Non-competing single navigation trigger to /assistant positioned clear of mobile bottom bars
   return (
-    <div className="fixed bottom-3 right-3 sm:bottom-6 sm:right-6 z-40 flex flex-col items-end">
-      <AnimatePresence>
-        {isOpen && (
-          <motion.div
-            initial={{ opacity: 0, y: 24, scale: 0.95 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 24, scale: 0.95 }}
-          >
-            {ChatContent}
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      <motion.button
-        whileHover={{ scale: 1.06 }}
-        whileTap={{ scale: 0.94 }}
-        onClick={() => setIsOpen(!isOpen)}
-        aria-label="Toggle AI Tutor"
-        className="w-12 h-12 sm:w-16 sm:h-16 bg-emerald-500 hover:bg-emerald-600 text-white rounded-2xl shadow-2xl shadow-emerald-500/40 flex items-center justify-center relative cursor-pointer"
+    <div className="fixed bottom-20 md:bottom-6 right-4 z-30 flex items-center">
+      <Link
+        to="/assistant"
+        aria-label="Open Grounded AI Assistant"
+        title="Open Grounded AI Assistant (/assistant)"
+        className="inline-flex items-center gap-2 min-h-[44px] px-3.5 py-2 rounded-full bg-[var(--ap-action-primary)] text-[var(--ap-text-inverse)] shadow-[var(--ap-shadow-elevated)] border border-white/15 text-xs font-bold hover:opacity-95 transition-all"
       >
-        {isOpen ? <X size={22} className="sm:w-[26px] sm:h-[26px]" /> : <Bot size={24} className="sm:w-[28px] sm:h-[28px]" />}
-        {!isOpen && (
-          <span className="absolute -top-1 -right-1 w-3.5 h-3.5 sm:w-4 sm:h-4 rounded-full bg-amber-400 border-2 border-slate-950 animate-pulse" />
-        )}
-      </motion.button>
+        <Bot size={16} aria-hidden="true" />
+        <span className="hidden sm:inline">Grounded Assistant</span>
+        <ArrowUpRight size={14} aria-hidden="true" />
+      </Link>
     </div>
   );
 };

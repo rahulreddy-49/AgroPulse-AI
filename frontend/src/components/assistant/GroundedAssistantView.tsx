@@ -64,13 +64,17 @@ export const GroundedAssistantView: React.FC = () => {
   const [questionInput, setQuestionInput] = useState('');
   const [turns, setTurns] = useState<AssistantConversationTurn[]>([]);
   const [isSending, setIsSending] = useState(false);
+  const [inFlightConsentCount, setInFlightConsentCount] = useState<number | null>(null);
+  const [statusAnnouncement, setStatusAnnouncement] = useState('');
   const [mobileConsentOpen, setMobileConsentOpen] = useState(false);
 
   const abortControllerRef = useRef<AbortController | null>(null);
+  const sessionEpochRef = useRef(0);
   const bottomAnchorRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     return () => {
+      sessionEpochRef.current += 1;
       abortControllerRef.current?.abort();
     };
   }, []);
@@ -110,10 +114,14 @@ export const GroundedAssistantView: React.FC = () => {
   };
 
   const handleResetSession = () => {
+    sessionEpochRef.current += 1;
     abortControllerRef.current?.abort();
+    abortControllerRef.current = null;
     setIsSending(false);
+    setInFlightConsentCount(null);
     setTurns([]);
     setQuestionInput('');
+    setStatusAnnouncement('Assistant session cleared. All in-session messages removed.');
   };
 
   const submitQuestion = async (
@@ -158,6 +166,7 @@ export const GroundedAssistantView: React.FC = () => {
     abortControllerRef.current?.abort();
     const controller = new AbortController();
     abortControllerRef.current = controller;
+    const requestEpoch = ++sessionEpochRef.current;
 
     const turnId = replaceTurnId || `turn-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
     const loadingTurn: AssistantConversationTurn = {
@@ -176,11 +185,14 @@ export const GroundedAssistantView: React.FC = () => {
       if (!overrideQuestion) setQuestionInput('');
     }
     setIsSending(true);
+    setInFlightConsentCount(countEnabledConsentScopes(effectiveConsent));
+    setStatusAnnouncement(translateAssistantText(language, 'sending'));
 
     try {
       const response = await sendGroundedQuestion(requestPayload, {
         signal: controller.signal,
       });
+      if (requestEpoch !== sessionEpochRef.current) return;
       setTurns((prev) =>
         prev.map((t) =>
           t.id === turnId
@@ -192,10 +204,15 @@ export const GroundedAssistantView: React.FC = () => {
             : t
         )
       );
+      setStatusAnnouncement(
+        `Grounded 4-part response ready with ${response.sections.verified_data.length} verified record(s).`
+      );
     } catch (err) {
+      if (requestEpoch !== sessionEpochRef.current) return;
       const normalized = normalizeGroundedApiError(err);
       if (normalized.kind === 'cancelled') {
         setTurns((prev) => prev.filter((t) => t.id !== turnId));
+        setStatusAnnouncement('Request cancelled.');
         return;
       }
       setTurns((prev) =>
@@ -210,10 +227,12 @@ export const GroundedAssistantView: React.FC = () => {
             : t
         )
       );
+      setStatusAnnouncement(`Error: ${normalized.message}`);
     } finally {
       if (abortControllerRef.current === controller) {
         abortControllerRef.current = null;
         setIsSending(false);
+        setInFlightConsentCount(null);
       }
     }
   };
@@ -319,7 +338,7 @@ export const GroundedAssistantView: React.FC = () => {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div className="rounded-[var(--ap-radius-sm)] border border-[var(--ap-status-success-border)] bg-[var(--ap-accent-teal-soft)]/40 p-3 space-y-1.5">
                     <h3 className="flex items-center gap-1.5 text-xs font-bold text-[var(--ap-text-primary)]">
-                      <CheckCircle2 size={14} className="text-[var(--ap-accent-teal)] shrink-0" />
+                      <CheckCircle2 size={14} className="text-[var(--ap-accent-teal)] shrink-0" aria-hidden="true" />
                       <span>{translateAssistantText(language, 'can_do_title')}</span>
                     </h3>
                     <ul className="space-y-1 text-xs text-[var(--ap-text-secondary)]">
@@ -331,7 +350,7 @@ export const GroundedAssistantView: React.FC = () => {
 
                   <div className="rounded-[var(--ap-radius-sm)] border border-[var(--ap-status-warning-border)] bg-[var(--ap-accent-orange-soft)]/40 p-3 space-y-1.5">
                     <h3 className="flex items-center gap-1.5 text-xs font-bold text-[var(--ap-text-primary)]">
-                      <ShieldAlert size={14} className="text-[var(--ap-accent-gold)] shrink-0" />
+                      <ShieldAlert size={14} className="text-[var(--ap-accent-gold)] shrink-0" aria-hidden="true" />
                       <span>{translateAssistantText(language, 'cannot_do_title')}</span>
                     </h3>
                     <ul className="space-y-1 text-xs text-[var(--ap-text-secondary)]">
@@ -392,8 +411,13 @@ export const GroundedAssistantView: React.FC = () => {
             </div>
           ) : null}
 
+          {/* Screen-reader live announcement region */}
+          <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">
+            {statusAnnouncement}
+          </div>
+
           {/* Composer Card with Selected Consent Summary */}
-          <Card className="sticky bottom-2 sm:bottom-4 z-10 border-[var(--ap-border-strong)]">
+          <Card className="sm:sticky sm:bottom-4 z-10 border-[var(--ap-border-strong)]">
             <form
               onSubmit={(e) => {
                 e.preventDefault();
@@ -406,7 +430,9 @@ export const GroundedAssistantView: React.FC = () => {
                 <div className="flex flex-wrap items-center gap-1.5 min-w-0">
                   <Lock size={13} className="text-[var(--ap-accent-teal)] shrink-0" aria-hidden="true" />
                   <span className="font-semibold text-[var(--ap-text-secondary)]">
-                    Active Consent before send:
+                    {isSending && inFlightConsentCount !== null
+                      ? `Running request (${inFlightConsentCount} scopes locked) · Next send:`
+                      : 'Active Consent before send:'}
                   </span>
                   {activeScopeLabels.length > 0 ? (
                     activeScopeLabels.map((lbl) => (

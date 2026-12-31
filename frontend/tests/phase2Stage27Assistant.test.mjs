@@ -374,3 +374,40 @@ test('Stage 2.7 Workstream 2: renders 4-part epistemic cards, NEEDS_REVIEW schem
   const errText = collectText(renderedErr);
   assert.ok(errText.includes('Backend unreachable'));
 });
+
+test('Stage 2.7 Workstream 3: legacy AITutor removes floating chat modal, DetailSheet restores focus, and GroundedAssistantView guards epochs & live regions', async () => {
+  const aiTutorSrc = fs.readFileSync(path.resolve('src/components/AITutor.tsx'), 'utf8');
+  assert.ok(
+    !aiTutorSrc.includes('Toggle AI Tutor'),
+    'Floating AITutor must no longer render a competing floating chat modal toggle'
+  );
+  assert.ok(
+    aiTutorSrc.includes('bottom-20 md:bottom-6') && aiTutorSrc.includes('aria-label="Open Grounded AI Assistant"'),
+    'Floating AITutor launcher must route cleanly to /assistant clear of mobile bottom bars'
+  );
+  assert.ok(
+    aiTutorSrc.includes('Legacy fallback chat only') && aiTutorSrc.includes('to="/assistant"'),
+    'Embedded AITutor must display primary migration banner pointing to /assistant'
+  );
+
+  const stateViewsSrc = fs.readFileSync(path.resolve('src/components/ui/StateViews.tsx'), 'utf8');
+  assert.ok(stateViewsSrc.includes('previousFocusRef'), 'DetailSheet must restore focus on close');
+  assert.ok(stateViewsSrc.includes("if (e.key === 'Escape')"), 'DetailSheet must support Escape close');
+  assert.ok(stateViewsSrc.includes("e.key === 'Tab' && panelRef.current"), 'DetailSheet must trap Tab focus inside dialog');
+
+  const assistantViewSrc = fs.readFileSync(
+    path.resolve('src/components/assistant/GroundedAssistantView.tsx'),
+    'utf8'
+  );
+  assert.ok(assistantViewSrc.includes('sessionEpochRef'), 'GroundedAssistantView must guard stale in-flight epochs');
+  assert.ok(assistantViewSrc.includes('inFlightConsentCount'), 'GroundedAssistantView must lock active request consent readout');
+  assert.ok(assistantViewSrc.includes('role="status"'), 'GroundedAssistantView must include polite status live region');
+  assert.ok(assistantViewSrc.includes('aria-pressed={language === opt.id}'), 'Language controls must expose aria-pressed');
+
+  const consentSrc = fs.readFileSync(
+    path.resolve('src/components/assistant/GroundedConsentPanel.tsx'),
+    'utf8'
+  );
+  assert.ok(consentSrc.includes('htmlFor={inputId}'), 'All 7 consent checkboxes must declare htmlFor label bindings');
+  assert.ok(consentSrc.includes('disable_all'), 'Consent panel must expose Disable All Scopes control');
+});
