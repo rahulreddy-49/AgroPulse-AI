@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { CloudRain, Wind, Droplets, Info, Sunrise, Sunset, AlertTriangle, RefreshCcw, Sparkles } from 'lucide-react';
@@ -6,6 +6,11 @@ import { getWeather, getAdvice, fetchWeatherHistory } from '../api/service';
 import { getDemoWeatherData, getDemoAdvice } from '../services/demoService';
 import { resolveWeatherProvenance, type WeatherHistoryResponse, type WeatherResult } from '../utils/provenance';
 import { WeatherConditionIcon } from '../utils/weatherIcons';
+import {
+  buildWeatherCacheKey,
+  evaluateLiveWeatherPayload,
+  type InMemoryWeatherCacheRecord,
+} from './weather/weatherIntelligenceHelpers';
 import WeatherGraphs from './WeatherGraphs';
 
 export const WeatherStat = ({ icon, label, value, color }: any) => (
@@ -112,38 +117,94 @@ const WeatherPanel: React.FC<{
 
   const [isLoading, setIsLoading] = useState(true);
   const [lastRefreshed, setLastRefreshed] = useState(new Date());
+  const [providerError, setProviderError] = useState<string | null>(null);
+  const [isCachedFallback, setIsCachedFallback] = useState(false);
+  const [retrievedAtIso, setRetrievedAtIso] = useState<string | null>(null);
+  const [freshnessLabel, setFreshnessLabel] = useState<string | null>(null);
+  const liveCacheRef = useRef<Map<string, InMemoryWeatherCacheRecord>>(new Map());
 
   const fetchWeather = useCallback(async (signal?: AbortSignal) => {
     const loc = selectedLocation || 'Hyderabad';
+    const cacheKey = buildWeatherCacheKey(loc, marketLat, marketLng);
     setIsLoading(true);
     try {
-      const weather = isDemo
-        ? getDemoWeatherData(loc)
-        : await getWeather(loc, {
-            lat: marketLat,
-            lng: marketLng,
-            coordinateSource,
-            signal,
-          });
-      if (signal?.aborted) return;
-      setData((prev) => ({ ...prev, ...weather }));
-      setLastRefreshed(new Date());
+      if (isDemo) {
+        const demoWx = getDemoWeatherData(loc);
+        if (signal?.aborted) return;
+        setData((prev) => ({ ...prev, ...demoWx }));
+        setProviderError(null);
+        setIsCachedFallback(false);
+        setRetrievedAtIso(new Date().toISOString());
+        setFreshnessLabel('DEMO');
+        setLastRefreshed(new Date());
+        try {
+          const advice = getDemoAdvice(demoWx, demandScore, trend);
+          if (!signal?.aborted) setAdviceData(advice);
+        } catch (advErr: any) {
+          if (advErr?.name !== 'AbortError' && advErr?.name !== 'CanceledError' && advErr?.code !== 'ERR_CANCELED') {
+            console.warn('Advisory fetch skipped:', advErr?.message || advErr);
+          }
+        }
+        return;
+      }
 
-      try {
-        const advice = isDemo
-          ? getDemoAdvice(weather, demandScore, trend)
-          : await getAdvice(loc, demandScore, trend, signal, activeCrop);
-        if (!signal?.aborted) {
-          setAdviceData(advice);
+      const weather = await getWeather(loc, {
+        lat: marketLat,
+        lng: marketLng,
+        coordinateSource,
+        signal,
+      });
+      if (signal?.aborted) return;
+
+      const evaluated = evaluateLiveWeatherPayload(weather, cacheKey, liveCacheRef.current);
+      if (evaluated.mode === 'live' && evaluated.weather) {
+        setData((prev) => ({ ...prev, ...evaluated.weather }));
+        setProviderError(null);
+        setIsCachedFallback(false);
+        setRetrievedAtIso(evaluated.timestampMeta.retrievalTimestampIso);
+        setFreshnessLabel(evaluated.timestampMeta.freshness.status);
+        setLastRefreshed(new Date());
+
+        try {
+          const advice = await getAdvice(loc, demandScore, trend, signal, activeCrop);
+          if (!signal?.aborted) {
+            setAdviceData(advice);
+          }
+        } catch (advErr: any) {
+          if (advErr?.name !== 'AbortError' && advErr?.name !== 'CanceledError' && advErr?.code !== 'ERR_CANCELED') {
+            console.warn('Advisory fetch skipped:', advErr?.message || advErr);
+          }
         }
-      } catch (advErr: any) {
-        if (advErr?.name !== 'AbortError' && advErr?.name !== 'CanceledError' && advErr?.code !== 'ERR_CANCELED') {
-          console.warn('Advisory fetch skipped:', advErr?.message || advErr);
-        }
+      } else if (evaluated.mode === 'cached_fallback' && evaluated.weather) {
+        // Upstream returned synthetic fallback or partial failure: preserve previous real cached response + age
+        setData((prev) => ({ ...prev, ...evaluated.weather }));
+        setProviderError(evaluated.providerError);
+        setIsCachedFallback(true);
+        setRetrievedAtIso(evaluated.timestampMeta.retrievalTimestampIso);
+        setFreshnessLabel(`CACHED (${evaluated.timestampMeta.freshness.ageLabel})`);
+      } else {
+        // Upstream failed & zero real cache exists: never show _fallback_weather as live telemetry
+        setProviderError(evaluated.providerError);
+        setIsCachedFallback(false);
+        setRetrievedAtIso(null);
+        setFreshnessLabel('UNAVAILABLE');
       }
     } catch (err: any) {
       if (err?.name !== 'AbortError' && err?.name !== 'CanceledError' && err?.code !== 'ERR_CANCELED') {
-        console.warn('Weather Engine warning:', err?.message || err);
+        const evaluated = evaluateLiveWeatherPayload(null, cacheKey, liveCacheRef.current, {
+          errorMessage: err?.message || 'Unable to reach live Open-Meteo weather provider.',
+        });
+        if (evaluated.mode === 'cached_fallback' && evaluated.weather) {
+          setData((prev) => ({ ...prev, ...evaluated.weather }));
+          setIsCachedFallback(true);
+          setRetrievedAtIso(evaluated.timestampMeta.retrievalTimestampIso);
+          setFreshnessLabel(`CACHED (${evaluated.timestampMeta.freshness.ageLabel})`);
+        } else {
+          setIsCachedFallback(false);
+          setRetrievedAtIso(null);
+          setFreshnessLabel('UNAVAILABLE');
+        }
+        setProviderError(evaluated.providerError);
       }
     } finally {
       if (!signal?.aborted) {
@@ -196,6 +257,7 @@ const WeatherPanel: React.FC<{
   }, [fetchWeather, isDemo]);
 
   const weatherProvenance = resolveWeatherProvenance(data, isDemo);
+  const hideSyntheticLiveMetrics = !isDemo && Boolean(providerError) && !isCachedFallback;
 
   return (
     <motion.div
@@ -217,90 +279,141 @@ const WeatherPanel: React.FC<{
             <p className="text-[10px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider flex items-center gap-1.5 min-w-0 break-words">
               <RefreshCcw size={10} className={`shrink-0 ${isLoading ? 'animate-spin' : ''}`} />
               <span className="min-w-0 break-words">
-                {data.location} • {lastRefreshed.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                {data.location} • Retrieved {retrievedAtIso ? new Date(retrievedAtIso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : lastRefreshed.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                {freshnessLabel ? ` • ${freshnessLabel}` : ''}
               </span>
             </p>
           </div>
         </div>
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          {!isDemo ? (
+            <button
+              type="button"
+              onClick={() => fetchWeather()}
+              className="px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider border border-slate-300 dark:border-white/15 bg-white/80 dark:bg-slate-900/60 text-slate-700 dark:text-slate-200 hover:bg-slate-100 cursor-pointer"
+            >
+              Retry
+            </button>
+          ) : null}
+          <div
+            className={`text-[10px] font-black px-3 py-1.5 rounded-full border uppercase tracking-wider shrink-0 max-w-full text-center whitespace-normal leading-tight ${
+              data.risk_level === 'High'
+                ? 'bg-red-500/15 text-red-700 dark:text-red-400 border-red-500/30'
+                : data.risk_level === 'Medium'
+                ? 'bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-500/30'
+                : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/30'
+            }`}
+          >
+            {hideSyntheticLiveMetrics ? 'Provider Unavailable' : `${data.risk_level} Climate Risk`}
+          </div>
+        </div>
+      </div>
+
+      {!isDemo && providerError ? (
         <div
-          className={`text-[10px] font-black px-3 py-1.5 rounded-full border uppercase tracking-wider shrink-0 max-w-full text-center whitespace-normal leading-tight ${
-            data.risk_level === 'High'
-              ? 'bg-red-500/15 text-red-700 dark:text-red-400 border-red-500/30'
-              : data.risk_level === 'Medium'
-              ? 'bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-500/30'
-              : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/30'
-          }`}
+          role="alert"
+          className="p-3.5 rounded-2xl border border-amber-500/40 bg-amber-500/10 text-xs text-amber-900 dark:text-amber-200 flex flex-wrap items-center justify-between gap-3"
         >
-          {data.risk_level} Climate Risk
-        </div>
-      </div>
-
-      <div className="flex flex-col @[500px]:flex-row items-stretch @[500px]:items-center justify-between gap-4 sm:gap-5 py-1 relative z-10 min-w-0">
-        <div className="flex items-center gap-4 min-w-0 shrink-0">
-          <WeatherConditionIcon
-            weatherCode={data.forecast_daily?.[0]?.weather_code ?? null}
-            conditionIcon={data.condition_icon}
-            condition={data.condition}
-          />
-          <div className="min-w-0">
-            <div className="flex items-baseline gap-1">
-              <span className="text-4xl sm:text-5xl font-black tracking-tight leading-none text-slate-900 dark:text-white">
-                {typeof data.temperature === 'number' && Number.isFinite(data.temperature)
-                  ? `${Math.round(data.temperature)}°`
-                  : 'N/A'}
-              </span>
-              <span className="text-lg sm:text-xl font-black text-slate-500 dark:text-slate-400">C</span>
-            </div>
-            <p className="text-base sm:text-lg font-black text-emerald-600 dark:text-emerald-400 tracking-tight uppercase mt-1 break-words">
-              {data.condition || 'Unknown'}
+          <div className="space-y-0.5 min-w-0 flex-1">
+            <p className="font-black uppercase tracking-wider">
+              {isCachedFallback
+                ? `Open-Meteo Refresh Failed — Showing Cached Real Observation (${freshnessLabel})`
+                : 'Live Open-Meteo Weather Unavailable'}
+            </p>
+            <p className="text-[11px] opacity-90 break-words">
+              {providerError}
+              {isCachedFallback && data.as_of_date ? ` Original observation: ${data.as_of_date}.` : ''}
             </p>
           </div>
+          <button
+            type="button"
+            onClick={() => fetchWeather()}
+            className="px-3 py-1.5 rounded-xl bg-amber-600 text-white text-[11px] font-bold hover:bg-amber-700 cursor-pointer shrink-0"
+          >
+            Retry Live Fetch
+          </button>
         </div>
+      ) : null}
 
-        <div className="grid grid-cols-1 @[260px]:grid-cols-2 gap-2.5 sm:gap-3 w-full @[500px]:flex-1 min-w-0 p-3 sm:p-4 bg-slate-100/90 dark:bg-white/5 rounded-2xl border border-slate-200 dark:border-white/10">
-          <WeatherStat
-            icon={<Droplets size={18} />}
-            label="Humidity"
-            value={typeof data.humidity === 'number' ? `${Math.round(data.humidity)}%` : 'N/A'}
-            color="text-emerald-600 dark:text-emerald-400"
-          />
-          <WeatherStat
-            icon={<Wind size={18} />}
-            label="Wind"
-            value={typeof data.wind_speed === 'number' ? `${data.wind_speed.toFixed(1)} km/h` : 'N/A'}
-            color="text-amber-600 dark:text-amber-400"
-          />
-          <WeatherStat
-            icon={<CloudRain size={18} />}
-            label="Rainfall"
-            value={typeof data.rainfall_forecast === 'number' ? `${data.rainfall_forecast.toFixed(1)} mm` : 'N/A'}
-            color="text-sky-600 dark:text-sky-400"
-          />
-          <WeatherStat
-            icon={<AlertTriangle size={18} />}
-            label="UV Index"
-            value={data.uv_index ?? 'N/A'}
-            color="text-orange-600 dark:text-orange-400"
-          />
+      {hideSyntheticLiveMetrics ? (
+        <div className="p-5 rounded-2xl border border-dashed border-slate-300 dark:border-white/15 bg-slate-100/70 dark:bg-white/5 text-center space-y-2">
+          <p className="text-sm font-black text-slate-900 dark:text-white">
+            Current Weather Temporarily Unavailable for {selectedLocation}
+          </p>
+          <p className="text-xs text-slate-600 dark:text-slate-300">
+            Upstream live weather did not resolve and synthetic fallback telemetry is never displayed as real weather in Live mode.
+          </p>
         </div>
-      </div>
+      ) : (
+        <>
+          <div className="flex flex-col @[500px]:flex-row items-stretch @[500px]:items-center justify-between gap-4 sm:gap-5 py-1 relative z-10 min-w-0">
+            <div className="flex items-center gap-4 min-w-0 shrink-0">
+              <WeatherConditionIcon
+                weatherCode={data.forecast_daily?.[0]?.weather_code ?? null}
+                conditionIcon={data.condition_icon}
+                condition={data.condition}
+              />
+              <div className="min-w-0">
+                <div className="flex items-baseline gap-1">
+                  <span className="text-4xl sm:text-5xl font-black tracking-tight leading-none text-slate-900 dark:text-white">
+                    {typeof data.temperature === 'number' && Number.isFinite(data.temperature)
+                      ? `${Math.round(data.temperature)}°`
+                      : 'N/A'}
+                  </span>
+                  <span className="text-lg sm:text-xl font-black text-slate-500 dark:text-slate-400">C</span>
+                </div>
+                <p className="text-base sm:text-lg font-black text-emerald-600 dark:text-emerald-400 tracking-tight uppercase mt-1 break-words">
+                  {data.condition || 'Unknown'}
+                </p>
+              </div>
+            </div>
 
-      <div className="grid grid-cols-1 @[260px]:grid-cols-2 gap-3 sm:gap-4 relative z-10 min-w-0">
-        <div className="flex items-center gap-3 p-3.5 sm:p-4 bg-slate-100/90 dark:bg-white/5 rounded-2xl border border-slate-200 dark:border-white/10 min-w-0">
-          <Sunrise className="text-amber-600 dark:text-amber-400 shrink-0" size={20} />
-          <div className="min-w-0">
-            <p className="text-[10px] font-black text-slate-600 dark:text-slate-400 uppercase tracking-widest">Sunrise</p>
-            <p className="font-black text-sm text-slate-900 dark:text-white break-words">{data.sunrise}</p>
+            <div className="grid grid-cols-1 @[260px]:grid-cols-2 gap-2.5 sm:gap-3 w-full @[500px]:flex-1 min-w-0 p-3 sm:p-4 bg-slate-100/90 dark:bg-white/5 rounded-2xl border border-slate-200 dark:border-white/10">
+              <WeatherStat
+                icon={<Droplets size={18} />}
+                label="Humidity"
+                value={typeof data.humidity === 'number' ? `${Math.round(data.humidity)}%` : 'N/A'}
+                color="text-emerald-600 dark:text-emerald-400"
+              />
+              <WeatherStat
+                icon={<Wind size={18} />}
+                label="Wind"
+                value={typeof data.wind_speed === 'number' ? `${data.wind_speed.toFixed(1)} km/h` : 'N/A'}
+                color="text-amber-600 dark:text-amber-400"
+              />
+              <WeatherStat
+                icon={<CloudRain size={18} />}
+                label="Rainfall"
+                value={typeof data.rainfall_forecast === 'number' ? `${data.rainfall_forecast.toFixed(1)} mm` : 'N/A'}
+                color="text-sky-600 dark:text-sky-400"
+              />
+              <WeatherStat
+                icon={<AlertTriangle size={18} />}
+                label="UV Index"
+                value={data.uv_index ?? 'N/A'}
+                color="text-orange-600 dark:text-orange-400"
+              />
+            </div>
           </div>
-        </div>
-        <div className="flex items-center gap-3 p-3.5 sm:p-4 bg-slate-100/90 dark:bg-white/5 rounded-2xl border border-slate-200 dark:border-white/10 min-w-0">
-          <Sunset className="text-orange-600 dark:text-orange-400 shrink-0" size={20} />
-          <div className="min-w-0">
-            <p className="text-[10px] font-black text-slate-600 dark:text-slate-400 uppercase tracking-widest">Sunset</p>
-            <p className="font-black text-sm text-slate-900 dark:text-white break-words">{data.sunset}</p>
+
+          <div className="grid grid-cols-1 @[260px]:grid-cols-2 gap-3 sm:gap-4 relative z-10 min-w-0">
+            <div className="flex items-center gap-3 p-3.5 sm:p-4 bg-slate-100/90 dark:bg-white/5 rounded-2xl border border-slate-200 dark:border-white/10 min-w-0">
+              <Sunrise className="text-amber-600 dark:text-amber-400 shrink-0" size={20} />
+              <div className="min-w-0">
+                <p className="text-[10px] font-black text-slate-600 dark:text-slate-400 uppercase tracking-widest">Sunrise</p>
+                <p className="font-black text-sm text-slate-900 dark:text-white break-words">{data.sunrise}</p>
+              </div>
+            </div>
+            <div className="flex items-center gap-3 p-3.5 sm:p-4 bg-slate-100/90 dark:bg-white/5 rounded-2xl border border-slate-200 dark:border-white/10 min-w-0">
+              <Sunset className="text-orange-600 dark:text-orange-400 shrink-0" size={20} />
+              <div className="min-w-0">
+                <p className="text-[10px] font-black text-slate-600 dark:text-slate-400 uppercase tracking-widest">Sunset</p>
+                <p className="font-black text-sm text-slate-900 dark:text-white break-words">{data.sunset}</p>
+              </div>
+            </div>
           </div>
-        </div>
-      </div>
+        </>
+      )}
 
       <WeatherGraphs
         history={historyData}

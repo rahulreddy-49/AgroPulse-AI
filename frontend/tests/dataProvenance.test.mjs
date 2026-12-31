@@ -31,9 +31,12 @@ function createComponentRequire(overrides = {}) {
   };
   reactMock.default = reactMock;
 
-  return async (provMod) => (id) => {
-    if (overrides[id]) return overrides[id];
-    if (id === 'react') return reactMock;
+  return async (provMod) => {
+    const weatherHelpers = await compileTsModule('src/components/weather/weatherIntelligenceHelpers.ts');
+    return (id) => {
+      if (overrides[id]) return overrides[id];
+      if (id === 'react') return reactMock;
+      if (id === './weather/weatherIntelligenceHelpers') return weatherHelpers;
     if (id === 'react-router-dom') {
       return {
         useLocation: () => ({ search: overrides.search || '' }),
@@ -93,7 +96,8 @@ function createComponentRequire(overrides = {}) {
         getDemoAdvice: () => ({ advice: 'Demo' }),
       };
     }
-    throw new Error(`Unexpected import: ${id}`);
+      throw new Error(`Unexpected import: ${id}`);
+    };
   };
 }
 
