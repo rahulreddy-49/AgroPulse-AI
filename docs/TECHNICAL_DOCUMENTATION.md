@@ -384,6 +384,20 @@ Stage 2.4 promotes `/weather` off `PlannedModulePage`, introduces `/climate-hist
 - **Explicit Unavailable & Separation Disclosures:** Clearly marks **Hourly Forecast**, feels-like, pressure, cloud cover %, and rain probability % unavailable (`WeatherGraphs.tsx` updated with `isAnimationActive={false}` so 410-day SVG paths render immediately). Separates deterministic conservative field awareness (never `"Safe to Spray"`, auto-suppressed on stale/missing telemetry) from `/advice` `AI-Generated Estimate` panels and marks client-computed climate totals as `Derived from NASA POWER Gridded Series`.
 - **Verification & Figma Backlog:** Passes `85 / 85` frontend tests (including `phase2Stage24Weather.test.mjs`), `0` tsc/eslint/npm-audit errors, `185 / 185` backend tests, `6 / 6` baseline SHA-256 matches, and `11` live Chrome QA renders (`docs/evidence/phase_2/stage_2_4/live_*.png`; commits `4bc60df`, `acb8b36`, `15eb7cb`, `4dc6169`). **Figma Page 18 (`18 — Phase 2.4 Weather & Climate Intelligence`)** is **DEFERRED** pending Education account (`24eg107c49@anurag.edu.in`) reconnect in Antigravity Plugins Manager. Full report in [PHASE_2_STAGE_2_4_IMPLEMENTATION_REPORT.md](file:///c:/AgroPulseAI/AgroPulse-AI/docs/PHASE_2_STAGE_2_4_IMPLEMENTATION_REPORT.md).
 
+## 21. Phase 2 Stage 2.5 — Crop & Soil Intelligence (`Code/QA Complete — Figma Page 19 Deferred`)
+
+Stage 2.5 promotes `/crop-soil` off `PlannedModulePage` into a standalone `AppShell` module backed strictly by the 198-crop canonical registry, user-entered Soil Health Card inputs, transparent fertilizer nutrient carrier arithmetic, 7-anchor NASA POWER root-zone wetness, heuristic `DiseaseScanner`, and cultural IPM education.
+
+### 21.1 Data Integrity, SHC Screening & Fertilizer Math (`cropSoilHelpers.ts`)
+- **Catalog Classification Boundaries:** Strictly isolates `VERIFIED_CROP` (`121`), `NEEDS_REVIEW` (`3`), and `UNKNOWN` (`74`) across `GET /crops/registry` and `GET /crops/discovery` without conflation.
+- **SHC Conversions & Nutrient Formulas:** Unentered lab fields stay `"Withheld — Enter Lab Values"`. Distinguishes elemental `P` vs `P₂O₅` (`× 2.2914`) and `K` vs `K₂O` (`× 1.2046`), avoids auto-prescribing lime/gypsum from pH alone, and computes `Urea (46% N)`, `SSP (16% P₂O₅)`, `DAP (18% N + 46% P₂O₅)` (with automatic 18% N credit deduction from Urea), and `MOP (60% K₂O)` strictly from explicit user-entered target doses.
+
+### 21.2 Standalone Module & Guardrails (`CropSoilIntelligenceView.tsx`, `CropSoilIntelligencePage.tsx`)
+- **Routes & Reuse (`App.tsx`, `navigation.ts`):** Maps `/crop-soil` (`cropSoil.status = 'implemented'`) while preserving `/dashboard?tab=ai-health` (`DiseaseScanner.tsx` `"Heuristic Simulation — Not Verified Pathology CV Model"`).
+- **Honest Boundary Disclosures:** Enforces exact 7-anchor `GWETROOT` matching via `NASA_POWER_VERIFIED_ANCHOR_IDS` (`Gridded Index != Probe`), explicit `Field Parcel Boundaries & NDVI Telemetry Unavailable`, and educational IPM guides requiring KVK/CIBRC verification.
+- **Verification & Figma Backlog:** Passes `89 / 89` frontend tests (`phase2Stage25CropSoil.test.mjs`), `0` tsc/eslint/npm-audit errors, `185 / 185` backend tests, `6 / 6` baseline SHA-256 matches, and `10` live Chrome QA renders (`docs/evidence/phase_2/stage_2_5/live_*.png`; commits `f8f514b`, `b4915ec`, `1397d1a`). **Figma Page 19 (`19 — Phase 2.5 Crop & Soil Intelligence`)** remains **DEFERRED** pending Education account reconnect. Full report in [PHASE_2_STAGE_2_5_IMPLEMENTATION_REPORT.md](file:///c:/AgroPulseAI/AgroPulse-AI/docs/PHASE_2_STAGE_2_5_IMPLEMENTATION_REPORT.md).
+
+
 
 
 
