@@ -853,6 +853,9 @@ class GeospatialIntelligenceService:
         reader = csv.DictReader(io.StringIO(text))
         if not reader.fieldnames:
             raise ValueError("CSV header row is missing.")
+        norm_fields = {str(f or "").strip().lower() for f in reader.fieldnames if str(f or "").strip()}
+        if not (norm_fields & {"market_id", "market_name"}):
+            raise ValueError("CSV header must include a 'market_id' or 'market_name' column.")
         rows: List[EnrichmentRowInput] = []
         for idx, rec in enumerate(reader, start=1):
             if idx > MAX_BATCH_ROWS:

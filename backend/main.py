@@ -1,7 +1,7 @@
 import asyncio
-import uuid
-from contextlib import asynccontextmanager
+import hashlib
 import hmac
+import ipaddress
 import json
 import math
 import os
@@ -11,8 +11,10 @@ import sqlite3
 import sys
 import tempfile
 import time
-from typing import Any, Dict, Optional
+from typing import Any, Dict, Literal, Optional
 from urllib.parse import urlsplit
+import uuid
+from contextlib import asynccontextmanager
 from fastapi import Body, Depends, FastAPI, File, HTTPException, Query, Request, Response, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, PlainTextResponse
@@ -58,6 +60,7 @@ from schemas.market_comparison import (
     MarketTrendsResponse,
 )
 from schemas.grounded_assistant import GroundedChatRequest, GroundedChatResponse
+from services.admin_governance_service import AdminGovernanceService
 from services.ai_service import router as ai_router
 from services.assistant_context_service import AssistantContextAssembler
 from services.grounded_assistant_service import GroundedAssistantOrchestrator
@@ -132,6 +135,7 @@ from services.marketplace_prep_service import (
 from services.geospatial_intel_service import (
     EnrichmentActionRequest,
     EnrichmentDryRunRequest,
+    MAX_CSV_BYTES as GEO_MAX_CSV_BYTES,
     GeospatialIntelligenceService,
 )
 from services.market_acquisition_service import (
@@ -167,6 +171,14 @@ grounded_assistant_service = GroundedAssistantOrchestrator(
     context_assembler=assistant_context_assembler,
     groq_service=groq_service,
     gemini_service=gemini_service,
+)
+admin_governance_service = AdminGovernanceService(
+    app_db_provider=lambda: auth_service.db,
+    market_db_path_provider=lambda: market_price_service.repository.db_path,
+    crop_model_provider=lambda: crop_model,
+    statistical_forecast_provider=lambda: statistical_forecast_service,
+    groq_service_provider=lambda: groq_service,
+    gemini_service_provider=lambda: gemini_service,
 )
 
 DEFAULT_MAX_UPLOAD_BYTES = 5 * 1024 * 1024  # 5 MB
@@ -405,14 +417,25 @@ def _clear_auth_cookies(response: Response) -> None:
 
 def _validate_cookie_request_origin(request: Request) -> None:
     """
-    Validate Origin (or fallback Referer) on cookie-authenticated refresh/logout endpoints.
-    - Present Origin/Referer must strictly match configured ALLOWED_ORIGINS or same-origin Host.
+    Validate Origin (or fallback Referer) on cookie-authenticated and browser admin requests.
+    - Present Origin/Referer must strictly match configured ALLOWED_ORIGINS or direct Host.
     - Rejects 'null', wildcard '*', and untrusted origins with HTTP 403 before touching session state.
-    - Absent Origin+Referer fails closed (403) in staging/production; in dev/test requires session CSRF.
+    - Never trusts X-Forwarded-Host; honors X-Forwarded-Proto only when direct peer is a configured trusted proxy.
     """
     trusted = {origin.lower().rstrip("/") for origin in get_allowed_origins()}
     host = (request.headers.get("host") or "").strip().lower()
-    scheme = (request.headers.get("x-forwarded-proto") or request.url.scheme or "http").split(",")[0].strip().lower()
+    scheme = (request.url.scheme or "http").strip().lower()
+    limiter: RateLimiter | None = getattr(request.app.state, "rate_limiter", None)
+    if limiter is not None and limiter.config.trusted_proxy_networks:
+        peer_host = request.client.host if request.client else ""
+        try:
+            peer_ip = ipaddress.ip_address(peer_host) if peer_host else None
+        except ValueError:
+            peer_ip = None
+        if peer_ip is not None and any(peer_ip in net for net in limiter.config.trusted_proxy_networks):
+            fwd_proto = (request.headers.get("x-forwarded-proto") or "").split(",")[0].strip().lower()
+            if fwd_proto in {"http", "https"}:
+                scheme = fwd_proto
     same_origin = f"{scheme}://{host}" if host else ""
     if same_origin:
         trusted.add(same_origin)
@@ -475,19 +498,19 @@ def _verify_admin_api_key_or_raise(request: Request, candidate_key: str, *, auth
     return actor
 
 
-async def require_admin_api_key(request: Request) -> None:
+async def require_admin_api_key(request: Request) -> dict:
     """
     Enforce admin authentication before accessing privileged endpoints.
     Supports either configured `ADMIN_API_KEY` (header/Bearer) OR an authenticated
     `PLATFORM_ADMIN` JWT user (`403` for non-admin authenticated roles).
+    Returns the normalized actor dictionary for audit attribution.
     """
     explicit_key = (request.headers.get("X-Admin-API-Key") or "").strip()
     bearer_val = _extract_bearer_token(request)
     corr_id = getattr(request.state, "correlation_id", "")
 
     if explicit_key:
-        _verify_admin_api_key_or_raise(request, explicit_key, auth_source="x-admin-api-key")
-        return
+        return _verify_admin_api_key_or_raise(request, explicit_key, auth_source="x-admin-api-key")
 
     if bearer_val:
         if bearer_val.count(".") == 2:
@@ -510,9 +533,8 @@ async def require_admin_api_key(request: Request) -> None:
                 )
                 raise HTTPException(status_code=403, detail="Insufficient permissions for administrator endpoint.")
             request.state.auth_actor = user
-            return
-        _verify_admin_api_key_or_raise(request, bearer_val, auth_source="bearer_api_key")
-        return
+            return user
+        return _verify_admin_api_key_or_raise(request, bearer_val, auth_source="bearer_api_key")
 
     raise HTTPException(
         status_code=401,
@@ -603,7 +625,114 @@ def create_app(rate_limit_store: RateLimitStore | None = None) -> FastAPI:
     rate_limit_advice = make_rate_limit_dependency("advice")
     rate_limit_upload = make_rate_limit_dependency("upload", include_admin_principal=True)
     rate_limit_market_compare = make_rate_limit_dependency("market_compare")
+    rate_limit_admin_mutation = make_rate_limit_dependency("admin_mutation", include_admin_principal=True)
+    rate_limit_admin_read = make_rate_limit_dependency("admin_read", include_admin_principal=True)
     predict_body_guard = make_predict_body_guard()
+
+    def _safe_record_admin_audit(
+        *,
+        actor: Optional[dict],
+        action: str,
+        resource_type: str,
+        resource_id: str,
+        outcome: str,
+        metadata: Optional[dict] = None,
+        correlation_id: str = "",
+    ) -> None:
+        try:
+            actor_id = actor.get("id") if isinstance(actor, dict) else None
+            actor_role = str(actor.get("role") or "PLATFORM_ADMIN") if isinstance(actor, dict) else "PLATFORM_ADMIN"
+            auth_service.record_audit_event(
+                actor_user_id=actor_id,
+                actor_role=actor_role,
+                action=action,
+                resource_type=resource_type,
+                resource_id=resource_id,
+                outcome=outcome,
+                metadata=metadata or {},
+                correlation_id=correlation_id,
+            )
+        except Exception as audit_exc:
+            logger.warning(f"Admin audit log write failed for {action} ({type(audit_exc).__name__}).")
+
+    def _validate_admin_mutation_csrf_and_origin(request: Request) -> None:
+        """
+        Enforce Origin/Referer & CSRF safeguards on administrative mutations by auth mode:
+        - Explicit Bearer / X-Admin-API-Key callers without Origin/Referer and without cookies work cleanly (non-browser API clients).
+        - Whenever Origin/Referer is supplied, reject untrusted, null, or wildcard origins (HTTP 403).
+        - Cookie-carrying requests lacking explicit Bearer/API-key headers (or providing X-CSRF-Token) must pass trusted Origin + CSRF double-submit verification.
+        """
+        origin_hdr = (request.headers.get("Origin") or "").strip()
+        referer_hdr = (request.headers.get("Referer") or "").strip()
+        has_origin = bool(origin_hdr or referer_hdr)
+        has_bearer = bool(_extract_bearer_token(request))
+        has_api_key = bool((request.headers.get("X-Admin-API-Key") or "").strip())
+        has_explicit_auth = has_bearer or has_api_key
+        has_cookie = bool(request.cookies.get(CSRF_COOKIE_NAME) or request.cookies.get(REFRESH_COOKIE_NAME))
+
+        if has_origin:
+            _validate_cookie_request_origin(request)
+
+        csrf_hdr = (request.headers.get("X-CSRF-Token") or "").strip()
+        csrf_cookie = (request.cookies.get(CSRF_COOKIE_NAME) or "").strip()
+        if has_cookie and not has_explicit_auth:
+            _validate_cookie_request_origin(request)
+            if not csrf_hdr or not csrf_cookie or not hmac.compare_digest(csrf_hdr, csrf_cookie):
+                raise HTTPException(status_code=403, detail="CSRF token verification failed for admin mutation.")
+        elif csrf_hdr and csrf_cookie and not hmac.compare_digest(csrf_hdr, csrf_cookie):
+            raise HTTPException(status_code=403, detail="CSRF token verification failed for admin mutation.")
+
+    async def _read_bounded_csv_bytes(
+        request: Request,
+        file: UploadFile,
+        *,
+        max_bytes: int,
+        bad_ext_detail: str = "Unsupported format — please upload a .csv file.",
+    ) -> tuple[str, bytes]:
+        filename = os.path.basename(file.filename or "").strip()
+        if not filename or not filename.lower().endswith(".csv"):
+            raise HTTPException(status_code=400, detail=bad_ext_detail)
+
+        content_type = (file.content_type or "").split(";")[0].strip().lower()
+        if content_type not in ALLOWED_CSV_CONTENT_TYPES:
+            raise HTTPException(status_code=400, detail="Unsupported content type — expected text/csv.")
+
+        content_length_hdr = (request.headers.get("content-length") or "").strip()
+        if content_length_hdr.isdigit() and int(content_length_hdr) > max_bytes:
+            raise HTTPException(
+                status_code=413,
+                detail=f"Uploaded file exceeds maximum allowed size of {max_bytes} bytes.",
+            )
+
+        chunks: list[bytes] = []
+        total_bytes = 0
+        try:
+            while True:
+                chunk = await file.read(UPLOAD_CHUNK_BYTES)
+                if not chunk:
+                    break
+                total_bytes += len(chunk)
+                if total_bytes > max_bytes:
+                    raise HTTPException(
+                        status_code=413,
+                        detail=f"Uploaded file exceeds maximum allowed size of {max_bytes} bytes.",
+                    )
+                if b"\x00" in chunk:
+                    raise HTTPException(
+                        status_code=422,
+                        detail="Invalid binary content detected; expected a valid UTF-8 CSV file.",
+                    )
+                chunks.append(chunk)
+        finally:
+            await file.close()
+
+        if total_bytes == 0:
+            raise HTTPException(status_code=400, detail="Uploaded CSV file is empty.")
+
+        return filename, b"".join(chunks)
+
+    def verify_admin_mutation_origin(request: Request) -> None:
+        _validate_admin_mutation_csrf_and_origin(request)
 
     @application.middleware("http")
     async def add_process_time_header(request: Request, call_next):
@@ -1679,7 +1808,7 @@ def create_app(rate_limit_store: RateLimitStore | None = None) -> FastAPI:
         svc.delete_warehouse_plan(plan_id, user["id"])
         return {"status": "deleted", "id": plan_id}
 
-    @application.get("/admin/users")
+    @application.get("/admin/users", dependencies=[Depends(rate_limit_admin_read)])
     def admin_list_users(
         limit: int = Query(50, ge=1, le=200),
         offset: int = Query(0, ge=0),
@@ -1687,7 +1816,12 @@ def create_app(rate_limit_store: RateLimitStore | None = None) -> FastAPI:
     ):
         return auth_service.list_users(limit=limit, offset=offset)
 
-    @application.post("/admin/users", response_model=PublicUserResponse, status_code=201)
+    @application.post(
+        "/admin/users",
+        response_model=PublicUserResponse,
+        status_code=201,
+        dependencies=[Depends(verify_admin_mutation_origin), Depends(rate_limit_admin_mutation)],
+    )
     def admin_create_privileged_user(
         payload: AdminCreateUserRequest,
         request: Request,
@@ -1710,7 +1844,11 @@ def create_app(rate_limit_store: RateLimitStore | None = None) -> FastAPI:
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc))
 
-    @application.patch("/admin/users/{user_id}/role", response_model=PublicUserResponse)
+    @application.patch(
+        "/admin/users/{user_id}/role",
+        response_model=PublicUserResponse,
+        dependencies=[Depends(verify_admin_mutation_origin), Depends(rate_limit_admin_mutation)],
+    )
     def admin_update_user_role(
         user_id: str,
         payload: AdminUpdateRoleRequest,
@@ -1732,7 +1870,11 @@ def create_app(rate_limit_store: RateLimitStore | None = None) -> FastAPI:
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc))
 
-    @application.patch("/admin/users/{user_id}/status", response_model=PublicUserResponse)
+    @application.patch(
+        "/admin/users/{user_id}/status",
+        response_model=PublicUserResponse,
+        dependencies=[Depends(verify_admin_mutation_origin), Depends(rate_limit_admin_mutation)],
+    )
     def admin_update_user_status(
         user_id: str,
         payload: AdminUpdateStatusRequest,
@@ -1754,7 +1896,7 @@ def create_app(rate_limit_store: RateLimitStore | None = None) -> FastAPI:
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc))
 
-    @application.get("/admin/audit-logs")
+    @application.get("/admin/audit-logs", dependencies=[Depends(rate_limit_admin_read)])
     def admin_get_audit_logs(
         action: str = Query("", description="Optional action filter"),
         limit: int = Query(50, ge=1, le=200),
@@ -1763,7 +1905,7 @@ def create_app(rate_limit_store: RateLimitStore | None = None) -> FastAPI:
     ):
         return auth_service.query_audit_logs(limit=limit, offset=offset, action=action or None)
 
-    @application.get("/admin/db/reliability")
+    @application.get("/admin/db/reliability", dependencies=[Depends(rate_limit_admin_read)])
     def admin_db_reliability_status(
         _actor: dict = Depends(make_permission_dependency(Permission.ADMIN_SECURITY_MANAGE, allow_admin_api_key=True)),
     ):
@@ -1795,6 +1937,62 @@ def create_app(rate_limit_store: RateLimitStore | None = None) -> FastAPI:
                 "shared": bool(limiter.store.is_shared) if limiter is not None else False,
             },
         }
+
+    @application.get("/admin/governance/overview", dependencies=[Depends(rate_limit_admin_read)])
+    def admin_governance_overview(
+        request: Request,
+        _actor: dict = Depends(make_permission_dependency(Permission.ADMIN_SECURITY_MANAGE, allow_admin_api_key=True)),
+    ):
+        limiter: RateLimiter | None = getattr(request.app.state, "rate_limiter", None)
+        return admin_governance_service.get_governance_overview(
+            rate_limiter=limiter,
+            strict_env=is_strict_env(),
+            production_config_status=get_production_config_status(),
+            placeholder_admin_keys=PLACEHOLDER_ADMIN_KEYS,
+            placeholder_secret_keys=PLACEHOLDER_SECRET_KEYS,
+        )
+
+    @application.get("/admin/config/operational", dependencies=[Depends(rate_limit_admin_read)])
+    def admin_operational_config(
+        request: Request,
+        _actor: dict = Depends(make_permission_dependency(Permission.ADMIN_SECURITY_MANAGE, allow_admin_api_key=True)),
+    ):
+        limiter: RateLimiter | None = getattr(request.app.state, "rate_limiter", None)
+        return admin_governance_service.get_operational_config_summary(
+            rate_limiter=limiter,
+            strict_env=is_strict_env(),
+            production_config_status=get_production_config_status(),
+            placeholder_admin_keys=PLACEHOLDER_ADMIN_KEYS,
+            placeholder_secret_keys=PLACEHOLDER_SECRET_KEYS,
+        )
+
+    @application.get("/admin/data-dictionary", dependencies=[Depends(rate_limit_admin_read)])
+    def admin_data_dictionary(
+        _actor: dict = Depends(make_permission_dependency(Permission.ADMIN_INGEST_SOURCE, allow_admin_api_key=True)),
+    ):
+        return admin_governance_service.get_data_dictionary()
+
+    @application.get("/admin/quality/market-records", dependencies=[Depends(rate_limit_admin_read)])
+    def admin_quality_market_records(
+        record_type: Literal["quarantined", "rejected"] = Query("quarantined"),
+        source_id: str = Query("", max_length=120),
+        commodity: str = Query("", max_length=120),
+        state: str = Query("", max_length=120),
+        limit: int = Query(25, ge=1, le=100),
+        offset: int = Query(0, ge=0),
+        _actor: dict = Depends(make_permission_dependency(Permission.ADMIN_INGEST_SOURCE, allow_admin_api_key=True)),
+    ):
+        try:
+            return admin_governance_service.list_market_quality_records(
+                record_type=record_type,
+                source_id=source_id or None,
+                commodity=commodity or None,
+                state=state or None,
+                limit=limit,
+                offset=offset,
+            )
+        except FileNotFoundError:
+            raise HTTPException(status_code=503, detail="Verified market observation database is unavailable.")
 
     @application.get("/")
     def read_root():
@@ -2098,67 +2296,171 @@ def create_app(rate_limit_store: RateLimitStore | None = None) -> FastAPI:
         )
 
     @application.post(
+        "/upload/preview",
+        dependencies=[Depends(verify_admin_mutation_origin), Depends(rate_limit_upload)],
+    )
+    async def preview_upload_dataset(
+        request: Request,
+        file: UploadFile = File(...),
+        actor: dict = Depends(require_admin_api_key),
+    ):
+        """Authenticated, non-mutating CSV schema & sample preview without model training."""
+        corr_id = getattr(request.state, "correlation_id", "")
+        max_bytes = get_max_upload_bytes()
+        try:
+            filename, raw_bytes = await _read_bounded_csv_bytes(request, file, max_bytes=max_bytes)
+            preview = await asyncio.to_thread(
+                admin_governance_service.preview_ml_csv_bytes,
+                raw_bytes,
+                filename=filename,
+            )
+        except HTTPException as exc:
+            _safe_record_admin_audit(
+                actor=actor,
+                action="ADMIN_ML_UPLOAD_PREVIEW",
+                resource_type="ml_model",
+                resource_id=crop_model.version,
+                outcome="FAILED",
+                metadata={"status_code": exc.status_code, "reason": str(exc.detail)[:180]},
+                correlation_id=corr_id,
+            )
+            raise
+        except ValueError as exc:
+            _safe_record_admin_audit(
+                actor=actor,
+                action="ADMIN_ML_UPLOAD_PREVIEW",
+                resource_type="ml_model",
+                resource_id=crop_model.version,
+                outcome="FAILED",
+                metadata={"status_code": 422, "reason": str(exc)[:180]},
+                correlation_id=corr_id,
+            )
+            raise HTTPException(status_code=422, detail=str(exc))
+
+        _safe_record_admin_audit(
+            actor=actor,
+            action="ADMIN_ML_UPLOAD_PREVIEW",
+            resource_type="ml_model",
+            resource_id=crop_model.version,
+            outcome="SUCCESS",
+            metadata={
+                "filename": preview["filename"],
+                "size_bytes": preview["size_bytes"],
+                "sha256": preview["sha256"],
+                "total_valid_rows": preview["total_valid_rows"],
+            },
+            correlation_id=corr_id,
+        )
+        return preview
+
+    @application.post(
         "/upload",
         response_model=UploadResponse,
-        dependencies=[Depends(require_admin_api_key), Depends(rate_limit_upload)],
+        dependencies=[Depends(verify_admin_mutation_origin), Depends(rate_limit_upload)],
     )
-    async def upload_dataset(request: Request, file: UploadFile = File(...)):
-        """Authenticated, size-bounded, serialized CSV retraining endpoint."""
-        filename = os.path.basename(file.filename or "").strip()
-        if not filename or not filename.lower().endswith(".csv"):
-            raise HTTPException(status_code=400, detail="Unsupported format — please upload a .csv file.")
-
-        content_type = (file.content_type or "").split(";")[0].strip().lower()
-        if content_type not in ALLOWED_CSV_CONTENT_TYPES:
-            raise HTTPException(status_code=400, detail="Unsupported content type — expected text/csv.")
-
+    async def upload_dataset(
+        request: Request,
+        file: UploadFile = File(...),
+        expected_csv_sha256: Optional[str] = Query(
+            None,
+            max_length=64,
+            description="Optional previewed CSV SHA-256 confirmation token",
+        ),
+        actor: dict = Depends(require_admin_api_key),
+    ):
+        """Authenticated, size-bounded, serialized CSV retraining endpoint with audit logging."""
+        corr_id = getattr(request.state, "correlation_id", "")
+        previous_version = str(crop_model.version)
         max_bytes = get_max_upload_bytes()
-        content_length_hdr = request.headers.get("content-length")
-        if content_length_hdr and content_length_hdr.isdigit() and int(content_length_hdr) > max_bytes:
-            raise HTTPException(
-                status_code=413,
-                detail=f"Uploaded file exceeds maximum allowed size of {max_bytes} bytes.",
+        raw_filename = os.path.basename(file.filename or "").strip()[:120]
+
+        try:
+            filename, raw_bytes = await _read_bounded_csv_bytes(request, file, max_bytes=max_bytes)
+        except HTTPException as exc:
+            _safe_record_admin_audit(
+                actor=actor,
+                action="ADMIN_ML_UPLOAD",
+                resource_type="ml_model",
+                resource_id=previous_version,
+                outcome="FAILED",
+                metadata={"filename": raw_filename, "status_code": exc.status_code, "reason": str(exc.detail)[:180]},
+                correlation_id=corr_id,
             )
+            raise
+
+        file_sha256 = hashlib.sha256(raw_bytes).hexdigest()
+        if expected_csv_sha256 is not None and expected_csv_sha256.strip():
+            if not hmac.compare_digest(expected_csv_sha256.strip().lower(), file_sha256):
+                _safe_record_admin_audit(
+                    actor=actor,
+                    action="ADMIN_ML_UPLOAD",
+                    resource_type="ml_model",
+                    resource_id=previous_version,
+                    outcome="FAILED",
+                    metadata={
+                        "filename": filename[:120],
+                        "size_bytes": len(raw_bytes),
+                        "status_code": 409,
+                        "reason": "preview_sha256_mismatch",
+                    },
+                    correlation_id=corr_id,
+                )
+                raise HTTPException(
+                    status_code=409,
+                    detail="Uploaded CSV does not match expected preview SHA-256 confirmation digest.",
+                )
 
         tmp_path = None
-        total_bytes = 0
         try:
             with tempfile.NamedTemporaryFile(delete=False, suffix=".csv") as tmp_file:
                 tmp_path = tmp_file.name
-                while True:
-                    chunk = await file.read(UPLOAD_CHUNK_BYTES)
-                    if not chunk:
-                        break
-                    total_bytes += len(chunk)
-                    if total_bytes > max_bytes:
-                        raise HTTPException(
-                            status_code=413,
-                            detail=f"Uploaded file exceeds maximum allowed size of {max_bytes} bytes.",
-                        )
-                    if b"\x00" in chunk:
-                        raise HTTPException(
-                            status_code=422,
-                            detail="Invalid binary content detected; expected a valid UTF-8 CSV file.",
-                        )
-                    tmp_file.write(chunk)
-
-            if total_bytes == 0:
-                raise HTTPException(status_code=400, detail="Uploaded CSV file is empty.")
-
+                tmp_file.write(raw_bytes)
             success, result = await asyncio.to_thread(crop_model.train_on_csv, tmp_path)
         finally:
-            await file.close()
             if tmp_path and os.path.exists(tmp_path):
                 os.remove(tmp_path)
 
         if not success:
+            _safe_record_admin_audit(
+                actor=actor,
+                action="ADMIN_ML_UPLOAD",
+                resource_type="ml_model",
+                resource_id=previous_version,
+                outcome="FAILED",
+                metadata={
+                    "filename": filename[:120],
+                    "size_bytes": len(raw_bytes),
+                    "sha256": file_sha256,
+                    "status_code": 422,
+                    "reason": str(result)[:180],
+                },
+                correlation_id=corr_id,
+            )
             raise HTTPException(status_code=422, detail=result)
+
+        new_version = str(crop_model.version)
+        _safe_record_admin_audit(
+            actor=actor,
+            action="ADMIN_ML_UPLOAD",
+            resource_type="ml_model",
+            resource_id=new_version,
+            outcome="SUCCESS",
+            metadata={
+                "filename": filename[:120],
+                "size_bytes": len(raw_bytes),
+                "sha256": file_sha256,
+                "previous_version": previous_version,
+                "new_version": new_version,
+                "training_source": crop_model.get_training_source(),
+            },
+            correlation_id=corr_id,
+        )
 
         return UploadResponse(
             message=result,
             status="success",
             accuracy_metrics=crop_model.get_numeric_metrics(),
-            model_version=crop_model.version,
+            model_version=new_version,
             training_source=crop_model.get_training_source(),
         )
 
@@ -2801,7 +3103,7 @@ def create_app(rate_limit_store: RateLimitStore | None = None) -> FastAPI:
         except LookupError as exc:
             raise HTTPException(status_code=404, detail=str(exc))
 
-    @application.get("/geo/enrichment/batches")
+    @application.get("/geo/enrichment/batches", dependencies=[Depends(rate_limit_admin_read)])
     def list_geo_enrichment_batches(
         limit: int = Query(25, ge=1, le=100),
         user: dict = Depends(make_permission_dependency(Permission.ADMIN_INGEST_SOURCE)),
@@ -2809,7 +3111,7 @@ def create_app(rate_limit_store: RateLimitStore | None = None) -> FastAPI:
         _ = user
         return {"batches": _get_geospatial_intel_service().list_batches(limit=limit)}
 
-    @application.get("/geo/enrichment/batches/{batch_id}")
+    @application.get("/geo/enrichment/batches/{batch_id}", dependencies=[Depends(rate_limit_admin_read)])
     def get_geo_enrichment_batch(
         batch_id: str,
         user: dict = Depends(make_permission_dependency(Permission.ADMIN_INGEST_SOURCE)),
@@ -2820,7 +3122,11 @@ def create_app(rate_limit_store: RateLimitStore | None = None) -> FastAPI:
         except LookupError as exc:
             raise HTTPException(status_code=404, detail=str(exc))
 
-    @application.post("/geo/enrichment/dry-run", status_code=201)
+    @application.post(
+        "/geo/enrichment/dry-run",
+        status_code=201,
+        dependencies=[Depends(verify_admin_mutation_origin), Depends(rate_limit_admin_mutation)],
+    )
     def stage_geo_enrichment_dry_run(
         payload: EnrichmentDryRunRequest,
         request: Request,
@@ -2844,7 +3150,11 @@ def create_app(rate_limit_store: RateLimitStore | None = None) -> FastAPI:
         )
         return batch
 
-    @application.post("/geo/enrichment/dry-run-csv", status_code=201)
+    @application.post(
+        "/geo/enrichment/dry-run-csv",
+        status_code=201,
+        dependencies=[Depends(verify_admin_mutation_origin), Depends(rate_limit_admin_mutation)],
+    )
     async def stage_geo_enrichment_csv_dry_run(
         request: Request,
         file: UploadFile = File(...),
@@ -2854,10 +3164,12 @@ def create_app(rate_limit_store: RateLimitStore | None = None) -> FastAPI:
         notes: str = Query("", max_length=300),
         user: dict = Depends(make_permission_dependency(Permission.ADMIN_INGEST_SOURCE)),
     ):
-        filename = str(file.filename or "").lower()
-        if not filename.endswith(".csv"):
-            raise HTTPException(status_code=400, detail="Only .csv files are accepted for coordinate enrichment staging.")
-        raw = await file.read()
+        _, raw = await _read_bounded_csv_bytes(
+            request,
+            file,
+            max_bytes=GEO_MAX_CSV_BYTES,
+            bad_ext_detail="Only .csv files are accepted for coordinate enrichment staging.",
+        )
         corr_id = getattr(request.state, "correlation_id", "")
         svc = _get_geospatial_intel_service()
         try:
@@ -2884,7 +3196,10 @@ def create_app(rate_limit_store: RateLimitStore | None = None) -> FastAPI:
         )
         return batch
 
-    @application.post("/geo/enrichment/batches/{batch_id}/approve")
+    @application.post(
+        "/geo/enrichment/batches/{batch_id}/approve",
+        dependencies=[Depends(verify_admin_mutation_origin), Depends(rate_limit_admin_mutation)],
+    )
     def approve_geo_enrichment_batch(
         batch_id: str,
         request: Request,
@@ -2915,7 +3230,10 @@ def create_app(rate_limit_store: RateLimitStore | None = None) -> FastAPI:
         )
         return result
 
-    @application.post("/geo/enrichment/batches/{batch_id}/rollback")
+    @application.post(
+        "/geo/enrichment/batches/{batch_id}/rollback",
+        dependencies=[Depends(verify_admin_mutation_origin), Depends(rate_limit_admin_mutation)],
+    )
     def rollback_geo_enrichment_batch(
         batch_id: str,
         request: Request,
@@ -2960,20 +3278,7 @@ def create_app(rate_limit_store: RateLimitStore | None = None) -> FastAPI:
         """Dynamic visualization analytics for verified coverage, states, sources, review & batches."""
         return _get_market_acquisition_service().get_acquisition_analytics()
 
-    def _validate_admin_mutation_csrf_and_origin(request: Request) -> None:
-        """Enforce Origin/Referer allowlist & CSRF checks cleanly without breaking Bearer API clients."""
-        has_origin = bool((request.headers.get("Origin") or "").strip() or (request.headers.get("Referer") or "").strip())
-        has_bearer = bool(_extract_bearer_token(request))
-        has_cookie = bool(request.cookies.get(CSRF_COOKIE_NAME) or request.cookies.get(REFRESH_COOKIE_NAME))
-        if has_origin or (has_cookie and not has_bearer):
-            _validate_cookie_request_origin(request)
-        csrf_hdr = (request.headers.get("X-CSRF-Token") or "").strip()
-        csrf_cookie = (request.cookies.get(CSRF_COOKIE_NAME) or "").strip()
-        if (has_origin and csrf_cookie) or (has_cookie and not has_bearer):
-            if not csrf_hdr or not csrf_cookie or not hmac.compare_digest(csrf_hdr, csrf_cookie):
-                raise HTTPException(status_code=403, detail="CSRF token verification failed for admin mutation.")
-
-    @application.get("/geo/reconciliation/review-queue")
+    @application.get("/geo/reconciliation/review-queue", dependencies=[Depends(rate_limit_admin_read)])
     def list_market_identity_review_queue(
         resolution_status: str = Query(""),
         match_classification: str = Query(""),
@@ -3003,7 +3308,7 @@ def create_app(rate_limit_store: RateLimitStore | None = None) -> FastAPI:
             offset=offset,
         )
 
-    @application.get("/geo/reconciliation/review-queue/{review_id}/context")
+    @application.get("/geo/reconciliation/review-queue/{review_id}/context", dependencies=[Depends(rate_limit_admin_read)])
     def get_market_identity_review_context(
         review_id: str,
         user: dict = Depends(make_permission_dependency(Permission.ADMIN_INGEST_SOURCE)),
@@ -3014,14 +3319,16 @@ def create_app(rate_limit_store: RateLimitStore | None = None) -> FastAPI:
         except LookupError as exc:
             raise HTTPException(status_code=404, detail=str(exc))
 
-    @application.post("/geo/reconciliation/review-queue/{review_id}/assign")
+    @application.post(
+        "/geo/reconciliation/review-queue/{review_id}/assign",
+        dependencies=[Depends(verify_admin_mutation_origin), Depends(rate_limit_admin_mutation)],
+    )
     def assign_market_identity_review_item(
         review_id: str,
         payload: ReviewAssignmentRequest,
         request: Request,
         user: dict = Depends(make_permission_dependency(Permission.ADMIN_INGEST_SOURCE)),
     ):
-        _validate_admin_mutation_csrf_and_origin(request)
         corr_id = getattr(request.state, "correlation_id", "")
         svc = _get_market_acquisition_service()
         try:
@@ -3044,14 +3351,16 @@ def create_app(rate_limit_store: RateLimitStore | None = None) -> FastAPI:
         )
         return updated
 
-    @application.post("/geo/reconciliation/review-queue/{review_id}/resolve")
+    @application.post(
+        "/geo/reconciliation/review-queue/{review_id}/resolve",
+        dependencies=[Depends(verify_admin_mutation_origin), Depends(rate_limit_admin_mutation)],
+    )
     def resolve_market_identity_review_item(
         review_id: str,
         payload: ReviewResolutionRequest,
         request: Request,
         user: dict = Depends(make_permission_dependency(Permission.ADMIN_INGEST_SOURCE)),
     ):
-        _validate_admin_mutation_csrf_and_origin(request)
         corr_id = getattr(request.state, "correlation_id", "")
         svc = _get_market_acquisition_service()
         try:
@@ -3080,14 +3389,16 @@ def create_app(rate_limit_store: RateLimitStore | None = None) -> FastAPI:
         )
         return updated
 
-    @application.post("/geo/reconciliation/review-queue/{review_id}/rollback")
+    @application.post(
+        "/geo/reconciliation/review-queue/{review_id}/rollback",
+        dependencies=[Depends(verify_admin_mutation_origin), Depends(rate_limit_admin_mutation)],
+    )
     def rollback_market_identity_review_item(
         review_id: str,
         payload: ReviewRollbackRequest,
         request: Request,
         user: dict = Depends(make_permission_dependency(Permission.ADMIN_INGEST_SOURCE)),
     ):
-        _validate_admin_mutation_csrf_and_origin(request)
         corr_id = getattr(request.state, "correlation_id", "")
         svc = _get_market_acquisition_service()
         try:
@@ -3113,7 +3424,7 @@ def create_app(rate_limit_store: RateLimitStore | None = None) -> FastAPI:
         )
         return updated
 
-    @application.get("/geo/reconciliation/review-history")
+    @application.get("/geo/reconciliation/review-history", dependencies=[Depends(rate_limit_admin_read)])
     def list_market_identity_review_history(
         review_id: str = Query(""),
         actor_user_id: str = Query(""),
@@ -3131,7 +3442,7 @@ def create_app(rate_limit_store: RateLimitStore | None = None) -> FastAPI:
             offset=offset,
         )
 
-    @application.get("/geo/acquisition/pilots")
+    @application.get("/geo/acquisition/pilots", dependencies=[Depends(rate_limit_admin_read)])
     def list_geo_acquisition_pilots(
         limit: int = Query(10, ge=1, le=50),
         user: dict = Depends(make_permission_dependency(Permission.ADMIN_INGEST_SOURCE)),
@@ -3139,7 +3450,11 @@ def create_app(rate_limit_store: RateLimitStore | None = None) -> FastAPI:
         _ = user
         return {"pilots": _get_market_acquisition_service().list_pilot_runs(limit=limit)}
 
-    @application.post("/geo/acquisition/pilot-run", status_code=201)
+    @application.post(
+        "/geo/acquisition/pilot-run",
+        status_code=201,
+        dependencies=[Depends(verify_admin_mutation_origin), Depends(rate_limit_admin_mutation)],
+    )
     def run_geo_acquisition_pilot(
         payload: PilotRunRequest,
         request: Request,
@@ -3251,40 +3566,79 @@ def create_app(rate_limit_store: RateLimitStore | None = None) -> FastAPI:
 
     @application.post(
         "/admin/ingest/data-gov",
-        dependencies=[Depends(require_admin_api_key)],
+        dependencies=[Depends(verify_admin_mutation_origin), Depends(rate_limit_admin_mutation)],
     )
     async def trigger_data_gov_ingest(
+        request: Request,
         resource_id: str = Query(DATA_GOV_RESOURCE_DAILY, description="data.gov.in AGMARKNET resource UUID"),
         max_records: int = Query(100, ge=1, le=1000, description="Maximum records to fetch in one bounded run"),
         offset: int = Query(0, ge=0),
         state: str = Query("", description="Optional state filter"),
         commodity: str = Query("", description="Optional commodity filter"),
+        actor: dict = Depends(require_admin_api_key),
     ):
         """Admin-triggered bounded synchronization from data.gov.in AGMARKNET API."""
+        corr_id = getattr(request.state, "correlation_id", "")
         filters = {}
         if state.strip():
             filters["State"] = state.strip()
         if commodity.strip():
             filters["Commodity"] = commodity.strip()
-        result = await market_ingest_service.sync_data_gov_resource(
+        try:
+            result = await market_ingest_service.sync_data_gov_resource(
+                resource_id=resource_id,
+                max_records=max_records,
+                start_offset=offset,
+                filters=filters or None,
+            )
+        except Exception as exc:
+            _safe_record_admin_audit(
+                actor=actor,
+                action="ADMIN_DATA_GOV_INGEST",
+                resource_type="agmarknet_sync",
+                resource_id=resource_id,
+                outcome="FAILED",
+                metadata={"state_filter": state.strip()[:60], "commodity_filter": commodity.strip()[:60], "error": type(exc).__name__},
+                correlation_id=corr_id,
+            )
+            raise
+
+        audit_meta = {
+            "ingest_status": result.get("status", "unknown"),
+            "state_filter": state.strip()[:60],
+            "commodity_filter": commodity.strip()[:60],
+            "max_records": max_records,
+            "offset": offset,
+            "fetched": result.get("fetched", 0),
+            "accepted": result.get("accepted", 0),
+            "inserted": result.get("inserted", 0),
+            "rejected": result.get("rejected", 0),
+            "quarantined": result.get("quarantined", 0),
+        }
+        status_val = result.get("status")
+        _safe_record_admin_audit(
+            actor=actor,
+            action="ADMIN_DATA_GOV_INGEST",
+            resource_type="agmarknet_sync",
             resource_id=resource_id,
-            max_records=max_records,
-            start_offset=offset,
-            filters=filters or None,
+            outcome="SUCCESS" if status_val == "success" else "FAILED",
+            metadata=audit_meta,
+            correlation_id=corr_id,
         )
-        if result["status"] == "unavailable":
+        if status_val == "unavailable":
             raise HTTPException(status_code=503, detail=result["message"])
-        if result["status"] == "auth_failed":
+        if status_val == "auth_failed":
             raise HTTPException(status_code=502, detail=result["message"])
-        if result["status"] == "rate_limited" and result["fetched"] == 0:
+        if status_val == "rate_limited" and result.get("fetched", 0) == 0:
             raise HTTPException(status_code=429, detail=result["message"])
         return result
 
     @application.post(
         "/admin/ingest/data-gov/historical",
-        dependencies=[Depends(require_admin_api_key)],
+        dependencies=[Depends(verify_admin_mutation_origin), Depends(rate_limit_admin_mutation)],
     )
     async def trigger_data_gov_historical_ingest(
+        request: Request,
         resource_id: str = Query(DATA_GOV_RESOURCE_HISTORICAL, description="data.gov.in historical AGMARKNET resource UUID"),
         date_from: str = Query("", description="Start arrival date (YYYY-MM-DD or DD/MM/YYYY)"),
         date_to: str = Query("", description="End arrival date (YYYY-MM-DD or DD/MM/YYYY)"),
@@ -3297,29 +3651,65 @@ def create_app(rate_limit_store: RateLimitStore | None = None) -> FastAPI:
         deterministic_sort: bool = Query(True, description="Request supported Market/Commodity sorting on exact-date queries"),
         resume: bool = Query(True, description="Resume interrupted partial/failed partitions from saved next_offset"),
         skip_completed_partitions: bool = Query(False, description="Skip partitions already recorded as complete"),
+        actor: dict = Depends(require_admin_api_key),
     ):
         """Admin-triggered bounded historical AGMARKNET synchronization from data.gov.in."""
-        result = await market_ingest_service.sync_historical_resource(
+        corr_id = getattr(request.state, "correlation_id", "")
+        try:
+            result = await market_ingest_service.sync_historical_resource(
+                resource_id=resource_id,
+                date_from=date_from or None,
+                date_to=date_to or None,
+                max_records=max_records,
+                per_date_limit=per_date_limit or None,
+                max_pages=max_pages,
+                state=state or None,
+                commodity=commodity or None,
+                sort_order=sort_order,
+                deterministic_sort=deterministic_sort,
+                resume=resume,
+                skip_completed_partitions=skip_completed_partitions,
+            )
+        except Exception as exc:
+            _safe_record_admin_audit(
+                actor=actor,
+                action="ADMIN_DATA_GOV_HISTORICAL_INGEST",
+                resource_type="agmarknet_historical_sync",
+                resource_id=resource_id,
+                outcome="FAILED",
+                metadata={"date_from": date_from[:16], "date_to": date_to[:16], "error": type(exc).__name__},
+                correlation_id=corr_id,
+            )
+            raise
+
+        status_val = result.get("status")
+        _safe_record_admin_audit(
+            actor=actor,
+            action="ADMIN_DATA_GOV_HISTORICAL_INGEST",
+            resource_type="agmarknet_historical_sync",
             resource_id=resource_id,
-            date_from=date_from or None,
-            date_to=date_to or None,
-            max_records=max_records,
-            per_date_limit=per_date_limit or None,
-            max_pages=max_pages,
-            state=state or None,
-            commodity=commodity or None,
-            sort_order=sort_order,
-            deterministic_sort=deterministic_sort,
-            resume=resume,
-            skip_completed_partitions=skip_completed_partitions,
+            outcome="SUCCESS" if status_val == "success" else "FAILED",
+            metadata={
+                "ingest_status": status_val or "unknown",
+                "date_from": date_from[:16],
+                "date_to": date_to[:16],
+                "state_filter": state.strip()[:60],
+                "commodity_filter": commodity.strip()[:60],
+                "fetched": result.get("fetched", 0),
+                "accepted": result.get("accepted", 0),
+                "inserted": result.get("inserted", 0),
+                "rejected": result.get("rejected", 0),
+                "quarantined": result.get("quarantined", 0),
+            },
+            correlation_id=corr_id,
         )
-        if result["status"] == "bad_request":
+        if status_val == "bad_request":
             raise HTTPException(status_code=400, detail=result["message"])
-        if result["status"] == "unavailable":
+        if status_val == "unavailable":
             raise HTTPException(status_code=503, detail=result["message"])
-        if result["status"] == "auth_failed":
+        if status_val == "auth_failed":
             raise HTTPException(status_code=502, detail=result["message"])
-        if result["status"] == "rate_limited" and result["fetched"] == 0:
+        if status_val == "rate_limited" and result.get("fetched", 0) == 0:
             raise HTTPException(status_code=429, detail=result["message"])
         return result
 
@@ -3374,7 +3764,10 @@ def create_app(rate_limit_store: RateLimitStore | None = None) -> FastAPI:
 
     @application.get(
         "/external/import-runs",
-        dependencies=[Depends(make_permission_dependency(Permission.ADMIN_INGEST_SOURCE, allow_admin_api_key=True))],
+        dependencies=[
+            Depends(make_permission_dependency(Permission.ADMIN_INGEST_SOURCE, allow_admin_api_key=True)),
+            Depends(rate_limit_admin_read),
+        ],
     )
     async def list_external_import_runs(
         source_id: str = Query("", description="Filter by external source_dataset_id"),
