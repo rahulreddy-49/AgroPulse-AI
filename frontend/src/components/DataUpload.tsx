@@ -11,8 +11,9 @@ import {
   ArrowRightCircle,
   ShieldAlert,
   KeyRound,
+  Eye,
 } from 'lucide-react';
-import { uploadDataset, getSampleCsvUrl } from '../api/service';
+import { uploadDataset, previewUploadDataset, getSampleCsvUrl } from '../api/service';
 
 interface DataUploadProps {
   isDemo?: boolean;
@@ -112,12 +113,17 @@ const DataUpload: React.FC<DataUploadProps> = ({ isDemo, onModelUpdated }) => {
   const [newVersion, setNewVersion] = useState<string>('');
   const [trainingSource, setTrainingSource] = useState<string>('');
   const [classifiedError, setClassifiedError] = useState<ClassifiedUploadError | null>(null);
+  const [previewResult, setPreviewResult] = useState<Awaited<ReturnType<typeof previewUploadDataset>> | null>(null);
+  const [previewLoading, setPreviewLoading] = useState(false);
+  const [previewError, setPreviewError] = useState<string | null>(null);
 
   const selectFile = (nextFile: File | null) => {
     setFile(nextFile);
     setAdminKey('');
     setStatus('idle');
     setClassifiedError(null);
+    setPreviewResult(null);
+    setPreviewError(null);
   };
 
   const onDrop = (e: React.DragEvent) => {
@@ -129,13 +135,32 @@ const DataUpload: React.FC<DataUploadProps> = ({ isDemo, onModelUpdated }) => {
     }
   };
 
+  const handlePreview = async () => {
+    if (!file || isDemo) return;
+    setPreviewLoading(true);
+    setPreviewError(null);
+    const keyToSend = adminKey;
+    try {
+      const res = await previewUploadDataset(file, keyToSend);
+      setPreviewResult(res);
+    } catch (err: any) {
+      const parsed = classifyUploadError(err);
+      setPreviewResult(null);
+      setPreviewError(`${parsed.title}: ${parsed.detail}`);
+    } finally {
+      setAdminKey('');
+      setPreviewLoading(false);
+    }
+  };
+
   const handleUpload = async () => {
     if (!file || isDemo) return;
     setStatus('uploading');
     setClassifiedError(null);
     const keyToSend = adminKey;
+    const expectedSha = previewResult?.sha256;
     try {
-      const res = await uploadDataset(file, keyToSend);
+      const res = await uploadDataset(file, keyToSend, expectedSha);
       setStatus('success');
       setMessage(res.message || 'RandomForest model successfully retrained.');
       setMetrics(res.accuracy_metrics || null);
@@ -160,6 +185,9 @@ const DataUpload: React.FC<DataUploadProps> = ({ isDemo, onModelUpdated }) => {
     setMetrics(null);
     setTrainingSource('');
     setClassifiedError(null);
+    setPreviewResult(null);
+    setPreviewLoading(false);
+    setPreviewError(null);
   };
 
   const isSetupRequired = classifiedError?.kind === 'admin_setup_required';
@@ -202,7 +230,7 @@ const DataUpload: React.FC<DataUploadProps> = ({ isDemo, onModelUpdated }) => {
         onDrop={onDrop}
         className="glass p-2 rounded-3xl transition-all"
       >
-        <div className="p-10 rounded-2xl border-2 border-dashed border-slate-300 dark:border-white/15 flex flex-col items-center justify-center min-h-[320px] relative">
+        <div className="p-4 sm:p-10 rounded-2xl border-2 border-dashed border-slate-300 dark:border-white/15 flex flex-col items-center justify-center min-h-[320px] relative">
           <AnimatePresence mode="wait">
             {!file && (
               <motion.div
@@ -270,7 +298,7 @@ const DataUpload: React.FC<DataUploadProps> = ({ isDemo, onModelUpdated }) => {
                     htmlFor="ml-admin-api-key"
                     className="block text-[10px] font-black uppercase tracking-widest text-slate-600 dark:text-slate-400"
                   >
-                    Administrator API Key (Temporary Auth • Not Saved)
+                    Administrator API Key (Optional if signed in as PLATFORM_ADMIN • Never Saved)
                   </label>
                   <input
                     id="ml-admin-api-key"
@@ -279,28 +307,94 @@ const DataUpload: React.FC<DataUploadProps> = ({ isDemo, onModelUpdated }) => {
                     autoComplete="off"
                     value={adminKey}
                     onChange={(e) => setAdminKey(e.target.value)}
-                    placeholder="Enter server ADMIN_API_KEY..."
+                    placeholder="Optional server ADMIN_API_KEY..."
                     className="w-full px-4 py-3 rounded-2xl bg-white dark:bg-slate-900/70 border border-slate-300 dark:border-white/10 focus:border-emerald-500 outline-none text-sm font-semibold text-slate-900 dark:text-white"
                   />
                 </div>
 
-                <button
-                  onClick={handleUpload}
-                  disabled={status === 'uploading'}
-                  className="w-full py-4 bg-emerald-600 hover:bg-emerald-700 text-white font-black text-base rounded-2xl flex items-center justify-center gap-3 shadow-xl transition-all uppercase cursor-pointer"
-                >
-                  {status === 'uploading' ? (
-                    <>
-                      <RefreshCw className="animate-spin" size={20} />
-                      <span>Retraining Model...</span>
-                    </>
-                  ) : (
-                    <>
-                      <span>Upload & Retrain Model</span>
-                      <ArrowRightCircle size={20} />
-                    </>
-                  )}
-                </button>
+                {previewError ? (
+                  <div
+                    role="alert"
+                    className="w-full rounded-xl border border-red-300 dark:border-red-500/40 bg-red-50 dark:bg-red-950/30 p-3 text-xs font-semibold text-red-700 dark:text-red-300 break-words"
+                  >
+                    {previewError}
+                  </div>
+                ) : null}
+
+                {previewResult ? (
+                  <div className="w-full rounded-2xl border border-emerald-500/30 bg-emerald-500/5 p-3.5 space-y-2 text-xs text-left">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-black text-emerald-700 dark:text-emerald-400 uppercase tracking-wide">
+                        Dry-Run Preview Validated ({previewResult.total_valid_rows} rows)
+                      </span>
+                      <span className="font-mono text-[10px] px-2 py-0.5 rounded-full bg-slate-200/70 dark:bg-white/10">
+                        training_executed: {String(previewResult.training_executed)} · artifacts_modified: {String(previewResult.artifacts_modified)}
+                      </span>
+                    </div>
+                    <div className="font-mono text-[11px] break-all text-slate-700 dark:text-slate-300">
+                      SHA-256: {previewResult.sha256}
+                    </div>
+                    <div className="text-[11px] text-slate-600 dark:text-slate-400">
+                      Model transition: v{previewResult.current_model_version} → v{previewResult.predicted_next_version}
+                    </div>
+                    {previewResult.sample_rows?.length > 0 ? (
+                      <div className="overflow-x-auto rounded-lg border border-slate-200 dark:border-white/10">
+                        <table className="w-full text-[11px] font-mono text-left">
+                          <thead className="bg-slate-100 dark:bg-white/5">
+                            <tr>
+                              <th className="px-2 py-1">rain</th>
+                              <th className="px-2 py-1">temp</th>
+                              <th className="px-2 py-1">demand</th>
+                              <th className="px-2 py-1">reg</th>
+                              <th className="px-2 py-1">price</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {previewResult.sample_rows.map((r, i) => (
+                              <tr key={i} className="border-t border-slate-200 dark:border-white/10">
+                                <td className="px-2 py-1">{r.rainfall}</td>
+                                <td className="px-2 py-1">{r.temperature}</td>
+                                <td className="px-2 py-1">{r.demand}</td>
+                                <td className="px-2 py-1">{r.region_id}</td>
+                                <td className="px-2 py-1">{r.price}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    ) : null}
+                  </div>
+                ) : null}
+
+                <div className="w-full flex flex-col sm:flex-row gap-2.5">
+                  <button
+                    type="button"
+                    onClick={handlePreview}
+                    disabled={previewLoading || status === 'uploading'}
+                    className="sm:flex-1 py-3.5 px-4 bg-slate-200 dark:bg-white/10 hover:bg-slate-300 dark:hover:bg-white/15 text-slate-900 dark:text-white font-black text-xs sm:text-sm rounded-2xl flex items-center justify-center gap-2 transition-all uppercase cursor-pointer disabled:opacity-50"
+                  >
+                    <Eye size={16} />
+                    <span>{previewLoading ? 'Previewing...' : 'Preview CSV (Dry-Run)'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleUpload}
+                    disabled={status === 'uploading' || previewLoading}
+                    className="sm:flex-1 py-3.5 px-4 bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs sm:text-sm rounded-2xl flex items-center justify-center gap-2 shadow-xl transition-all uppercase cursor-pointer disabled:opacity-50"
+                  >
+                    {status === 'uploading' ? (
+                      <>
+                        <RefreshCw className="animate-spin" size={18} />
+                        <span>Retraining Model...</span>
+                      </>
+                    ) : (
+                      <>
+                        <span>Upload & Retrain Model</span>
+                        <ArrowRightCircle size={18} />
+                      </>
+                    )}
+                  </button>
+                </div>
               </motion.div>
             )}
 

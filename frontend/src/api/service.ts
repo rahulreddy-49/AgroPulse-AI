@@ -8,6 +8,7 @@ import type {
   WeatherHistoryResponse,
   WeatherResult,
 } from '../utils/provenance';
+import type { UploadPreviewResult } from '../types/admin';
 import { resolveApiConfig } from '../utils/apiConfig';
 
 const resolvedApiConfig = resolveApiConfig({
@@ -260,7 +261,11 @@ export const getAdvice = async (
   return response.data;
 };
 
-export const uploadDataset = async (file: File, adminApiKey?: string) => {
+export const previewUploadDataset = async (
+  file: File,
+  adminApiKey?: string,
+  signal?: AbortSignal
+): Promise<UploadPreviewResult> => {
   const formData = new FormData();
   formData.append('file', file);
   const headers: Record<string, string> = {
@@ -269,8 +274,34 @@ export const uploadDataset = async (file: File, adminApiKey?: string) => {
   if (adminApiKey && adminApiKey.trim()) {
     headers['X-Admin-API-Key'] = adminApiKey.trim();
   }
+  const response = await api.post<UploadPreviewResult>('/upload/preview', formData, {
+    headers,
+    timeout: 30000,
+    signal,
+  });
+  return response.data;
+};
+
+export const uploadDataset = async (
+  file: File,
+  adminApiKey?: string,
+  expectedCsvSha256?: string
+) => {
+  const formData = new FormData();
+  formData.append('file', file);
+  const headers: Record<string, string> = {
+    'Content-Type': 'multipart/form-data',
+  };
+  if (adminApiKey && adminApiKey.trim()) {
+    headers['X-Admin-API-Key'] = adminApiKey.trim();
+  }
+  const params: Record<string, string> = {};
+  if (expectedCsvSha256 && expectedCsvSha256.trim()) {
+    params.expected_csv_sha256 = expectedCsvSha256.trim();
+  }
   const response = await api.post('/upload', formData, {
     headers,
+    params: Object.keys(params).length > 0 ? params : undefined,
     timeout: 60000,
   });
   return response.data;

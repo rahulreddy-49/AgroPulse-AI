@@ -1,0 +1,112 @@
+import api from './service';
+import type {
+  AdminDataDictionaryResponse,
+  AdminDbReliabilityResponse,
+  AdminGovernanceOverview,
+  AdminMetricsResponse,
+  AdminOperationalConfig,
+  AdminQualityMarketRecordsResponse,
+  ExternalImportRunsResponse,
+  ExternalSourcesStatusResponse,
+} from '../types/admin';
+
+export const fetchAdminGovernanceOverview = async (
+  signal?: AbortSignal
+): Promise<AdminGovernanceOverview> => {
+  const { data } = await api.get<AdminGovernanceOverview>('/admin/governance/overview', {
+    signal,
+    timeout: 30000,
+  });
+  return data;
+};
+
+export const fetchAdminOperationalConfig = async (
+  signal?: AbortSignal
+): Promise<AdminOperationalConfig> => {
+  const { data } = await api.get<AdminOperationalConfig>('/admin/config/operational', { signal });
+  return data;
+};
+
+export const fetchAdminDataDictionary = async (
+  signal?: AbortSignal
+): Promise<AdminDataDictionaryResponse> => {
+  const { data } = await api.get<AdminDataDictionaryResponse>('/admin/data-dictionary', { signal });
+  return data;
+};
+
+export const fetchAdminQualityMarketRecords = async (
+  params: {
+    record_type?: 'quarantined' | 'rejected';
+    source_id?: string;
+    commodity?: string;
+    state?: string;
+    limit?: number;
+    offset?: number;
+  } = {},
+  signal?: AbortSignal
+): Promise<AdminQualityMarketRecordsResponse> => {
+  const boundedLimit = Math.max(1, Math.min(Number(params.limit ?? 25) || 25, 100));
+  const boundedOffset = Math.max(0, Number(params.offset ?? 0) || 0);
+  const queryParams: Record<string, string | number> = {
+    record_type: params.record_type === 'rejected' ? 'rejected' : 'quarantined',
+    limit: boundedLimit,
+    offset: boundedOffset,
+  };
+  if (params.source_id?.trim()) queryParams.source_id = params.source_id.trim();
+  if (params.commodity?.trim()) queryParams.commodity = params.commodity.trim();
+  if (params.state?.trim()) queryParams.state = params.state.trim();
+
+  const { data } = await api.get<AdminQualityMarketRecordsResponse>('/admin/quality/market-records', {
+    params: queryParams,
+    signal,
+  });
+  return data;
+};
+
+export const fetchAdminMetrics = async (signal?: AbortSignal): Promise<AdminMetricsResponse> => {
+  const { data } = await api.get<AdminMetricsResponse>('/admin/metrics', {
+    signal,
+    timeout: 30000,
+  });
+  return data;
+};
+
+export const fetchAdminDbReliability = async (
+  signal?: AbortSignal
+): Promise<AdminDbReliabilityResponse> => {
+  const { data } = await api.get<AdminDbReliabilityResponse>('/admin/db/reliability', {
+    signal,
+    timeout: 30000,
+  });
+  return data;
+};
+
+export const fetchExternalSourcesStatus = async (
+  signal?: AbortSignal
+): Promise<ExternalSourcesStatusResponse> => {
+  const { data } = await api.get<ExternalSourcesStatusResponse>('/external/sources/status', { signal });
+  return data;
+};
+
+export const fetchExternalImportRuns = async (
+  params: {
+    source_id?: string;
+    limit?: number;
+    offset?: number;
+  } = {},
+  signal?: AbortSignal
+): Promise<ExternalImportRunsResponse> => {
+  const boundedLimit = Math.max(1, Math.min(Number(params.limit ?? 20) || 20, 100));
+  const boundedOffset = Math.max(0, Number(params.offset ?? 0) || 0);
+  const queryParams: Record<string, string | number> = {
+    limit: boundedLimit,
+    offset: boundedOffset,
+  };
+  if (params.source_id?.trim()) queryParams.source_id = params.source_id.trim();
+
+  const { data } = await api.get<ExternalImportRunsResponse>('/external/import-runs', {
+    params: queryParams,
+    signal,
+  });
+  return data;
+};

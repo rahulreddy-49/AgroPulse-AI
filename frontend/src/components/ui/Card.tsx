@@ -138,7 +138,7 @@ export const DataStateBanner: React.FC<{
       role={tone === 'error' ? 'alert' : 'status'}
       className={`min-w-0 rounded-[var(--ap-radius-sm)] border px-3.5 py-3 flex flex-wrap items-start justify-between gap-3 ${cls} ${className}`}
     >
-      <div className="flex items-start gap-2.5 min-w-0 flex-1">
+      <div className="flex items-start gap-2.5 min-w-[min(100%,14rem)] flex-1">
         <Icon size={16} className="mt-0.5 shrink-0" />
         <div className="min-w-0 flex-1">
           <p className="text-xs sm:text-sm font-bold break-words">{title}</p>
