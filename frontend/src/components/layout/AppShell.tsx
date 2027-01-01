@@ -423,7 +423,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                   key={tab.key}
                   to={tab.route}
                   aria-current={active ? 'page' : undefined}
-                  className={`min-h-[44px] min-w-[44px] flex-1 flex flex-col items-center justify-center gap-0.5 rounded-[var(--ap-radius-sm)] px-1 py-1 text-[10px] font-semibold transition-colors ${
+                  className={`min-h-[44px] min-w-[44px] flex-1 overflow-hidden flex flex-col items-center justify-center gap-0.5 rounded-[var(--ap-radius-sm)] px-1 py-1 text-[10px] font-semibold transition-colors ${
                     active
                       ? 'bg-[var(--ap-accent-teal-soft)] text-[var(--ap-accent-teal)]'
                       : 'text-[var(--ap-text-secondary)] hover:text-[var(--ap-text-primary)]'
@@ -665,7 +665,7 @@ export const AppShell: React.FC<AppShellProps> = ({
               key={item.id}
               to={item.route}
               aria-current={active ? 'page' : undefined}
-              className={`min-h-[44px] min-w-[44px] flex-1 flex flex-col items-center justify-center gap-0.5 rounded-[var(--ap-radius-sm)] px-1 py-1 text-[10px] font-semibold transition-colors ${
+              className={`min-h-[44px] min-w-[44px] flex-1 overflow-hidden flex flex-col items-center justify-center gap-0.5 rounded-[var(--ap-radius-sm)] px-1 py-1 text-[10px] font-semibold transition-colors ${
                 active
                   ? 'bg-[var(--ap-accent-teal-soft)] text-[var(--ap-accent-teal)]'
                   : 'text-[var(--ap-text-secondary)]'
@@ -683,7 +683,7 @@ export const AppShell: React.FC<AppShellProps> = ({
           aria-expanded={mobileMoreOpen}
           aria-controls="ap-mobile-more-sheet"
           aria-label="More AgroPulse modules"
-          className={`min-h-[44px] min-w-[44px] flex-1 flex flex-col items-center justify-center gap-0.5 rounded-[var(--ap-radius-sm)] px-1 py-1 text-[10px] font-semibold cursor-pointer ${
+          className={`min-h-[44px] min-w-[44px] flex-1 overflow-hidden flex flex-col items-center justify-center gap-0.5 rounded-[var(--ap-radius-sm)] px-1 py-1 text-[10px] font-semibold cursor-pointer ${
             isOverflowActive
               ? 'bg-[var(--ap-accent-teal-soft)] text-[var(--ap-accent-teal)]'
               : 'text-[var(--ap-text-secondary)]'

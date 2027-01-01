@@ -1,5 +1,6 @@
 import type { BadgeTone } from '../ui';
-import type { AdminConsoleSectionId, DataDictionaryDataset } from '../../types/admin';
+import type { AgroPulseRole } from '../../api/authService';
+import type { AdminAccountStatus, AdminConsoleSectionId, DataDictionaryDataset } from '../../types/admin';
 import { formatIndianNumber } from '../../utils/formatters';
 
 export interface AdminConsoleSectionMeta {
@@ -15,6 +16,18 @@ export const ADMIN_CONSOLE_SECTIONS: readonly AdminConsoleSectionMeta[] = [
     label: 'Overview',
     shortLabel: 'Overview',
     description: 'Governance summary, runtime health, model metadata, and market coverage',
+  },
+  {
+    id: 'users',
+    label: 'Users & Access',
+    shortLabel: 'Users',
+    description: 'RBAC role governance, account status management, and last-admin protection',
+  },
+  {
+    id: 'audit-logs',
+    label: 'Audit Logs',
+    shortLabel: 'Audit Logs',
+    description: 'Immutable read-only security event stream across auth, RBAC, upload, and geo actions',
   },
   {
     id: 'data-dictionary',
@@ -53,6 +66,101 @@ export const ADMIN_CONSOLE_SECTIONS: readonly AdminConsoleSectionMeta[] = [
     description: 'P1.6–P1.9 coordinate enrichment staging and human identity resolution',
   },
 ] as const;
+
+export const AGROPULSE_ROLE_OPTIONS: ReadonlyArray<{
+  value: AgroPulseRole;
+  label: string;
+  summary: string;
+}> = [
+  { value: 'FARMER', label: 'Farmer', summary: 'Public market intelligence + marketplace prep + personal workspace' },
+  { value: 'TRADER', label: 'Trader', summary: 'Public market intelligence + marketplace prep + personal workspace' },
+  { value: 'FPO', label: 'FPO', summary: 'Farmer Producer Organization workflows + marketplace prep' },
+  { value: 'AGRICULTURAL_BUSINESS', label: 'Agricultural Business', summary: 'Public intelligence + research data export' },
+  { value: 'RESEARCHER', label: 'Researcher', summary: 'Public intelligence + research data export' },
+  { value: 'AGRICULTURAL_ADVISOR', label: 'Agricultural Advisor', summary: 'Public intelligence + advisory workflows' },
+  { value: 'PLATFORM_ADMIN', label: 'Platform Admin', summary: 'Full administrative governance, ingest, ML upload, user & audit access' },
+] as const;
+
+export const ACCOUNT_STATUS_OPTIONS: ReadonlyArray<{
+  value: AdminAccountStatus;
+  label: string;
+}> = [
+  { value: 'ACTIVE', label: 'ACTIVE' },
+  { value: 'DEACTIVATED', label: 'DEACTIVATED' },
+  { value: 'SUSPENDED', label: 'SUSPENDED' },
+] as const;
+
+export const AUDIT_ACTION_PRESETS: ReadonlyArray<{ value: string; label: string }> = [
+  { value: '', label: 'All Audit Actions (Server Filter)' },
+  { value: 'AUTH_LOGIN', label: 'AUTH_LOGIN' },
+  { value: 'AUTH_REGISTER', label: 'AUTH_REGISTER' },
+  { value: 'AUTH_LOGOUT', label: 'AUTH_LOGOUT' },
+  { value: 'PERMISSION_DENIED', label: 'PERMISSION_DENIED' },
+  { value: 'ADMIN_USER_CREATE', label: 'ADMIN_USER_CREATE' },
+  { value: 'ADMIN_ROLE_CHANGE', label: 'ADMIN_ROLE_CHANGE' },
+  { value: 'ADMIN_ACCOUNT_STATUS_CHANGE', label: 'ADMIN_ACCOUNT_STATUS_CHANGE' },
+  { value: 'ADMIN_ML_UPLOAD_PREVIEW', label: 'ADMIN_ML_UPLOAD_PREVIEW' },
+  { value: 'ADMIN_ML_UPLOAD', label: 'ADMIN_ML_UPLOAD' },
+  { value: 'ADMIN_DATA_GOV_INGEST', label: 'ADMIN_DATA_GOV_INGEST' },
+  { value: 'ADMIN_DATA_GOV_HISTORICAL_INGEST', label: 'ADMIN_DATA_GOV_HISTORICAL_INGEST' },
+  { value: 'GEO_ENRICHMENT_BATCH_APPROVE', label: 'GEO_ENRICHMENT_BATCH_APPROVE' },
+  { value: 'GEO_ENRICHMENT_BATCH_ROLLBACK', label: 'GEO_ENRICHMENT_BATCH_ROLLBACK' },
+  { value: 'GEO_IDENTITY_REVIEW_RESOLVE', label: 'GEO_IDENTITY_REVIEW_RESOLVE' },
+  { value: 'GEO_IDENTITY_REVIEW_ROLLBACK', label: 'GEO_IDENTITY_REVIEW_ROLLBACK' },
+] as const;
+
+export function isPrivilegeEscalationRoleChange(
+  currentRole: string | null | undefined,
+  nextRole: string | null | undefined
+): boolean {
+  const curr = String(currentRole ?? '').trim().toUpperCase();
+  const next = String(nextRole ?? '').trim().toUpperCase();
+  if (!next || curr === next) return false;
+  return next === 'PLATFORM_ADMIN';
+}
+
+export function describeRoleTransitionWarning(
+  currentRole: string,
+  nextRole: string
+): string {
+  if (nextRole === 'PLATFORM_ADMIN' && currentRole !== 'PLATFORM_ADMIN') {
+    return 'Privilege Escalation: Promoting this account to PLATFORM_ADMIN grants full user management, audit-log inspection, geospatial approvals, and ML retraining authority.';
+  }
+  if (currentRole === 'PLATFORM_ADMIN' && nextRole !== 'PLATFORM_ADMIN') {
+    return 'Admin Demotion: Removing PLATFORM_ADMIN revokes all administrative privileges and invalidates existing tokens. Backend blocks demotion if this is the last active PLATFORM_ADMIN.';
+  }
+  return 'Changing roles updates server-side RBAC permissions immediately and invalidates active refresh/access tokens on next check.';
+}
+
+const SENSITIVE_META_KEY_RE = /(password|token|secret|api_key|authorization|cookie|private_key)/i;
+
+export function formatAuditMetadataEntries(
+  metadata: Record<string, unknown> | null | undefined
+): Array<{ key: string; value: string }> {
+  if (!metadata || typeof metadata !== 'object') return [];
+  return Object.entries(metadata).map(([key, val]) => {
+    if (SENSITIVE_META_KEY_RE.test(key)) {
+      return { key, value: '[REDACTED]' };
+    }
+    const raw =
+      val === null || val === undefined
+        ? 'null'
+        : typeof val === 'string'
+        ? val
+        : JSON.stringify(val);
+    return {
+      key,
+      value: raw.length > 140 ? `${raw.slice(0, 137)}...` : raw,
+    };
+  });
+}
+
+export function formatAuditTimestamp(iso: string | null | undefined): string {
+  if (!iso) return 'Unavailable';
+  const parsed = new Date(iso);
+  if (Number.isNaN(parsed.getTime())) return iso;
+  return parsed.toLocaleString('en-IN');
+}
 
 export function resolveAdminSection(raw: string | null | undefined): AdminConsoleSectionId {
   const val = (raw ?? '').trim().toLowerCase();
@@ -142,19 +250,32 @@ export function formatFloatOrUnavailable(
 
 export function badgeToneForStatus(rawState: string | null | undefined): BadgeTone {
   const norm = String(rawState ?? '').trim().toUpperCase();
-  if (norm === 'SUCCESS' || norm === 'VERIFIED' || norm === 'CURRENT' || norm === 'OK' || norm === 'APPROVED') {
+  if (
+    norm === 'SUCCESS' ||
+    norm === 'VERIFIED' ||
+    norm === 'CURRENT' ||
+    norm === 'OK' ||
+    norm === 'APPROVED' ||
+    norm === 'ACTIVE'
+  ) {
     return 'verified';
   }
   if (norm === 'CONFIGURED' || norm === 'DRY_RUN' || norm === 'PARTIAL' || norm === 'INFO') {
     return 'info';
   }
-  if (norm === 'NOT_CONFIGURED' || norm === 'AGING' || norm === 'QUARANTINED' || norm === 'DEGRADED') {
+  if (
+    norm === 'NOT_CONFIGURED' ||
+    norm === 'AGING' ||
+    norm === 'QUARANTINED' ||
+    norm === 'DEGRADED' ||
+    norm === 'SUSPENDED'
+  ) {
     return 'warning';
   }
   if (norm === 'FAILED' || norm === 'REJECTED' || norm === 'STALE' || norm === 'ERROR') {
     return 'error';
   }
-  if (norm === 'UNAVAILABLE' || norm === 'BLOCKED' || norm === 'DENIED') {
+  if (norm === 'UNAVAILABLE' || norm === 'BLOCKED' || norm === 'DENIED' || norm === 'DEACTIVATED') {
     return 'blocked';
   }
   return 'neutral';

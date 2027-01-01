@@ -128,7 +128,7 @@ test('P4.1 Workstream 2: admin console navigation, RBAC preservation, and Workst
   });
 
   const ids = hMod.ADMIN_CONSOLE_SECTIONS.map((s) => s.id);
-  assert.deepEqual(ids, [
+  for (const ws2Id of [
     'overview',
     'data-dictionary',
     'data-quality',
@@ -136,7 +136,9 @@ test('P4.1 Workstream 2: admin console navigation, RBAC preservation, and Workst
     'metrics',
     'csv-lab',
     'geospatial',
-  ]);
+  ]) {
+    assert.ok(ids.includes(ws2Id), `Expected preserved Workstream 2 section ${ws2Id}`);
+  }
   assert.equal(hMod.resolveAdminSection(null), 'overview');
   assert.equal(hMod.resolveAdminSection('unknown-tab'), 'overview');
   assert.equal(hMod.resolveAdminSection('data-dictionary'), 'data-dictionary');
@@ -164,12 +166,10 @@ test('P4.1 Workstream 2: admin console navigation, RBAC preservation, and Workst
   const err429 = hMod.classifyAdminApiError({ response: { status: 429 } }, 'fb');
   assert.equal(err429.kind, 'rate_limited');
 
-  // Confirm DataLabAdminShellPage preserves DataUpload & GeoEnrichmentAdminCard without Workstream 3 UI
+  // Confirm DataLabAdminShellPage preserves DataUpload & GeoEnrichmentAdminCard
   const shellSrc = fs.readFileSync(path.resolve(SRC_ROOT, 'pages/DataLabAdminShellPage.tsx'), 'utf8');
   assert.ok(shellSrc.includes('DataUpload'));
   assert.ok(shellSrc.includes('GeoEnrichmentAdminCard'));
-  assert.ok(!shellSrc.includes('/admin/users'));
-  assert.ok(!shellSrc.includes('/admin/audit-logs'));
   assert.ok(helpers);
 });
 

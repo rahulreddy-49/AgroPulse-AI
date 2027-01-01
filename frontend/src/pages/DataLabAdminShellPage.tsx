@@ -7,15 +7,19 @@ import {
   LayoutDashboard,
   MapPinned,
   RefreshCw,
+  Shield,
   ShieldAlert,
+  Users,
 } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
 import DataUpload from '../components/DataUpload';
+import { AdminAuditLogsSection } from '../components/admin/AdminAuditLogsSection';
 import { AdminDataDictionarySection } from '../components/admin/AdminDataDictionarySection';
 import { AdminDataQualitySection } from '../components/admin/AdminDataQualitySection';
 import { AdminOperationalMetricsSection } from '../components/admin/AdminOperationalMetricsSection';
 import { AdminOverviewSection } from '../components/admin/AdminOverviewSection';
 import { AdminSourcesMonitoringSection } from '../components/admin/AdminSourcesMonitoringSection';
+import { AdminUsersAccessSection } from '../components/admin/AdminUsersAccessSection';
 import {
   ADMIN_CONSOLE_SECTIONS,
   resolveAdminSection,
@@ -23,11 +27,14 @@ import {
 import { GeoEnrichmentAdminCard } from '../components/admin/GeoEnrichmentAdminCard';
 import { AppShell } from '../components/layout/AppShell';
 import { Badge, Button, Card, TabBar, type TabBarItem } from '../components/ui';
+import { useAuth } from '../context/AuthContext';
 import { useRuntimeMetadata } from '../hooks/useRuntimeMetadata';
 import type { AdminConsoleSectionId } from '../types/admin';
 
 const SECTION_ICONS: Record<AdminConsoleSectionId, React.ReactNode> = {
   overview: <LayoutDashboard size={14} />,
+  users: <Users size={14} />,
+  'audit-logs': <Shield size={14} />,
   'data-dictionary': <BookOpen size={14} />,
   'data-quality': <ShieldAlert size={14} />,
   sources: <Database size={14} />,
@@ -38,6 +45,7 @@ const SECTION_ICONS: Record<AdminConsoleSectionId, React.ReactNode> = {
 
 export const DataLabAdminShellPage: React.FC = () => {
   const { health, modelInfo, coverage, lastFetchedAt, refresh } = useRuntimeMetadata(true);
+  const { hasPermission } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
   const [modelUpdatedTick, setModelUpdatedTick] = useState(0);
 
@@ -48,13 +56,14 @@ export const DataLabAdminShellPage: React.FC = () => {
 
   const handleSelectSection = (nextId: string) => {
     const resolved = resolveAdminSection(nextId);
+    if (resolved === activeSection) return;
     const nextParams = new URLSearchParams(searchParams);
     if (resolved === 'overview') {
       nextParams.delete('section');
     } else {
       nextParams.set('section', resolved);
     }
-    setSearchParams(nextParams, { replace: true });
+    setSearchParams(nextParams);
   };
 
   const tabItems: TabBarItem[] = useMemo(
@@ -109,6 +118,14 @@ export const DataLabAdminShellPage: React.FC = () => {
             runtimeLastFetchedAt={lastFetchedAt}
             onRefreshRuntime={refresh}
           />
+        ) : null}
+
+        {activeSection === 'users' ? (
+          <AdminUsersAccessSection canManageUsers={hasPermission('ADMIN_USER_MANAGE')} />
+        ) : null}
+
+        {activeSection === 'audit-logs' ? (
+          <AdminAuditLogsSection canReadAuditLogs={hasPermission('ADMIN_AUDIT_READ')} />
         ) : null}
 
         {activeSection === 'data-dictionary' ? <AdminDataDictionarySection /> : null}

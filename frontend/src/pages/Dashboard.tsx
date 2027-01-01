@@ -17,7 +17,7 @@ import {
   MapPin,
 } from 'lucide-react';
 import { AppShell } from '../components/layout/AppShell';
-import { TabBar } from '../components/ui';
+import { DataStateBanner, TabBar } from '../components/ui';
 import FarmerDashboardOverview from '../components/dashboard/FarmerDashboardOverview';
 import LocationSelector from '../components/LocationSelector';
 import CropSelector from '../components/CropSelector';
@@ -1359,7 +1359,40 @@ const Dashboard: React.FC<DashboardProps> = ({ toggleDarkMode, isDarkMode }) => 
 
               {activeTab === 'upload' && (
                 <Suspense fallback={<div className="h-64 flex items-center justify-center text-xs font-bold text-slate-400">Loading Upload Module...</div>}>
-                  <DataUpload isDemo={isDemo} onModelUpdated={refreshModelInfo} />
+                  {isDemo ? (
+                    <DataUpload isDemo={true} onModelUpdated={refreshModelInfo} />
+                  ) : hasPermission('ADMIN_ML_UPLOAD') ? (
+                    <div className="space-y-4">
+                      <DataStateBanner
+                        tone="info"
+                        title="Legacy Dashboard Upload Tab — Canonical ML CSV Lab Available"
+                        detail="This legacy ?tab=upload view reuses the shared ML CSV Lab component (dry-run preview + SHA-256 confirmation). For full Data Lab governance, open the canonical /admin?section=csv-lab console."
+                        action={
+                          <Link
+                            to="/admin?section=csv-lab"
+                            className="inline-flex min-h-[38px] items-center justify-center rounded-[var(--ap-radius-sm)] bg-[var(--ap-action-primary)] px-3 py-1.5 text-xs font-semibold text-[var(--ap-text-inverse)] hover:opacity-95"
+                          >
+                            Open Canonical Admin CSV Lab
+                          </Link>
+                        }
+                      />
+                      <DataUpload isDemo={false} onModelUpdated={refreshModelInfo} />
+                    </div>
+                  ) : (
+                    <DataStateBanner
+                      tone="warning"
+                      title="Administrator Permission Required (ADMIN_ML_UPLOAD)"
+                      detail="ML dataset retraining is restricted to authorized administrators. Use /admin?section=csv-lab after signing in with an administrator account."
+                      action={
+                        <Link
+                          to={isAuthenticated ? '/dashboard' : '/login'}
+                          className="inline-flex min-h-[38px] items-center justify-center rounded-[var(--ap-radius-sm)] border border-[var(--ap-border-strong)] bg-[var(--ap-bg-surface)] px-3 py-1.5 text-xs font-semibold text-[var(--ap-text-primary)] hover:bg-[var(--ap-bg-subtle)]"
+                        >
+                          {isAuthenticated ? 'Return to Overview' : 'Sign In'}
+                        </Link>
+                      }
+                    />
+                  )}
                 </Suspense>
               )}
 

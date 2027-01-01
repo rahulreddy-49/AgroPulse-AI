@@ -167,12 +167,12 @@ export const AGROPULSE_MODULES: readonly AppModuleNavItem[] = [
     label: 'Data Lab & Admin',
     shortLabel: 'Admin',
     route: '/admin',
-    subLabel: 'Governance, Dictionary, Quality, Sources & Labs',
+    subLabel: 'Governance, Users, Audit, Quality & Labs',
     icon: 'admin',
     status: 'partial',
     requiredPermission: 'ADMIN_ML_UPLOAD',
     plannedPhase: 'P4.1',
-    keywords: ['admin', 'data lab', 'upload', 'model', 'governance', 'security', 'dictionary', 'quality', 'metrics', 'sources'],
+    keywords: ['admin', 'data lab', 'upload', 'model', 'governance', 'security', 'dictionary', 'quality', 'metrics', 'sources', 'users', 'rbac', 'audit', 'logs'],
   },
 ] as const;
 

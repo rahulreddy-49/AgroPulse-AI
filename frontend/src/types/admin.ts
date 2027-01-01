@@ -1,5 +1,9 @@
+import type { AgroPulseRole, AuthUser } from '../api/authService';
+
 export type AdminConsoleSectionId =
   | 'overview'
+  | 'users'
+  | 'audit-logs'
   | 'data-dictionary'
   | 'data-quality'
   | 'sources'
@@ -328,4 +332,40 @@ export interface UploadPreviewResult {
   current_model_version: string;
   predicted_next_version: string;
   confirmation_notice: string;
+}
+
+export type AdminAccountStatus = 'ACTIVE' | 'DEACTIVATED' | 'SUSPENDED';
+
+export interface AdminUsersListResponse {
+  total: number;
+  items: AuthUser[];
+}
+
+export interface AdminCreateUserPayload {
+  email: string;
+  password: string;
+  display_name: string;
+  role: AgroPulseRole;
+}
+
+export type AuditLogOutcome = 'SUCCESS' | 'DENIED' | 'FAILED';
+
+export interface AdminAuditLogItem {
+  id: string;
+  timestamp: string;
+  actor_user_id: string | null;
+  actor_role: string;
+  action: string;
+  resource_type: string;
+  resource_id: string;
+  outcome: AuditLogOutcome | string;
+  metadata: Record<string, unknown>;
+  correlation_id: string;
+}
+
+export interface AdminAuditLogsResponse {
+  total: number;
+  limit: number;
+  offset: number;
+  items: AdminAuditLogItem[];
 }

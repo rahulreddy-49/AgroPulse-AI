@@ -1,11 +1,16 @@
 import api from './service';
+import type { AgroPulseRole, AuthUser } from './authService';
 import type {
+  AdminAccountStatus,
+  AdminAuditLogsResponse,
+  AdminCreateUserPayload,
   AdminDataDictionaryResponse,
   AdminDbReliabilityResponse,
   AdminGovernanceOverview,
   AdminMetricsResponse,
   AdminOperationalConfig,
   AdminQualityMarketRecordsResponse,
+  AdminUsersListResponse,
   ExternalImportRunsResponse,
   ExternalSourcesStatusResponse,
 } from '../types/admin';
@@ -105,6 +110,80 @@ export const fetchExternalImportRuns = async (
   if (params.source_id?.trim()) queryParams.source_id = params.source_id.trim();
 
   const { data } = await api.get<ExternalImportRunsResponse>('/external/import-runs', {
+    params: queryParams,
+    signal,
+  });
+  return data;
+};
+
+export const fetchAdminUsers = async (
+  params: {
+    limit?: number;
+    offset?: number;
+  } = {},
+  signal?: AbortSignal
+): Promise<AdminUsersListResponse> => {
+  const boundedLimit = Math.max(1, Math.min(Number(params.limit ?? 25) || 25, 200));
+  const boundedOffset = Math.max(0, Number(params.offset ?? 0) || 0);
+  const { data } = await api.get<AdminUsersListResponse>('/admin/users', {
+    params: { limit: boundedLimit, offset: boundedOffset },
+    signal,
+  });
+  return data;
+};
+
+export const createAdminUser = async (
+  payload: AdminCreateUserPayload,
+  signal?: AbortSignal
+): Promise<AuthUser> => {
+  const { data } = await api.post<AuthUser>('/admin/users', payload, { signal });
+  return data;
+};
+
+export const updateAdminUserRole = async (
+  userId: string,
+  role: AgroPulseRole,
+  signal?: AbortSignal
+): Promise<AuthUser> => {
+  const { data } = await api.patch<AuthUser>(
+    `/admin/users/${encodeURIComponent(userId)}/role`,
+    { role },
+    { signal }
+  );
+  return data;
+};
+
+export const updateAdminUserStatus = async (
+  userId: string,
+  accountStatus: AdminAccountStatus,
+  signal?: AbortSignal
+): Promise<AuthUser> => {
+  const { data } = await api.patch<AuthUser>(
+    `/admin/users/${encodeURIComponent(userId)}/status`,
+    { account_status: accountStatus },
+    { signal }
+  );
+  return data;
+};
+
+export const fetchAdminAuditLogs = async (
+  params: {
+    action?: string;
+    limit?: number;
+    offset?: number;
+  } = {},
+  signal?: AbortSignal
+): Promise<AdminAuditLogsResponse> => {
+  const boundedLimit = Math.max(1, Math.min(Number(params.limit ?? 50) || 50, 200));
+  const boundedOffset = Math.max(0, Number(params.offset ?? 0) || 0);
+  const queryParams: Record<string, string | number> = {
+    limit: boundedLimit,
+    offset: boundedOffset,
+  };
+  if (params.action?.trim()) {
+    queryParams.action = params.action.trim();
+  }
+  const { data } = await api.get<AdminAuditLogsResponse>('/admin/audit-logs', {
     params: queryParams,
     signal,
   });

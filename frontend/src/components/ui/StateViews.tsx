@@ -104,29 +104,58 @@ export const ConfirmDialog: React.FC<{
   onConfirm,
   onCancel,
 }) => {
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
+
   useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onCancel();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    if (open) {
+      previousFocusRef.current =
+        typeof document !== 'undefined' && document.activeElement instanceof HTMLElement
+          ? document.activeElement
+          : null;
+      const timer = setTimeout(() => {
+        dialogRef.current?.focus();
+      }, 0);
+      const onKey = (e: KeyboardEvent) => {
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          onCancel();
+        }
+      };
+      window.addEventListener('keydown', onKey);
+      return () => {
+        clearTimeout(timer);
+        window.removeEventListener('keydown', onKey);
+      };
+    } else if (previousFocusRef.current) {
+      previousFocusRef.current.focus();
+      previousFocusRef.current = null;
+    }
+    return undefined;
   }, [open, onCancel]);
 
   if (!open) return null;
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+      className="fixed inset-0 z-50 w-full max-w-full overflow-x-hidden flex items-center justify-center bg-black/50 p-3 sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="ap-confirm-title"
+      onClick={onCancel}
     >
-      <div className="w-full max-w-md rounded-[var(--ap-radius-lg)] border border-[var(--ap-border-strong)] bg-[var(--ap-bg-surface)] p-5 shadow-[var(--ap-shadow-elevated)] space-y-4">
-        <h3 id="ap-confirm-title" className="text-base font-bold text-[var(--ap-text-primary)]">
+      <div
+        ref={dialogRef}
+        tabIndex={-1}
+        onClick={(e) => e.stopPropagation()}
+        className="w-full max-w-[min(28rem,100%)] min-w-0 max-h-[90vh] overflow-y-auto rounded-[var(--ap-radius-lg)] border border-[var(--ap-border-strong)] bg-[var(--ap-bg-surface)] p-3.5 sm:p-5 shadow-[var(--ap-shadow-elevated)] space-y-3.5 outline-none"
+      >
+        <h3 id="ap-confirm-title" className="text-base font-bold text-[var(--ap-text-primary)] break-words">
           {title}
         </h3>
-        <p className="text-xs sm:text-sm text-[var(--ap-text-secondary)] leading-relaxed">{description}</p>
-        <div className="flex flex-wrap justify-end gap-2">
+        <p className="text-xs sm:text-sm text-[var(--ap-text-secondary)] leading-relaxed break-words [overflow-wrap:anywhere]">
+          {description}
+        </p>
+        <div className="flex flex-col-reverse sm:flex-row sm:flex-wrap sm:justify-end gap-2">
           <Button variant="secondary" onClick={onCancel}>
             {cancelLabel}
           </Button>
