@@ -194,6 +194,139 @@ export const AdminUsersAccessSection: React.FC<AdminUsersAccessSectionProps> = (
     }
   };
 
+  const renderUserIdentityBlock = (u: AuthUser) => {
+    const isSelf = currentUser?.id === u.id;
+    const expanded = expandedPermissionsId === u.id;
+    return (
+      <>
+        <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+          <span className="font-bold text-[var(--ap-text-primary)] break-words">{u.display_name}</span>
+          {isSelf ? <Badge tone="info">You</Badge> : null}
+        </div>
+        <div className="text-[var(--ap-text-secondary)] break-all">{u.email}</div>
+        <div className="ap-font-mono text-[10px] text-[var(--ap-text-muted)] break-all mt-0.5">
+          ID: {u.id}
+        </div>
+        <button
+          type="button"
+          onClick={() => setExpandedPermissionsId(expanded ? null : u.id)}
+          className="mt-1 text-[11px] font-semibold text-[var(--ap-accent-teal)] underline cursor-pointer"
+        >
+          {expanded
+            ? `Hide Permissions (${u.permissions.length})`
+            : `View Permissions (${u.permissions.length})`}
+        </button>
+        {expanded ? (
+          <div className="mt-1.5 flex flex-wrap gap-1 max-w-xs">
+            {u.permissions.map((perm) => (
+              <Badge key={perm} tone="neutral">
+                {perm}
+              </Badge>
+            ))}
+          </div>
+        ) : null}
+      </>
+    );
+  };
+
+  const renderRoleControl = (u: AuthUser, idPrefix: string) => {
+    const selectedRole = draftRoles[u.id] ?? u.role;
+    const roleChanged = selectedRole !== u.role;
+    const selectId = `${idPrefix}role-select-${u.id}`;
+    return (
+      <div className="flex flex-col gap-1.5 min-w-0">
+        <label htmlFor={selectId} className="sr-only">
+          Proposed role for {u.email}
+        </label>
+        <select
+          id={selectId}
+          name={`${idPrefix}role_select_${u.id}`}
+          aria-label={`Proposed role for ${u.email}`}
+          value={selectedRole}
+          disabled={mutating}
+          onChange={(e) =>
+            setDraftRoles((prev) => ({
+              ...prev,
+              [u.id]: e.target.value as AgroPulseRole,
+            }))
+          }
+          className="w-full min-h-[42px] sm:min-h-[38px] rounded-[var(--ap-radius-sm)] border border-[var(--ap-border-strong)] bg-[var(--ap-bg-surface)] px-2 py-1 text-base sm:text-xs text-[var(--ap-text-primary)]"
+        >
+          {AGROPULSE_ROLE_OPTIONS.map((opt) => (
+            <option key={opt.value} value={opt.value}>
+              {opt.value}
+            </option>
+          ))}
+        </select>
+        <Button
+          size="sm"
+          variant={isPrivilegeEscalationRoleChange(u.role, selectedRole) ? 'danger' : 'secondary'}
+          disabled={!roleChanged || mutating}
+          iconLeft={<UserCheck size={13} />}
+          onClick={() =>
+            setPendingMutation({
+              kind: 'role',
+              target: u,
+              nextRole: selectedRole,
+            })
+          }
+        >
+          {isPrivilegeEscalationRoleChange(u.role, selectedRole)
+            ? 'Review Escalation'
+            : 'Apply Role'}
+        </Button>
+      </div>
+    );
+  };
+
+  const renderStatusControl = (u: AuthUser, idPrefix: string) => {
+    const selectedStatus = draftStatuses[u.id] ?? u.account_status;
+    const statusChanged = selectedStatus !== u.account_status;
+    const selectId = `${idPrefix}status-select-${u.id}`;
+    return (
+      <div className="flex flex-col gap-1.5 min-w-0">
+        <label htmlFor={selectId} className="sr-only">
+          Proposed status for {u.email}
+        </label>
+        <select
+          id={selectId}
+          name={`${idPrefix}status_select_${u.id}`}
+          aria-label={`Proposed status for ${u.email}`}
+          value={selectedStatus}
+          disabled={mutating}
+          onChange={(e) =>
+            setDraftStatuses((prev) => ({
+              ...prev,
+              [u.id]: e.target.value as AdminAccountStatus,
+            }))
+          }
+          className="w-full min-h-[42px] sm:min-h-[38px] rounded-[var(--ap-radius-sm)] border border-[var(--ap-border-strong)] bg-[var(--ap-bg-surface)] px-2 py-1 text-base sm:text-xs text-[var(--ap-text-primary)]"
+        >
+          {ACCOUNT_STATUS_OPTIONS.map((opt) => (
+            <option key={opt.value} value={opt.value}>
+              {opt.label}
+            </option>
+          ))}
+        </select>
+        <Button
+          size="sm"
+          variant={selectedStatus !== 'ACTIVE' ? 'danger' : 'secondary'}
+          disabled={!statusChanged || mutating}
+          iconLeft={<ShieldAlert size={13} />}
+          onClick={() =>
+            setPendingMutation({
+              kind: 'status',
+              target: u,
+              nextStatus: selectedStatus,
+            })
+          }
+        >
+          Apply Status
+        </Button>
+      </div>
+    );
+  };
+
   const canPrev = offset > 0;
   const canNext = offset + limit < total;
 
@@ -422,55 +555,59 @@ export const AdminUsersAccessSection: React.FC<AdminUsersAccessSectionProps> = (
           />
         ) : (
           <div className="space-y-3">
-            <ResponsiveTable caption="Registered AgroPulse platform user accounts">
-              <thead className="bg-[var(--ap-bg-subtle)] text-[11px] uppercase tracking-wide text-[var(--ap-text-muted)]">
-                <tr>
-                  <th scope="col" className="px-3 py-2 font-semibold">User</th>
-                  <th scope="col" className="px-3 py-2 font-semibold">Current Role &amp; Status</th>
-                  <th scope="col" className="px-3 py-2 font-semibold">Activity</th>
-                  <th scope="col" className="px-3 py-2 font-semibold">Role Governance</th>
-                  <th scope="col" className="px-3 py-2 font-semibold">Account Status Governance</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[var(--ap-border-subtle)] text-xs">
-                {filteredUsers.map((u) => {
-                  const selectedRole = draftRoles[u.id] ?? u.role;
-                  const selectedStatus = draftStatuses[u.id] ?? u.account_status;
-                  const roleChanged = selectedRole !== u.role;
-                  const statusChanged = selectedStatus !== u.account_status;
-                  const isSelf = currentUser?.id === u.id;
-                  const expanded = expandedPermissionsId === u.id;
+            {/* Mobile (<768px) Card List prevents horizontal viewport panning on 320px screens */}
+            <div className="space-y-3 md:hidden" data-testid="admin-users-mobile-cards">
+              {filteredUsers.map((u) => (
+                <div
+                  key={`mobile-${u.id}`}
+                  className="rounded-[var(--ap-radius-sm)] border border-[var(--ap-border-subtle)] bg-[var(--ap-bg-surface)] p-3 space-y-2.5 text-xs min-w-0"
+                >
+                  <div className="min-w-0">{renderUserIdentityBlock(u)}</div>
 
-                  return (
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <Badge tone={u.role === 'PLATFORM_ADMIN' ? 'forecast' : 'info'}>{u.role}</Badge>
+                    <Badge tone={badgeToneForStatus(u.account_status)}>{u.account_status}</Badge>
+                  </div>
+
+                  <div className="text-[11px] text-[var(--ap-text-secondary)] space-y-0.5 break-words">
+                    <div>Created: {formatAuditTimestamp(u.created_at)}</div>
+                    <div>Last Login: {u.last_login_at ? formatAuditTimestamp(u.last_login_at) : 'Never / Not recorded'}</div>
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-2.5 pt-2 border-t border-[var(--ap-border-subtle)]">
+                    <div>
+                      <div className="text-[11px] font-semibold uppercase tracking-wide text-[var(--ap-text-muted)] mb-1">
+                        Role Governance
+                      </div>
+                      {renderRoleControl(u, 'mobile-')}
+                    </div>
+                    <div>
+                      <div className="text-[11px] font-semibold uppercase tracking-wide text-[var(--ap-text-muted)] mb-1">
+                        Account Status Governance
+                      </div>
+                      {renderStatusControl(u, 'mobile-')}
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* Desktop/Tablet (>=768px) Table */}
+            <div className="hidden md:block">
+              <ResponsiveTable caption="Registered AgroPulse platform user accounts">
+                <thead className="bg-[var(--ap-bg-subtle)] text-[11px] uppercase tracking-wide text-[var(--ap-text-muted)]">
+                  <tr>
+                    <th scope="col" className="px-3 py-2 font-semibold">User</th>
+                    <th scope="col" className="px-3 py-2 font-semibold">Current Role &amp; Status</th>
+                    <th scope="col" className="px-3 py-2 font-semibold">Activity</th>
+                    <th scope="col" className="px-3 py-2 font-semibold">Role Governance</th>
+                    <th scope="col" className="px-3 py-2 font-semibold">Account Status Governance</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--ap-border-subtle)] text-xs">
+                  {filteredUsers.map((u) => (
                     <tr key={u.id} className="align-top hover:bg-[var(--ap-bg-subtle)]/40">
-                      <td className="px-3 py-2.5 min-w-[12rem]">
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="font-bold text-[var(--ap-text-primary)]">{u.display_name}</span>
-                          {isSelf ? <Badge tone="info">You</Badge> : null}
-                        </div>
-                        <div className="text-[var(--ap-text-secondary)] break-all">{u.email}</div>
-                        <div className="ap-font-mono text-[10px] text-[var(--ap-text-muted)] break-all mt-0.5">
-                          ID: {u.id}
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => setExpandedPermissionsId(expanded ? null : u.id)}
-                          className="mt-1 text-[11px] font-semibold text-[var(--ap-accent-teal)] underline cursor-pointer"
-                        >
-                          {expanded
-                            ? `Hide Permissions (${u.permissions.length})`
-                            : `View Permissions (${u.permissions.length})`}
-                        </button>
-                        {expanded ? (
-                          <div className="mt-1.5 flex flex-wrap gap-1 max-w-xs">
-                            {u.permissions.map((perm) => (
-                              <Badge key={perm} tone="neutral">
-                                {perm}
-                              </Badge>
-                            ))}
-                          </div>
-                        ) : null}
-                      </td>
+                      <td className="px-3 py-2.5 min-w-[12rem]">{renderUserIdentityBlock(u)}</td>
 
                       <td className="px-3 py-2.5 whitespace-nowrap space-y-1">
                         <div>
@@ -486,98 +623,14 @@ export const AdminUsersAccessSection: React.FC<AdminUsersAccessSectionProps> = (
                         <div>Last Login: {u.last_login_at ? formatAuditTimestamp(u.last_login_at) : 'Never / Not recorded'}</div>
                       </td>
 
-                      <td className="px-3 py-2.5 min-w-[13rem]">
-                        <div className="flex flex-col gap-1.5">
-                          <label htmlFor={`role-select-${u.id}`} className="sr-only">
-                            Proposed role for {u.email}
-                          </label>
-                          <select
-                            id={`role-select-${u.id}`}
-                            name={`role_select_${u.id}`}
-                            aria-label={`Proposed role for ${u.email}`}
-                            value={selectedRole}
-                            disabled={mutating}
-                            onChange={(e) =>
-                              setDraftRoles((prev) => ({
-                                ...prev,
-                                [u.id]: e.target.value as AgroPulseRole,
-                              }))
-                            }
-                            className="w-full min-h-[38px] rounded-[var(--ap-radius-sm)] border border-[var(--ap-border-strong)] bg-[var(--ap-bg-surface)] px-2 py-1 text-xs text-[var(--ap-text-primary)]"
-                          >
-                            {AGROPULSE_ROLE_OPTIONS.map((opt) => (
-                              <option key={opt.value} value={opt.value}>
-                                {opt.value}
-                              </option>
-                            ))}
-                          </select>
-                          <Button
-                            size="sm"
-                            variant={isPrivilegeEscalationRoleChange(u.role, selectedRole) ? 'danger' : 'secondary'}
-                            disabled={!roleChanged || mutating}
-                            iconLeft={<UserCheck size={13} />}
-                            onClick={() =>
-                              setPendingMutation({
-                                kind: 'role',
-                                target: u,
-                                nextRole: selectedRole,
-                              })
-                            }
-                          >
-                            {isPrivilegeEscalationRoleChange(u.role, selectedRole)
-                              ? 'Review Escalation'
-                              : 'Apply Role'}
-                          </Button>
-                        </div>
-                      </td>
+                      <td className="px-3 py-2.5 min-w-[13rem]">{renderRoleControl(u, '')}</td>
 
-                      <td className="px-3 py-2.5 min-w-[12rem]">
-                        <div className="flex flex-col gap-1.5">
-                          <label htmlFor={`status-select-${u.id}`} className="sr-only">
-                            Proposed status for {u.email}
-                          </label>
-                          <select
-                            id={`status-select-${u.id}`}
-                            name={`status_select_${u.id}`}
-                            aria-label={`Proposed status for ${u.email}`}
-                            value={selectedStatus}
-                            disabled={mutating}
-                            onChange={(e) =>
-                              setDraftStatuses((prev) => ({
-                                ...prev,
-                                [u.id]: e.target.value as AdminAccountStatus,
-                              }))
-                            }
-                            className="w-full min-h-[38px] rounded-[var(--ap-radius-sm)] border border-[var(--ap-border-strong)] bg-[var(--ap-bg-surface)] px-2 py-1 text-xs text-[var(--ap-text-primary)]"
-                          >
-                            {ACCOUNT_STATUS_OPTIONS.map((opt) => (
-                              <option key={opt.value} value={opt.value}>
-                                {opt.label}
-                              </option>
-                            ))}
-                          </select>
-                          <Button
-                            size="sm"
-                            variant={selectedStatus !== 'ACTIVE' ? 'danger' : 'secondary'}
-                            disabled={!statusChanged || mutating}
-                            iconLeft={<ShieldAlert size={13} />}
-                            onClick={() =>
-                              setPendingMutation({
-                                kind: 'status',
-                                target: u,
-                                nextStatus: selectedStatus,
-                              })
-                            }
-                          >
-                            Apply Status
-                          </Button>
-                        </div>
-                      </td>
+                      <td className="px-3 py-2.5 min-w-[12rem]">{renderStatusControl(u, '')}</td>
                     </tr>
-                  );
-                })}
-              </tbody>
-            </ResponsiveTable>
+                  ))}
+                </tbody>
+              </ResponsiveTable>
+            </div>
 
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--ap-text-secondary)]">
               <span>

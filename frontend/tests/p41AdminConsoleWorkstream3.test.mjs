@@ -554,3 +554,19 @@ test('P4.1 Workstream 3: AdminAuditLogsSection enforces read-only presentation, 
   assert.ok(!okText.includes('Delete Audit'));
   assert.ok(!okText.includes('Edit Entry'));
 });
+
+test('P4.1 Workstream 4: responsive mobile users card list and ConfirmDialog focus trap / viewport containment', () => {
+  const usersSrc = fs.readFileSync(
+    path.resolve(SRC_ROOT, 'components/admin/AdminUsersAccessSection.tsx'),
+    'utf8'
+  );
+  assert.ok(usersSrc.includes('data-testid="admin-users-mobile-cards"'));
+  assert.ok(usersSrc.includes("renderRoleControl(u, 'mobile-')"));
+  assert.ok(usersSrc.includes("renderRoleControl(u, '')"));
+  assert.ok(usersSrc.includes('text-base sm:text-xs'));
+
+  const stateViewsSrc = fs.readFileSync(path.resolve(SRC_ROOT, 'components/ui/StateViews.tsx'), 'utf8');
+  assert.ok(stateViewsSrc.includes('w-full max-w-[28rem] min-w-0 box-border'));
+  assert.ok(stateViewsSrc.includes("if (e.key === 'Tab' && dialogRef.current)"));
+  assert.ok(stateViewsSrc.includes('max-w-[100vw] overflow-hidden'));
+});

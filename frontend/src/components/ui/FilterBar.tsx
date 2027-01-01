@@ -101,7 +101,7 @@ export const FilterBar: React.FC<FilterBarProps> = ({
             value={searchValue ?? ''}
             onChange={(e) => onSearchChange(e.target.value)}
             placeholder={searchPlaceholder}
-            className="w-full min-h-[44px] rounded-[var(--ap-radius-sm)] border border-[var(--ap-border-strong)] bg-[var(--ap-bg-subtle)] pl-9 pr-10 py-2 text-xs sm:text-sm text-[var(--ap-text-primary)] placeholder:text-[var(--ap-text-muted)]"
+            className="w-full min-h-[44px] rounded-[var(--ap-radius-sm)] border border-[var(--ap-border-strong)] bg-[var(--ap-bg-subtle)] pl-9 pr-10 py-2 text-base sm:text-sm text-[var(--ap-text-primary)] placeholder:text-[var(--ap-text-muted)]"
           />
           {searchValue ? (
             <IconButton

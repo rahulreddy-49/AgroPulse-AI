@@ -105,7 +105,7 @@ export const AdminSourcesMonitoringSection: React.FC = () => {
       <DataStateBanner
         tone="info"
         title="Read-Only Source Readiness & Import Monitoring"
-        detail="Monitors /external/sources/status, /external/import-runs (EC Cereals, World Bank Pink Sheet, NASA POWER), /geo/sources/catalog, and /admin/config/operational. No import triggers or secret credentials are exposed in Workstream 2. Note: AGMARKNET data.gov.in run totals are summarized in Overview; /external/import-runs covers Phase 3D.2 external sources."
+        detail="Monitors /external/sources/status, /external/import-runs (EC Cereals, World Bank Pink Sheet, NASA POWER), /geo/sources/catalog, and /admin/config/operational. No import triggers or secret credentials are exposed. Note: AGMARKNET data.gov.in run totals are summarized in Overview; /external/import-runs covers Phase 3D.2 external sources."
         action={
           <Button
             variant="secondary"

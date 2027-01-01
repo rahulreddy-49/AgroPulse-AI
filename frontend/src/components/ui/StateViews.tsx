@@ -120,12 +120,37 @@ export const ConfirmDialog: React.FC<{
         if (e.key === 'Escape') {
           e.preventDefault();
           onCancel();
+          return;
+        }
+        if (e.key === 'Tab' && dialogRef.current) {
+          const focusables = Array.from(
+            dialogRef.current.querySelectorAll<HTMLElement>(
+              'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+            )
+          ).filter((el) => el.offsetParent !== null || el === document.activeElement);
+          if (focusables.length === 0) {
+            e.preventDefault();
+            dialogRef.current.focus();
+            return;
+          }
+          const first = focusables[0];
+          const last = focusables[focusables.length - 1];
+          if (
+            e.shiftKey &&
+            (document.activeElement === first || document.activeElement === dialogRef.current)
+          ) {
+            e.preventDefault();
+            last.focus();
+          } else if (!e.shiftKey && document.activeElement === last) {
+            e.preventDefault();
+            first.focus();
+          }
         }
       };
-      window.addEventListener('keydown', onKey);
+      window.addEventListener('keydown', onKey, { capture: true });
       return () => {
         clearTimeout(timer);
-        window.removeEventListener('keydown', onKey);
+        window.removeEventListener('keydown', onKey, { capture: true });
       };
     } else if (previousFocusRef.current) {
       previousFocusRef.current.focus();
@@ -137,7 +162,7 @@ export const ConfirmDialog: React.FC<{
   if (!open) return null;
   return (
     <div
-      className="fixed inset-0 z-50 w-full max-w-full overflow-x-hidden flex items-center justify-center bg-black/50 p-3 sm:p-4"
+      className="fixed inset-0 z-50 w-full max-w-[100vw] overflow-hidden flex items-center justify-center bg-black/50 p-3 sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="ap-confirm-title"
@@ -147,7 +172,7 @@ export const ConfirmDialog: React.FC<{
         ref={dialogRef}
         tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-[min(28rem,100%)] min-w-0 max-h-[90vh] overflow-y-auto rounded-[var(--ap-radius-lg)] border border-[var(--ap-border-strong)] bg-[var(--ap-bg-surface)] p-3.5 sm:p-5 shadow-[var(--ap-shadow-elevated)] space-y-3.5 outline-none"
+        className="w-full max-w-[28rem] min-w-0 box-border max-h-[90vh] overflow-y-auto overflow-x-hidden rounded-[var(--ap-radius-lg)] border border-[var(--ap-border-strong)] bg-[var(--ap-bg-surface)] p-3.5 sm:p-5 shadow-[var(--ap-shadow-elevated)] space-y-3.5 outline-none"
       >
         <h3 id="ap-confirm-title" className="text-base font-bold text-[var(--ap-text-primary)] break-words">
           {title}

@@ -111,7 +111,7 @@ export const AdminOverviewSection: React.FC<AdminOverviewSectionProps> = ({
       <DataStateBanner
         tone="info"
         title="Governance Overview & Runtime Inspection"
-        detail="Aggregates verified backend summaries from /admin/governance/overview, /admin/config/operational, /health, /model-info, and /market/coverage. Configured provider states do not guarantee live upstream availability; user/RBAC management and audit-log inspection belong to Workstream 3."
+        detail="Aggregates verified backend summaries from /admin/governance/overview, /admin/config/operational, /health, /model-info, and /market/coverage. Configured provider states do not guarantee live upstream availability; use the Users & Access and Audit Logs tabs for RBAC and security event inspection."
         action={
           <Button
             variant="secondary"
@@ -219,7 +219,7 @@ export const AdminOverviewSection: React.FC<AdminOverviewSectionProps> = ({
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
             <Card
               title="Account Role Distribution"
-              subtitle="Read-only counts from users table (mutations gated to Workstream 3)"
+              subtitle="Read-only summary counts from users table (manage roles in Users & Access)"
               badge={<Badge tone="info">7-Role RBAC</Badge>}
             >
               {Object.keys(overview.users_summary?.by_role ?? {}).length === 0 ? (
@@ -561,7 +561,7 @@ export const AdminOverviewSection: React.FC<AdminOverviewSectionProps> = ({
       <div className="flex items-center gap-2 text-[11px] text-[var(--ap-text-muted)] px-1">
         <Activity size={13} className="shrink-0 text-[var(--ap-accent-teal)]" />
         <span>
-          Workstream 3 scope (User/RBAC Role &amp; Status Mutations and Security Audit Log Viewer) remains strictly deferred to the next authorized workstream.
+          User/RBAC governance and immutable security event inspection are available in the Users &amp; Access and Audit Logs tabs.
         </span>
       </div>
     </div>
