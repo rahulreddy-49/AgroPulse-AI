@@ -108,7 +108,7 @@ export const Card: React.FC<CardProps> = ({
 }) => {
   return (
     <section
-      className={`min-w-0 rounded-[var(--ap-radius-md)] border border-[var(--ap-border-subtle)] p-4 sm:p-5 transition-colors ${
+      className={`min-w-0 w-full max-w-full rounded-[var(--ap-radius-md)] border border-[var(--ap-border-subtle)] p-4 sm:p-5 transition-colors ${
         subtle
           ? 'bg-[var(--ap-bg-subtle)]'
           : 'bg-[var(--ap-bg-surface)] shadow-[var(--ap-shadow-card)]'

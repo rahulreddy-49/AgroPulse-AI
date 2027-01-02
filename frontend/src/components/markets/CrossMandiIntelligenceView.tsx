@@ -37,6 +37,7 @@ import type {
 import { formatInrCurrency, formatIndianNumber } from '../../utils/formatters';
 import { isRequestCancellation } from '../../utils/geoRequestLifecycle';
 import {
+  AgriVisualAsset,
   Badge,
   Button,
   Card,
@@ -277,14 +278,19 @@ export const CrossMandiIntelligenceView: React.FC<CrossMandiIntelligenceViewProp
           </Badge>
         }
         headerActions={
-          <Button
-            variant="secondary"
-            size="sm"
-            iconLeft={<RefreshCw size={14} className={loading ? 'animate-spin' : ''} />}
-            onClick={() => loadComparison()}
-          >
-            Refresh
-          </Button>
+          <div className="flex items-center gap-2">
+            {selectedCrop ? (
+              <AgriVisualAsset variant="crop" commodity={selectedCrop} size="sm" photo />
+            ) : null}
+            <Button
+              variant="secondary"
+              size="sm"
+              iconLeft={<RefreshCw size={14} className={loading ? 'animate-spin' : ''} />}
+              onClick={() => loadComparison()}
+            >
+              Refresh
+            </Button>
+          </div>
         }
       >
         {commoditiesError ? (

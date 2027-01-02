@@ -22,6 +22,7 @@ export type AgriVisualAssetProps =
       className?: string;
       compact?: boolean;
       photo?: boolean;
+      hideCaption?: boolean;
     };
 
 const CROP_GLYPH_PATHS: Record<CropVisualCategory, React.ReactNode> = {
@@ -142,14 +143,16 @@ export const AgriVisualAsset: React.FC<AgriVisualAssetProps> = (props) => {
             />
           </svg>
         )}
-        <div className="absolute inset-x-3 bottom-2 flex items-center justify-between gap-2 pointer-events-none">
-          <span className="inline-flex items-center rounded-full bg-[var(--ap-bg-elevated)] border border-[var(--ap-border-subtle)] px-2.5 py-0.5 text-[10px] font-bold text-[var(--ap-text-primary)] truncate">
-            {meta.title}
-          </span>
-          <span className="hidden sm:inline text-[10px] font-medium text-[var(--ap-text-muted)] truncate">
-            {meta.subtitle}
-          </span>
-        </div>
+        {!props.hideCaption ? (
+          <div className="absolute inset-x-3 bottom-2 flex items-center justify-between gap-2 pointer-events-none">
+            <span className="inline-flex items-center rounded-full bg-[var(--ap-bg-elevated)] border border-[var(--ap-border-subtle)] px-2.5 py-0.5 text-[10px] font-bold text-[var(--ap-text-primary)] truncate">
+              {meta.title}
+            </span>
+            <span className="hidden sm:inline text-[10px] font-medium text-[var(--ap-text-muted)] truncate">
+              {meta.subtitle}
+            </span>
+          </div>
+        ) : null}
       </div>
     );
   }

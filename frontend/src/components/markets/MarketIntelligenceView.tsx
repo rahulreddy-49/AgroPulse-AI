@@ -304,6 +304,16 @@ export const MarketIntelligenceView: React.FC = () => {
   );
   const existingSaveForSelected = isMarketSaved(savedMarkets, selectedMarket?.canonical_market_id);
 
+  const spotHistorySeries = useMemo(() => {
+    const pts = marketHistory?.daily_series ?? [];
+    if (pts.length < 2) return null;
+    const nums = pts
+      .slice(-14)
+      .map((p) => Number(p.modal_price))
+      .filter((n) => Number.isFinite(n) && n > 0);
+    return nums.length >= 2 ? nums : null;
+  }, [marketHistory?.daily_series]);
+
   return (
     <div className="space-y-4 sm:space-y-5 min-w-0">
       <PageHeader
@@ -340,7 +350,7 @@ export const MarketIntelligenceView: React.FC = () => {
       <section aria-label="Market coverage summary" className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4 min-w-0">
         <KpiCard
           title="Matched Commodities"
-          value={commodities.length > 0 ? String(commodities.length) : cov?.matched_canonical_crop_ids != null ? String(cov.matched_canonical_crop_ids) : 'Loading...'}
+          value={commodities.length > 0 ? String(commodities.length) : cov?.matched_canonical_crop_ids != null ? String(cov.matched_canonical_crop_ids) : null}
           unitLabel="canonical crops"
           caption="Distinct AGMARKNET observed series"
           provenance={{ label: 'AGMARKNET Catalog', tone: 'verified' }}
@@ -348,24 +358,28 @@ export const MarketIntelligenceView: React.FC = () => {
         />
         <KpiCard
           title="Observed Mandis"
-          value={cov?.distinct_mandis_observed != null ? formatIndianNumber(cov.distinct_mandis_observed) : '—'}
+          value={
+            cov?.distinct_mandis_observed != null
+              ? formatIndianNumber(cov.distinct_mandis_observed)
+              : comparison?.markets?.length
+                ? `${comparison.markets.length} active`
+                : null
+          }
           caption={
             cov?.matched_canonical_mandis != null
               ? `${cov.matched_canonical_mandis} canonical · coord != live price`
-              : 'Dataset coverage summary'
+              : `${selectedCropName} comparison cohorts`
           }
           provenance={{ label: 'Dataset Coverage', tone: 'info' }}
           tone="blue"
         />
         <KpiCard
-          title="Dataset Window Anchor"
-          value={cov?.latest_arrival_date ?? comparison?.dataset_latest_date ?? '—'}
-          caption={
-            cov?.earliest_arrival_date
-              ? `Range: ${cov.earliest_arrival_date} to ${cov.latest_arrival_date}`
-              : 'Historical arrival window (not live ticker)'
-          }
-          provenance={{ label: 'Historical Anchor', tone: 'neutral' }}
+          title="Selected Mandi Rate"
+          value={selectedMarket ? formatInrCurrency(selectedMarket.latest_modal_price) : null}
+          unitLabel={selectedMarket ? `/${selectedMarket.price_unit.replace(/^INR\//i, '')}` : undefined}
+          sparkline={spotHistorySeries}
+          caption={selectedMarket ? `${selectedMarket.market_name} (${selectedMarket.latest_arrival_date})` : 'Select mandi below'}
+          provenance={{ label: selectedMarket ? 'Observed Spot' : 'Pending', tone: selectedMarket ? 'verified' : 'neutral' }}
           tone="gold"
         />
         <KpiCard
@@ -387,7 +401,7 @@ export const MarketIntelligenceView: React.FC = () => {
         }
         headerActions={
           <div className="flex items-center gap-2">
-            <AgriVisualAsset variant="crop" commodity={selectedCropName} size="sm" />
+            <AgriVisualAsset variant="crop" commodity={selectedCropName} size="sm" photo />
             <span className="text-xs font-semibold text-[var(--ap-text-secondary)]">INR / quintal</span>
           </div>
         }
@@ -504,16 +518,19 @@ export const MarketIntelligenceView: React.FC = () => {
             className="xl:col-span-7"
           >
             <div className="space-y-4">
-              <div className="flex flex-wrap items-baseline justify-between gap-3">
-                <div>
-                  <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--ap-text-muted)]">
-                    Latest Observed Modal Price
-                  </div>
-                  <div className="ap-font-mono text-2xl sm:text-3xl font-bold text-[var(--ap-text-primary)] mt-0.5">
-                    {formatInrCurrency(selectedMarket.latest_modal_price)}{' '}
-                    <span className="text-sm font-medium text-[var(--ap-text-muted)]">
-                      / {selectedMarket.price_unit.replace(/^INR\//i, '')}
-                    </span>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <AgriVisualAsset variant="crop" commodity={selectedCropName} size="lg" photo />
+                  <div className="min-w-0">
+                    <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--ap-text-muted)]">
+                      Latest Observed Modal Price
+                    </div>
+                    <div className="ap-font-mono text-2xl sm:text-3xl font-bold text-[var(--ap-text-primary)] mt-0.5">
+                      {formatInrCurrency(selectedMarket.latest_modal_price)}{' '}
+                      <span className="text-sm font-medium text-[var(--ap-text-muted)]">
+                        / {selectedMarket.price_unit.replace(/^INR\//i, '')}
+                      </span>
+                    </div>
                   </div>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">

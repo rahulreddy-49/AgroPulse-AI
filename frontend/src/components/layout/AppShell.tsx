@@ -554,9 +554,9 @@ export const AppShell: React.FC<AppShellProps> = ({
 
       {/* Main Content Wrapper */}
       <div className="flex-1 min-w-0 w-full max-w-full overflow-x-hidden flex flex-col">
-        <header className="sticky top-0 z-30 border-b border-[var(--ap-border-subtle)] bg-[var(--ap-bg-elevated)] backdrop-blur-md">
-          <div className="max-w-[1440px] mx-auto px-3 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-2.5 sm:gap-3 min-w-0">
-            <div className="min-w-[min(100%,16rem)] flex-1">
+        <header className="sticky top-0 z-30 w-full max-w-full overflow-x-hidden border-b border-[var(--ap-border-subtle)] bg-[var(--ap-bg-elevated)] backdrop-blur-md">
+          <div className="w-full max-w-[1440px] mx-auto px-3 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-2.5 sm:gap-3 min-w-0">
+            <div className="w-full sm:w-auto min-w-[min(100%,16rem)] flex-1">
               {breadcrumbs && breadcrumbs.length > 0 ? (
                 <nav
                   aria-label="Breadcrumb"
@@ -597,7 +597,7 @@ export const AppShell: React.FC<AppShellProps> = ({
               </p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto sm:justify-end min-w-0 max-w-full">
+            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 w-full sm:w-auto sm:justify-end min-w-0 max-w-full">
               {headerActions}
               <Button
                 variant="secondary"

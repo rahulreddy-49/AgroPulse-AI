@@ -48,11 +48,12 @@ import type {
 import { formatInrCurrency } from '../../utils/formatters';
 import { isRequestCancellation } from '../../utils/geoRequestLifecycle';
 import {
+  AgriVisualAsset,
   Badge,
+  BotanicalFieldHero,
   Button,
   Card,
   ConfirmDialog,
-  DataStateBanner,
   EmptyState,
   ErrorState,
   FormField,
@@ -329,31 +330,57 @@ export const WorkspaceHubView: React.FC = () => {
 
   return (
     <div className="space-y-5 min-w-0">
-      <DataStateBanner
-        tone="info"
-        title={`Personal Workspace — ${user?.display_name ?? 'Member'} (${user?.role ?? 'AUTHENTICATED'})`}
-        detail="All saved markets, crops, dashboard widget layouts, and bounded recent activity belong strictly to your account and validate against verified canonical registries."
-        action={
+      <BotanicalFieldHero
+        eyebrow={`${user?.role ?? 'AUTHENTICATED'} Workspace`}
+        title={`Personal Workspace — ${user?.display_name ?? 'Member'}`}
+        subtitle="Saved canonical mandis, crop portfolio, dashboard widget layouts, and activity belong strictly to your account."
+        scene="farm-panorama"
+        imageSrc="/assets/agri/farm-field-morning.webp"
+        badge={{ label: 'Account Synced', tone: 'verified' }}
+        actions={
           <div className="flex flex-wrap items-center gap-2">
             <Link
               to="/explorer"
-              className="inline-flex items-center gap-1 rounded-[var(--ap-radius-sm)] border border-[var(--ap-border-default)] bg-[var(--ap-bg-surface)] px-2.5 py-1.5 text-xs font-bold text-[var(--ap-accent-blue)] hover:border-[var(--ap-accent-blue)] transition-colors"
+              className="min-h-[38px] inline-flex items-center gap-1 rounded-[var(--ap-radius-sm)] bg-white/90 px-3 py-1.5 text-xs font-bold text-emerald-950 hover:bg-white transition-colors"
             >
               Market Map &amp; Coverage
             </Link>
             {user?.role && ['FARMER', 'TRADER', 'FPO', 'PLATFORM_ADMIN'].includes(user.role) ? (
               <Link
                 to="/marketplace"
-                className="inline-flex items-center gap-1 rounded-[var(--ap-radius-sm)] border border-[var(--ap-border-default)] bg-[var(--ap-bg-surface)] px-2.5 py-1.5 text-xs font-bold text-[var(--ap-accent-teal)] hover:border-[var(--ap-accent-teal)] transition-colors"
+                className="min-h-[38px] inline-flex items-center gap-1 rounded-[var(--ap-radius-sm)] bg-white/90 px-3 py-1.5 text-xs font-bold text-emerald-950 hover:bg-white transition-colors"
               >
                 Marketplace Prep
               </Link>
             ) : null}
-            <Button size="sm" variant="secondary" iconLeft={<RefreshCw size={13} />} onClick={() => loadWorkspace()}>
+            <Button
+              size="sm"
+              variant="secondary"
+              iconLeft={<RefreshCw size={13} />}
+              onClick={() => loadWorkspace()}
+              className="!bg-white/90 !text-emerald-950 !border-transparent hover:!bg-white"
+            >
               Refresh
             </Button>
           </div>
         }
+        telemetry={[
+          {
+            label: 'Saved Mandis',
+            value: String(overview?.saved_markets?.length ?? 0),
+            tone: 'live',
+          },
+          {
+            label: 'Saved Crops',
+            value: String(overview?.saved_crops?.length ?? 0),
+            tone: 'verified',
+          },
+          {
+            label: 'Preferred Region',
+            value: [prefDistrict, prefState].filter(Boolean).join(', ') || 'Not Set',
+            tone: prefState ? 'verified' : 'neutral',
+          },
+        ]}
       />
 
       {error ? <ErrorState message={error} onRetry={() => loadWorkspace()} /> : null}
@@ -590,22 +617,25 @@ export const WorkspaceHubView: React.FC = () => {
                     key={item.id}
                     className="rounded-[var(--ap-radius-sm)] border border-[var(--ap-border-subtle)] bg-[var(--ap-bg-subtle)] p-3 flex flex-wrap items-center justify-between gap-2.5"
                   >
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <Sprout size={14} className="text-[var(--ap-accent-teal)] shrink-0" />
-                        <span className="font-bold text-sm text-[var(--ap-text-primary)]">{item.display_name}</span>
-                        {item.is_default ? <Badge tone="verified">Default</Badge> : null}
-                      </div>
-                      <p className="text-xs text-[var(--ap-text-secondary)] mt-0.5">
-                        {item.preferred_variety || 'Any variety'} / {item.preferred_grade || 'Any grade'}
-                      </p>
-                      <div className="flex flex-wrap gap-3 mt-1 text-[11px]">
-                        <Link to="/markets/compare" className="font-bold text-[var(--ap-accent-blue)] underline">
-                          Compare Mandis
-                        </Link>
-                        <Link to="/farm-economics" className="font-bold text-[var(--ap-accent-teal)] underline">
-                          Profit Planner
-                        </Link>
+                    <div className="flex items-start gap-2.5 min-w-0 flex-1">
+                      <AgriVisualAsset variant="crop" commodity={item.display_name} size="sm" photo />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <Sprout size={14} className="text-[var(--ap-accent-teal)] shrink-0" />
+                          <span className="font-bold text-sm text-[var(--ap-text-primary)]">{item.display_name}</span>
+                          {item.is_default ? <Badge tone="verified">Default</Badge> : null}
+                        </div>
+                        <p className="text-xs text-[var(--ap-text-secondary)] mt-0.5">
+                          {item.preferred_variety || 'Any variety'} / {item.preferred_grade || 'Any grade'}
+                        </p>
+                        <div className="flex flex-wrap gap-3 mt-1 text-[11px]">
+                          <Link to="/markets/compare" className="font-bold text-[var(--ap-accent-blue)] underline">
+                            Compare Mandis
+                          </Link>
+                          <Link to="/farm-economics" className="font-bold text-[var(--ap-accent-teal)] underline">
+                            Profit Planner
+                          </Link>
+                        </div>
                       </div>
                     </div>
                     <div className="flex flex-wrap items-center gap-1.5">

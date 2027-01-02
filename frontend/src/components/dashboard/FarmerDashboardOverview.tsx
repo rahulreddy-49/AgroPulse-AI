@@ -34,6 +34,7 @@ import { WeatherConditionIcon } from '../../utils/weatherIcons';
 import {
   AgriVisualAsset,
   Badge,
+  BotanicalFieldHero,
   Button,
   Card,
   ChartContainer,
@@ -41,7 +42,6 @@ import {
   EmptyState,
   KpiCard,
   LoadingState,
-  PageHeader,
   RadialProgressRing,
 } from '../ui';
 import {
@@ -241,19 +241,35 @@ export const FarmerDashboardOverview: React.FC<FarmerDashboardOverviewProps> = (
     return score;
   }, [isAuthenticated, savedCrops.length, savedMarkets.length, scenarios.length, workspaceOverview]);
 
+  const spotSparkline = useMemo(() => {
+    if (!hasVerifiedMarketData || !marketData?.daily_series?.length) return null;
+    const vals = marketData.daily_series
+      .slice(-14)
+      .map((pt) => Number(pt.modal_price))
+      .filter((n) => Number.isFinite(n) && n > 0);
+    return vals.length >= 2 ? vals : null;
+  }, [hasVerifiedMarketData, marketData?.daily_series]);
+
   return (
     <div className="space-y-4 sm:space-y-5 min-w-0">
-      {/* Section A: Personalized Greeting, Weather Hero & Farm Focus */}
-      <PageHeader
+      {/* Section A: Botanical Editorial Farm Hero (References 01 & 06) */}
+      <BotanicalFieldHero
+        eyebrow={
+          isDemo
+            ? 'Demo Simulation'
+            : isAuthenticated
+              ? `${user?.role ?? 'FARMER'} Workspace`
+              : 'Public Explorer'
+        }
         title={`${greeting}${user?.display_name ? `, ${user.display_name}` : ''}`}
         subtitle={configuredLocationText}
-        heroScene="farm-panorama"
-        statusBadge={
+        scene="farm-panorama"
+        badge={
           isDemo
             ? { label: 'Demo Simulation', tone: 'illustrative' }
             : isAuthenticated
-              ? { label: `${user?.role ?? 'FARMER'} Workspace`, tone: 'verified' }
-              : { label: 'Public Explorer', tone: 'info' }
+              ? { label: 'Verified Account', tone: 'verified' }
+              : { label: 'Guest Mode', tone: 'info' }
         }
         actions={
           <div className="flex flex-wrap items-center gap-2">
@@ -262,6 +278,7 @@ export const FarmerDashboardOverview: React.FC<FarmerDashboardOverviewProps> = (
               variant="secondary"
               iconLeft={<RefreshCw size={14} />}
               onClick={onRefreshDashboard}
+              className="!bg-white/90 !text-emerald-950 !border-transparent hover:!bg-white"
             >
               Refresh Data
             </Button>
@@ -275,6 +292,23 @@ export const FarmerDashboardOverview: React.FC<FarmerDashboardOverviewProps> = (
             </Button>
           </div>
         }
+        telemetry={[
+          {
+            label: 'Active Crop Focus',
+            value: selectedCrop,
+            tone: 'verified',
+          },
+          {
+            label: 'Active Mandi Rate',
+            value: hasVerifiedMarketData ? `${formatInrCurrency(metrics.avg_price_inr)}/qtl` : 'Unavailable',
+            tone: hasVerifiedMarketData ? 'verified' : 'neutral',
+          },
+          {
+            label: 'Observation Date',
+            value: marketProvenance.asOfDate ?? (location.market || 'Pending'),
+            tone: marketProvenance.asOfDate ? 'info' : 'neutral',
+          },
+        ]}
       />
 
       {/* Quick Action Bar (Visual Ref 01/04/06 farmer fast paths) */}
@@ -406,16 +440,17 @@ export const FarmerDashboardOverview: React.FC<FarmerDashboardOverviewProps> = (
         >
           <div className="flex flex-wrap items-center justify-between gap-4">
             <RadialProgressRing
-              value={setupReadinessPct}
+              value={isAuthenticated ? Math.round(setupReadinessPct / 25) : 0}
+              max={4}
               label="Workspace Setup"
               sublabel={isAuthenticated ? `${Math.round(setupReadinessPct / 25)}/4 pillars linked` : 'Authentication required'}
               color="teal"
-              variant="semicircle"
-              size={132}
+              variant="segmented"
+              size={140}
             />
             <div className="min-w-0 flex-1 space-y-2">
-              <div className="flex items-center gap-2 text-xs text-[var(--ap-text-secondary)]">
-                <AgriVisualAsset variant="crop" commodity={selectedCrop} size="sm" />
+              <div className="flex items-center gap-2.5 text-xs text-[var(--ap-text-secondary)]">
+                <AgriVisualAsset variant="crop" commodity={selectedCrop} size="sm" photo />
                 <div className="min-w-0">
                   <p className="font-bold text-[var(--ap-text-primary)] truncate">
                     Active Crop: {selectedCrop}
@@ -448,6 +483,7 @@ export const FarmerDashboardOverview: React.FC<FarmerDashboardOverviewProps> = (
             value={kpi.value}
             unitLabel={kpi.unitLabel}
             caption={kpi.caption}
+            sparkline={kpi.id === 'spot-price' ? spotSparkline : undefined}
             provenance={{ label: kpi.provenanceLabel, tone: kpi.provenanceTone }}
             tone={kpi.tone}
           />
@@ -502,7 +538,7 @@ export const FarmerDashboardOverview: React.FC<FarmerDashboardOverviewProps> = (
                     className={`${isMobileAppShell ? 'min-w-[240px] shrink-0' : 'min-w-0'} rounded-[var(--ap-radius-md)] border border-[var(--ap-border-subtle)] bg-[var(--ap-bg-subtle)] p-3.5 space-y-2.5`}
                   >
                     <div className="flex items-start gap-2.5 min-w-0">
-                      <AgriVisualAsset variant="crop" commodity={crop.display_name} size="md" />
+                      <AgriVisualAsset variant="crop" commodity={crop.display_name} size="md" photo />
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-1.5">
                           <h4 className="font-bold text-sm text-[var(--ap-text-primary)] truncate">

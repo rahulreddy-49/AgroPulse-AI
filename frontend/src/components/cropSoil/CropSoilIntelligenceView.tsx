@@ -308,7 +308,7 @@ export const CropSoilIntelligenceView: React.FC = () => {
   };
 
   return (
-    <div className="space-y-5 min-w-0">
+    <div className="space-y-5 min-w-0 w-full max-w-full overflow-x-hidden">
       <PageHeader
         title="Crop & Soil Intelligence"
         subtitle="Canonical crop registry, user-entered Soil Health Card nutrient screening, NASA POWER root-zone moisture (7 anchors), and heuristic leaf screening."
@@ -417,7 +417,7 @@ export const CropSoilIntelligenceView: React.FC = () => {
 
       {/* TAB 1: CROP EXPLORER & UNAVAILABLE PARCEL/NDVI HONEST DISCLOSURE */}
       {activeTab === 'explorer' ? (
-        <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+        <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start min-w-0 w-full">
           <div className="xl:col-span-8 space-y-4 min-w-0">
             <Card
               title="Universal Canonical Crop Registry (/crops/registry)"
@@ -440,7 +440,7 @@ export const CropSoilIntelligenceView: React.FC = () => {
                   searchPlaceholder="Search crop name, alias, local name (e.g. Paddy, Haldi, Wheat)..."
                   searchLabel="Search crop registry"
                 >
-                  <div className="min-w-[155px]">
+                  <div className="w-full sm:w-auto sm:min-w-[155px] min-w-0">
                     <SelectControl
                       id="crop-cat-filter"
                       label="Category"
@@ -449,7 +449,7 @@ export const CropSoilIntelligenceView: React.FC = () => {
                       onChange={(e) => setSelectedCategory(e.target.value)}
                     />
                   </div>
-                  <div className="min-w-[140px]">
+                  <div className="w-full sm:w-auto sm:min-w-[140px] min-w-0">
                     <SelectControl
                       id="crop-season-filter"
                       label="Season"
@@ -464,7 +464,7 @@ export const CropSoilIntelligenceView: React.FC = () => {
                       onChange={(e) => setSelectedSeason(e.target.value)}
                     />
                   </div>
-                  <div className="min-w-[155px]">
+                  <div className="w-full sm:w-auto sm:min-w-[155px] min-w-0">
                     <SelectControl
                       id="crop-class-filter"
                       label="Classification"
@@ -529,7 +529,7 @@ export const CropSoilIntelligenceView: React.FC = () => {
                           }`}
                         >
                           <div className="flex items-center gap-2 min-w-0">
-                            <AgriVisualAsset variant="crop" commodity={crop.display_name} size="sm" />
+                            <AgriVisualAsset variant="crop" commodity={crop.display_name} size="sm" photo />
                             <div className="min-w-0 flex-1">
                               <h4 className="text-xs font-bold text-[var(--ap-text-primary)] truncate">
                                 {crop.display_name}
@@ -600,11 +600,19 @@ export const CropSoilIntelligenceView: React.FC = () => {
               {!selectedCrop ? (
                 <p className="text-xs text-[var(--ap-text-muted)]">Click any crop card to inspect aliases, local names, and AGMARKNET mapping provenance.</p>
               ) : (
-                <div className="space-y-2.5 text-xs">
-                  <p className="text-[var(--ap-text-secondary)]">
-                    <strong>Crop ID:</strong> <code className="ap-font-mono">{selectedCrop.crop_id}</code> ·{' '}
-                    <strong>Season:</strong> {selectedCrop.season || 'Unspecified'}
-                  </p>
+                <div className="space-y-3 text-xs">
+                  <div className="flex items-center gap-3 pb-2 border-b border-[var(--ap-border-subtle)]">
+                    <AgriVisualAsset variant="crop" commodity={selectedCrop.display_name} size="md" photo />
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <p className="font-bold text-sm text-[var(--ap-text-primary)] truncate">
+                        {selectedCrop.display_name}
+                      </p>
+                      <p className="text-[var(--ap-text-secondary)]">
+                        <strong>Crop ID:</strong> <code className="ap-font-mono">{selectedCrop.crop_id}</code> ·{' '}
+                        <strong>Season:</strong> {selectedCrop.season || 'Unspecified'}
+                      </p>
+                    </div>
+                  </div>
                   <p className="text-[var(--ap-text-secondary)] break-words">
                     <strong>Aliases / Local:</strong>{' '}
                     {[...(selectedCrop.aliases || []), ...(selectedCrop.local_names || [])].join(', ') || 'None recorded'}
@@ -928,34 +936,70 @@ export const CropSoilIntelligenceView: React.FC = () => {
                   ) : null}
 
                   <div className="space-y-2">
-                    {shcIndicators.map((ind) => (
-                      <div
-                        key={ind.id}
-                        className="rounded-[var(--ap-radius-sm)] border border-[var(--ap-border-subtle)] bg-[var(--ap-bg-subtle)] p-3 space-y-1"
-                      >
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <span className="text-xs font-bold text-[var(--ap-text-primary)]">{ind.label}</span>
-                          <Badge
-                            tone={
-                              ind.status === 'WITHHELD'
-                                ? 'warning'
-                                : ind.status === 'HIGH' || ind.status === 'NEUTRAL'
-                                  ? 'verified'
-                                  : ind.status === 'LOW' || ind.status === 'ACIDIC' || ind.status === 'ALKALINE'
-                                    ? 'info'
-                                    : 'neutral'
-                            }
-                          >
-                            {ind.statusLabel}
-                          </Badge>
+                    {shcIndicators.map((ind) => {
+                      const markerPercent =
+                        ind.status === 'WITHHELD'
+                          ? null
+                          : ind.id === 'ph'
+                            ? ind.status === 'ACIDIC'
+                              ? 24
+                              : ind.status === 'ALKALINE'
+                                ? 78
+                                : 50
+                            : ind.status === 'LOW'
+                              ? 20
+                              : ind.status === 'HIGH'
+                                ? 82
+                                : 52;
+                      const spectrumLabels =
+                        ind.id === 'ph'
+                          ? ['Acidic', 'Neutral (6.5–7.5)', 'Alkaline']
+                          : ['Low', 'Medium', 'High'];
+
+                      return (
+                        <div
+                          key={ind.id}
+                          className="rounded-[var(--ap-radius-sm)] border border-[var(--ap-border-subtle)] bg-[var(--ap-bg-subtle)] p-3 space-y-1.5"
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="text-xs font-bold text-[var(--ap-text-primary)]">{ind.label}</span>
+                            <Badge
+                              tone={
+                                ind.status === 'WITHHELD'
+                                  ? 'warning'
+                                  : ind.status === 'HIGH' || ind.status === 'NEUTRAL'
+                                    ? 'verified'
+                                    : ind.status === 'LOW' || ind.status === 'ACIDIC' || ind.status === 'ALKALINE'
+                                      ? 'info'
+                                      : 'neutral'
+                              }
+                            >
+                              {ind.statusLabel}
+                            </Badge>
+                          </div>
+                          <p className="ap-font-mono text-xs font-semibold text-[var(--ap-text-primary)]">
+                            {ind.enteredValueLabel}
+                          </p>
+                          {markerPercent !== null ? (
+                            <div className="space-y-1 pt-0.5" aria-label={`${ind.label} visual range indicator`}>
+                              <div className="relative h-2 w-full rounded-full overflow-hidden bg-gradient-to-r from-amber-500 via-emerald-500 to-sky-500 opacity-85">
+                                <span
+                                  className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 h-3.5 w-2 rounded-full bg-white border-2 border-[var(--ap-text-primary)] shadow"
+                                  style={{ left: `${markerPercent}%` }}
+                                />
+                              </div>
+                              <div className="flex items-center justify-between text-[10px] font-medium text-[var(--ap-text-muted)]">
+                                <span>{spectrumLabels[0]}</span>
+                                <span>{spectrumLabels[1]}</span>
+                                <span>{spectrumLabels[2]}</span>
+                              </div>
+                            </div>
+                          ) : null}
+                          <p className="text-[11px] text-[var(--ap-text-secondary)]">{ind.normalizedLabel}</p>
+                          <p className="text-[11px] text-[var(--ap-text-muted)]">{ind.note}</p>
                         </div>
-                        <p className="ap-font-mono text-xs font-semibold text-[var(--ap-text-primary)]">
-                          {ind.enteredValueLabel}
-                        </p>
-                        <p className="text-[11px] text-[var(--ap-text-secondary)]">{ind.normalizedLabel}</p>
-                        <p className="text-[11px] text-[var(--ap-text-muted)]">{ind.note}</p>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 </div>
               </Card>
@@ -1050,13 +1094,39 @@ export const CropSoilIntelligenceView: React.FC = () => {
                   ) : historyError ? (
                     <ErrorState message={historyError} onRetry={() => void loadRootZoneWetness(anchorMarketId)} />
                   ) : wetnessSummary.status === 'UNAVAILABLE' ? (
-                    <p className="text-[var(--ap-text-muted)]">{wetnessSummary.disclosure}</p>
+                    <div className="flex flex-wrap items-center gap-4 rounded-[var(--ap-radius-sm)] border border-[var(--ap-border-subtle)] bg-[var(--ap-bg-subtle)] p-3">
+                      <RadialProgressRing
+                        value={null}
+                        max={1}
+                        unit="GWET"
+                        showAsPercentage={false}
+                        variant="segmented"
+                        color="blue"
+                        label="Root-Zone Wetness"
+                        sublabel="Unavailable"
+                        size={126}
+                      />
+                      <p className="min-w-0 flex-1 text-[var(--ap-text-muted)]">{wetnessSummary.disclosure}</p>
+                    </div>
                   ) : (
-                    <div className="space-y-1.5 rounded-[var(--ap-radius-sm)] border border-[var(--ap-border-subtle)] bg-[var(--ap-bg-subtle)] p-3">
-                      <p className="font-bold text-[var(--ap-text-primary)]">
-                        {wetnessSummary.marketName}: Latest {wetnessSummary.latestWetness} GWET ({wetnessSummary.latestDate}) · Period Mean {wetnessSummary.meanWetness} ({wetnessSummary.validDaysCount}d)
-                      </p>
-                      <p className="text-[11px] text-[var(--ap-text-secondary)]">{wetnessSummary.disclosure}</p>
+                    <div className="flex flex-wrap items-center gap-4 rounded-[var(--ap-radius-sm)] border border-[var(--ap-border-subtle)] bg-[var(--ap-bg-subtle)] p-3">
+                      <RadialProgressRing
+                        value={wetnessSummary.latestWetness}
+                        max={1}
+                        unit="GWET"
+                        showAsPercentage={false}
+                        variant="segmented"
+                        color="blue"
+                        label="Root-Zone Wetness"
+                        sublabel={wetnessSummary.marketName || 'Anchor'}
+                        size={132}
+                      />
+                      <div className="min-w-0 flex-1 space-y-1.5">
+                        <p className="font-bold text-[var(--ap-text-primary)]">
+                          {wetnessSummary.marketName}: Latest {wetnessSummary.latestWetness} GWET ({wetnessSummary.latestDate}) · Period Mean {wetnessSummary.meanWetness} ({wetnessSummary.validDaysCount}d)
+                        </p>
+                        <p className="text-[11px] text-[var(--ap-text-secondary)]">{wetnessSummary.disclosure}</p>
+                      </div>
                     </div>
                   )}
                 </div>

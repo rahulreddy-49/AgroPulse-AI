@@ -472,134 +472,6 @@ export const WeatherIntelligenceView: React.FC<WeatherIntelligenceViewProps> = (
         ]}
       />
 
-      {/* A. Location Selector, Saved Mandis & 7 Verified Historical Anchors */}
-      <Card
-        title="Location & Verified Anchor Selector"
-        subtitle={`Active focus: ${contextLoc.displayLabel}`}
-        badge={
-          <Badge tone={contextLoc.canonicalMarketId ? 'verified' : 'info'}>
-            {contextLoc.canonicalMarketId ? 'NASA POWER Anchor' : 'Open-Meteo Coordinate Focus'}
-          </Badge>
-        }
-      >
-        <div className="space-y-4">
-          <LocationSelector
-            isDarkMode={isDarkMode}
-            idPrefix="weather-intel-loc"
-            currentLocation={{
-              country: contextLoc.country,
-              state: contextLoc.state,
-              district: contextLoc.district,
-              market: contextLoc.market,
-              lat: contextLoc.lat ?? undefined,
-              lng: contextLoc.lng ?? undefined,
-            }}
-            onLocationChange={(loc) => {
-              const matchedPreset = VERIFIED_NASA_POWER_PRESETS.find(
-                (p) =>
-                  p.locationName.toLowerCase() === loc.district.toLowerCase() ||
-                  loc.market.toLowerCase().includes(p.locationName.toLowerCase())
-              );
-              setGeoNotice(null);
-              setContextLoc({
-                locationQuery: loc.district || loc.market || loc.state,
-                displayLabel: `${loc.market || loc.district}, ${loc.state}`,
-                country: loc.country,
-                state: loc.state,
-                district: loc.district,
-                market: loc.market,
-                lat: loc.lat ?? null,
-                lng: loc.lng ?? null,
-                coordinateSource: loc.lat != null ? 'district_centroid' : 'open_meteo_geocoding',
-                canonicalMarketId: matchedPreset?.canonicalMarketId ?? null,
-              });
-            }}
-          />
-
-          <div className="space-y-1.5">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--ap-text-muted)]">
-              Verified NASA POWER Historical Market Anchors (7 Covered Mandis):
-            </p>
-            <div className={isMobileAppShell ? 'flex gap-2 overflow-x-auto pb-1 no-scrollbar' : 'flex flex-wrap gap-1.5'}>
-              {VERIFIED_NASA_POWER_PRESETS.map((preset) => {
-                const selected = contextLoc.canonicalMarketId === preset.canonicalMarketId;
-                return (
-                  <button
-                    key={preset.canonicalMarketId}
-                    type="button"
-                    aria-pressed={selected}
-                    onClick={() => {
-                      setGeoNotice(null);
-                      setContextLoc({
-                        locationQuery: preset.locationName,
-                        displayLabel: `${preset.locationName}, ${preset.state} (${preset.label.split(' (')[0]})`,
-                        country: 'India',
-                        state: preset.state,
-                        district: preset.district,
-                        market: preset.label.split(' (')[0],
-                        lat: preset.lat,
-                        lng: preset.lng,
-                        coordinateSource: 'verified_market_coordinates',
-                        canonicalMarketId: preset.canonicalMarketId,
-                      });
-                    }}
-                    className={`min-h-[38px] shrink-0 inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold cursor-pointer transition-colors ${
-                      selected
-                        ? 'bg-[var(--ap-accent-teal)] text-[var(--ap-text-inverse)] border-transparent'
-                        : 'bg-[var(--ap-bg-subtle)] text-[var(--ap-text-secondary)] border-[var(--ap-border-subtle)] hover:text-[var(--ap-text-primary)]'
-                    }`}
-                  >
-                    <MapPin size={12} />
-                    <span>{preset.label}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {savedMarkets.length > 0 ? (
-            <div className="pt-2 border-t border-[var(--ap-border-subtle)] space-y-1.5">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--ap-text-muted)] flex items-center gap-1.5">
-                <BookmarkCheck size={12} /> Saved Workspace Mandis:
-              </p>
-              <div className="flex flex-wrap gap-1.5">
-                {savedMarkets.map((sm) => {
-                  const selected = contextLoc.canonicalMarketId === sm.canonical_market_id;
-                  return (
-                    <button
-                      key={sm.id}
-                      type="button"
-                      onClick={() => {
-                        setGeoNotice(null);
-                        setContextLoc({
-                          locationQuery: sm.market.district || sm.market.market_name,
-                          displayLabel: `${sm.market.market_name}, ${sm.market.state}`,
-                          country: sm.market.country_iso2 === 'IN' ? 'India' : sm.market.country_iso2,
-                          state: sm.market.state,
-                          district: sm.market.district,
-                          market: sm.market.market_name,
-                          lat: sm.market.lat,
-                          lng: sm.market.lng,
-                          coordinateSource: sm.market.coordinates_verified ? 'verified_market_coordinates' : 'open_meteo_geocoding',
-                          canonicalMarketId: sm.canonical_market_id,
-                        });
-                      }}
-                      className={`min-h-[38px] inline-flex items-center gap-1.5 rounded-[var(--ap-radius-sm)] border px-3 py-1 text-xs font-semibold cursor-pointer ${
-                        selected
-                          ? 'bg-[var(--ap-accent-teal-soft)] border-[var(--ap-accent-teal)] text-[var(--ap-accent-teal)]'
-                          : 'bg-[var(--ap-bg-subtle)] border-[var(--ap-border-subtle)] text-[var(--ap-text-secondary)]'
-                      }`}
-                    >
-                      {sm.market.market_name} ({sm.market.state})
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          ) : null}
-        </div>
-      </Card>
-
       {/* Provider Error / Cached-Fallback Disclosure Banner */}
       {weatherEval?.providerError ? (
         <DataStateBanner
@@ -788,6 +660,134 @@ export const WeatherIntelligenceView: React.FC<WeatherIntelligenceViewProps> = (
           )}
         </>
       ) : null}
+
+      {/* A. Location Selector, Saved Mandis & 7 Verified Historical Anchors */}
+      <Card
+        title="Location & Verified Anchor Selector"
+        subtitle={`Active focus: ${contextLoc.displayLabel}`}
+        badge={
+          <Badge tone={contextLoc.canonicalMarketId ? 'verified' : 'info'}>
+            {contextLoc.canonicalMarketId ? 'NASA POWER Anchor' : 'Open-Meteo Coordinate Focus'}
+          </Badge>
+        }
+      >
+        <div className="space-y-4">
+          <LocationSelector
+            isDarkMode={isDarkMode}
+            idPrefix="weather-intel-loc"
+            currentLocation={{
+              country: contextLoc.country,
+              state: contextLoc.state,
+              district: contextLoc.district,
+              market: contextLoc.market,
+              lat: contextLoc.lat ?? undefined,
+              lng: contextLoc.lng ?? undefined,
+            }}
+            onLocationChange={(loc) => {
+              const matchedPreset = VERIFIED_NASA_POWER_PRESETS.find(
+                (p) =>
+                  p.locationName.toLowerCase() === loc.district.toLowerCase() ||
+                  loc.market.toLowerCase().includes(p.locationName.toLowerCase())
+              );
+              setGeoNotice(null);
+              setContextLoc({
+                locationQuery: loc.district || loc.market || loc.state,
+                displayLabel: `${loc.market || loc.district}, ${loc.state}`,
+                country: loc.country,
+                state: loc.state,
+                district: loc.district,
+                market: loc.market,
+                lat: loc.lat ?? null,
+                lng: loc.lng ?? null,
+                coordinateSource: loc.lat != null ? 'district_centroid' : 'open_meteo_geocoding',
+                canonicalMarketId: matchedPreset?.canonicalMarketId ?? null,
+              });
+            }}
+          />
+
+          <div className="space-y-1.5">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--ap-text-muted)]">
+              Verified NASA POWER Historical Market Anchors (7 Covered Mandis):
+            </p>
+            <div className={isMobileAppShell ? 'flex gap-2 overflow-x-auto pb-1 no-scrollbar' : 'flex flex-wrap gap-1.5'}>
+              {VERIFIED_NASA_POWER_PRESETS.map((preset) => {
+                const selected = contextLoc.canonicalMarketId === preset.canonicalMarketId;
+                return (
+                  <button
+                    key={preset.canonicalMarketId}
+                    type="button"
+                    aria-pressed={selected}
+                    onClick={() => {
+                      setGeoNotice(null);
+                      setContextLoc({
+                        locationQuery: preset.locationName,
+                        displayLabel: `${preset.locationName}, ${preset.state} (${preset.label.split(' (')[0]})`,
+                        country: 'India',
+                        state: preset.state,
+                        district: preset.district,
+                        market: preset.label.split(' (')[0],
+                        lat: preset.lat,
+                        lng: preset.lng,
+                        coordinateSource: 'verified_market_coordinates',
+                        canonicalMarketId: preset.canonicalMarketId,
+                      });
+                    }}
+                    className={`min-h-[38px] shrink-0 inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold cursor-pointer transition-colors ${
+                      selected
+                        ? 'bg-[var(--ap-accent-teal)] text-[var(--ap-text-inverse)] border-transparent'
+                        : 'bg-[var(--ap-bg-subtle)] text-[var(--ap-text-secondary)] border-[var(--ap-border-subtle)] hover:text-[var(--ap-text-primary)]'
+                    }`}
+                  >
+                    <MapPin size={12} />
+                    <span>{preset.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {savedMarkets.length > 0 ? (
+            <div className="pt-2 border-t border-[var(--ap-border-subtle)] space-y-1.5">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--ap-text-muted)] flex items-center gap-1.5">
+                <BookmarkCheck size={12} /> Saved Workspace Mandis:
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                {savedMarkets.map((sm) => {
+                  const selected = contextLoc.canonicalMarketId === sm.canonical_market_id;
+                  return (
+                    <button
+                      key={sm.id}
+                      type="button"
+                      onClick={() => {
+                        setGeoNotice(null);
+                        setContextLoc({
+                          locationQuery: sm.market.district || sm.market.market_name,
+                          displayLabel: `${sm.market.market_name}, ${sm.market.state}`,
+                          country: sm.market.country_iso2 === 'IN' ? 'India' : sm.market.country_iso2,
+                          state: sm.market.state,
+                          district: sm.market.district,
+                          market: sm.market.market_name,
+                          lat: sm.market.lat,
+                          lng: sm.market.lng,
+                          coordinateSource: sm.market.coordinates_verified ? 'verified_market_coordinates' : 'open_meteo_geocoding',
+                          canonicalMarketId: sm.canonical_market_id,
+                        });
+                      }}
+                      className={`min-h-[38px] inline-flex items-center gap-1.5 rounded-[var(--ap-radius-sm)] border px-3 py-1 text-xs font-semibold cursor-pointer ${
+                        selected
+                          ? 'bg-[var(--ap-accent-teal-soft)] border-[var(--ap-accent-teal)] text-[var(--ap-accent-teal)]'
+                          : 'bg-[var(--ap-bg-subtle)] border-[var(--ap-border-subtle)] text-[var(--ap-text-secondary)]'
+                      }`}
+                    >
+                      {sm.market.market_name} ({sm.market.state})
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ) : null}
+        </div>
+      </Card>
 
       {/* E. Hourly Forecast Unavailable Disclosure & 7-Day Daily Forecast */}
       {(activeTab === 'overview' || activeTab === 'forecast') ? (

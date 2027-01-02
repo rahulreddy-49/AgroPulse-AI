@@ -541,6 +541,7 @@ export const FarmEconomicsView: React.FC = () => {
               variant="crop"
               commodity={scenario.farm_details.crop_id || 'wheat'}
               size="sm"
+              photo
             />
             <Link to="/markets">
               <Button size="sm" variant="secondary">
@@ -562,36 +563,43 @@ export const FarmEconomicsView: React.FC = () => {
         detail="AgroPulse does not prefill official government cost-of-cultivation benchmarks because verified district cultivation cost datasets are unavailable. Every cost item is user-entered, and observed AGMARKNET prices carry their historical observation date."
       />
 
-      {/* Action & Navigation Strip */}
+      {/* Action & Navigation Strip (Reference 02 clean tab row above toolbar) */}
       <Card>
-        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
-          <TabBar
-            activeId={activeTab}
-            onChange={(id) => setActiveTab(id as typeof activeTab)}
-            items={[
-              { id: 'calculator', label: 'Cost & Profit Planner' },
-              { id: 'sensitivity', label: 'Sensitivity' },
-              { id: 'comparison', label: 'Compare', count: comparisonDrafts.length },
-              { id: 'crossMandi', label: 'Cross-Mandi Preview' },
-              { id: 'saved', label: 'Saved', count: savedScenarios.length },
-            ]}
-          />
-          <div className="flex flex-wrap items-center gap-2">
-            <Button size="sm" variant="subtle" onClick={loadIllustrativeExample}>
-              Load ₹1L / ₹40k / ₹10k Example
-            </Button>
-            <Button size="sm" variant="secondary" iconLeft={<Layers size={14} />} onClick={handleAddToComparison}>
-              Add to Compare
-            </Button>
-            <Button
-              size="sm"
-              variant="primary"
-              iconLeft={<Save size={14} />}
-              onClick={handleSaveScenario}
-              disabled={savedLoading}
-            >
-              {editingScenarioId ? 'Update Saved' : 'Save Scenario'}
-            </Button>
+        <div className="flex flex-col gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <TabBar
+              activeId={activeTab}
+              onChange={(id) => setActiveTab(id as typeof activeTab)}
+              items={[
+                { id: 'calculator', label: 'Cost & Profit Planner' },
+                { id: 'sensitivity', label: 'Sensitivity' },
+                { id: 'comparison', label: 'Compare', count: comparisonDrafts.length },
+                { id: 'crossMandi', label: 'Cross-Mandi Preview' },
+                { id: 'saved', label: 'Saved', count: savedScenarios.length },
+              ]}
+            />
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[var(--ap-border-subtle)]">
+            <span className="text-[11px] font-medium text-[var(--ap-text-muted)]">
+              Transparent user-entered cost arithmetic — verified market rates apply strictly on demand.
+            </span>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button size="sm" variant="subtle" onClick={loadIllustrativeExample}>
+                Load ₹1L / ₹40k / ₹10k Example
+              </Button>
+              <Button size="sm" variant="secondary" iconLeft={<Layers size={14} />} onClick={handleAddToComparison}>
+                Add to Compare
+              </Button>
+              <Button
+                size="sm"
+                variant="primary"
+                iconLeft={<Save size={14} />}
+                onClick={handleSaveScenario}
+                disabled={savedLoading}
+              >
+                {editingScenarioId ? 'Update Saved' : 'Save Scenario'}
+              </Button>
+            </div>
           </div>
         </div>
         {saveNotice ? (

@@ -31,7 +31,7 @@ export const TabBar: React.FC<TabBarProps> = ({
     <div
       role="tablist"
       aria-label={ariaLabel}
-      className={`inline-flex flex-wrap max-w-full items-center gap-1.5 rounded-[var(--ap-radius-md)] border border-[var(--ap-border-subtle)] bg-[var(--ap-bg-subtle)] p-1 ${className}`}
+      className={`flex flex-wrap w-full sm:inline-flex sm:w-auto max-w-full items-center gap-1.5 rounded-[var(--ap-radius-md)] border border-[var(--ap-border-subtle)] bg-[var(--ap-bg-subtle)] p-1 ${className}`}
     >
       {items.map((item) => {
         const selected = item.id === activeId;
@@ -42,14 +42,14 @@ export const TabBar: React.FC<TabBarProps> = ({
             role="tab"
             aria-selected={selected}
             onClick={() => onChange(item.id)}
-            className={`min-h-[44px] inline-flex items-center gap-1.5 rounded-[var(--ap-radius-sm)] px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+            className={`min-h-[44px] min-w-0 max-w-full inline-flex items-center gap-1.5 rounded-[var(--ap-radius-sm)] px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
               selected
                 ? 'bg-[var(--ap-bg-surface)] text-[var(--ap-accent-teal)] shadow-[var(--ap-shadow-card)] border border-[var(--ap-status-success-border)]'
                 : 'text-[var(--ap-text-secondary)] hover:text-[var(--ap-text-primary)] border border-transparent'
             }`}
           >
             {item.icon ? <span className="shrink-0">{item.icon}</span> : null}
-            <span className="truncate">{item.label}</span>
+            <span className="min-w-0 whitespace-normal sm:whitespace-nowrap text-left leading-snug">{item.label}</span>
             {item.count !== undefined ? (
               <span className="ap-font-mono rounded-full bg-[var(--ap-bg-subtle)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--ap-text-muted)]">
                 {item.count}
@@ -116,7 +116,7 @@ export const FilterBar: React.FC<FilterBarProps> = ({
         </div>
       ) : null}
 
-      {children ? <div className="flex flex-wrap items-center gap-2 min-w-0">{children}</div> : null}
+      {children ? <div className="flex flex-wrap items-center gap-2 min-w-0 w-full sm:w-auto max-w-full">{children}</div> : null}
       {actions ? <div className="flex flex-wrap items-center gap-2 ml-auto min-w-0">{actions}</div> : null}
     </div>
   );
