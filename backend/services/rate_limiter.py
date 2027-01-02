@@ -32,6 +32,7 @@ DEFAULT_UPLOAD_LIMIT_PER_MIN = 5
 DEFAULT_MARKET_COMPARE_LIMIT_PER_MIN = 60
 DEFAULT_ADMIN_MUTATION_LIMIT_PER_MIN = 30
 DEFAULT_ADMIN_READ_LIMIT_PER_MIN = 120
+DEFAULT_AUTH_LIMIT_PER_MIN = 30
 DEFAULT_MAX_CHAT_BODY_BYTES = 16 * 1024
 DEFAULT_MAX_PREDICT_BODY_BYTES = 16 * 1024
 DEFAULT_MAX_CHAT_MESSAGE_CHARS = 4000
@@ -627,6 +628,7 @@ class RateLimitConfig:
     market_compare_limit: int = DEFAULT_MARKET_COMPARE_LIMIT_PER_MIN
     admin_mutation_limit: int = DEFAULT_ADMIN_MUTATION_LIMIT_PER_MIN
     admin_read_limit: int = DEFAULT_ADMIN_READ_LIMIT_PER_MIN
+    auth_limit: int = DEFAULT_AUTH_LIMIT_PER_MIN
     max_chat_body_bytes: int = DEFAULT_MAX_CHAT_BODY_BYTES
     max_predict_body_bytes: int = DEFAULT_MAX_PREDICT_BODY_BYTES
     max_chat_message_chars: int = DEFAULT_MAX_CHAT_MESSAGE_CHARS
@@ -652,6 +654,7 @@ class RateLimitConfig:
             "market_compare": EndpointPolicy("market_compare", "/markets/compare", self.market_compare_limit, self.window_seconds),
             "admin_mutation": EndpointPolicy("admin_mutation", "/admin/mutations", self.admin_mutation_limit, self.window_seconds),
             "admin_read": EndpointPolicy("admin_read", "/admin/reads", self.admin_read_limit, self.window_seconds),
+            "auth": EndpointPolicy("auth", "/auth", self.auth_limit, self.window_seconds),
         }
 
     @classmethod
@@ -673,6 +676,10 @@ class RateLimitConfig:
         admin_read_limit = _parse_positive_int(
             os.getenv("RATE_LIMIT_ADMIN_READ_PER_MINUTE"),
             DEFAULT_ADMIN_READ_LIMIT_PER_MIN,
+        )
+        auth_limit = _parse_positive_int(
+            os.getenv("RATE_LIMIT_AUTH_PER_MINUTE"),
+            DEFAULT_AUTH_LIMIT_PER_MIN,
         )
         max_chat_body_bytes = _parse_positive_int(os.getenv("MAX_CHAT_BODY_BYTES"), DEFAULT_MAX_CHAT_BODY_BYTES, min_value=512, max_value=1_048_576)
         max_predict_body_bytes = _parse_positive_int(os.getenv("MAX_PREDICT_BODY_BYTES"), DEFAULT_MAX_PREDICT_BODY_BYTES, min_value=512, max_value=1_048_576)
@@ -739,6 +746,7 @@ class RateLimitConfig:
             market_compare_limit=market_compare_limit,
             admin_mutation_limit=admin_mutation_limit,
             admin_read_limit=admin_read_limit,
+            auth_limit=auth_limit,
             max_chat_body_bytes=max_chat_body_bytes,
             max_predict_body_bytes=max_predict_body_bytes,
             max_chat_message_chars=max_chat_message_chars,
@@ -776,10 +784,13 @@ class _UnconfiguredSharedStore:
 
 
 class RateLimiter:
-    """Coordinator enforcing endpoint rate policies and safe error responses."""
+    """Coordinator enforcing endpoint rate policies, safe fallback, and safe error responses."""
 
     def __init__(self, config: RateLimitConfig, store: RateLimitStore | None = None) -> None:
         self.config = config
+        self._fallback_store = InMemorySlidingWindowStore()
+        self._fallback_active: bool = False
+        self._fallback_count: int = 0
         if store is not None:
             self.store: RateLimitStore = store
         elif config.backend == "redis":
@@ -807,6 +818,23 @@ class RateLimiter:
     def get_client_ip(self, request: Request) -> str:
         return resolve_client_ip(request, self.config.trusted_proxy_networks)
 
+    def get_runtime_status(self) -> dict[str, object]:
+        """Return safe non-secret rate-limiter topology & fallback status."""
+        effective_shared = bool(self.store.is_shared and not self._fallback_active)
+        effective_backend = "memory_fallback" if self._fallback_active else self.store.backend_name
+        return {
+            "backend": effective_backend,
+            "configured_backend": self.config.backend,
+            "shared": effective_shared,
+            "scope": "shared" if effective_shared else "process-local",
+            "fallback_active": bool(self._fallback_active),
+            "fallback_count": int(self._fallback_count),
+            "fail_closed": bool(self.config.fail_closed),
+            "multi_worker_expected": bool(self.config.multi_worker_expected),
+            "trusted_proxies_count": len(self.config.trusted_proxy_networks),
+            "auth_limit_per_minute": int(self.config.auth_limit),
+        }
+
     async def check_request(
         self,
         request: Request,
@@ -830,9 +858,11 @@ class RateLimiter:
             secret_salt=os.getenv("SECRET_KEY", "").strip(),
         )
 
+        degraded_fallback = False
         try:
             decision = await self.store.check_and_consume(key, policy.limit, policy.window_seconds)
-        except RateLimitStoreUnavailableError as exc:
+            self._fallback_active = False
+        except (RateLimitStoreUnavailableError, Exception) as exc:
             logger.error(f"Shared rate-limit store unavailable for {policy.path}: {type(exc).__name__}")
             if self.config.fail_closed:
                 raise HTTPException(
@@ -840,24 +870,24 @@ class RateLimiter:
                     detail="Rate-limit verification temporarily unavailable. Please retry shortly.",
                     headers={"Retry-After": "5"},
                 )
-            return None
-        except Exception as exc:
-            logger.error(f"Unexpected rate-limit store error for {policy.path}: {type(exc).__name__}")
-            if self.config.fail_closed:
-                raise HTTPException(
-                    status_code=503,
-                    detail="Rate-limit verification temporarily unavailable. Please retry shortly.",
-                    headers={"Retry-After": "5"},
-                )
-            return None
+            # Explicit degraded fallback mode: continue enforcing per-worker limits via memory store
+            # rather than disabling rate limiting completely, and disclose degradation honestly.
+            self._fallback_active = True
+            self._fallback_count += 1
+            degraded_fallback = True
+            decision = await self._fallback_store.check_and_consume(key, policy.limit, policy.window_seconds)
 
         headers = decision.to_headers()
+        if degraded_fallback:
+            headers["X-RateLimit-Mode"] = "degraded-memory-fallback"
         if response is not None:
             for h_key, h_val in headers.items():
                 response.headers[h_key] = h_val
 
         if not decision.allowed:
-            logger.warning(f"Rate limit exceeded on {policy.path} (store={decision.store_backend}).")
+            logger.warning(
+                f"Rate limit exceeded on {policy.path} (store={decision.store_backend}, fallback={degraded_fallback})."
+            )
             raise HTTPException(
                 status_code=429,
                 detail=f"Rate limit exceeded for {policy.path}. Please retry after {decision.retry_after_seconds} seconds.",
@@ -869,13 +899,20 @@ class RateLimiter:
     async def ping_store(self) -> bool:
         """Verify shared rate-limit backend readiness safely."""
         if hasattr(self.store, "ping"):
-            return bool(await self.store.ping())
+            ok = bool(await self.store.ping())
+            if ok:
+                self._fallback_active = False
+            return ok
         return self.config.backend == "memory"
 
     def reset(self) -> None:
+        self._fallback_active = False
+        self._fallback_count = 0
+        self._fallback_store.reset()
         self.store.reset()
 
     async def aclose(self) -> None:
+        await self._fallback_store.aclose()
         await self.store.aclose()
 
 

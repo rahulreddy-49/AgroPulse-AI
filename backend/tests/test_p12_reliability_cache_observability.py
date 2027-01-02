@@ -589,12 +589,14 @@ class P12ObservabilityHealthAndConfigTests(unittest.TestCase):
                     redis_url="redis://:secretpass@127.0.0.1:6379/0",
                     multi_worker_expected=True,
                 )
+                orig_limiter = app.state.rate_limiter
                 app.state.rate_limiter = UnhealthyRedisLimiter(config=bad_cfg)
                 unready_resp = client.get("/health/ready")
                 self.assertEqual(unready_resp.status_code, 503)
                 self.assertEqual(unready_resp.json()["status"], "unavailable")
                 self.assertEqual(unready_resp.json()["checks"]["rate_limiter_redis"], "unavailable")
                 self.assertNotIn("secretpass", unready_resp.text)
+                app.state.rate_limiter = orig_limiter
 
                 # /admin/metrics RBAC: 401 anon, 403 farmer, 200 X-Admin-API-Key
                 self.assertEqual(client.get("/admin/metrics").status_code, 401)

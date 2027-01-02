@@ -93,8 +93,18 @@ class AdminGovernanceService:
         else:
             gemini_status = "NOT_CONFIGURED"
 
-        rl_backend = rate_limiter.store.backend_name if rate_limiter is not None else "unknown"
-        rl_shared = bool(rate_limiter.store.is_shared) if rate_limiter is not None else False
+        rl_status = (
+            rate_limiter.get_runtime_status()
+            if rate_limiter is not None and hasattr(rate_limiter, "get_runtime_status")
+            else {
+                "backend": rate_limiter.store.backend_name if rate_limiter is not None else "unknown",
+                "shared": bool(rate_limiter.store.is_shared) if rate_limiter is not None else False,
+                "fallback_active": False,
+            }
+        )
+        rl_backend = str(rl_status.get("backend", "unknown"))
+        rl_shared = bool(rl_status.get("shared", False))
+        rl_fallback = bool(rl_status.get("fallback_active", False))
         rl_scope = "shared" if rl_shared else "process-local"
 
         return {
@@ -102,15 +112,20 @@ class AdminGovernanceService:
             "strict_env": bool(strict_env),
             "config_valid": bool(production_config_status.get("valid", False)),
             "api_docs_enabled": bool(production_config_status.get("api_docs_enabled", False)),
+            "security_headers_enabled": True,
+            "auth_rate_limiting_enabled": True,
             "admin_api_key_status": "CONFIGURED" if admin_key_ok else "NOT_CONFIGURED",
             "jwt_signing_key_status": "CONFIGURED" if secret_key_ok else "NOT_CONFIGURED",
             "data_gov_api_status": "CONFIGURED" if data_gov_ok else "NOT_CONFIGURED",
             "rate_limiter": {
                 "backend": rl_backend,
                 "shared": rl_shared,
+                "fallback_active": rl_fallback,
                 "scope": rl_scope,
                 "multi_worker_note": (
-                    "Shared Redis limiter active."
+                    "Degraded fallback active: Redis store unavailable; enforcing process-local memory limits."
+                    if rl_fallback
+                    else "Shared Redis limiter active."
                     if rl_shared
                     else "Process-local in-memory limiter; multi-worker coordination requires configured Redis (P5.1)."
                 ),

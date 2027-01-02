@@ -31,6 +31,7 @@ export interface AdminOperationalConfig {
   rate_limiter: {
     backend: string;
     shared: boolean;
+    fallback_active?: boolean;
     scope: 'shared' | 'process-local' | string;
     multi_worker_note: string;
   };
@@ -248,7 +249,10 @@ export interface AdminMetricsResponse {
   };
   rate_limiter: {
     backend: string;
+    configured_backend?: string;
     shared: boolean;
+    fallback_active?: boolean;
+    fallback_count?: number;
   };
 }
 

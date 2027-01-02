@@ -1,0 +1,39 @@
+# AgroPulse-AI Systemd Unit Template (Multi-Worker + Shared Redis Rate Limiter)
+[Unit]
+Description=AgroPulse-AI FastAPI Multi-Worker Service (Requires Redis)
+After=network-online.target local-fs.target redis.service
+Wants=network-online.target
+Requires=redis.service
+
+[Service]
+Type=simple
+User=agropulse
+Group=agropulse
+WorkingDirectory=/opt/agropulse/AgroPulse-AI/backend
+EnvironmentFile=/etc/agropulse/backend.env
+Environment=UVICORN_WORKERS=2
+Environment=RATE_LIMIT_MULTI_WORKER=true
+Environment=RATE_LIMIT_BACKEND=redis
+
+# --no-proxy-headers preserves direct peer IP so TRUSTED_PROXY_CIDRS strictly governs forwarding headers
+ExecStart=/opt/agropulse/venv/bin/python -m uvicorn main:app --host 127.0.0.1 --port 8000 --workers ${UVICORN_WORKERS} --log-level info --no-access-log --no-proxy-headers
+
+KillSignal=SIGTERM
+TimeoutStopSec=30
+Restart=on-failure
+RestartSec=5
+StartLimitIntervalSec=300
+StartLimitBurst=5
+
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadOnlyPaths=/var/lib/agropulse/models
+ReadWritePaths=/var/lib/agropulse/data /var/log/agropulse
+
+StandardOutput=append:/var/log/agropulse/backend.log
+StandardError=append:/var/log/agropulse/backend-error.log
+
+[Install]
+WantedBy=multi-user.target

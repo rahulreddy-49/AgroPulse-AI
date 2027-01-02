@@ -319,6 +319,8 @@ def get_production_config_status() -> dict:
     normalized_env = "staging" if raw_env == "staging" else ("production" if raw_env in {"production", "prod"} else "development")
     missing_or_invalid: list[str] = []
     if strict_mode:
+        if strict_mode and os.getenv("DEBUG", "").strip().lower() in {"1", "true", "yes", "on"}:
+            missing_or_invalid.append("DEBUG")
         if not get_allowed_origins():
             missing_or_invalid.append("ALLOWED_ORIGINS")
         admin_key = os.getenv("ADMIN_API_KEY", "").strip()
@@ -634,6 +636,7 @@ def create_app(rate_limit_store: RateLimitStore | None = None) -> FastAPI:
     rate_limit_market_compare = make_rate_limit_dependency("market_compare")
     rate_limit_admin_mutation = make_rate_limit_dependency("admin_mutation", include_admin_principal=True)
     rate_limit_admin_read = make_rate_limit_dependency("admin_read", include_admin_principal=True)
+    rate_limit_auth = make_rate_limit_dependency("auth")
     predict_body_guard = make_predict_body_guard()
 
     def _safe_record_admin_audit(
@@ -757,6 +760,15 @@ def create_app(rate_limit_store: RateLimitStore | None = None) -> FastAPI:
         )
         response.headers["X-Process-Time"] = f"{process_time:.4f}"
         response.headers["X-Request-ID"] = corr_id
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("X-Frame-Options", "DENY")
+        response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+        response.headers.setdefault("Permissions-Policy", "geolocation=(), microphone=(), camera=()")
+        if request.url.path.startswith(("/auth/", "/admin/")):
+            response.headers.setdefault("Cache-Control", "no-store")
+            response.headers.setdefault("Pragma", "no-cache")
+        if is_strict_env():
+            response.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
         return response
 
     allowed_origins = get_allowed_origins()
@@ -770,7 +782,7 @@ def create_app(rate_limit_store: RateLimitStore | None = None) -> FastAPI:
 
     application.include_router(ai_router, prefix="/api/ai", tags=["AI Intelligence"])
 
-    @application.post("/auth/register", response_model=PublicUserResponse, status_code=201)
+    @application.post("/auth/register", response_model=PublicUserResponse, status_code=201, dependencies=[Depends(rate_limit_auth)])
     def register_account(payload: RegisterRequest, request: Request):
         """Public self-registration strictly assigning default FARMER role."""
         corr_id = getattr(request.state, "correlation_id", "")
@@ -788,7 +800,7 @@ def create_app(rate_limit_store: RateLimitStore | None = None) -> FastAPI:
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc))
 
-    @application.post("/auth/login", response_model=AuthTokenResponse)
+    @application.post("/auth/login", response_model=AuthTokenResponse, dependencies=[Depends(rate_limit_auth)])
     def login_account(payload: LoginRequest, request: Request, response: Response):
         """Authenticate credentials and issue short-lived JWT + HttpOnly rotated refresh cookie."""
         corr_id = getattr(request.state, "correlation_id", "")
@@ -818,7 +830,7 @@ def create_app(rate_limit_store: RateLimitStore | None = None) -> FastAPI:
             user=PublicUserResponse(**session_data["user"]),
         )
 
-    @application.post("/auth/refresh", response_model=AuthTokenResponse)
+    @application.post("/auth/refresh", response_model=AuthTokenResponse, dependencies=[Depends(rate_limit_auth)])
     def refresh_account_session(request: Request, response: Response):
         """Rotate HttpOnly refresh session token (enforcing Origin + CSRF verification and replay detection)."""
         _validate_cookie_request_origin(request)
@@ -1973,16 +1985,18 @@ def create_app(rate_limit_store: RateLimitStore | None = None) -> FastAPI:
         _actor: dict = Depends(make_permission_dependency(Permission.ADMIN_SECURITY_MANAGE, allow_admin_api_key=True)),
     ):
         limiter: RateLimiter | None = getattr(request.app.state, "rate_limiter", None)
+        rl_status = limiter.get_runtime_status() if limiter is not None else {
+            "backend": "unknown",
+            "shared": False,
+            "fallback_active": False,
+        }
         return {
             "metrics": runtime_metrics.snapshot(),
             "caches": {
                 "statistical_forecast": statistical_forecast_service.get_cache_stats(),
                 "ml_predict": crop_model.predict_cache.get_stats(),
             },
-            "rate_limiter": {
-                "backend": limiter.store.backend_name if limiter is not None else "unknown",
-                "shared": bool(limiter.store.is_shared) if limiter is not None else False,
-            },
+            "rate_limiter": rl_status,
         }
 
     @application.get("/admin/governance/overview", dependencies=[Depends(rate_limit_admin_read)])
@@ -2061,8 +2075,14 @@ def create_app(rate_limit_store: RateLimitStore | None = None) -> FastAPI:
         db_ready = db_status["database_ready"]
         app_db_ready = bool(app_db_status.get("ready"))
         limiter: RateLimiter | None = getattr(request.app.state, "rate_limiter", None)
-        rl_backend = limiter.store.backend_name if limiter is not None else "memory"
-        rl_shared = bool(limiter.store.is_shared) if limiter is not None else False
+        rl_status = limiter.get_runtime_status() if limiter is not None else {
+            "backend": "memory",
+            "shared": False,
+            "scope": "process-local",
+            "fallback_active": False,
+        }
+        rl_backend = str(rl_status["backend"])
+        rl_shared = bool(rl_status["shared"])
         overall_status = "healthy" if (db_ready and app_db_ready and model_loaded) else "degraded"
         return {
             "status": overall_status,
@@ -2096,7 +2116,8 @@ def create_app(rate_limit_store: RateLimitStore | None = None) -> FastAPI:
                 "rate_limiter": {
                     "backend": rl_backend,
                     "shared": rl_shared,
-                    "scope": "shared" if rl_shared else "process-local",
+                    "scope": str(rl_status["scope"]),
+                    "fallback_active": bool(rl_status.get("fallback_active", False)),
                     "required": bool(is_strict_env() and limiter is not None and limiter.config.multi_worker_expected),
                 },
                 "forecast_cache": {

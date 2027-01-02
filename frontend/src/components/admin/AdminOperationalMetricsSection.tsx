@@ -151,6 +151,9 @@ export const AdminOperationalMetricsSection: React.FC = () => {
   }, []);
 
   const isSharedLimiter = Boolean(metrics?.rate_limiter?.shared ?? opConfig?.rate_limiter?.shared);
+  const isFallbackActive = Boolean(
+    metrics?.rate_limiter?.fallback_active ?? opConfig?.rate_limiter?.fallback_active
+  );
 
   return (
     <div className="space-y-4">
@@ -226,7 +229,18 @@ export const AdminOperationalMetricsSection: React.FC = () => {
               title="Rate-Limit Rejections"
               value={formatCountOrUnavailable(metrics.metrics?.http?.rate_limit_rejections)}
               caption={`Backend: ${metrics.rate_limiter?.backend ?? 'unknown'}`}
-              provenance={{ label: metrics.rate_limiter?.shared ? 'Shared' : 'In-Memory', tone: metrics.rate_limiter?.shared ? 'verified' : 'warning' }}
+              provenance={{
+                label: isFallbackActive
+                  ? 'Degraded Fallback'
+                  : metrics.rate_limiter?.shared
+                  ? 'Shared'
+                  : 'In-Memory',
+                tone: isFallbackActive
+                  ? 'warning'
+                  : metrics.rate_limiter?.shared
+                  ? 'verified'
+                  : 'warning',
+              }}
               icon={<Gauge size={16} />}
               tone="blue"
             />
