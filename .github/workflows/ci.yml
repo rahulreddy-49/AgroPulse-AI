@@ -95,3 +95,97 @@ jobs:
           assert not sec, f"Unexpected secret token reference in dist: {sec}"
           print("CI_DIST_SECURITY_OK")
           PY
+
+  redis7-integration:
+    name: Redis 7 Multi-Worker Integration Verification
+    runs-on: ubuntu-latest
+    services:
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 127.0.0.1:6379:6379
+        options: >-
+          --health-cmd "redis-cli ping | grep -q PONG"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+
+      - name: Create isolated virtualenv and install pinned dependencies
+        run: |
+          python -m venv .ci_venv
+          .ci_venv/bin/python -m pip install --upgrade pip
+          .ci_venv/bin/pip install -r requirements.txt
+          .ci_venv/bin/pip check
+
+      - name: Configure ephemeral Redis 7 auth and verify NOAUTH enforcement
+        run: |
+          .ci_venv/bin/python - <<'PY'
+          import os
+          import secrets
+          import socket
+          from pathlib import Path
+
+          def resp_cmd(*parts: str) -> bytes:
+              out = [f"*{len(parts)}\r\n".encode("ascii")]
+              for p in parts:
+                  b = p.encode("utf-8")
+                  out.append(f"${len(b)}\r\n".encode("ascii"))
+                  out.append(b + b"\r\n")
+              return b"".join(out)
+
+          def recv_line(sock: socket.socket) -> str:
+              chunks = []
+              while True:
+                  ch = sock.recv(1)
+                  if not ch:
+                      break
+                  chunks.append(ch)
+                  if ch == b"\n":
+                      break
+              return b"".join(chunks).decode("utf-8", errors="replace").strip()
+
+          pw = secrets.token_hex(16)
+          print(f"::add-mask::{pw}")
+          redis_url = f"redis://:{pw}@127.0.0.1:6379/0"
+          print(f"::add-mask::{redis_url}")
+
+          with socket.create_connection(("127.0.0.1", 6379), timeout=5.0) as s:
+              s.sendall(resp_cmd("CONFIG", "SET", "requirepass", pw))
+              set_reply = recv_line(s)
+              assert set_reply == "+OK", f"Failed to set requirepass: {set_reply}"
+
+          # Unauthenticated PING must now fail with NOAUTH
+          with socket.create_connection(("127.0.0.1", 6379), timeout=5.0) as s:
+              s.sendall(resp_cmd("PING"))
+              unauth_reply = recv_line(s)
+              assert "NOAUTH" in unauth_reply, f"Expected NOAUTH reply, got: {unauth_reply}"
+
+          # Authenticated PING must return PONG and report Redis 7.x
+          with socket.create_connection(("127.0.0.1", 6379), timeout=5.0) as s:
+              s.sendall(resp_cmd("AUTH", pw))
+              assert recv_line(s) == "+OK", "Authenticated AUTH failed"
+              s.sendall(resp_cmd("PING"))
+              assert recv_line(s) == "+PONG", "Authenticated PING failed"
+
+          with Path(os.environ["GITHUB_ENV"]).open("a", encoding="utf-8") as gh_env:
+              gh_env.write(f"REDIS_INTEGRATION_URL={redis_url}\n")
+
+          print("REDIS7_SERVICE_AUTH_CONFIGURED_OK")
+          PY
+
+      - name: Run real Redis 7 multi-worker integration test suite
+        run: |
+          .ci_venv/bin/python -m unittest tests.test_p51_load_and_backup_w4.P51Workstream4BackupAndLoadTests.test_optional_real_redis7_integration_if_configured -v

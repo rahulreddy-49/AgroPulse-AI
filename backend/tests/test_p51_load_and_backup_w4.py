@@ -29,6 +29,7 @@ from services.backup_restore_service import (
 )
 from services.rate_limiter import RateLimiter
 from tests.test_p51_multiworker_security_w3 import (
+    _create_temp_market_db,
     _find_free_port,
     _http_req,
     _running_resp_broker,
@@ -489,10 +490,86 @@ class P51Workstream4BackupAndLoadTests(unittest.TestCase):
     )
     def test_optional_real_redis7_integration_if_configured(self) -> None:
         import asyncio
-        from services.rate_limiter import RateLimitConfig
+        import uuid
+        from urllib.parse import urlunparse, urlparse
+        from fastapi.testclient import TestClient
+        import main as app_main
+        from services.rate_limiter import (
+            RateLimitConfig,
+            RateLimitStoreUnavailableError,
+            RedisSlidingWindowStore,
+            _encode_resp_command,
+            _read_resp_value,
+            validate_redis_url,
+        )
 
         url = os.environ["REDIS_INTEGRATION_URL"].strip()
-        limiter = RateLimiter(
+        host, port, username, password, db, use_tls = validate_redis_url(url)
+        run_nonce = uuid.uuid4().hex[:8]
+
+        # 1. Verify actual Redis 7 server identity & authentication behavior directly over RESP2
+        async def _verify_server_and_auth() -> str:
+            import ssl as _ssl
+
+            ssl_ctx = _ssl.create_default_context() if use_tls else None
+            reader, writer = await asyncio.wait_for(
+                asyncio.open_connection(host, port, ssl=ssl_ctx),
+                timeout=3.0,
+            )
+            try:
+                if password is not None:
+                    if username:
+                        writer.write(_encode_resp_command("AUTH", username, password))
+                    else:
+                        writer.write(_encode_resp_command("AUTH", password))
+                    await writer.drain()
+                    auth_reply = await asyncio.wait_for(_read_resp_value(reader), timeout=3.0)
+                    self.assertEqual(str(auth_reply).upper(), "OK")
+
+                writer.write(_encode_resp_command("INFO", "server"))
+                await writer.drain()
+                info_raw = str(await asyncio.wait_for(_read_resp_value(reader), timeout=3.0))
+                version_line = next(
+                    (ln.strip() for ln in info_raw.splitlines() if ln.startswith("redis_version:")),
+                    "",
+                )
+                return version_line.split(":", 1)[1] if ":" in version_line else ""
+            finally:
+                writer.close()
+                try:
+                    await asyncio.wait_for(writer.wait_closed(), timeout=0.5)
+                except Exception:
+                    pass
+
+        redis_version = asyncio.run(_verify_server_and_auth())
+        self.assertTrue(
+            redis_version.startswith("7."),
+            f"Expected real Redis 7.x server, observed redis_version={redis_version!r}",
+        )
+
+        # Reject invalid password cleanly when auth is enabled
+        if password:
+            bad_parsed = urlparse(url)
+            bad_netloc = f"{username or ''}:wrong-ci-password-check@{host}:{port}"
+            bad_url = urlunparse((bad_parsed.scheme, bad_netloc, bad_parsed.path, "", "", ""))
+            bad_limiter = RateLimiter(
+                config=RateLimitConfig(
+                    enabled=True,
+                    backend="redis",
+                    redis_url=bad_url,
+                    multi_worker_expected=True,
+                    fail_closed=True,
+                    predict_limit=2,
+                )
+            )
+            try:
+                self.assertFalse(asyncio.run(bad_limiter.ping_store()))
+            finally:
+                asyncio.run(bad_limiter.aclose())
+
+        # Direct real store ping & atomic sliding-window check
+        direct_store = RedisSlidingWindowStore(url, key_prefix=f"agropulse:ci7:{run_nonce}")
+        direct_limiter = RateLimiter(
             config=RateLimitConfig(
                 enabled=True,
                 backend="redis",
@@ -500,20 +577,239 @@ class P51Workstream4BackupAndLoadTests(unittest.TestCase):
                 multi_worker_expected=True,
                 fail_closed=True,
                 predict_limit=2,
-            )
+            ),
+            store=direct_store,
         )
-
-        async def _probe() -> None:
-            self.assertTrue(await limiter.ping())
-            d1 = await limiter.check("w4_live_redis7_key", "predict")
-            d2 = await limiter.check("w4_live_redis7_key", "predict")
-            d3 = await limiter.check("w4_live_redis7_key", "predict")
-            self.assertTrue(d1.allowed)
-            self.assertTrue(d2.allowed)
+        try:
+            self.assertTrue(asyncio.run(direct_limiter.ping_store()))
+            d1 = asyncio.run(direct_store.check_and_consume(f"direct:{run_nonce}", 2, 60))
+            d2 = asyncio.run(direct_store.check_and_consume(f"direct:{run_nonce}", 2, 60))
+            d3 = asyncio.run(direct_store.check_and_consume(f"direct:{run_nonce}", 2, 60))
+            self.assertTrue(d1.allowed and d2.allowed)
             self.assertFalse(d3.allowed)
-            await limiter.aclose()
+            self.assertEqual(d1.store_backend, "redis")
+        finally:
+            asyncio.run(direct_limiter.aclose())
 
-        asyncio.run(_probe())
+        # 2. Two independent OS uvicorn workers sharing real Redis 7 rate-limit state
+        # Use isolated temp AppDB + temp market DB so CI runners do not require gitignored local data files.
+        shared_app_db_path = self.tmp_root / f"redis7_workers_{run_nonce}.db"
+        temp_app_db = AppDatabase(db_path=shared_app_db_path)
+        temp_market_db_path = self.tmp_root / f"redis7_market_{run_nonce}.db"
+        _create_temp_market_db(temp_market_db_path)
+        model_dir = self.tmp_root / f"models_redis7_{run_nonce}"
+        model_dir.mkdir(parents=True, exist_ok=True)
+        for fname in ("crop_price_v2.joblib", "metadata_v2.joblib", "scaler_v2.joblib"):
+            src_file = BACKEND_DIR / "models" / fname
+            if src_file.exists():
+                shutil.copy2(src_file, model_dir / fname)
+
+        p1 = _find_free_port()
+        p2 = _find_free_port()
+        worker_env = os.environ.copy()
+        worker_env.update(
+            {
+                "ENV": "development",
+                "SECRET_KEY": f"redis7-ci-worker-secret-{run_nonce}",
+                "ADMIN_API_KEY": f"redis7-ci-admin-key-{run_nonce}",
+                "MARKET_DB_PATH": str(temp_market_db_path),
+                "APP_DB_PATH": str(shared_app_db_path),
+                "MODEL_STORAGE_PATH": str(model_dir),
+                "RATE_LIMIT_ENABLED": "true",
+                "RATE_LIMIT_MULTI_WORKER": "true",
+                "RATE_LIMIT_BACKEND": "redis",
+                "RATE_LIMIT_REDIS_URL": url,
+                "RATE_LIMIT_PREDICT_PER_MINUTE": "3",
+                "RATE_LIMIT_FAIL_CLOSED": "true",
+                "TRUSTED_PROXY_CIDRS": "127.0.0.1/32",
+            }
+        )
+        log1_path = self.tmp_root / "redis7_worker1.log"
+        log2_path = self.tmp_root / "redis7_worker2.log"
+        log1 = log1_path.open("wb")
+        log2 = log2_path.open("wb")
+        proc1 = subprocess.Popen(
+            [sys.executable, "-m", "uvicorn", "main:app", "--host", "127.0.0.1", "--port", str(p1), "--no-proxy-headers"],
+            cwd=str(BACKEND_DIR),
+            env=worker_env,
+            stdout=log1,
+            stderr=log1,
+        )
+        proc2 = subprocess.Popen(
+            [sys.executable, "-m", "uvicorn", "main:app", "--host", "127.0.0.1", "--port", str(p2), "--no-proxy-headers"],
+            cwd=str(BACKEND_DIR),
+            env=worker_env,
+            stdout=log2,
+            stderr=log2,
+        )
+        try:
+            for proc, lpath, base_url in (
+                (proc1, log1_path, f"http://127.0.0.1:{p1}"),
+                (proc2, log2_path, f"http://127.0.0.1:{p2}"),
+            ):
+                ready = False
+                for _ in range(40):
+                    if proc.poll() is not None:
+                        err_out = lpath.read_text(encoding="utf-8", errors="replace")
+                        self.fail(f"Redis 7 worker {base_url} exited early ({proc.returncode}): {err_out[-800:]}")
+                    try:
+                        st, _, body = _http_req("GET", f"{base_url}/health/ready")
+                        if st == 200 and body.get("status") == "ready":
+                            ready = True
+                            break
+                    except Exception:
+                        pass
+                    time.sleep(0.5)
+                self.assertTrue(ready, f"Redis 7 worker {base_url} did not become ready")
+
+            st_h, _, body_h = _http_req("GET", f"http://127.0.0.1:{p1}/health")
+            self.assertEqual(st_h, 200)
+            self.assertEqual(body_h["dependencies"]["rate_limiter"]["backend"], "redis")
+            self.assertTrue(body_h["dependencies"]["rate_limiter"]["shared"])
+            self.assertFalse(body_h["dependencies"]["rate_limiter"]["fallback_active"])
+
+            predict_payload = {
+                "crop_name": "Wheat",
+                "rainfall": 900.0,
+                "temperature": 26.0,
+                "demand": 5.0,
+                "region_id": 1,
+            }
+            shared_ip = f"198.51.100.{100 + (int(run_nonce[:2], 16) % 100)}"
+            client_hdr = {"X-Forwarded-For": shared_ip}
+            r1_st, r1_h, _ = _http_req("POST", f"http://127.0.0.1:{p1}/predict", payload=predict_payload, headers=client_hdr)
+            r2_st, r2_h, _ = _http_req("POST", f"http://127.0.0.1:{p2}/predict", payload=predict_payload, headers=client_hdr)
+            r3_st, r3_h, _ = _http_req("POST", f"http://127.0.0.1:{p1}/predict", payload=predict_payload, headers=client_hdr)
+            r4_st, r4_h, _ = _http_req("POST", f"http://127.0.0.1:{p2}/predict", payload=predict_payload, headers=client_hdr)
+            self.assertEqual([r1_st, r2_st, r3_st], [200, 200, 200])
+            self.assertEqual(
+                [r1_h.get("x-ratelimit-remaining"), r2_h.get("x-ratelimit-remaining"), r3_h.get("x-ratelimit-remaining")],
+                ["2", "1", "0"],
+            )
+            self.assertEqual(r4_st, 429)
+            self.assertIn("retry-after", r4_h)
+        finally:
+            for proc in (proc1, proc2):
+                if proc.poll() is None:
+                    proc.terminate()
+            for proc in (proc1, proc2):
+                try:
+                    proc.wait(timeout=5)
+                except subprocess.TimeoutExpired:
+                    proc.kill()
+            log1.close()
+            log2.close()
+
+        # 3. Fail-closed outage (HTTP 503 + Retry-After: 5) against unreachable Redis port
+        dead_port = _find_free_port()
+        dead_url = f"redis://127.0.0.1:{dead_port}/0"
+        dead_store = RedisSlidingWindowStore(dead_url, key_prefix=f"agropulse:ci7dead:{run_nonce}", max_retries=0, connect_timeout=0.3, socket_timeout=0.3)
+        fail_closed_app = app_main.create_app(rate_limit_store=dead_store)
+        fail_closed_app.state.rate_limiter = RateLimiter(
+            config=RateLimitConfig(
+                enabled=True,
+                backend="redis",
+                redis_url=dead_url,
+                multi_worker_expected=True,
+                fail_closed=True,
+                predict_limit=2,
+            ),
+            store=dead_store,
+        )
+        from unittest.mock import patch
+
+        with (
+            patch.object(app_main, "app_database", temp_app_db),
+            patch.object(app_main.statistical_forecast_service, "db_path", temp_market_db_path),
+        ):
+            with TestClient(fail_closed_app) as fc_client:
+                r503 = fc_client.post(
+                    "/predict",
+                    json={"crop_name": "Wheat", "rainfall": 900.0, "temperature": 26.0, "demand": 5.0, "region_id": 1},
+                )
+                self.assertEqual(r503.status_code, 503)
+                self.assertEqual(r503.headers.get("Retry-After"), "5")
+
+            # 4. Degraded memory fallback & real Redis 7 recovery clears fallback_active
+            class _FaultInjectableRedisProxy:
+                backend_name = "redis"
+                is_shared = True
+
+                def __init__(self, inner: RedisSlidingWindowStore) -> None:
+                    self._inner = inner
+                    self.inject_outage = False
+
+                async def ping(self) -> bool:
+                    if self.inject_outage:
+                        return False
+                    return await self._inner.ping()
+
+                async def check_and_consume(self, key: str, limit: int, window_seconds: int):
+                    if self.inject_outage:
+                        raise RateLimitStoreUnavailableError("Simulated transient Redis 7 partition")
+                    return await self._inner.check_and_consume(key, limit, window_seconds)
+
+                def reset(self) -> None:
+                    self._inner.reset()
+
+                async def aclose(self) -> None:
+                    await self._inner.aclose()
+
+            fb_proxy = _FaultInjectableRedisProxy(RedisSlidingWindowStore(url, key_prefix=f"agropulse:ci7fb:{run_nonce}"))
+            fb_app = app_main.create_app(rate_limit_store=fb_proxy)
+            fb_app.state.rate_limiter = RateLimiter(
+                config=RateLimitConfig(
+                    enabled=True,
+                    backend="redis",
+                    redis_url=url,
+                    multi_worker_expected=True,
+                    fail_closed=False,
+                    predict_limit=2,
+                ),
+                store=fb_proxy,
+            )
+            with TestClient(fb_app) as fb_client:
+                # Healthy baseline against real Redis 7
+                self.assertEqual(fb_client.get("/health/ready").status_code, 200)
+                rl_ok = fb_client.get("/health").json()["dependencies"]["rate_limiter"]
+                self.assertTrue(rl_ok["shared"])
+                self.assertFalse(rl_ok["fallback_active"])
+
+                # Inject outage -> degrades cleanly to memory fallback (still enforcing limits)
+                fb_proxy.inject_outage = True
+                p_body = {"crop_name": "Wheat", "rainfall": 900.0, "temperature": 26.0, "demand": 5.0, "region_id": 1}
+                f1 = fb_client.post("/predict", json=p_body)
+                f2 = fb_client.post("/predict", json=p_body)
+                f3 = fb_client.post("/predict", json=p_body)
+                self.assertEqual([f1.status_code, f2.status_code, f3.status_code], [200, 200, 429])
+                self.assertEqual(f1.headers.get("X-RateLimit-Mode"), "degraded-memory-fallback")
+                self.assertEqual(f3.headers.get("X-RateLimit-Mode"), "degraded-memory-fallback")
+                rl_deg = fb_client.get("/health").json()["dependencies"]["rate_limiter"]
+                self.assertTrue(rl_deg["fallback_active"])
+                self.assertFalse(rl_deg["shared"])
+                self.assertEqual(rl_deg["backend"], "memory_fallback")
+
+                # Recovery -> /health/ready pings real Redis 7 and clears fallback_active
+                fb_proxy.inject_outage = False
+                self.assertEqual(fb_client.get("/health/ready").status_code, 200)
+                rl_rec = fb_client.get("/health").json()["dependencies"]["rate_limiter"]
+                self.assertFalse(rl_rec["fallback_active"])
+                self.assertTrue(rl_rec["shared"])
+                self.assertEqual(rl_rec["backend"], "redis")
+
+        print(
+            "[P5.1_REAL_REDIS7_CI_JSON]",
+            json.dumps(
+                {
+                    "redis_version": redis_version,
+                    "auth_verified": bool(password),
+                    "wrongpass_rejected": bool(password),
+                    "two_worker_cross_limit": [200, 200, 200, 429],
+                    "fail_closed_outage": 503,
+                    "degraded_fallback_and_recovery": "PASS",
+                }
+            ),
+        )
 
 
 if __name__ == "__main__":
