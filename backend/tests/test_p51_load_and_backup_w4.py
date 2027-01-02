@@ -29,7 +29,6 @@ from services.backup_restore_service import (
 )
 from services.rate_limiter import RateLimiter
 from tests.test_p51_multiworker_security_w3 import (
-    _create_temp_market_db,
     _find_free_port,
     _http_req,
     _running_resp_broker,
@@ -592,11 +591,13 @@ class P51Workstream4BackupAndLoadTests(unittest.TestCase):
             asyncio.run(direct_limiter.aclose())
 
         # 2. Two independent OS uvicorn workers sharing real Redis 7 rate-limit state
-        # Use isolated temp AppDB + temp market DB so CI runners do not require gitignored local data files.
+        # Use isolated temp AppDB + canonical MarketRepository schema so CI runners do not require gitignored local DBs.
+        from services.market_repository import MarketRepository
+
         shared_app_db_path = self.tmp_root / f"redis7_workers_{run_nonce}.db"
         temp_app_db = AppDatabase(db_path=shared_app_db_path)
         temp_market_db_path = self.tmp_root / f"redis7_market_{run_nonce}.db"
-        _create_temp_market_db(temp_market_db_path)
+        MarketRepository(db_path=temp_market_db_path)
         model_dir = self.tmp_root / f"models_redis7_{run_nonce}"
         model_dir.mkdir(parents=True, exist_ok=True)
         for fname in ("crop_price_v2.joblib", "metadata_v2.joblib", "scaler_v2.joblib"):
