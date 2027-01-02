@@ -36,10 +36,13 @@ import {
   RadialProgressRing,
 } from '../ui';
 import {
+  badgeToneForSnapshotStatus,
   badgeToneForStatus,
   classifyAdminApiError,
+  formatAuditTimestamp,
   formatCountOrUnavailable,
   formatFloatOrUnavailable,
+  formatSnapshotFreshness,
   isRequestAborted,
 } from './adminConsoleHelpers';
 
@@ -357,6 +360,22 @@ export const AdminOverviewSection: React.FC<AdminOverviewSectionProps> = ({
                         : 'not_configured'
                     }
                   />
+                </div>
+                <div className="flex items-center justify-between gap-2 rounded-[var(--ap-radius-sm)] border border-[var(--ap-border-subtle)] bg-[var(--ap-bg-subtle)] px-3 py-2">
+                  <div className="min-w-0">
+                    <div className="font-semibold text-[var(--ap-text-secondary)]">SQLite Integrity Snapshot</div>
+                    <div className="text-[11px] text-[var(--ap-text-muted)]">
+                      {formatSnapshotFreshness(overview.db_reliability_snapshot)}
+                      {overview.db_reliability_snapshot?.last_succeeded_at
+                        ? ` · ${formatAuditTimestamp(overview.db_reliability_snapshot.last_succeeded_at)}`
+                        : ''}
+                    </div>
+                  </div>
+                  <div className="shrink-0 whitespace-nowrap">
+                    <Badge tone={badgeToneForSnapshotStatus(overview.db_reliability_snapshot?.status)}>
+                      {overview.db_reliability_snapshot?.status ?? 'NOT_CHECKED'}
+                    </Badge>
+                  </div>
                 </div>
                 <div className="flex items-center justify-between gap-2 rounded-[var(--ap-radius-sm)] border border-[var(--ap-border-subtle)] bg-[var(--ap-bg-subtle)] px-3 py-2">
                   <span className="font-semibold text-[var(--ap-text-secondary)]">Audit Security Events</span>

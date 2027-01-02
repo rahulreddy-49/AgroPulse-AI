@@ -103,6 +103,7 @@ export const AUDIT_ACTION_PRESETS: ReadonlyArray<{ value: string; label: string 
   { value: 'ADMIN_ML_UPLOAD', label: 'ADMIN_ML_UPLOAD' },
   { value: 'ADMIN_DATA_GOV_INGEST', label: 'ADMIN_DATA_GOV_INGEST' },
   { value: 'ADMIN_DATA_GOV_HISTORICAL_INGEST', label: 'ADMIN_DATA_GOV_HISTORICAL_INGEST' },
+  { value: 'ADMIN_DB_RELIABILITY_SCAN', label: 'ADMIN_DB_RELIABILITY_SCAN' },
   { value: 'GEO_ENRICHMENT_BATCH_APPROVE', label: 'GEO_ENRICHMENT_BATCH_APPROVE' },
   { value: 'GEO_ENRICHMENT_BATCH_ROLLBACK', label: 'GEO_ENRICHMENT_BATCH_ROLLBACK' },
   { value: 'GEO_IDENTITY_REVIEW_RESOLVE', label: 'GEO_IDENTITY_REVIEW_RESOLVE' },
@@ -246,6 +247,40 @@ export function formatFloatOrUnavailable(
 ): string {
   if (typeof value !== 'number' || !Number.isFinite(value)) return 'Unavailable';
   return value.toFixed(decimals);
+}
+
+export function badgeToneForSnapshotStatus(status: string | null | undefined): BadgeTone {
+  const norm = String(status ?? '').trim().toUpperCase();
+  if (norm === 'HEALTHY') return 'verified';
+  if (norm === 'RUNNING') return 'info';
+  if (norm === 'STALE') return 'warning';
+  if (norm === 'FAILED') return 'error';
+  return 'neutral';
+}
+
+export function formatSnapshotFreshness(
+  snapshot: {
+    status?: string;
+    fresh?: boolean;
+    stale?: boolean;
+    age_seconds?: number | null;
+    ttl_seconds?: number;
+  } | null | undefined
+): string {
+  if (!snapshot || snapshot.status === 'NOT_CHECKED') return 'Not checked yet';
+  if (snapshot.status === 'FAILED') return 'Failed (re-scan required)';
+  if (snapshot.status === 'RUNNING') return 'Background scan in progress';
+  if (snapshot.stale) {
+    return typeof snapshot.age_seconds === 'number'
+      ? `Stale (${Math.round(snapshot.age_seconds)}s > ${Math.round(snapshot.ttl_seconds ?? 900)}s TTL)`
+      : 'Stale';
+  }
+  if (snapshot.fresh) {
+    return typeof snapshot.age_seconds === 'number'
+      ? `Fresh (${Math.round(snapshot.age_seconds)}s / ${Math.round(snapshot.ttl_seconds ?? 900)}s TTL)`
+      : 'Fresh';
+  }
+  return 'Unavailable';
 }
 
 export function badgeToneForStatus(rawState: string | null | undefined): BadgeTone {

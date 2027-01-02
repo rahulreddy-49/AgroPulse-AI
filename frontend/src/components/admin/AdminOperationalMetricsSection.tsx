@@ -1,9 +1,10 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Cpu, Database, Gauge, RefreshCw } from 'lucide-react';
+import { Cpu, Database, Gauge, Play, RefreshCw } from 'lucide-react';
 import {
   fetchAdminDbReliability,
   fetchAdminMetrics,
   fetchAdminOperationalConfig,
+  triggerAdminDbReliabilityScan,
 } from '../../api/adminService';
 import type {
   AdminDbReliabilityResponse,
@@ -23,10 +24,13 @@ import {
   ResponsiveTable,
 } from '../ui';
 import {
+  badgeToneForSnapshotStatus,
   badgeToneForStatus,
   classifyAdminApiError,
+  formatAuditTimestamp,
   formatCountOrUnavailable,
   formatFloatOrUnavailable,
+  formatSnapshotFreshness,
   isRequestAborted,
 } from './adminConsoleHelpers';
 
@@ -37,9 +41,12 @@ export const AdminOperationalMetricsSection: React.FC = () => {
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<{ kind: string; message: string } | null>(null);
+  const [scanTriggering, setScanTriggering] = useState(false);
+  const [scanError, setScanError] = useState<string | null>(null);
   const [lastRefreshedAt, setLastRefreshedAt] = useState<string | null>(null);
   const seqRef = useRef(0);
   const ctrlRef = useRef<AbortController | null>(null);
+  const scanCtrlRef = useRef<AbortController | null>(null);
 
   const loadMetrics = useCallback(async () => {
     ctrlRef.current?.abort();
@@ -76,8 +83,72 @@ export const AdminOperationalMetricsSection: React.FC = () => {
     return () => {
       seqRef.current += 1;
       ctrlRef.current?.abort();
+      scanCtrlRef.current?.abort();
     };
   }, [loadMetrics]);
+
+  const reliabilitySnapshot = dbReliability?.snapshot ?? null;
+  const isScanRunning = reliabilitySnapshot?.scan_state === 'RUNNING' || reliabilitySnapshot?.status === 'RUNNING';
+
+  useEffect(() => {
+    if (!isScanRunning) return;
+    let active = true;
+    const pollCtrl = new AbortController();
+    const timer = window.setInterval(async () => {
+      try {
+        const nextDb = await fetchAdminDbReliability(pollCtrl.signal);
+        if (!active || pollCtrl.signal.aborted) return;
+        setDbReliability(nextDb);
+        setLastRefreshedAt(new Date().toISOString());
+      } catch (err) {
+        if (isRequestAborted(err, pollCtrl.signal)) return;
+      }
+    }, 2000);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+      pollCtrl.abort();
+    };
+  }, [isScanRunning]);
+
+  const handleTriggerIntegrityScan = useCallback(async () => {
+    scanCtrlRef.current?.abort();
+    const controller = new AbortController();
+    scanCtrlRef.current = controller;
+    setScanTriggering(true);
+    setScanError(null);
+    try {
+      const res = await triggerAdminDbReliabilityScan(controller.signal);
+      if (controller.signal.aborted) return;
+      setDbReliability((prev) =>
+        prev
+          ? { ...prev, snapshot: res.snapshot }
+          : {
+              app_db: {
+                journal_mode: res.snapshot.app_db_integrity?.journal_mode ?? 'unknown',
+                schema_version: res.snapshot.app_db_integrity?.schema_version ?? 0,
+                integrity: res.snapshot.app_db_integrity?.integrity ?? null,
+                foreign_key_issues: res.snapshot.app_db_integrity?.foreign_key_issues ?? null,
+                wal_size_bytes: 0,
+              },
+              market_db: {
+                journal_mode: res.snapshot.market_db_integrity?.journal_mode ?? null,
+                integrity: res.snapshot.market_db_integrity?.integrity ?? null,
+                foreign_key_issues: res.snapshot.market_db_integrity?.foreign_key_issues ?? null,
+              },
+              snapshot: res.snapshot,
+            }
+      );
+    } catch (err) {
+      if (isRequestAborted(err, controller.signal)) return;
+      const classified = classifyAdminApiError(err, 'Unable to schedule background integrity scan');
+      setScanError(classified.message);
+    } finally {
+      if (!controller.signal.aborted) {
+        setScanTriggering(false);
+      }
+    }
+  }, []);
 
   const isSharedLimiter = Boolean(metrics?.rate_limiter?.shared ?? opConfig?.rate_limiter?.shared);
 
@@ -160,14 +231,17 @@ export const AdminOperationalMetricsSection: React.FC = () => {
               tone="blue"
             />
             <KpiCard
-              title="App DB Integrity"
-              value={dbReliability?.app_db?.integrity?.toUpperCase() ?? 'Unavailable'}
+              title="SQLite Integrity Snapshot"
+              value={reliabilitySnapshot?.status ?? (dbReliability?.app_db?.integrity?.toUpperCase() || 'NOT_CHECKED')}
               caption={`WAL: ${
                 typeof dbReliability?.app_db?.wal_size_bytes === 'number'
                   ? `${formatIndianNumber(dbReliability.app_db.wal_size_bytes, 0)} B`
                   : 'Unavailable'
-              }`}
-              provenance={{ label: dbReliability?.app_db?.journal_mode ?? 'unknown', tone: 'verified' }}
+              } · ${formatSnapshotFreshness(reliabilitySnapshot)}`}
+              provenance={{
+                label: reliabilitySnapshot?.status ?? dbReliability?.app_db?.journal_mode ?? 'unknown',
+                tone: badgeToneForSnapshotStatus(reliabilitySnapshot?.status),
+              }}
               icon={<Database size={16} />}
               tone="teal"
             />
@@ -215,20 +289,76 @@ export const AdminOperationalMetricsSection: React.FC = () => {
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             <Card
               title="SQLite Reliability & Cache Telemetry"
-              subtitle="Verified /admin/db/reliability and in-process cache hit stats"
+              subtitle="Non-blocking /admin/db/reliability snapshot & in-process cache stats"
+              badge={
+                reliabilitySnapshot ? (
+                  <Badge tone={badgeToneForSnapshotStatus(reliabilitySnapshot.status)}>
+                    {reliabilitySnapshot.status}
+                  </Badge>
+                ) : null
+              }
             >
               <div className="space-y-3 text-xs">
+                {scanError ? (
+                  <DataStateBanner tone="error" title="Integrity scan request failed" detail={scanError} />
+                ) : null}
+
+                {reliabilitySnapshot ? (
+                  <div className="rounded-[var(--ap-radius-sm)] border border-[var(--ap-border-subtle)] bg-[var(--ap-bg-subtle)] p-3 space-y-1.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <span className="font-bold text-[var(--ap-text-primary)]">Snapshot State</span>
+                        <Badge tone={badgeToneForSnapshotStatus(reliabilitySnapshot.status)}>
+                          {reliabilitySnapshot.status}
+                        </Badge>
+                      </div>
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        iconLeft={<Play size={13} />}
+                        onClick={handleTriggerIntegrityScan}
+                        disabled={scanTriggering || isScanRunning}
+                      >
+                        {isScanRunning ? 'Scan Running...' : 'Verify Integrity'}
+                      </Button>
+                    </div>
+                    <div>
+                      Freshness: <span className="ap-font-mono font-bold">{formatSnapshotFreshness(reliabilitySnapshot)}</span>
+                    </div>
+                    <div>
+                      Last Verified:{' '}
+                      <span className="ap-font-mono font-bold">
+                        {reliabilitySnapshot.last_succeeded_at
+                          ? formatAuditTimestamp(reliabilitySnapshot.last_succeeded_at)
+                          : 'Never'}
+                      </span>
+                      {typeof reliabilitySnapshot.last_duration_ms === 'number' ? (
+                        <span className="text-[var(--ap-text-muted)]">
+                          {' '}
+                          ({reliabilitySnapshot.last_duration_ms} ms)
+                        </span>
+                      ) : null}
+                    </div>
+                    {reliabilitySnapshot.error ? (
+                      <div className="text-[var(--ap-status-error-text)] font-semibold break-words">
+                        Last Error: {reliabilitySnapshot.error}
+                      </div>
+                    ) : null}
+                  </div>
+                ) : null}
+
                 {dbReliability ? (
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     <div className="rounded-[var(--ap-radius-sm)] border border-[var(--ap-border-subtle)] bg-[var(--ap-bg-subtle)] p-3 space-y-1">
                       <div className="font-bold">App Database</div>
                       <div>Mode: <span className="ap-font-mono font-bold">{dbReliability.app_db.journal_mode}</span></div>
-                      <div>Schema v<span className="ap-font-mono font-bold">{dbReliability.app_db.schema_version}</span> · FK issues: <span className="ap-font-mono font-bold">{dbReliability.app_db.foreign_key_issues}</span></div>
+                      <div>Integrity: <span className="ap-font-mono font-bold">{dbReliability.app_db.integrity ?? 'Not checked'}</span></div>
+                      <div>Schema v<span className="ap-font-mono font-bold">{dbReliability.app_db.schema_version}</span> · FK issues: <span className="ap-font-mono font-bold">{dbReliability.app_db.foreign_key_issues ?? 'Not checked'}</span></div>
                     </div>
                     <div className="rounded-[var(--ap-radius-sm)] border border-[var(--ap-border-subtle)] bg-[var(--ap-bg-subtle)] p-3 space-y-1">
                       <div className="font-bold">Market Database</div>
                       <div>Mode: <span className="ap-font-mono font-bold">{dbReliability.market_db.journal_mode ?? 'Unavailable'}</span></div>
-                      <div>Integrity: <span className="ap-font-mono font-bold">{dbReliability.market_db.integrity ?? 'Unavailable'}</span> · FK issues: <span className="ap-font-mono font-bold">{formatCountOrUnavailable(dbReliability.market_db.foreign_key_issues)}</span></div>
+                      <div>Integrity: <span className="ap-font-mono font-bold">{dbReliability.market_db.integrity ?? 'Not checked'}</span> · FK issues: <span className="ap-font-mono font-bold">{dbReliability.market_db.foreign_key_issues ?? 'Not checked'}</span></div>
                     </div>
                   </div>
                 ) : null}

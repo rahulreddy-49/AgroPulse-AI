@@ -766,20 +766,26 @@ def probe_sqlite_state(db_path: Path) -> dict:
     path = Path(db_path)
     if not path.exists() or not path.is_file():
         return {"exists": False, "journal_mode": None, "integrity": None, "foreign_key_issues": None}
-    conn = sqlite3.connect(f"file:{path.as_posix()}?mode=ro", uri=True, timeout=10.0)
-    try:
-        jm = conn.execute("PRAGMA journal_mode;").fetchone()
-        ok = conn.execute("PRAGMA integrity_check;").fetchone()
-        fk = conn.execute("PRAGMA foreign_key_check;").fetchall()
-        return {
-            "exists": True,
-            "size_bytes": path.stat().st_size,
-            "journal_mode": str(jm[0]).lower() if jm else None,
-            "integrity": str(ok[0]).lower() if ok else None,
-            "foreign_key_issues": len(fk),
-        }
-    finally:
-        conn.close()
+
+    def _probe() -> dict:
+        conn = sqlite3.connect(f"file:{path.as_posix()}?mode=ro", uri=True, timeout=10.0)
+        try:
+            conn.execute("PRAGMA busy_timeout = 10000;")
+            conn.execute("PRAGMA query_only = ON;")
+            jm = conn.execute("PRAGMA journal_mode;").fetchone()
+            ok = conn.execute("PRAGMA integrity_check;").fetchone()
+            fk = conn.execute("PRAGMA foreign_key_check;").fetchall()
+            return {
+                "exists": True,
+                "size_bytes": path.stat().st_size,
+                "journal_mode": str(jm[0]).lower() if jm else None,
+                "integrity": str(ok[0]).lower() if ok else None,
+                "foreign_key_issues": len(fk),
+            }
+        finally:
+            conn.close()
+
+    return _run_with_locked_retry(_probe)
 
 
 def backup_sqlite_database(src_path: Path, dst_path: Path) -> dict:
@@ -984,6 +990,29 @@ class AppDatabase:
                     conn.close()
 
         return _run_with_locked_retry(_do_checkpoint)
+
+    def get_lightweight_status(self) -> dict:
+        """
+        Fast, bounded SQLite liveness & schema check for `/health` and `/admin/db/reliability`.
+        Does NOT execute expensive `PRAGMA integrity_check` or `PRAGMA foreign_key_check`.
+        """
+        def _probe_fast() -> dict:
+            if not self.db_path.exists() or not self.db_path.is_file():
+                raise FileNotFoundError("Application database file is unavailable.")
+            with self.connect(write=False) as conn:
+                jm = conn.execute("PRAGMA journal_mode;").fetchone()
+                sv = conn.execute("SELECT COALESCE(MAX(version), 0) FROM schema_migrations").fetchone()
+                conn.execute("SELECT 1 FROM sqlite_master LIMIT 1;").fetchone()
+                wal_path = Path(f"{self.db_path}-wal")
+                wal_bytes = wal_path.stat().st_size if wal_path.exists() else 0
+                return {
+                    "ready": True,
+                    "journal_mode": str(jm[0]).lower() if jm else "unknown",
+                    "schema_version": int(sv[0]) if sv else 0,
+                    "wal_size_bytes": wal_bytes,
+                }
+
+        return _run_with_locked_retry(_probe_fast)
 
     def get_reliability_status(self) -> dict:
         def _probe() -> dict:

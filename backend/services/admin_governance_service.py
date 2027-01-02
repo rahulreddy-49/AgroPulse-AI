@@ -150,6 +150,7 @@ class AdminGovernanceService:
         production_config_status: Dict[str, Any],
         placeholder_admin_keys: set[str],
         placeholder_secret_keys: set[str],
+        db_reliability_snapshot: Optional[Dict[str, Any]] = None,
     ) -> Dict[str, Any]:
         """Aggregate bounded non-sensitive operational, quality, geo, and model summaries."""
         with self._get_app_db().connect(write=False) as conn:
@@ -257,6 +258,7 @@ class AdminGovernanceService:
                 placeholder_admin_keys=placeholder_admin_keys,
                 placeholder_secret_keys=placeholder_secret_keys,
             ),
+            "db_reliability_snapshot": db_reliability_snapshot,
         }
 
     def get_data_dictionary(self) -> Dict[str, Any]:

@@ -86,6 +86,50 @@ export interface AdminGovernanceOverview {
     statistical_forecast_coverage: Record<string, any>;
   };
   service_readiness: AdminOperationalConfig;
+  db_reliability_snapshot?: DbReliabilitySnapshot | null;
+}
+
+export type DbReliabilitySnapshotStatus =
+  | 'NOT_CHECKED'
+  | 'RUNNING'
+  | 'HEALTHY'
+  | 'FAILED'
+  | 'STALE';
+
+export interface DbReliabilitySnapshot {
+  status: DbReliabilitySnapshotStatus | string;
+  scan_state: 'IDLE' | 'RUNNING' | string;
+  fresh: boolean;
+  stale: boolean;
+  ttl_seconds: number;
+  age_seconds: number | null;
+  last_attempted_at: string | null;
+  last_completed_at: string | null;
+  last_succeeded_at: string | null;
+  last_outcome: 'HEALTHY' | 'FAILED' | string | null;
+  last_duration_ms: number | null;
+  trigger_source: string | null;
+  error: string | null;
+  app_db_integrity?: {
+    integrity?: string;
+    foreign_key_issues?: number;
+    journal_mode?: string;
+    schema_version?: number;
+  } | null;
+  market_db_integrity?: {
+    exists?: boolean;
+    integrity?: string | null;
+    foreign_key_issues?: number | null;
+    journal_mode?: string | null;
+  } | null;
+  checks_executed_on_request: boolean;
+}
+
+export interface TriggerDbReliabilityScanResponse {
+  started: boolean;
+  already_running: boolean;
+  rejected_reason?: string;
+  snapshot: DbReliabilitySnapshot;
 }
 
 export interface DataDictionaryField {
@@ -212,8 +256,8 @@ export interface AdminDbReliabilityResponse {
   app_db: {
     journal_mode: string;
     schema_version: number;
-    integrity: string;
-    foreign_key_issues: number;
+    integrity: string | null;
+    foreign_key_issues: number | null;
     wal_size_bytes: number;
   };
   market_db: {
@@ -221,6 +265,7 @@ export interface AdminDbReliabilityResponse {
     integrity: string | null;
     foreign_key_issues: number | null;
   };
+  snapshot?: DbReliabilitySnapshot;
 }
 
 export interface ExternalBenchmarkSourceSummary {

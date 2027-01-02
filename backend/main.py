@@ -64,7 +64,8 @@ from services.admin_governance_service import AdminGovernanceService
 from services.ai_service import router as ai_router
 from services.assistant_context_service import AssistantContextAssembler
 from services.grounded_assistant_service import GroundedAssistantOrchestrator
-from services.app_db import AppDatabase, probe_sqlite_state
+from services.app_db import AppDatabase
+from services.db_reliability_service import DatabaseReliabilityService
 from services.auth_service import (
     AuthService,
     REFRESH_TOKEN_TTL_SECONDS,
@@ -180,6 +181,10 @@ admin_governance_service = AdminGovernanceService(
     groq_service_provider=lambda: groq_service,
     gemini_service_provider=lambda: gemini_service,
 )
+db_reliability_service = DatabaseReliabilityService(
+    app_db_provider=lambda: auth_service.db,
+    market_db_path_provider=lambda: statistical_forecast_service.db_path,
+)
 
 DEFAULT_MAX_UPLOAD_BYTES = 5 * 1024 * 1024  # 5 MB
 UPLOAD_CHUNK_BYTES = 64 * 1024  # 64 KB
@@ -290,17 +295,17 @@ def probe_market_database(db_path: Optional[Path] = None) -> dict:
 
 
 def probe_app_database() -> dict:
-    """Verify application SQLite reliability status without exposing filesystem paths."""
+    """Verify lightweight application SQLite liveness without expensive integrity scans."""
     t0 = time.perf_counter()
     try:
-        st = auth_service.db.get_reliability_status()
-        ok = st.get("integrity") == "ok"
+        st = auth_service.db.get_lightweight_status()
+        ok = bool(st.get("ready"))
         runtime_metrics.record_db_op("app_db", (time.perf_counter() - t0) * 1000.0, ok=ok)
         return {
             "ready": ok,
             "journal_mode": st.get("journal_mode", "unknown"),
             "schema_version": st.get("schema_version", 0),
-            "foreign_key_issues": st.get("foreign_key_issues", 0),
+            "wal_size_bytes": st.get("wal_size_bytes", 0),
         }
     except Exception as exc:
         runtime_metrics.record_db_op("app_db", (time.perf_counter() - t0) * 1000.0, ok=False)
@@ -593,6 +598,7 @@ async def lifespan(app: FastAPI):
     validate_production_config(strict=is_strict_env())
     crop_model.load_all()
     await gemini_service.startup()
+    db_reliability_service.start()
     logger.success(
         f"System Ready: ML Model v{crop_model.version} loaded "
         f"(source={crop_model.get_training_source()}, R2={crop_model.metadata.get('R2')})."
@@ -601,6 +607,7 @@ async def lifespan(app: FastAPI):
         yield
     finally:
         logger.info("Shutting down AgroPulse-AI Services...")
+        db_reliability_service.shutdown(timeout_seconds=2.0)
         await gemini_service.aclose()
         limiter: RateLimiter | None = getattr(app.state, "rate_limiter", None)
         if limiter is not None:
@@ -1909,16 +1916,27 @@ def create_app(rate_limit_store: RateLimitStore | None = None) -> FastAPI:
     def admin_db_reliability_status(
         _actor: dict = Depends(make_permission_dependency(Permission.ADMIN_SECURITY_MANAGE, allow_admin_api_key=True)),
     ):
-        app_status = auth_service.db.get_reliability_status()
-        market_status = probe_sqlite_state(statistical_forecast_service.db_path)
-        return {
-            "app_db": app_status,
-            "market_db": {
-                "journal_mode": market_status.get("journal_mode"),
-                "integrity": market_status.get("integrity"),
-                "foreign_key_issues": market_status.get("foreign_key_issues"),
-            },
-        }
+        return db_reliability_service.get_admin_reliability_payload()
+
+    @application.post("/admin/db/reliability/scan", status_code=202, dependencies=[Depends(rate_limit_admin_mutation)])
+    def admin_trigger_db_reliability_scan(
+        request: Request,
+        actor: dict = Depends(make_permission_dependency(Permission.ADMIN_SECURITY_MANAGE, allow_admin_api_key=True)),
+    ):
+        corr_id = getattr(request.state, "correlation_id", "")
+        result = db_reliability_service.trigger_background_scan(source="manual_admin")
+        outcome = "SUCCESS" if result.get("started") else "ALREADY_RUNNING"
+        auth_service.record_audit_event(
+            actor_user_id=actor.get("id"),
+            actor_role=str(actor.get("role", "ADMIN_API_KEY")),
+            action="ADMIN_DB_RELIABILITY_SCAN",
+            resource_type="database_reliability",
+            resource_id="sqlite_integrity_snapshot",
+            outcome="SUCCESS" if outcome == "SUCCESS" else "SKIPPED",
+            metadata={"started": bool(result.get("started")), "already_running": bool(result.get("already_running"))},
+            correlation_id=corr_id,
+        )
+        return result
 
     @application.get("/admin/metrics")
     def admin_operational_metrics(
@@ -1950,6 +1968,7 @@ def create_app(rate_limit_store: RateLimitStore | None = None) -> FastAPI:
             production_config_status=get_production_config_status(),
             placeholder_admin_keys=PLACEHOLDER_ADMIN_KEYS,
             placeholder_secret_keys=PLACEHOLDER_SECRET_KEYS,
+            db_reliability_snapshot=db_reliability_service.get_snapshot(),
         )
 
     @application.get("/admin/config/operational", dependencies=[Depends(rate_limit_admin_read)])
@@ -2059,6 +2078,7 @@ def create_app(rate_limit_store: RateLimitStore | None = None) -> FastAPI:
                     "optional": True,
                     "status": "degraded_fallback_supported",
                 },
+                "db_integrity_snapshot": db_reliability_service.get_snapshot(),
             },
         }
 

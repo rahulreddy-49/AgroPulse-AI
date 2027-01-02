@@ -13,6 +13,7 @@ import type {
   AdminUsersListResponse,
   ExternalImportRunsResponse,
   ExternalSourcesStatusResponse,
+  TriggerDbReliabilityScanResponse,
 } from '../types/admin';
 
 export const fetchAdminGovernanceOverview = async (
@@ -81,8 +82,22 @@ export const fetchAdminDbReliability = async (
 ): Promise<AdminDbReliabilityResponse> => {
   const { data } = await api.get<AdminDbReliabilityResponse>('/admin/db/reliability', {
     signal,
-    timeout: 30000,
+    timeout: 15000,
   });
+  return data;
+};
+
+export const triggerAdminDbReliabilityScan = async (
+  signal?: AbortSignal
+): Promise<TriggerDbReliabilityScanResponse> => {
+  const { data } = await api.post<TriggerDbReliabilityScanResponse>(
+    '/admin/db/reliability/scan',
+    {},
+    {
+      signal,
+      timeout: 15000,
+    }
+  );
   return data;
 };
 
