@@ -99,7 +99,7 @@ export const DataLabAdminShellPage: React.FC = () => {
         </Button>
       }
     >
-      <div className="space-y-4 min-w-0">
+      <div className="space-y-4 min-w-0 w-full max-w-full overflow-x-hidden">
         <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
           <TabBar
             items={tabItems}

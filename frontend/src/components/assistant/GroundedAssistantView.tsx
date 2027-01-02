@@ -327,68 +327,95 @@ export const GroundedAssistantView: React.FC = () => {
 
         {/* Main Workspace Column */}
         <div className="lg:col-span-8 space-y-4 min-w-0">
-          {/* Welcome Experience (shown cleanly when no turns yet) */}
+          {/* Welcome Experience (Reference 04 Atmospheric Botanical Hero + Grounded Scope Summary) */}
           {turns.length === 0 ? (
-            <Card
-              title={translateAssistantText(language, 'welcome_heading')}
-              subtitle={translateAssistantText(language, 'welcome_intro')}
-              badge={<Badge tone="info">Session Only · Zero Persistence</Badge>}
-            >
-              <div className="space-y-4 min-w-0">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div className="rounded-[var(--ap-radius-sm)] border border-[var(--ap-status-success-border)] bg-[var(--ap-accent-teal-soft)]/40 p-3 space-y-1.5">
-                    <h3 className="flex items-center gap-1.5 text-xs font-bold text-[var(--ap-text-primary)]">
-                      <CheckCircle2 size={14} className="text-[var(--ap-accent-teal)] shrink-0" aria-hidden="true" />
-                      <span>{translateAssistantText(language, 'can_do_title')}</span>
-                    </h3>
-                    <ul className="space-y-1 text-xs text-[var(--ap-text-secondary)]">
-                      <li>• {translateAssistantText(language, 'can_item_1')}</li>
-                      <li>• {translateAssistantText(language, 'can_item_2')}</li>
-                      <li>• {translateAssistantText(language, 'can_item_3')}</li>
-                    </ul>
-                  </div>
-
-                  <div className="rounded-[var(--ap-radius-sm)] border border-[var(--ap-status-warning-border)] bg-[var(--ap-accent-orange-soft)]/40 p-3 space-y-1.5">
-                    <h3 className="flex items-center gap-1.5 text-xs font-bold text-[var(--ap-text-primary)]">
-                      <ShieldAlert size={14} className="text-[var(--ap-accent-gold)] shrink-0" aria-hidden="true" />
-                      <span>{translateAssistantText(language, 'cannot_do_title')}</span>
-                    </h3>
-                    <ul className="space-y-1 text-xs text-[var(--ap-text-secondary)]">
-                      <li>• {translateAssistantText(language, 'cannot_item_1')}</li>
-                      <li>• {translateAssistantText(language, 'cannot_item_2')}</li>
-                      <li>• {translateAssistantText(language, 'cannot_item_3')}</li>
-                    </ul>
-                  </div>
-                </div>
-
-                {/* Suggested Question Categories */}
-                <div className="space-y-2 min-w-0">
-                  <span className="block text-[11px] font-bold uppercase tracking-wider text-[var(--ap-text-muted)]">
-                    Suggested Grounded Categories (Click to draft question — review Consent scopes before sending)
+            <div className="space-y-4">
+              <section
+                aria-label="Grounded assistant overview banner"
+                className="rounded-[var(--ap-radius-lg)] border border-[var(--ap-border-strong)] p-5 sm:p-6 shadow-[var(--ap-shadow-card)] text-white"
+                style={{
+                  background: 'linear-gradient(135deg, #0F2017 0%, #14532D 52%, #0C4A6E 100%)',
+                }}
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 border border-white/25 px-3 py-1 text-[11px] font-bold uppercase tracking-wider">
+                    <Sparkles size={13} aria-hidden="true" />
+                    <span>Source-Grounded · /chat/grounded</span>
                   </span>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    {SUGGESTED_PROMPT_CATEGORIES.map((cat) => (
-                      <button
-                        key={cat.id}
-                        type="button"
-                        onClick={() => handleSuggestedSelect(cat)}
-                        className="min-h-[48px] rounded-[var(--ap-radius-sm)] border border-[var(--ap-border-subtle)] bg-[var(--ap-bg-subtle)] hover:border-[var(--ap-accent-teal)] p-2.5 text-left transition-colors cursor-pointer space-y-1 min-w-0"
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-xs font-bold text-[var(--ap-accent-teal)]">
-                            {translateAssistantText(language, cat.titleKey)}
-                          </span>
-                          <Sparkles size={12} className="text-[var(--ap-accent-teal)] shrink-0" aria-hidden="true" />
-                        </div>
-                        <p className="text-xs text-[var(--ap-text-secondary)] break-words leading-snug">
-                          {cat.prompt[language]}
-                        </p>
-                      </button>
-                    ))}
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="rounded-full bg-emerald-500/25 border border-emerald-200/35 px-3 py-1 text-[11px] font-bold">
+                      Consent: {enabledScopeCount}/7 Scopes
+                    </span>
+                    <span className="rounded-full bg-white/15 border border-white/25 px-3 py-1 text-[11px] font-bold">
+                      Session Only · Zero Persistence
+                    </span>
                   </div>
                 </div>
-              </div>
-            </Card>
+                <h2 className="ap-font-display mt-3.5 text-lg sm:text-2xl font-bold tracking-tight">
+                  {translateAssistantText(language, 'welcome_heading')}
+                </h2>
+                <p className="mt-1.5 text-xs sm:text-sm text-emerald-50/90 leading-relaxed max-w-3xl">
+                  {translateAssistantText(language, 'welcome_intro')}
+                </p>
+              </section>
+
+              <Card>
+                <div className="space-y-4 min-w-0">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="rounded-[var(--ap-radius-sm)] border border-[var(--ap-status-success-border)] bg-[var(--ap-accent-teal-soft)]/40 p-3 space-y-1.5">
+                      <h3 className="flex items-center gap-1.5 text-xs font-bold text-[var(--ap-text-primary)]">
+                        <CheckCircle2 size={14} className="text-[var(--ap-accent-teal)] shrink-0" aria-hidden="true" />
+                        <span>{translateAssistantText(language, 'can_do_title')}</span>
+                      </h3>
+                      <ul className="space-y-1 text-xs text-[var(--ap-text-secondary)]">
+                        <li>• {translateAssistantText(language, 'can_item_1')}</li>
+                        <li>• {translateAssistantText(language, 'can_item_2')}</li>
+                        <li>• {translateAssistantText(language, 'can_item_3')}</li>
+                      </ul>
+                    </div>
+
+                    <div className="rounded-[var(--ap-radius-sm)] border border-[var(--ap-status-warning-border)] bg-[var(--ap-accent-orange-soft)]/40 p-3 space-y-1.5">
+                      <h3 className="flex items-center gap-1.5 text-xs font-bold text-[var(--ap-text-primary)]">
+                        <ShieldAlert size={14} className="text-[var(--ap-accent-gold)] shrink-0" aria-hidden="true" />
+                        <span>{translateAssistantText(language, 'cannot_do_title')}</span>
+                      </h3>
+                      <ul className="space-y-1 text-xs text-[var(--ap-text-secondary)]">
+                        <li>• {translateAssistantText(language, 'cannot_item_1')}</li>
+                        <li>• {translateAssistantText(language, 'cannot_item_2')}</li>
+                        <li>• {translateAssistantText(language, 'cannot_item_3')}</li>
+                      </ul>
+                    </div>
+                  </div>
+
+                  {/* Suggested Question Categories */}
+                  <div className="space-y-2 min-w-0">
+                    <span className="block text-[11px] font-bold uppercase tracking-wider text-[var(--ap-text-muted)]">
+                      Suggested Grounded Categories (Click to draft question — review Consent scopes before sending)
+                    </span>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      {SUGGESTED_PROMPT_CATEGORIES.map((cat) => (
+                        <button
+                          key={cat.id}
+                          type="button"
+                          onClick={() => handleSuggestedSelect(cat)}
+                          className="min-h-[48px] rounded-[var(--ap-radius-sm)] border border-[var(--ap-border-subtle)] bg-[var(--ap-bg-subtle)] hover:border-[var(--ap-accent-teal)] p-2.5 text-left transition-colors cursor-pointer space-y-1 min-w-0"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-xs font-bold text-[var(--ap-accent-teal)]">
+                              {translateAssistantText(language, cat.titleKey)}
+                            </span>
+                            <Sparkles size={12} className="text-[var(--ap-accent-teal)] shrink-0" aria-hidden="true" />
+                          </div>
+                          <p className="text-xs text-[var(--ap-text-secondary)] break-words leading-snug">
+                            {cat.prompt[language]}
+                          </p>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              </Card>
+            </div>
           ) : null}
 
           {/* Conversation Stream */}

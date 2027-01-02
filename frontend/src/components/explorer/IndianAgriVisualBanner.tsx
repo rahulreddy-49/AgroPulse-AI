@@ -1,5 +1,6 @@
 import React from 'react';
 import { MapPin, ShieldCheck, Sprout, Wheat } from 'lucide-react';
+import { RadialProgressRing } from '../ui';
 
 interface IndianAgriVisualBannerProps {
   indiaVerifiedCount?: number | null;
@@ -29,10 +30,10 @@ export const IndianAgriVisualBanner: React.FC<IndianAgriVisualBannerProps> = ({
   return (
     <section
       aria-label="Farmer-Focused Indian Mandi Verification Context"
-      className="rounded-2xl border border-emerald-200 dark:border-emerald-900/60 bg-gradient-to-br from-emerald-50/90 via-white to-amber-50/70 dark:from-slate-900 dark:via-slate-900 dark:to-emerald-950/30 p-3.5 sm:p-4 shadow-sm"
+      className="rounded-[var(--ap-radius-lg)] border border-[var(--ap-border-subtle)] bg-[var(--ap-bg-surface)] p-4 sm:p-5 shadow-[var(--ap-shadow-card)]"
     >
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div className="flex items-start gap-3.5 min-w-0">
+      <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4">
+        <div className="flex items-start gap-3.5 min-w-0 flex-1">
           {/* Original vector Indian farm-plot + verified mandi pin emblem */}
           <svg
             width="68"
@@ -62,41 +63,61 @@ export const IndianAgriVisualBanner: React.FC<IndianAgriVisualBannerProps> = ({
             <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-bold text-emerald-800 dark:text-emerald-300">
               <Sprout size={13} className="shrink-0" />
               <span>Verified Mandi Coverage &amp; Farmer Market Access</span>
-              <span className="px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-900/50 text-emerald-900 dark:text-emerald-200 border border-emerald-300 dark:border-emerald-700 text-[10px]">
+              <span className="px-2 py-0.5 rounded-full bg-[var(--ap-nav-active-bg)] text-[var(--ap-nav-active-text)] border border-[var(--ap-nav-active-border)] text-[10px]">
                 ISRO Bhuvan 2026-12 · Strict 1:1 Facility Points
               </span>
             </div>
-            <p className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed">
+            <p className="text-xs text-[var(--ap-text-secondary)] leading-relaxed">
               Only verified APMC/mandi facility pins inside validated LGD districts render on the map. Verified market location improves geographic lookup accuracy and straight-line distance checks, while live or historical mandi prices depend independently on official AGMARKNET crop arrivals{latestObservedDate ? ` (latest verified arrival: ${latestObservedDate})` : ''}.
             </p>
           </div>
         </div>
 
-        {/* Distinct India-Only vs Platform-Total Coverage Metrics */}
-        <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-stretch gap-2.5 shrink-0">
-          <div className="px-3 py-2 rounded-xl border border-emerald-200 dark:border-emerald-800/80 bg-white/95 dark:bg-slate-800/90 min-w-[148px]">
-            <div className="text-[10px] font-bold uppercase tracking-wide text-emerald-800 dark:text-emerald-300 flex items-center gap-1">
-              <MapPin size={11} /> India Mandi Coverage
-            </div>
-            <div className="text-base font-extrabold text-slate-900 dark:text-slate-100">
-              {hasCounts ? `${indiaVerifiedCount.toLocaleString()} / ${indiaTotalCount.toLocaleString()}` : '...'}
-            </div>
-            <div className="text-[10px] font-semibold text-emerald-700 dark:text-emerald-400">
-              {indiaCoveragePct != null ? `${indiaCoveragePct}% India verified points` : 'Loading live ratio...'}
+        {/* Reference 05 Live Semicircular Coordinate Coverage Gauges + Exact Ratios */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 shrink-0">
+          <div className="px-3.5 py-2.5 rounded-[var(--ap-radius-md)] border border-[var(--ap-border-subtle)] bg-[var(--ap-bg-subtle)] flex items-center gap-3">
+            <RadialProgressRing
+              value={indiaCoveragePct ?? null}
+              max={100}
+              variant="semicircle"
+              color="teal"
+              size={84}
+              label="India Pin %"
+            />
+            <div className="min-w-0">
+              <div className="text-[10px] font-bold uppercase tracking-wide text-[var(--ap-accent-teal)] flex items-center gap-1">
+                <MapPin size={11} /> India Mandi Coverage
+              </div>
+              <div className="ap-font-mono text-sm sm:text-base font-extrabold text-[var(--ap-text-primary)]">
+                {hasCounts ? `${indiaVerifiedCount.toLocaleString()} / ${indiaTotalCount.toLocaleString()}` : 'Unavailable'}
+              </div>
+              <div className="text-[10px] font-semibold text-[var(--ap-text-muted)]">
+                {indiaCoveragePct != null ? `${indiaCoveragePct}% India verified points` : 'Pending ratio'}
+              </div>
             </div>
           </div>
 
-          <div className="px-3 py-2 rounded-xl border border-stone-200 dark:border-slate-700 bg-white/95 dark:bg-slate-800/90 min-w-[148px]">
-            <div className="text-[10px] font-bold uppercase tracking-wide text-slate-600 dark:text-slate-300 flex items-center gap-1">
-              <ShieldCheck size={11} /> Platform Total
-            </div>
-            <div className="text-base font-extrabold text-slate-900 dark:text-slate-100">
-              {totalVerifiedCount != null && totalMarketsCount != null
-                ? `${totalVerifiedCount.toLocaleString()} / ${totalMarketsCount.toLocaleString()}`
-                : '...'}
-            </div>
-            <div className="text-[10px] font-semibold text-slate-600 dark:text-slate-400 flex items-center gap-1">
-              <Wheat size={10} /> {totalCoveragePct != null ? `${totalCoveragePct}% incl. 34 global seeds` : 'Loading platform total...'}
+          <div className="px-3.5 py-2.5 rounded-[var(--ap-radius-md)] border border-[var(--ap-border-subtle)] bg-[var(--ap-bg-subtle)] flex items-center gap-3">
+            <RadialProgressRing
+              value={totalCoveragePct ?? null}
+              max={100}
+              variant="semicircle"
+              color="blue"
+              size={84}
+              label="Global Pin %"
+            />
+            <div className="min-w-0">
+              <div className="text-[10px] font-bold uppercase tracking-wide text-[var(--ap-accent-blue)] flex items-center gap-1">
+                <ShieldCheck size={11} /> Platform Total
+              </div>
+              <div className="ap-font-mono text-sm sm:text-base font-extrabold text-[var(--ap-text-primary)]">
+                {totalVerifiedCount != null && totalMarketsCount != null
+                  ? `${totalVerifiedCount.toLocaleString()} / ${totalMarketsCount.toLocaleString()}`
+                  : 'Unavailable'}
+              </div>
+              <div className="text-[10px] font-semibold text-[var(--ap-text-muted)] flex items-center gap-1">
+                <Wheat size={10} /> {totalCoveragePct != null ? `${totalCoveragePct}% incl. 34 global seeds` : 'Pending total'}
+              </div>
             </div>
           </div>
         </div>

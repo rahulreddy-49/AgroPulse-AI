@@ -54,6 +54,7 @@ import {
   type InternalDestinationId,
 } from './servicesNavigationMeta';
 import {
+  AgriVisualAsset,
   Badge,
   Button,
   Card,
@@ -356,7 +357,7 @@ export const RuralServicesView: React.FC = () => {
   const showGuidesSection = activeTab === 'all' || activeTab === 'guides';
 
   return (
-    <div className="space-y-5 min-w-0 w-full max-w-full">
+    <div className="space-y-5 min-w-0 w-full max-w-full overflow-x-hidden">
       {/* A. Page Header & Farmer Context */}
       <PageHeader
         title={pageTitleTxt.text}
@@ -607,6 +608,7 @@ export const RuralServicesView: React.FC = () => {
         }
         headerActions={
           <div className="flex flex-wrap items-center gap-2">
+            <AgriVisualAsset variant="crop" commodity="Wheat" size="sm" photo />
             <a
               href={KCC_HELPLINE_REFERENCE.telHref}
               className="min-h-[44px] inline-flex items-center justify-center gap-2 rounded-[var(--ap-radius-sm)] bg-[var(--ap-action-primary)] px-3.5 py-2 text-xs sm:text-sm font-semibold text-[var(--ap-text-inverse)] hover:opacity-95 shadow-sm whitespace-nowrap"
@@ -801,7 +803,7 @@ export const RuralServicesView: React.FC = () => {
             title="PMFBY Loss-Intimation Preparation Checklist"
             subtitle="Local preparation checklist only — does NOT submit official claims or verify policy coverage"
             badge={
-              <Badge tone="warning" className="whitespace-nowrap">
+              <Badge tone="warning">
                 Local Prep Only (Not Official Filing)
               </Badge>
             }
@@ -1059,13 +1061,18 @@ export const RuralServicesView: React.FC = () => {
                   return (
                     <article
                       key={scheme.id}
-                      className="min-w-0 rounded-[var(--ap-radius-md)] border border-[var(--ap-border-subtle)] bg-[var(--ap-bg-subtle)] p-4 flex flex-col justify-between gap-3"
+                      className="min-w-0 rounded-[var(--ap-radius-md)] border border-[var(--ap-border-subtle)] bg-[var(--ap-bg-surface)] p-4 shadow-[var(--ap-shadow-card)] flex flex-col justify-between gap-3"
                     >
                       <div className="space-y-2.5 min-w-0">
                         <div className="flex flex-wrap items-center justify-between gap-1.5">
-                          <Badge tone={reviewMeta.tone} className="whitespace-nowrap">
-                            {reviewMeta.label}
-                          </Badge>
+                          <div className="inline-flex items-center gap-1.5">
+                            <span className="inline-flex h-6 w-6 items-center justify-center rounded-[var(--ap-radius-sm)] bg-[var(--ap-accent-teal-soft)] text-[var(--ap-accent-teal)] shrink-0">
+                              <Sprout size={13} aria-hidden="true" />
+                            </span>
+                            <Badge tone={reviewMeta.tone} className="whitespace-nowrap">
+                              {reviewMeta.label}
+                            </Badge>
+                          </div>
                           <Badge tone="neutral" className="whitespace-nowrap">
                             Verified {scheme.verificationDate}
                           </Badge>
@@ -1111,7 +1118,7 @@ export const RuralServicesView: React.FC = () => {
                         </p>
                       </div>
 
-                      <div className="space-y-1.5 pt-1">
+                      <div className="space-y-1.5 pt-2 border-t border-[var(--ap-border-subtle)]">
                         <p className="text-[10px] text-[var(--ap-text-muted)] break-words">
                           Source: {scheme.sourceTitle}
                         </p>
@@ -1119,7 +1126,7 @@ export const RuralServicesView: React.FC = () => {
                           href={scheme.officialUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="min-h-[44px] w-full inline-flex items-center justify-center gap-1.5 rounded-[var(--ap-radius-sm)] border border-[var(--ap-border-strong)] bg-[var(--ap-bg-surface)] px-3 py-2 text-xs font-semibold text-[var(--ap-text-primary)] hover:bg-[var(--ap-bg-subtle)] text-center whitespace-normal break-words"
+                          className="min-h-[44px] w-full inline-flex items-center justify-center gap-1.5 rounded-[var(--ap-radius-sm)] border border-[var(--ap-border-strong)] bg-[var(--ap-bg-subtle)] px-3 py-2 text-xs font-semibold text-[var(--ap-text-primary)] hover:bg-[var(--ap-nav-active-bg)] hover:text-[var(--ap-nav-active-text)] transition-colors text-center whitespace-normal break-words"
                         >
                           <span className="min-w-0 break-words">
                             {portalActionTxt.text} ({scheme.shortName})

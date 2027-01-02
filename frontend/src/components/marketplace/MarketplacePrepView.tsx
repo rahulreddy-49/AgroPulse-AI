@@ -40,6 +40,7 @@ import type { CanonicalMarketCatalogItem, WorkspaceOverviewResponse } from '../.
 import { formatInrCurrency } from '../../utils/formatters';
 import { isRequestCancellation } from '../../utils/geoRequestLifecycle';
 import {
+  AgriVisualAsset,
   Badge,
   Button,
   Card,
@@ -49,7 +50,9 @@ import {
   EmptyState,
   ErrorState,
   FormField,
+  KpiCard,
   LoadingState,
+  PageHeader,
   ResponsiveTable,
   SelectControl,
 } from '../ui';
@@ -425,6 +428,24 @@ export const MarketplacePrepView: React.FC = () => {
 
   return (
     <div className="space-y-5 min-w-0">
+      <PageHeader
+        title="Produce Lots, Trade Prep & Buyer Offers"
+        subtitle="Image-led commodity preparation, internal dispatch checklists, manual buyer offer evaluation, and user-entered logistics & storage plans."
+        heroScene="mandi-market"
+        statusBadge={{
+          label: overview ? `${overview.lots.length} Recorded Lots` : 'Preparation Hub',
+          tone: 'verified',
+        }}
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <AgriVisualAsset variant="crop" commodity={lotCropId} size="sm" photo />
+            <Button size="sm" variant="secondary" iconLeft={<RefreshCw size={13} />} onClick={() => loadData()}>
+              Refresh Prep Data
+            </Button>
+          </div>
+        }
+      />
+
       <DataStateBanner
         tone="warning"
         title="Internal Pre-Mandi Preparation Workspace (Not an Authorized e-NAM / Payment Platform)"
@@ -435,6 +456,58 @@ export const MarketplacePrepView: React.FC = () => {
           </Button>
         }
       />
+
+      {/* Reference 04 Live Preparation Summary KPIs (Strict Real Counts Only) */}
+      <section aria-label="Marketplace preparation metrics" className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5">
+        <KpiCard
+          title="Produce Lots Drafted"
+          value={overview ? String(overview.lots.length) : null}
+          unitLabel="lots"
+          caption={
+            overview
+              ? `${overview.lots.filter((l) => l.status === 'READY').length} Ready for dispatch`
+              : 'Loading saved lots'
+          }
+          provenance={{ label: 'User Workspace DB', tone: 'verified' }}
+          icon={<PackageCheck size={16} />}
+          tone="teal"
+        />
+        <KpiCard
+          title="Dispatch Prep Notes"
+          value={overview ? String(overview.dispatches.length) : null}
+          unitLabel="notes"
+          caption="Printable internal dispatch sheets"
+          provenance={{ label: 'Internal Prep Only', tone: 'info' }}
+          icon={<ClipboardList size={16} />}
+          tone="blue"
+        />
+        <KpiCard
+          title="Manual Buyer Offers"
+          value={overview ? String(overview.offers.length) : null}
+          unitLabel="quotes"
+          caption="Compared vs historical AGMARKNET"
+          provenance={{ label: 'Manual User Quotes', tone: 'illustrative' }}
+          icon={<Scale size={16} />}
+          tone="gold"
+        />
+        <KpiCard
+          title="Logistics & Storage Plans"
+          value={
+            overview
+              ? String(overview.logistics_plans.length + overview.warehouse_plans.length)
+              : null
+          }
+          unitLabel="plans"
+          caption={
+            overview
+              ? `${overview.logistics_plans.length} transport · ${overview.warehouse_plans.length} warehouse`
+              : 'Loading plans'
+          }
+          provenance={{ label: 'User Estimates', tone: 'neutral' }}
+          icon={<Warehouse size={16} />}
+          tone="violet"
+        />
+      </section>
 
       {error ? <ErrorState message={error} onRetry={() => loadData()} /> : null}
       {notice ? (
@@ -472,7 +545,54 @@ export const MarketplacePrepView: React.FC = () => {
       {/* TAB 1: PRODUCE LOTS */}
       {activeTab === 'lots' ? (
         <div className="space-y-5">
-          <Card title="Register Produce Lot Draft" subtitle="Validated against canonical crops and verified varieties/grades." badge={<Badge tone="neutral">User Entered</Badge>}>
+          <Card
+            title="Register Produce Lot Draft"
+            subtitle="Validated against canonical crops and verified varieties/grades."
+            badge={<Badge tone="neutral">User Entered</Badge>}
+            headerActions={
+              <div className="flex items-center gap-2">
+                <AgriVisualAsset variant="crop" commodity={lotCropId} size="sm" photo />
+                <span className="text-xs font-semibold text-[var(--ap-text-secondary)] capitalize">{lotCropId}</span>
+              </div>
+            }
+          >
+            {/* Reference 04 Quick Visual Commodity Tile Selector */}
+            <div className="mb-4 space-y-2">
+              <span className="block text-[11px] font-bold uppercase tracking-wider text-[var(--ap-text-muted)]">
+                Quick Visual Commodity Picker
+              </span>
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+                {(commodities.length > 0
+                  ? commodities.slice(0, 6).map((c) => ({ id: c.canonical_crop_id, label: c.display_name }))
+                  : [
+                      { id: 'wheat', label: 'Wheat' },
+                      { id: 'turmeric', label: 'Turmeric' },
+                      { id: 'tomato', label: 'Tomato' },
+                      { id: 'cotton', label: 'Cotton' },
+                      { id: 'rice', label: 'Rice' },
+                      { id: 'onion', label: 'Onion' },
+                    ]
+                ).map((item) => {
+                  const selected = lotCropId === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => setLotCropId(item.id)}
+                      className={`min-h-[48px] rounded-[var(--ap-radius-md)] border p-2 flex items-center gap-2.5 text-left transition-colors cursor-pointer ${
+                        selected
+                          ? 'bg-[var(--ap-nav-active-bg)] border-[var(--ap-accent-teal)] text-[var(--ap-nav-active-text)]'
+                          : 'bg-[var(--ap-bg-subtle)] border-[var(--ap-border-subtle)] text-[var(--ap-text-primary)] hover:border-[var(--ap-border-strong)]'
+                      }`}
+                    >
+                      <AgriVisualAsset variant="crop" commodity={item.label} size="sm" photo />
+                      <span className="text-xs font-bold truncate">{item.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
             {workspaceOv && workspaceOv.saved_crops.length > 0 ? (
               <div className="mb-3 flex flex-wrap items-center gap-1.5">
                 <span className="text-[11px] font-semibold text-[var(--ap-text-muted)]">From My Crops:</span>
@@ -554,21 +674,26 @@ export const MarketplacePrepView: React.FC = () => {
             {filteredLots.length === 0 ? (
               <EmptyState title="No produce lots recorded" description="Create a produce lot draft above to start dispatch, offer comparison, logistics, or warehouse preparation." />
             ) : (
-              <div className="space-y-2.5">
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
                 {filteredLots.map((lot) => (
-                  <div key={lot.id} className="rounded-[var(--ap-radius-sm)] border border-[var(--ap-border-subtle)] bg-[var(--ap-bg-subtle)] p-3 flex flex-wrap items-center justify-between gap-2.5">
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <PackageCheck size={15} className="text-[var(--ap-accent-teal)] shrink-0" />
-                        <span className="font-bold text-sm">{lot.crop_display_name}</span>
-                        {lot.variety ? <Badge tone="neutral">{lot.variety} / {lot.grade || 'Std'}</Badge> : null}
-                        <Badge tone={lot.status === 'READY' ? 'verified' : lot.status === 'ARCHIVED' ? 'warning' : 'info'}>{lot.status}</Badge>
+                  <div
+                    key={lot.id}
+                    className="rounded-[var(--ap-radius-md)] border border-[var(--ap-border-subtle)] bg-[var(--ap-bg-subtle)] p-3.5 flex flex-wrap items-center justify-between gap-3"
+                  >
+                    <div className="flex items-start gap-3 min-w-0 flex-1">
+                      <AgriVisualAsset variant="crop" commodity={lot.crop_display_name} size="md" photo />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-bold text-sm text-[var(--ap-text-primary)]">{lot.crop_display_name}</span>
+                          {lot.variety ? <Badge tone="neutral">{lot.variety} / {lot.grade || 'Std'}</Badge> : null}
+                          <Badge tone={lot.status === 'READY' ? 'verified' : lot.status === 'ARCHIVED' ? 'warning' : 'info'}>{lot.status}</Badge>
+                        </div>
+                        <p className="text-xs text-[var(--ap-text-secondary)] mt-1">
+                          {lot.quantity} {lot.quantity_unit} ({lot.normalized_quintals} qtl)
+                          {lot.farm_location ? ` · ${lot.farm_location}` : ''}
+                          {lot.harvest_date ? ` · Harvested ${lot.harvest_date}` : ''}
+                        </p>
                       </div>
-                      <p className="text-xs text-[var(--ap-text-secondary)] mt-0.5">
-                        {lot.quantity} {lot.quantity_unit} ({lot.normalized_quintals} qtl)
-                        {lot.farm_location ? ` · ${lot.farm_location}` : ''}
-                        {lot.harvest_date ? ` · Harvested ${lot.harvest_date}` : ''}
-                      </p>
                     </div>
                     <div className="flex flex-wrap gap-1.5">
                       {lot.status === 'DRAFT' ? (

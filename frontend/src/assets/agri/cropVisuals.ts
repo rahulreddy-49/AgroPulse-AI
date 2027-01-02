@@ -141,8 +141,10 @@ export const AGRI_SCENE_META: Record<AgriSceneId, AgriSceneMeta> = {
     id: 'assistant-pulse',
     title: 'Grounded Agronomy Signal',
     subtitle: 'Evidence-Anchored Advisory Copilot',
-    accentHex: '#6d28d9',
-    secondaryHex: '#15803d',
+    accentHex: '#15803d',
+    secondaryHex: '#0284c7',
+    photoSrc: '/assets/agri/farm-field-morning.webp',
+    photoAlt: 'Green cultivated agricultural rows in clear morning light',
   },
 };
 

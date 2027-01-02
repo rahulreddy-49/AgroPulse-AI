@@ -105,6 +105,9 @@ export const GroundedResponseCard: React.FC<GroundedResponseCardProps> = ({
           {/* Metadata strip + Copy control (telemetry strictly isolated from evidence) */}
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--ap-radius-sm)] bg-[var(--ap-bg-subtle)] px-3 py-2 border border-[var(--ap-border-subtle)]">
             <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+              <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-[var(--ap-accent-teal-soft)] text-[var(--ap-accent-teal)] shrink-0">
+                <Bot size={13} aria-hidden="true" />
+              </span>
               <Badge tone={badgeForProvider(turn.response.metadata.provider).tone}>
                 {badgeForProvider(turn.response.metadata.provider).label}
               </Badge>

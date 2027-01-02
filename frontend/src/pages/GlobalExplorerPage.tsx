@@ -186,20 +186,20 @@ export const GlobalExplorerPage: React.FC<GlobalExplorerPageProps> = ({
   );
 
   const sectionTabs = [
-    { id: 'map' as const, label: 'Map & Hierarchy', icon: MapIcon, activeClass: 'bg-amber-600 text-white border-amber-600' },
-    { id: 'markets' as const, label: 'Agricultural Markets', icon: Store, activeClass: 'bg-rose-600 text-white border-rose-600' },
-    { id: 'crops' as const, label: '198-Crop Registry', icon: Wheat, activeClass: 'bg-violet-700 text-white border-violet-700' },
-    { id: 'coverage' as const, label: 'Global Coverage Audit', icon: BarChart3, activeClass: 'bg-slate-900 text-white border-slate-900' },
+    { id: 'map' as const, label: 'Map & Hierarchy', icon: MapIcon, activeClass: 'bg-[#15803D] text-white border-[#15803D]' },
+    { id: 'markets' as const, label: 'Agricultural Markets', icon: Store, activeClass: 'bg-[#0284C7] text-white border-[#0284C7]' },
+    { id: 'crops' as const, label: '198-Crop Registry', icon: Wheat, activeClass: 'bg-[#B45309] text-white border-[#B45309]' },
+    { id: 'coverage' as const, label: 'Global Coverage Audit', icon: BarChart3, activeClass: 'bg-slate-900 dark:bg-emerald-600 text-white border-slate-900 dark:border-emerald-500' },
   ];
 
   return (
     <div
       className={`${
         embedded ? '' : 'min-h-screen p-3 sm:p-6'
-      } themed-subpage bg-[#FAF9F6] dark:bg-slate-950 text-slate-900 dark:text-slate-100 space-y-5 overflow-x-hidden min-w-0 w-full max-w-full`}
+      } themed-subpage bg-[#F3F7F4] dark:bg-[#08100C] text-[var(--ap-text-primary)] space-y-5 overflow-x-hidden min-w-0 w-full max-w-full`}
     >
       {/* Top Explorer Banner */}
-      <div className="bg-white border border-stone-200 rounded-2xl shadow-sm p-3.5 sm:p-5 flex flex-col lg:flex-row lg:flex-wrap lg:items-center justify-between gap-4 min-w-0">
+      <div className="bg-[var(--ap-bg-surface)] border border-[var(--ap-border-subtle)] rounded-[var(--ap-radius-lg)] shadow-[var(--ap-shadow-card)] p-4 sm:p-5 flex flex-col lg:flex-row lg:flex-wrap lg:items-center justify-between gap-4 min-w-0">
         <div className="space-y-1 min-w-[min(100%,18rem)] flex-1">
           <div className="flex flex-wrap items-center gap-2">
             {!embedded && (
@@ -231,7 +231,7 @@ export const GlobalExplorerPage: React.FC<GlobalExplorerPageProps> = ({
                 )}
               </>
             )}
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-100 text-amber-900 border border-amber-300 text-[11px] font-bold max-w-full min-w-0">
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[var(--ap-nav-active-bg)] text-[var(--ap-nav-active-text)] border border-[var(--ap-nav-active-border)] text-[11px] font-bold max-w-full min-w-0">
               <Globe size={12} className="shrink-0" />
               <span className="min-w-0 break-words">Unified Live Geographic &amp; Market Backend</span>
             </span>
