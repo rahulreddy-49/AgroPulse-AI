@@ -6,6 +6,9 @@
 **Date:** 2027-01-02
 **Closure Classification:** **COMPLETE** *(All W1–W4 objectives, root-cause responsive/provenance fixes, automated checks, and multi-viewport Light/Dark browser verifications passed cleanly)*
 
+> [!NOTE]
+> **Post-P5.1 Factual Erratum (Token Parity):** Prose below references `Cormorant Garamond` and `#F7FAF8` from early visual exploration notes. The actual implemented design tokens in `frontend/src/styles/tokens.css` use `--ap-font-display: 'Plus Jakarta Sans', 'Inter', ...`, `--ap-bg-canvas: #f3f7f4`, `--ap-text-primary: #0f2017`, `--ap-border-subtle: #dce7df`, and `--ap-action-primary: #15803d` (with Indic fallback stacks and Light/Dark CSS custom properties).
+
 ---
 
 ## 1. Executive Summary
