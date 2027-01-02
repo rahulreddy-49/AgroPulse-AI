@@ -185,33 +185,37 @@ class P51Workstream4BackupAndLoadTests(unittest.TestCase):
             )
         self.assertFalse((restore_dir / "tampered_app.db").exists())
 
-        # Read-only backup & isolated restore of live market DB when present locally (SHA-256 unchanged on live asset)
-        live_market_db = BACKEND_DIR / "data" / "agropulse_market.db"
-        market_backup = None
-        market_restore = None
-        if live_market_db.exists():
-            live_sha_before = _sha256_file(live_market_db)
+        # Read-only backup & isolated restore of market DB (real curated DB locally, CI fixture in clean CI)
+        from services.market_repository import get_market_db_path
+        from tests.ci_market_fixture import has_curated_market_db
 
-            market_backup_dir = self.tmp_root / "backups_market"
-            market_backup = create_verified_compressed_backup(
-                live_market_db,
-                market_backup_dir,
-                db_label="agropulse_market",
-                retain_days=30,
-            )
-            self.assertEqual(market_backup["integrity"], "ok")
-            self.assertEqual(market_backup["foreign_key_issues"], 0)
+        live_market_db = get_market_db_path()
+        is_curated = has_curated_market_db(live_market_db)
+        live_sha_before = _sha256_file(live_market_db)
 
-            market_restore = restore_verified_backup_isolated(
-                Path(market_backup["archive_path"]),
-                restore_dir,
-                target_filename="restored_market.db",
-                manifest_path=Path(market_backup["manifest_path"]),
-                expected_table="market_observations",
-            )
-            self.assertEqual(market_restore["integrity"], "ok")
+        market_backup_dir = self.tmp_root / "backups_market"
+        market_backup = create_verified_compressed_backup(
+            live_market_db,
+            market_backup_dir,
+            db_label="agropulse_market",
+            retain_days=30,
+        )
+        self.assertEqual(market_backup["integrity"], "ok")
+        self.assertEqual(market_backup["foreign_key_issues"], 0)
+
+        market_restore = restore_verified_backup_isolated(
+            Path(market_backup["archive_path"]),
+            restore_dir,
+            target_filename="restored_market.db",
+            manifest_path=Path(market_backup["manifest_path"]),
+            expected_table="market_observations",
+        )
+        self.assertEqual(market_restore["integrity"], "ok")
+        if is_curated:
             self.assertEqual(market_restore["row_count"], 12427)
-            self.assertEqual(_sha256_file(live_market_db), live_sha_before)
+        else:
+            self.assertGreaterEqual(market_restore["row_count"], 3)
+        self.assertEqual(_sha256_file(live_market_db), live_sha_before)
 
         print(
             "[P5.1_W4_BACKUP_DRILL_JSON]",

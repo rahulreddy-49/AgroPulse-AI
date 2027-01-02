@@ -400,15 +400,21 @@ class P14WorkspacePersonalizationTests(unittest.TestCase):
         self.assertEqual(reapplied, [3, 4, 5, 6, 7])
         self.assertEqual(self.app_db.get_schema_version(), 7)
 
-        # Verify agropulse_market.db remains intact and untouched in DELETE mode when present locally
-        market_db = BACKEND_DIR / "data" / "agropulse_market.db"
-        if market_db.exists():
-            conn = sqlite3.connect(f"file:{market_db}?mode=ro", uri=True)
-            try:
-                self.assertEqual(conn.execute("PRAGMA journal_mode").fetchone()[0].lower(), "delete")
-                self.assertEqual(conn.execute("SELECT COUNT(*) FROM market_observations").fetchone()[0], 12427)
-            finally:
-                conn.close()
+        # Verify market DB remains intact and untouched in DELETE mode
+        from services.market_repository import get_market_db_path
+        from tests.ci_market_fixture import has_curated_market_db
+
+        market_db = get_market_db_path()
+        conn = sqlite3.connect(f"file:{market_db}?mode=ro", uri=True)
+        try:
+            self.assertEqual(conn.execute("PRAGMA journal_mode").fetchone()[0].lower(), "delete")
+            cnt = conn.execute("SELECT COUNT(*) FROM market_observations").fetchone()[0]
+            if has_curated_market_db(market_db):
+                self.assertEqual(cnt, 12427)
+            else:
+                self.assertGreaterEqual(cnt, 3)
+        finally:
+            conn.close()
 
 
 if __name__ == "__main__":

@@ -95,6 +95,8 @@ class P41Workstream1GovernanceTests(unittest.TestCase):
             patch.object(app_main, "app_database", self.app_db),
             patch.object(app_main, "auth_service", self.auth_svc),
             patch.object(app_main, "crop_model", self.isolated_model),
+            # Simulate initialized Groq client without requiring real GROQ_API_KEY in CI runners
+            patch.object(app_main.groq_service, "client", object()),
         ]
         for p in self.patches:
             p.start()

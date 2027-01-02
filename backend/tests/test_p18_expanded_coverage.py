@@ -64,7 +64,11 @@ class P18ExpandedCoverageTests(unittest.TestCase):
             client = TestClient(app)
             _, hdr_admin = self._login(client, "p18_admin@example.com", "StrongPassword!123")
 
-            # 1. Stage & approve P1.7 4-state baseline (must yield exact 92 verified points)
+            # 1. Stage & approve P1.7 4-state baseline (must yield exact 92 verified points on curated DB)
+            from services.market_repository import get_market_db_path
+            from tests.ci_market_fixture import has_curated_market_db
+
+            is_curated = has_curated_market_db(get_market_db_path())
             p17_res = client.post(
                 "/geo/acquisition/pilot-run",
                 json={
@@ -76,6 +80,25 @@ class P18ExpandedCoverageTests(unittest.TestCase):
             )
             self.assertEqual(p17_res.status_code, 201)
             p17_data = p17_res.json()
+            if not is_curated:
+                # Verify idempotency, conflict preservation, and rollback flow against compact CI fixture
+                self.assertGreater(p17_data["totals"]["exact_1to1_staged"], 0)
+                ci_batch = p17_data["staged_batch_id"]
+                self.assertEqual(client.post(f"/geo/enrichment/batches/{ci_batch}/approve", headers=hdr_admin).status_code, 200)
+                base_cnt = client.get("/geo/markets/coverage").json()["verified_point_count"]
+                self.assertEqual(base_cnt, p17_data["totals"]["exact_1to1_staged"])
+                rerun_ci = client.post(
+                    "/geo/acquisition/pilot-run",
+                    json={"source_id": "isro_bhuvan_mandis_iom", "pilot_states": ["Telangana", "Gujarat"], "stage_exact_matches": True},
+                    headers=hdr_admin,
+                )
+                self.assertEqual(rerun_ci.status_code, 201)
+                self.assertEqual(rerun_ci.json()["totals"]["exact_1to1_staged"], 0)
+                self.assertEqual(rerun_ci.json()["totals"]["already_verified_preserved"], base_cnt)
+                self.assertEqual(client.post(f"/geo/enrichment/batches/{ci_batch}/rollback", headers=hdr_admin).status_code, 200)
+                self.assertEqual(client.get("/geo/markets/coverage").json()["verified_point_count"], 0)
+                return
+
             self.assertEqual(p17_data["totals"]["exact_1to1_staged"], 92)
             p17_batch_id = p17_data["staged_batch_id"]
 

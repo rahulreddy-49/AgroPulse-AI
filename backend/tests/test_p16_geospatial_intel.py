@@ -80,17 +80,28 @@ class P16GeospatialIntelTests(unittest.TestCase):
             app = app_main.create_app()
             client = TestClient(app)
 
-            # 1. Coverage baseline: 2,361 markets, 0 VERIFIED point coordinates, 133 centroids (UNVERIFIED), 2,228 UNLOCATED
+            # 1. Coverage baseline: exact curated production counts locally, exact fixture counts in CI
+            from services.market_repository import get_market_db_path
+            from tests.ci_market_fixture import has_curated_market_db
+
+            is_curated = has_curated_market_db(get_market_db_path())
             cov_res = client.get("/geo/markets/coverage")
             self.assertEqual(cov_res.status_code, 200)
             cov = cov_res.json()
-            self.assertEqual(cov["total_markets"], 2361)
-            self.assertEqual(cov["verified_point_count"], 0)
-            self.assertEqual(cov["newly_verified_coordinates_count"], 0)
-            self.assertEqual(cov["unverified_centroid_count"], 133)
-            self.assertEqual(cov["unlocated_count"], 2228)
-            self.assertGreater(cov["quality_issues_summary"]["same_district_duplicate_groups"], 0)
-            self.assertGreater(cov["quality_issues_summary"]["state_only_admin_links"], 0)
+            if is_curated:
+                self.assertEqual(cov["total_markets"], 2361)
+                self.assertEqual(cov["verified_point_count"], 0)
+                self.assertEqual(cov["newly_verified_coordinates_count"], 0)
+                self.assertEqual(cov["unverified_centroid_count"], 133)
+                self.assertEqual(cov["unlocated_count"], 2228)
+                self.assertGreater(cov["quality_issues_summary"]["same_district_duplicate_groups"], 0)
+                self.assertGreater(cov["quality_issues_summary"]["state_only_admin_links"], 0)
+            else:
+                self.assertEqual(cov["total_markets"], 13)
+                self.assertEqual(cov["verified_point_count"], 0)
+                self.assertEqual(cov["unverified_centroid_count"], 5)
+                self.assertEqual(cov["unlocated_count"], 8)
+                self.assertGreater(cov["quality_issues_summary"]["same_district_duplicate_groups"], 0)
 
             # verified_only=true returns 0 pins on baseline (never returns district centroids as verified pins!)
             ver_base = client.get("/geo/markets/verified?verified_only=true").json()
@@ -99,8 +110,12 @@ class P16GeospatialIntelTests(unittest.TestCase):
 
             # Quality issues pagination & filtering work cleanly
             qi = client.get("/geo/markets/quality-issues?issue_type=DUPLICATE_NORMALIZED_NAME&limit=10").json()
-            self.assertGreater(qi["total"], 10)
-            self.assertEqual(len(qi["items"]), 10)
+            if is_curated:
+                self.assertGreater(qi["total"], 10)
+                self.assertEqual(len(qi["items"]), 10)
+            else:
+                self.assertGreater(qi["total"], 0)
+                self.assertEqual(len(qi["items"]), qi["total"])
 
             # Pairwise distance is withheld cleanly when markets are only centroid/unlocated
             m1 = "india_telangana_nizamabad_nizamabad-turmeric-yard"
@@ -330,14 +345,20 @@ class P16GeospatialIntelTests(unittest.TestCase):
         self.assertEqual(reapplied, [5, 6, 7])
         self.assertEqual(self.app_db.get_schema_version(), 7)
 
-        market_db = BACKEND_DIR / "data" / "agropulse_market.db"
-        if market_db.exists():
-            conn = sqlite3.connect(f"file:{market_db}?mode=ro", uri=True)
-            try:
-                self.assertEqual(conn.execute("PRAGMA journal_mode").fetchone()[0].lower(), "delete")
-                self.assertEqual(conn.execute("SELECT COUNT(*) FROM market_observations").fetchone()[0], 12427)
-            finally:
-                conn.close()
+        from services.market_repository import get_market_db_path
+        from tests.ci_market_fixture import has_curated_market_db
+
+        market_db = get_market_db_path()
+        conn = sqlite3.connect(f"file:{market_db}?mode=ro", uri=True)
+        try:
+            self.assertEqual(conn.execute("PRAGMA journal_mode").fetchone()[0].lower(), "delete")
+            cnt = conn.execute("SELECT COUNT(*) FROM market_observations").fetchone()[0]
+            if has_curated_market_db(market_db):
+                self.assertEqual(cnt, 12427)
+            else:
+                self.assertGreaterEqual(cnt, 3)
+        finally:
+            conn.close()
 
 
 if __name__ == "__main__":

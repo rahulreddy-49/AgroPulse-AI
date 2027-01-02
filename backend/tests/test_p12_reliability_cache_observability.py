@@ -395,9 +395,10 @@ class P12SqliteReliabilityTests(unittest.TestCase):
             self.assertEqual(backup_probe["integrity"], "ok")
 
     def test_market_db_remains_read_only_delete_mode_with_expected_observations(self):
-        market_db = BACKEND_DIR / "data" / "agropulse_market.db"
-        if not market_db.exists():
-            self.skipTest("Local gitignored agropulse_market.db not present in CI runner.")
+        from services.market_repository import get_market_db_path
+        from tests.ci_market_fixture import has_curated_market_db
+
+        market_db = get_market_db_path()
         probe = probe_sqlite_state(market_db)
         self.assertEqual(probe["integrity"], "ok")
         self.assertEqual(probe["journal_mode"], "delete")
@@ -406,7 +407,10 @@ class P12SqliteReliabilityTests(unittest.TestCase):
             count = conn.execute("SELECT COUNT(*) FROM market_observations").fetchone()[0]
         finally:
             conn.close()
-        self.assertEqual(count, 12427)
+        if has_curated_market_db(market_db):
+            self.assertEqual(count, 12427)
+        else:
+            self.assertGreaterEqual(count, 3)
 
 
 class P12ForecastCacheTests(unittest.TestCase):

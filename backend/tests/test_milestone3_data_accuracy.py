@@ -87,6 +87,9 @@ class Milestone3DataAccuracyTests(unittest.TestCase):
         self.assertIn("computer-vision", payload["disclaimer"].lower())
 
     def test_geo_market_counts_for_india_us_and_france_are_consistent(self) -> None:
+        from services.market_repository import get_market_db_path
+        from tests.ci_market_fixture import has_curated_market_db
+
         in_all = self.client.get("/geo/markets", params={"country_iso2": "IN", "limit": 1}).json()["total"]
         us_all = self.client.get("/geo/markets", params={"country_iso2": "US", "limit": 1}).json()["total"]
         fr_all = self.client.get("/geo/markets", params={"country_iso2": "FR", "limit": 1}).json()["total"]
@@ -99,10 +102,16 @@ class Milestone3DataAccuracyTests(unittest.TestCase):
         self.assertGreater(fr_all, 0)
         self.assertEqual(fr_all, fr_coords)
 
-        # Verify India + US + FR do not drop below known imported market baseline
-        self.assertGreaterEqual(in_all, 2327)
-        self.assertEqual(us_all, 14)
-        self.assertEqual(fr_all, 4)
+        if has_curated_market_db(get_market_db_path()):
+            # Verify India + US + FR do not drop below known imported market baseline
+            self.assertGreaterEqual(in_all, 2327)
+            self.assertEqual(us_all, 14)
+            self.assertEqual(fr_all, 4)
+        else:
+            # Verify deterministic CI synthetic fixture contract
+            self.assertEqual(in_all, 11)
+            self.assertEqual(us_all, 1)
+            self.assertEqual(fr_all, 1)
 
 
 if __name__ == "__main__":

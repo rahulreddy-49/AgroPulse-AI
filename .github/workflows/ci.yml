@@ -34,6 +34,11 @@ jobs:
           .ci_venv/bin/pip install -r requirements.txt
           .ci_venv/bin/pip check
 
+      - name: Seed isolated synthetic CI market fixture
+        run: |
+          .ci_venv/bin/python -m tests.ci_market_fixture "${RUNNER_TEMP}/agropulse_ci_market.db"
+          echo "MARKET_DB_PATH=${RUNNER_TEMP}/agropulse_ci_market.db" >> "$GITHUB_ENV"
+
       - name: Run full backend unittest suite
         run: |
           .ci_venv/bin/python -m unittest discover -s tests -v
