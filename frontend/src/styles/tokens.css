@@ -1,51 +1,54 @@
 /*
- * AgroPulse-AI Semantic Design Tokens (--ap-*)
- * Matches Student Figma Design System (VariableCollectionId:3:28 / 3:4 / 3:50)
- * Light mode (:root) + Dark mode (html.dark) + typography, spacing, radii & elevation.
+ * AgroPulse-AI Botanical Design Tokens (--ap-*)
+ * Phase 2 P6.1 Visual Reference Alignment + Student Figma Semantic Structure
+ * Light theme (warm sage-mist canvas, botanical emerald, pure card surfaces, harvest amber, sky)
+ * Deliberate Dark theme (deep forest-slate surfaces, emerald highlights, high-contrast ink)
  */
 
 :root {
   color-scheme: light;
 
   /* Background & Surfaces */
-  --ap-bg-canvas: #f8fafc;
-  --ap-bg-warm: #faf9f6;
+  --ap-bg-canvas: #f3f7f4;
+  --ap-bg-warm: #f6f9f7;
   --ap-bg-surface: #ffffff;
-  --ap-bg-subtle: #f1f5f9;
-  --ap-bg-elevated: rgba(255, 255, 255, 0.96);
+  --ap-bg-subtle: #ebf2ed;
+  --ap-bg-elevated: rgba(255, 255, 255, 0.94);
 
   /* Ink & Typography Colors */
-  --ap-text-primary: #0f172a;
-  --ap-text-secondary: #334155;
-  --ap-text-muted: #64748b;
+  --ap-text-primary: #0f2017;
+  --ap-text-secondary: #324a3d;
+  --ap-text-muted: #567060;
   --ap-text-inverse: #ffffff;
 
   /* Borders & Separators */
-  --ap-border-subtle: #e2e8f0;
-  --ap-border-strong: #cbd5e1;
-  --ap-separator: #e2e8f0;
+  --ap-border-subtle: #dce7df;
+  --ap-border-strong: #bed2c4;
+  --ap-separator: #dce7df;
 
-  /* Primary & Domain Accents (Teal, Orange, Coral, Violet, Gold, Blue) */
-  --ap-action-primary: #0f766e;
-  --ap-action-primary-hover: #0d5c56;
-  --ap-action-secondary-bg: #f1f5f9;
-  --ap-action-secondary-text: #0f172a;
+  /* Primary & Domain Accents */
+  --ap-action-primary: #15803d;
+  --ap-action-primary-hover: #166534;
+  --ap-action-secondary-bg: #eaf2ec;
+  --ap-action-secondary-text: #0f2017;
 
-  --ap-accent-teal: #0f766e;
-  --ap-accent-teal-soft: #f0fdfa;
-  --ap-accent-orange: #ea580c;
+  --ap-accent-teal: #15803d;
+  --ap-accent-teal-soft: #e7f6ec;
+  --ap-accent-emerald: #10b981;
+  --ap-accent-emerald-soft: #ecfdf5;
+  --ap-accent-orange: #c2410c;
   --ap-accent-orange-soft: #fff7ed;
   --ap-accent-coral: #dc2626;
   --ap-accent-coral-soft: #fef2f2;
-  --ap-accent-violet: #7c3aed;
+  --ap-accent-violet: #6d28d9;
   --ap-accent-violet-soft: #f5f3ff;
   --ap-accent-gold: #b45309;
-  --ap-accent-gold-soft: #fffbeb;
-  --ap-accent-blue: #2563eb;
-  --ap-accent-blue-soft: #eff6ff;
+  --ap-accent-gold-soft: #fef3c7;
+  --ap-accent-blue: #0284c7;
+  --ap-accent-blue-soft: #e0f2fe;
 
   /* Semantic Statuses */
-  --ap-status-success: #047857;
+  --ap-status-success: #15803d;
   --ap-status-success-bg: #ecfdf5;
   --ap-status-success-border: #a7f3d0;
   --ap-status-warning: #b45309;
@@ -54,9 +57,9 @@
   --ap-status-error: #dc2626;
   --ap-status-error-bg: #fef2f2;
   --ap-status-error-border: #fecaca;
-  --ap-status-info: #2563eb;
-  --ap-status-info-bg: #eff6ff;
-  --ap-status-info-border: #bfdbfe;
+  --ap-status-info: #0369a1;
+  --ap-status-info-bg: #f0f9ff;
+  --ap-status-info-border: #bae6fd;
 
   /* Typography Families (with Indic fallback stack) */
   --ap-font-display: 'Plus Jakarta Sans', 'Inter', 'Noto Sans Devanagari', 'Noto Sans Telugu', 'Noto Sans Tamil', 'Noto Sans Kannada', 'Noto Sans Bengali', system-ui, -apple-system, sans-serif;
@@ -69,7 +72,7 @@
   --ap-weight-semibold: 600;
   --ap-weight-bold: 700;
 
-  /* Spacing Scale (mirrors AgroPulse Layout 3:50) */
+  /* Spacing Scale */
   --ap-space-xs: 4px;
   --ap-space-sm: 8px;
   --ap-space-md: 12px;
@@ -77,34 +80,37 @@
   --ap-space-xl: 24px;
   --ap-space-2xl: 32px;
 
-  /* Radii Scale */
-  --ap-radius-sm: 8px;
-  --ap-radius-md: 12px;
-  --ap-radius-lg: 16px;
+  /* Radii Scale (Botanical 16-20px card language) */
+  --ap-radius-sm: 10px;
+  --ap-radius-md: 16px;
+  --ap-radius-lg: 20px;
   --ap-radius-full: 9999px;
 
   /* Elevation & Shadows */
-  --ap-shadow-card: 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
-  --ap-shadow-elevated: 0 14px 30px -10px rgba(15, 23, 42, 0.14);
-  --ap-shadow-nav: 0 -4px 18px rgba(15, 23, 42, 0.07);
-  --ap-surface-glass: rgba(255, 255, 255, 0.88);
-  --ap-bg-hero-emerald: linear-gradient(135deg, #065f46 0%, #0f766e 55%, #047857 100%);
-  --ap-bg-hero-sky: linear-gradient(135deg, #0369a1 0%, #2563eb 58%, #1d4ed8 100%);
+  --ap-shadow-card: 0 1px 2px rgba(15, 32, 23, 0.04), 0 4px 12px -4px rgba(15, 32, 23, 0.05);
+  --ap-shadow-elevated: 0 16px 36px -12px rgba(15, 32, 23, 0.14);
+  --ap-shadow-nav: 0 -4px 18px rgba(15, 32, 23, 0.07);
+  --ap-surface-glass: rgba(255, 255, 255, 0.9);
+  --ap-bg-hero-emerald: linear-gradient(135deg, #14532d 0%, #15803d 52%, #10b981 100%);
+  --ap-bg-hero-sky: linear-gradient(135deg, #0369a1 0%, #0284c7 58%, #38bdf8 100%);
 
   /* Agricultural Category Accents */
   --ap-crop-grain: #b45309;
   --ap-crop-spice: #d97706;
   --ap-crop-produce: #dc2626;
-  --ap-crop-pulse: #047857;
-  --ap-crop-fiber: #2563eb;
+  --ap-crop-pulse: #15803d;
+  --ap-crop-fiber: #0284c7;
   --ap-crop-horticulture: #7c3aed;
 
-  /* Focus Accessibility Ring */
-  --ap-focus-ring: 0 0 0 2px #0f766e;
-  --ap-focus-color: #0f766e;
+  /* Navigation Active State & Focus Accessibility */
+  --ap-nav-active-bg: #e7f6ec;
+  --ap-nav-active-text: #15803d;
+  --ap-nav-active-border: #bbf7d0;
+  --ap-focus-ring: 0 0 0 2px #15803d;
+  --ap-focus-color: #15803d;
 
   /* Layout Widths & Breakpoints */
-  --ap-sidebar-width: 248px;
+  --ap-sidebar-width: 256px;
   --ap-rail-width: 72px;
   --ap-content-max-width: 1440px;
   --ap-shell-max-mobile-app: 430px;
@@ -121,68 +127,73 @@
 html.dark {
   color-scheme: dark;
 
-  --ap-bg-canvas: #020617;
-  --ap-bg-warm: #020617;
-  --ap-bg-surface: #0b1220;
-  --ap-bg-subtle: #0f172a;
-  --ap-bg-elevated: rgba(15, 23, 42, 0.94);
+  --ap-bg-canvas: #08100c;
+  --ap-bg-warm: #0a140f;
+  --ap-bg-surface: #0f1b15;
+  --ap-bg-subtle: #16261e;
+  --ap-bg-elevated: rgba(15, 27, 21, 0.94);
 
-  --ap-text-primary: #f8fafc;
-  --ap-text-secondary: #cbd5e1;
-  --ap-text-muted: #94a3b8;
-  --ap-text-inverse: #09090b;
+  --ap-text-primary: #f1f7f3;
+  --ap-text-secondary: #c3d6ca;
+  --ap-text-muted: #849f8f;
+  --ap-text-inverse: #052e16;
 
-  --ap-border-subtle: #1e293b;
-  --ap-border-strong: #334155;
-  --ap-separator: #1e293b;
+  --ap-border-subtle: #203429;
+  --ap-border-strong: #2f4b3c;
+  --ap-separator: #203429;
 
-  --ap-action-primary: #2dd4bf;
-  --ap-action-primary-hover: #5eead4;
-  --ap-action-secondary-bg: #1e293b;
-  --ap-action-secondary-text: #f8fafc;
+  --ap-action-primary: #10b981;
+  --ap-action-primary-hover: #34d399;
+  --ap-action-secondary-bg: #16261e;
+  --ap-action-secondary-text: #f1f7f3;
 
-  --ap-accent-teal: #2dd4bf;
-  --ap-accent-teal-soft: #0d3b38;
+  --ap-accent-teal: #34d399;
+  --ap-accent-teal-soft: rgba(16, 185, 129, 0.16);
+  --ap-accent-emerald: #10b981;
+  --ap-accent-emerald-soft: rgba(16, 185, 129, 0.14);
   --ap-accent-orange: #fb923c;
-  --ap-accent-orange-soft: #431407;
+  --ap-accent-orange-soft: rgba(234, 88, 12, 0.18);
   --ap-accent-coral: #f87171;
-  --ap-accent-coral-soft: #450a0a;
+  --ap-accent-coral-soft: rgba(220, 38, 38, 0.18);
   --ap-accent-violet: #a78bfa;
-  --ap-accent-violet-soft: #2e1065;
+  --ap-accent-violet-soft: rgba(124, 58, 237, 0.18);
   --ap-accent-gold: #fbbf24;
-  --ap-accent-gold-soft: #422006;
-  --ap-accent-blue: #60a5fa;
-  --ap-accent-blue-soft: #172554;
+  --ap-accent-gold-soft: rgba(245, 158, 11, 0.16);
+  --ap-accent-blue: #38bdf8;
+  --ap-accent-blue-soft: rgba(56, 189, 248, 0.16);
 
   --ap-status-success: #34d399;
-  --ap-status-success-bg: rgba(16, 185, 129, 0.14);
-  --ap-status-success-border: rgba(52, 211, 153, 0.35);
+  --ap-status-success-bg: rgba(16, 185, 129, 0.16);
+  --ap-status-success-border: rgba(52, 211, 153, 0.36);
   --ap-status-warning: #fbbf24;
-  --ap-status-warning-bg: rgba(245, 158, 11, 0.14);
-  --ap-status-warning-border: rgba(251, 191, 36, 0.35);
+  --ap-status-warning-bg: rgba(245, 158, 11, 0.16);
+  --ap-status-warning-border: rgba(251, 191, 36, 0.36);
   --ap-status-error: #f87171;
-  --ap-status-error-bg: rgba(248, 113, 113, 0.14);
-  --ap-status-error-border: rgba(248, 113, 113, 0.35);
-  --ap-status-info: #60a5fa;
-  --ap-status-info-bg: rgba(96, 165, 250, 0.14);
-  --ap-status-info-border: rgba(96, 165, 250, 0.35);
+  --ap-status-error-bg: rgba(248, 113, 113, 0.16);
+  --ap-status-error-border: rgba(248, 113, 113, 0.36);
+  --ap-status-info: #38bdf8;
+  --ap-status-info-bg: rgba(56, 189, 248, 0.16);
+  --ap-status-info-border: rgba(56, 189, 248, 0.36);
 
-  --ap-shadow-card: 0 2px 6px rgba(0, 0, 0, 0.35);
+  --ap-shadow-card: 0 2px 8px rgba(0, 0, 0, 0.36);
   --ap-shadow-elevated: 0 18px 36px -12px rgba(0, 0, 0, 0.65);
   --ap-shadow-nav: 0 -6px 24px rgba(0, 0, 0, 0.55);
-  --ap-surface-glass: rgba(11, 18, 32, 0.88);
-  --ap-bg-hero-emerald: linear-gradient(135deg, #064e3b 0%, #0f766e 55%, #115e59 100%);
-  --ap-bg-hero-sky: linear-gradient(135deg, #0c4a6e 0%, #1e3a8a 60%, #1e40af 100%);
+  --ap-surface-glass: rgba(15, 27, 21, 0.88);
+  --ap-bg-hero-emerald: linear-gradient(135deg, #052e16 0%, #065f46 55%, #047857 100%);
+  --ap-bg-hero-sky: linear-gradient(135deg, #0c4a6e 0%, #0369a1 60%, #0284c7 100%);
 
   --ap-crop-grain: #fbbf24;
   --ap-crop-spice: #fb923c;
   --ap-crop-produce: #f87171;
   --ap-crop-pulse: #34d399;
-  --ap-crop-fiber: #60a5fa;
+  --ap-crop-fiber: #38bdf8;
   --ap-crop-horticulture: #a78bfa;
 
-  --ap-focus-ring: 0 0 0 2px #2dd4bf;
-  --ap-focus-color: #2dd4bf;
+  --ap-nav-active-bg: rgba(16, 185, 129, 0.16);
+  --ap-nav-active-text: #34d399;
+  --ap-nav-active-border: rgba(52, 211, 153, 0.36);
+  --ap-focus-ring: 0 0 0 2px #10b981;
+  --ap-focus-color: #10b981;
 }
 
 .ap-font-display {

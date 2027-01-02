@@ -50,6 +50,43 @@ export const Badge: React.FC<{
   );
 };
 
+export type DomainStatus =
+  | 'available'
+  | 'configured'
+  | 'not_configured'
+  | 'unavailable'
+  | 'simulated'
+  | 'success'
+  | 'warning'
+  | 'failed';
+
+const DOMAIN_STATUS_META: Record<DomainStatus, { tone: BadgeTone; label: string }> = {
+  available: { tone: 'verified', label: 'Available' },
+  configured: { tone: 'info', label: 'Configured' },
+  not_configured: { tone: 'neutral', label: 'Not Configured' },
+  unavailable: { tone: 'neutral', label: 'Unavailable' },
+  simulated: { tone: 'illustrative', label: 'Simulated (Heuristic)' },
+  success: { tone: 'verified', label: 'Success' },
+  warning: { tone: 'warning', label: 'Warning' },
+  failed: { tone: 'error', label: 'Failed' },
+};
+
+/**
+ * Canonical domain status badge distinguishing CONFIGURED (key/env present) from live availability.
+ */
+export const DomainStatusBadge: React.FC<{
+  status: DomainStatus;
+  label?: string;
+  className?: string;
+}> = ({ status, label, className = '' }) => {
+  const meta = DOMAIN_STATUS_META[status] ?? DOMAIN_STATUS_META.unavailable;
+  return (
+    <Badge tone={meta.tone} className={className}>
+      {label ?? meta.label}
+    </Badge>
+  );
+};
+
 export interface CardProps {
   children: React.ReactNode;
   title?: string;

@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Bookmark,
   ChevronRight,
@@ -11,6 +11,7 @@ import {
   Search,
   ShieldCheck,
   Smartphone,
+  Sprout,
   Sun,
   UserCheck,
   X,
@@ -45,7 +46,15 @@ export interface AppShellProps {
   breadcrumbs?: BreadcrumbItem[];
   headerActions?: React.ReactNode;
   hideRuntimeBar?: boolean;
+  showRuntimeBar?: boolean;
   children: React.ReactNode;
+}
+
+function getTimeOfDayGreeting(): string {
+  const hour = new Date().getHours();
+  if (hour < 12) return 'Good Morning';
+  if (hour < 17) return 'Good Afternoon';
+  return 'Good Evening';
 }
 
 function statusBadgeForModule(item: AppModuleNavItem): {
@@ -69,6 +78,7 @@ export const AppShell: React.FC<AppShellProps> = ({
   breadcrumbs,
   headerActions,
   hideRuntimeBar = false,
+  showRuntimeBar,
   children,
 }) => {
   const { pathname } = useLocation();
@@ -81,6 +91,18 @@ export const AppShell: React.FC<AppShellProps> = ({
   const [mobileMoreOpen, setMobileMoreOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+
+  useEffect(() => {
+    if (!searchOpen) return undefined;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setSearchOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [searchOpen]);
 
   const visibleModules = useMemo(() => getVisibleModules(hasPermission), [hasPermission]);
   const primaryMobile = useMemo(() => getPrimaryMobileNavModules(), []);
@@ -110,6 +132,12 @@ export const AppShell: React.FC<AppShellProps> = ({
   const resolvedSubtitle =
     subtitle ?? activeModule?.subLabel ?? 'Global Agricultural Decision Intelligence';
   const sheetModules = isMobileAppShell ? visibleModules : overflowModules;
+  const shouldRenderRuntimeBar =
+    !hideRuntimeBar && (showRuntimeBar ?? activeModule?.id === 'admin');
+  const greetingText =
+    user && (activeModule?.id === 'dashboard' || pathname === '/workspace')
+      ? `${getTimeOfDayGreeting()}, ${user.display_name.split(' ')[0]}`
+      : null;
 
   const renderSkipLink = (
     <a
@@ -453,20 +481,20 @@ export const AppShell: React.FC<AppShellProps> = ({
       {/* Desktop Sidebar (xl+) + Tablet Compact Rail (md..lg) */}
       <aside
         aria-label="Primary module navigation"
-        className="hidden md:flex md:w-[72px] xl:w-[248px] shrink-0 flex-col border-r border-[var(--ap-border-subtle)] bg-[var(--ap-bg-surface)] sticky top-0 h-screen"
+        className="hidden md:flex md:w-[72px] xl:w-[var(--ap-sidebar-width)] shrink-0 flex-col border-r border-[var(--ap-border-subtle)] bg-[var(--ap-bg-surface)] sticky top-0 h-screen"
       >
-        <div className="p-3 xl:px-4 xl:py-5 border-b border-[var(--ap-border-subtle)] flex items-center justify-center xl:justify-between gap-2">
+        <div className="p-3 xl:px-5 xl:py-5 border-b border-[var(--ap-border-subtle)] flex items-center justify-center xl:justify-between gap-2">
           <Link
             to="/"
-            className="flex items-center gap-2.5 min-w-0 text-[var(--ap-accent-teal)] font-bold ap-font-display"
+            className="flex items-center gap-3 min-w-0 text-[var(--ap-text-primary)] font-bold ap-font-display"
           >
-            <span className="inline-flex h-9 w-9 items-center justify-center rounded-[var(--ap-radius-sm)] bg-[var(--ap-accent-teal-soft)] border border-[var(--ap-status-success-border)] shrink-0 text-xs font-extrabold">
-              AP
+            <span className="inline-flex h-10 w-10 items-center justify-center rounded-[var(--ap-radius-md)] bg-[var(--ap-action-primary)] text-[var(--ap-text-inverse)] shadow-sm shrink-0">
+              <Sprout size={20} />
             </span>
             <div className="hidden xl:block min-w-0">
-              <div className="text-sm font-bold tracking-tight truncate">AGROPULSE-AI</div>
-              <div className="text-[10px] font-medium text-[var(--ap-text-muted)] truncate">
-                Unified Decision Shell
+              <div className="text-sm font-bold tracking-tight truncate">AgroPulse-AI</div>
+              <div className="text-[11px] font-medium text-[var(--ap-text-muted)] truncate">
+                Smart Farm OS
               </div>
             </div>
           </Link>
@@ -474,7 +502,7 @@ export const AppShell: React.FC<AppShellProps> = ({
 
         <nav
           aria-label="Desktop & Tablet Modules"
-          className="flex-1 overflow-y-auto custom-scrollbar p-2 xl:p-3 space-y-1"
+          className="flex-1 overflow-y-auto custom-scrollbar p-2.5 xl:p-3.5 space-y-1.5"
         >
           {visibleModules.map((item) => {
             const active = isRouteMatch(pathname, item.route);
@@ -485,14 +513,20 @@ export const AppShell: React.FC<AppShellProps> = ({
                 to={item.route}
                 aria-current={active ? 'page' : undefined}
                 title={`${item.label} — ${item.subLabel}`}
-                className={`group flex items-center justify-center xl:justify-between gap-2.5 rounded-[var(--ap-radius-sm)] min-h-[44px] px-2 xl:px-3 py-2 text-xs font-semibold transition-colors ${
+                className={`group flex items-center justify-center xl:justify-between gap-2.5 rounded-[var(--ap-radius-sm)] min-h-[44px] px-2.5 xl:px-3.5 py-2 text-xs font-semibold transition-colors ${
                   active
-                    ? 'bg-[var(--ap-accent-teal-soft)] text-[var(--ap-accent-teal)] border border-[var(--ap-status-success-border)]'
+                    ? 'bg-[var(--ap-nav-active-bg)] text-[var(--ap-nav-active-text)] border border-[var(--ap-nav-active-border)] shadow-xs'
                     : 'text-[var(--ap-text-secondary)] hover:bg-[var(--ap-bg-subtle)] hover:text-[var(--ap-text-primary)] border border-transparent'
                 }`}
               >
                 <div className="flex items-center gap-2.5 min-w-0">
-                  <ModuleIcon icon={item.icon} size={17} className="shrink-0" />
+                  <ModuleIcon
+                    icon={item.icon}
+                    size={17}
+                    className={`shrink-0 ${
+                      active ? 'text-[var(--ap-nav-active-text)]' : 'text-[var(--ap-text-muted)] group-hover:text-[var(--ap-text-primary)]'
+                    }`}
+                  />
                   <span className="hidden xl:inline truncate">{item.label}</span>
                 </div>
                 <span className="hidden xl:inline shrink-0">
@@ -507,7 +541,7 @@ export const AppShell: React.FC<AppShellProps> = ({
           })}
         </nav>
 
-        <div className="hidden xl:block p-3 border-t border-[var(--ap-border-subtle)] bg-[var(--ap-bg-subtle)] space-y-2">
+        <div className="hidden xl:block p-3.5 m-3 rounded-[var(--ap-radius-md)] border border-[var(--ap-border-subtle)] bg-[var(--ap-bg-subtle)] space-y-1.5">
           <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-[var(--ap-accent-teal)]">
             <ShieldCheck size={13} />
             <span>Provenance Policy</span>
@@ -521,8 +555,8 @@ export const AppShell: React.FC<AppShellProps> = ({
       {/* Main Content Wrapper */}
       <div className="flex-1 min-w-0 w-full max-w-full overflow-x-hidden flex flex-col">
         <header className="sticky top-0 z-30 border-b border-[var(--ap-border-subtle)] bg-[var(--ap-bg-elevated)] backdrop-blur-md">
-          <div className="max-w-[1440px] mx-auto px-3 sm:px-6 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 sm:gap-3 min-w-0">
-            <div className="min-w-0 w-full sm:w-auto sm:flex-1">
+          <div className="max-w-[1440px] mx-auto px-3 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-2.5 sm:gap-3 min-w-0">
+            <div className="min-w-[min(100%,16rem)] flex-1">
               {breadcrumbs && breadcrumbs.length > 0 ? (
                 <nav
                   aria-label="Breadcrumb"
@@ -550,12 +584,12 @@ export const AppShell: React.FC<AppShellProps> = ({
 
               <div className="flex flex-wrap items-center gap-2 min-w-0">
                 <h1 className="ap-font-display text-lg sm:text-xl font-bold text-[var(--ap-text-primary)] truncate">
-                  {resolvedTitle}
+                  {greetingText ?? resolvedTitle}
                 </h1>
-                {activeModule ? (
-                  <Badge tone={statusBadgeForModule(activeModule).tone}>
-                    {statusBadgeForModule(activeModule).label}
-                  </Badge>
+                {greetingText ? (
+                  <span className="hidden sm:inline-flex items-center rounded-full bg-[var(--ap-accent-teal-soft)] px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-[var(--ap-accent-teal)]">
+                    {resolvedTitle}
+                  </span>
                 ) : null}
               </div>
               <p className="text-xs text-[var(--ap-text-muted)] break-words sm:truncate">
@@ -568,25 +602,25 @@ export const AppShell: React.FC<AppShellProps> = ({
               <Button
                 variant="secondary"
                 size="sm"
-                iconLeft={<Smartphone size={14} />}
-                aria-pressed={isMobileAppShell}
-                onClick={toggleShellMode}
-                aria-label="Switch to Mobile App Shell"
-                className="min-h-[44px]"
+                iconLeft={<Search size={14} />}
+                onClick={() => setSearchOpen(true)}
+                aria-label="Search modules and tools"
+                className="min-h-[44px] !rounded-full px-3.5"
               >
-                <span className="hidden lg:inline">Mobile App View</span>
-                <span className="lg:hidden">App View</span>
+                <span className="hidden sm:inline">Search</span>
+                <span className="sm:hidden">Find</span>
               </Button>
               <Button
                 variant="secondary"
                 size="sm"
-                iconLeft={<Search size={14} />}
-                onClick={() => setSearchOpen(true)}
-                aria-label="Search modules and tools"
-                className="min-h-[44px]"
+                iconLeft={<Smartphone size={14} />}
+                aria-pressed={isMobileAppShell}
+                onClick={toggleShellMode}
+                aria-label="Switch to Mobile App Shell"
+                className="min-h-[44px] !rounded-full px-3.5"
               >
-                <span className="hidden sm:inline">Search Modules</span>
-                <span className="sm:hidden">Find</span>
+                <span className="hidden lg:inline">App View</span>
+                <span className="lg:hidden">App</span>
               </Button>
               {isAuthenticated && user ? (
                 <div className="flex flex-wrap items-center gap-1.5 min-w-0">
@@ -596,9 +630,9 @@ export const AppShell: React.FC<AppShellProps> = ({
                     iconLeft={<Bookmark size={14} />}
                     aria-label="My Workspace"
                     onClick={() => navigate('/workspace')}
-                    className="min-h-[44px]"
+                    className="min-h-[44px] !rounded-full px-3.5"
                   >
-                    <span>My Workspace</span>
+                    <span>Workspace</span>
                   </Button>
                   <Badge tone="verified">
                     <UserCheck size={12} />
@@ -612,7 +646,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                     onClick={() => {
                       void logout();
                     }}
-                    className="min-h-[44px]"
+                    className="min-h-[44px] !rounded-full px-3"
                   >
                     <span className="hidden sm:inline">Sign Out</span>
                   </Button>
@@ -623,7 +657,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                   size="sm"
                   iconLeft={<LogIn size={14} />}
                   onClick={() => navigate('/login')}
-                  className="min-h-[44px]"
+                  className="min-h-[44px] !rounded-full px-4"
                 >
                   <span>Sign In</span>
                 </Button>
@@ -631,13 +665,14 @@ export const AppShell: React.FC<AppShellProps> = ({
               <IconButton
                 ariaLabel={isDarkMode ? 'Switch to light mode' : 'Switch to dark mode'}
                 onClick={toggleDarkMode}
+                className="!rounded-full"
               >
                 {isDarkMode ? <Sun size={17} /> : <Moon size={17} />}
               </IconButton>
             </div>
           </div>
 
-          {!hideRuntimeBar ? (
+          {shouldRenderRuntimeBar ? (
             <div className="max-w-[1440px] mx-auto px-3 sm:px-6 pb-2.5">
               <RuntimeMetadataBar compact />
             </div>

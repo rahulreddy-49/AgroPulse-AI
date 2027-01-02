@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   getAgriSceneMeta,
   getCropCategoryMeta,
@@ -13,6 +13,7 @@ export type AgriVisualAssetProps =
       category?: CropVisualCategory;
       commodity?: string | null;
       size?: 'sm' | 'md' | 'lg';
+      photo?: boolean;
       className?: string;
     }
   | {
@@ -20,6 +21,7 @@ export type AgriVisualAssetProps =
       scene?: AgriSceneId | string | null;
       className?: string;
       compact?: boolean;
+      photo?: boolean;
     };
 
 const CROP_GLYPH_PATHS: Record<CropVisualCategory, React.ReactNode> = {
@@ -84,49 +86,62 @@ const CROP_SIZE_CLASSES = {
  * Light/Dark theme safe, zero external network dependencies, zero hardcoded numbers.
  */
 export const AgriVisualAsset: React.FC<AgriVisualAssetProps> = (props) => {
+  const [photoFailed, setPhotoFailed] = useState(false);
+
   if (props.variant === 'scene') {
     const meta = getAgriSceneMeta(props.scene);
     const heightCls = props.compact ? 'h-16' : 'h-24 sm:h-28';
+    const showScenePhoto = Boolean(props.photo && meta.photoSrc && !photoFailed);
     return (
       <div
         role="img"
         aria-label={`${meta.title} — ${meta.subtitle}`}
         className={`relative w-full overflow-hidden rounded-[var(--ap-radius-md)] border border-[var(--ap-border-subtle)] bg-[var(--ap-bg-subtle)] ${heightCls} ${props.className ?? ''}`}
       >
-        <svg
-          viewBox="0 0 420 120"
-          preserveAspectRatio="xMidYMid slice"
-          className="h-full w-full block"
-          aria-hidden="true"
-        >
-          <defs>
-            <linearGradient id={`ap-scene-${meta.id}`} x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stopColor={meta.accentHex} stopOpacity="0.24" />
-              <stop offset="100%" stopColor={meta.secondaryHex} stopOpacity="0.08" />
-            </linearGradient>
-          </defs>
-          <rect width="420" height="120" fill={`url(#ap-scene-${meta.id})`} />
-          <path
-            d="M0 92 Q 95 62, 195 84 T 420 72 L 420 120 L 0 120 Z"
-            fill={meta.accentHex}
-            fillOpacity="0.18"
+        {showScenePhoto ? (
+          <img
+            src={meta.photoSrc}
+            alt={meta.photoAlt ?? meta.title}
+            loading="lazy"
+            onError={() => setPhotoFailed(true)}
+            className="h-full w-full object-cover object-center block"
           />
-          <path
-            d="M0 104 Q 130 78, 260 98 T 420 88 L 420 120 L 0 120 Z"
-            fill={meta.secondaryHex}
-            fillOpacity="0.26"
-          />
-          <circle cx="356" cy="34" r="18" fill={meta.accentHex} fillOpacity="0.22" />
-          <circle cx="356" cy="34" r="8" fill={meta.secondaryHex} fillOpacity="0.45" />
-          <path
-            d="M36 96 C62 84, 92 84, 118 96 M146 92 C176 76, 212 76, 242 92 M272 95 C304 80, 336 82, 368 96"
-            stroke={meta.accentHex}
-            strokeWidth="2"
-            strokeOpacity="0.35"
-            fill="none"
-            strokeLinecap="round"
-          />
-        </svg>
+        ) : (
+          <svg
+            viewBox="0 0 420 120"
+            preserveAspectRatio="xMidYMid slice"
+            className="h-full w-full block"
+            aria-hidden="true"
+          >
+            <defs>
+              <linearGradient id={`ap-scene-${meta.id}`} x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stopColor={meta.accentHex} stopOpacity="0.24" />
+                <stop offset="100%" stopColor={meta.secondaryHex} stopOpacity="0.08" />
+              </linearGradient>
+            </defs>
+            <rect width="420" height="120" fill={`url(#ap-scene-${meta.id})`} />
+            <path
+              d="M0 92 Q 95 62, 195 84 T 420 72 L 420 120 L 0 120 Z"
+              fill={meta.accentHex}
+              fillOpacity="0.18"
+            />
+            <path
+              d="M0 104 Q 130 78, 260 98 T 420 88 L 420 120 L 0 120 Z"
+              fill={meta.secondaryHex}
+              fillOpacity="0.26"
+            />
+            <circle cx="356" cy="34" r="18" fill={meta.accentHex} fillOpacity="0.22" />
+            <circle cx="356" cy="34" r="8" fill={meta.secondaryHex} fillOpacity="0.45" />
+            <path
+              d="M36 96 C62 84, 92 84, 118 96 M146 92 C176 76, 212 76, 242 92 M272 95 C304 80, 336 82, 368 96"
+              stroke={meta.accentHex}
+              strokeWidth="2"
+              strokeOpacity="0.35"
+              fill="none"
+              strokeLinecap="round"
+            />
+          </svg>
+        )}
         <div className="absolute inset-x-3 bottom-2 flex items-center justify-between gap-2 pointer-events-none">
           <span className="inline-flex items-center rounded-full bg-[var(--ap-bg-elevated)] border border-[var(--ap-border-subtle)] px-2.5 py-0.5 text-[10px] font-bold text-[var(--ap-text-primary)] truncate">
             {meta.title}
@@ -142,20 +157,35 @@ export const AgriVisualAsset: React.FC<AgriVisualAssetProps> = (props) => {
   const resolvedCategory = props.category ?? resolveCropCategory(props.commodity);
   const meta = getCropCategoryMeta(resolvedCategory);
   const size = props.size ?? 'md';
+  const showCropPhoto = Boolean(props.photo && meta.photoSrc && !photoFailed);
 
   return (
     <div
       role="img"
       aria-label={`${meta.label}${props.commodity ? ` (${props.commodity})` : ''}`}
-      style={{
-        backgroundColor: meta.softBgVar,
-        color: meta.cssColorVar,
-      }}
-      className={`inline-flex shrink-0 items-center justify-center rounded-[var(--ap-radius-md)] border border-[var(--ap-border-subtle)] ${CROP_SIZE_CLASSES[size]} ${props.className ?? ''}`}
+      style={
+        showCropPhoto
+          ? undefined
+          : {
+              backgroundColor: meta.softBgVar,
+              color: meta.cssColorVar,
+            }
+      }
+      className={`inline-flex shrink-0 items-center justify-center overflow-hidden rounded-[var(--ap-radius-md)] border border-[var(--ap-border-subtle)] ${CROP_SIZE_CLASSES[size]} ${props.className ?? ''}`}
     >
-      <svg viewBox="0 0 24 24" className="w-[62%] h-[62%]" aria-hidden="true">
-        {CROP_GLYPH_PATHS[meta.id]}
-      </svg>
+      {showCropPhoto ? (
+        <img
+          src={meta.photoSrc}
+          alt={meta.photoAlt}
+          loading="lazy"
+          onError={() => setPhotoFailed(true)}
+          className="h-full w-full object-cover"
+        />
+      ) : (
+        <svg viewBox="0 0 24 24" className="w-[62%] h-[62%]" aria-hidden="true">
+          {CROP_GLYPH_PATHS[meta.id]}
+        </svg>
+      )}
     </div>
   );
 };

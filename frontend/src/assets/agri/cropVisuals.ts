@@ -20,6 +20,8 @@ export interface CropCategoryMeta {
   cssColorVar: string;
   softBgVar: string;
   examples: string;
+  photoSrc: string;
+  photoAlt: string;
 }
 
 export interface AgriSceneMeta {
@@ -28,6 +30,8 @@ export interface AgriSceneMeta {
   subtitle: string;
   accentHex: string;
   secondaryHex: string;
+  photoSrc?: string;
+  photoAlt?: string;
 }
 
 export const CROP_CATEGORY_META: Record<CropVisualCategory, CropCategoryMeta> = {
@@ -37,6 +41,8 @@ export const CROP_CATEGORY_META: Record<CropVisualCategory, CropCategoryMeta> = 
     cssColorVar: 'var(--ap-crop-grain)',
     softBgVar: 'var(--ap-accent-gold-soft)',
     examples: 'Wheat, Paddy, Maize, Bajra',
+    photoSrc: '/assets/agri/crop-wheat-grain.webp',
+    photoAlt: 'Sunlit golden wheat heads representing cereals and grains',
   },
   spice: {
     id: 'spice',
@@ -44,6 +50,8 @@ export const CROP_CATEGORY_META: Record<CropVisualCategory, CropCategoryMeta> = 
     cssColorVar: 'var(--ap-crop-spice)',
     softBgVar: 'var(--ap-accent-orange-soft)',
     examples: 'Turmeric, Chilli, Coriander, Cumin',
+    photoSrc: '/assets/agri/crop-turmeric-spice.webp',
+    photoAlt: 'Fresh harvested golden-orange turmeric rhizomes with green leaves',
   },
   produce: {
     id: 'produce',
@@ -51,6 +59,8 @@ export const CROP_CATEGORY_META: Record<CropVisualCategory, CropCategoryMeta> = 
     cssColorVar: 'var(--ap-crop-produce)',
     softBgVar: 'var(--ap-accent-coral-soft)',
     examples: 'Onion, Tomato, Potato, Garlic',
+    photoSrc: '/assets/agri/crop-tomato-produce.webp',
+    photoAlt: 'Vine-ripened red tomatoes and purple-red Indian onions',
   },
   pulse: {
     id: 'pulse',
@@ -58,6 +68,8 @@ export const CROP_CATEGORY_META: Record<CropVisualCategory, CropCategoryMeta> = 
     cssColorVar: 'var(--ap-crop-pulse)',
     softBgVar: 'var(--ap-accent-teal-soft)',
     examples: 'Soyabean, Chana, Mustard, Tur',
+    photoSrc: '/assets/agri/farm-field-morning.webp',
+    photoAlt: 'Healthy green cultivated crop rows in warm morning sunlight',
   },
   fiber: {
     id: 'fiber',
@@ -65,6 +77,8 @@ export const CROP_CATEGORY_META: Record<CropVisualCategory, CropCategoryMeta> = 
     cssColorVar: 'var(--ap-crop-fiber)',
     softBgVar: 'var(--ap-accent-blue-soft)',
     examples: 'Cotton, Groundnut, Sugarcane, Jute',
+    photoSrc: '/assets/agri/crop-cotton-fiber.webp',
+    photoAlt: 'Open pure-white cotton bolls on green stems in golden sunlight',
   },
   horticulture: {
     id: 'horticulture',
@@ -72,6 +86,8 @@ export const CROP_CATEGORY_META: Record<CropVisualCategory, CropCategoryMeta> = 
     cssColorVar: 'var(--ap-crop-horticulture)',
     softBgVar: 'var(--ap-accent-violet-soft)',
     examples: 'Mango, Banana, Apple, Pomegranate',
+    photoSrc: '/assets/agri/hero-farm-aerial.webp',
+    photoAlt: 'Lush terraced green agricultural farmland in morning light',
   },
 };
 
@@ -80,43 +96,53 @@ export const AGRI_SCENE_META: Record<AgriSceneId, AgriSceneMeta> = {
     id: 'farm-panorama',
     title: 'Cultivated Field Panorama',
     subtitle: 'Farm Operations & Crop Overview',
-    accentHex: '#0f766e',
-    secondaryHex: '#047857',
+    accentHex: '#15803d',
+    secondaryHex: '#10b981',
+    photoSrc: '/assets/agri/hero-farm-aerial.webp',
+    photoAlt: 'Aerial view of terraced emerald agricultural fields in morning sunlight',
   },
   'mandi-market': {
     id: 'mandi-market',
     title: 'Mandi Trade & Price Corridor',
     subtitle: 'Observed Spot & Benchmark Telemetry',
     accentHex: '#b45309',
-    secondaryHex: '#0f766e',
+    secondaryHex: '#15803d',
+    photoSrc: '/assets/agri/crop-wheat-grain.webp',
+    photoAlt: 'Sunlit golden wheat heads representing wholesale agricultural grain markets',
   },
   'weather-sky': {
     id: 'weather-sky',
     title: 'Agro-Meteorology Canopy',
     subtitle: 'Forecasts & Gridded Climatology',
-    accentHex: '#2563eb',
-    secondaryHex: '#0284c7',
+    accentHex: '#0284c7',
+    secondaryHex: '#38bdf8',
+    photoSrc: '/assets/agri/farm-field-morning.webp',
+    photoAlt: 'Open green farmland rows beneath bright early-morning sky',
   },
   'soil-parcels': {
     id: 'soil-parcels',
     title: 'Field Parcels & Soil Geometry',
     subtitle: 'Nutrient & Moisture Diagnostics',
-    accentHex: '#047857',
+    accentHex: '#15803d',
     secondaryHex: '#ca8a04',
+    photoSrc: '/assets/agri/farm-field-morning.webp',
+    photoAlt: 'Neat irrigated agricultural field rows extending toward the horizon',
   },
   'geo-atlas': {
     id: 'geo-atlas',
     title: 'Geospatial Corridor Atlas',
     subtitle: 'Verified Markets, LGD & Coverage',
-    accentHex: '#0f766e',
-    secondaryHex: '#2563eb',
+    accentHex: '#15803d',
+    secondaryHex: '#0284c7',
+    photoSrc: '/assets/agri/hero-farm-aerial.webp',
+    photoAlt: 'Terraced agricultural regions viewed from above in morning light',
   },
   'assistant-pulse': {
     id: 'assistant-pulse',
     title: 'Grounded Agronomy Signal',
     subtitle: 'Evidence-Anchored Advisory Copilot',
-    accentHex: '#7c3aed',
-    secondaryHex: '#0f766e',
+    accentHex: '#6d28d9',
+    secondaryHex: '#15803d',
   },
 };
 
