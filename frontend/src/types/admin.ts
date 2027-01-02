@@ -383,6 +383,8 @@ export type AdminAccountStatus = 'ACTIVE' | 'DEACTIVATED' | 'SUSPENDED';
 
 export interface AdminUsersListResponse {
   total: number;
+  limit?: number;
+  offset?: number;
   items: AuthUser[];
 }
 

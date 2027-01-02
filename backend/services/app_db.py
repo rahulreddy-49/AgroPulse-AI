@@ -929,6 +929,8 @@ class AppDatabase:
                         (step.version, step.name, step.checksum, now_iso),
                     )
                     applied_now.append(step.version)
+                if 1 in existing or 1 in applied_now:
+                    self._ensure_runtime_query_indexes(conn)
                 conn.execute("COMMIT;")
             except Exception:
                 if conn.in_transaction:
@@ -937,6 +939,21 @@ class AppDatabase:
             finally:
                 conn.close()
             return applied_now
+
+    @staticmethod
+    def _ensure_runtime_query_indexes(conn: sqlite3.Connection) -> None:
+        """Create non-destructive composite indexes for P5.1 W2 server-side admin queries."""
+        for ddl in (
+            "CREATE INDEX IF NOT EXISTS idx_users_created_id ON users (created_at DESC, id ASC);",
+            "CREATE INDEX IF NOT EXISTS idx_users_status_created ON users (account_status, created_at DESC, id ASC);",
+            "CREATE INDEX IF NOT EXISTS idx_users_role_status_created ON users (role, account_status, created_at DESC, id ASC);",
+            "CREATE INDEX IF NOT EXISTS idx_audit_timestamp_id ON audit_logs (timestamp DESC, id ASC);",
+            "CREATE INDEX IF NOT EXISTS idx_audit_outcome_time ON audit_logs (outcome, timestamp DESC, id ASC);",
+            "CREATE INDEX IF NOT EXISTS idx_audit_resource_time ON audit_logs (resource_type, timestamp DESC, id ASC);",
+            "CREATE INDEX IF NOT EXISTS idx_audit_action_time ON audit_logs (action, timestamp DESC, id ASC);",
+            "CREATE INDEX IF NOT EXISTS idx_audit_actor_time ON audit_logs (actor_user_id, timestamp DESC, id ASC);",
+        ):
+            conn.execute(ddl)
 
     def rollback_migration(self, target_version: int = 0) -> List[int]:
         """Reversibly downgrade migrations strictly above `target_version` (for verified rollback testing)."""

@@ -121,11 +121,23 @@ export const DataLabAdminShellPage: React.FC = () => {
         ) : null}
 
         {activeSection === 'users' ? (
-          <AdminUsersAccessSection canManageUsers={hasPermission('ADMIN_USER_MANAGE')} />
+          <AdminUsersAccessSection
+            canManageUsers={hasPermission('ADMIN_USER_MANAGE')}
+            urlSearchParams={searchParams}
+            onUpdateSearchParams={(updater, replace = false) =>
+              setSearchParams((prev) => updater(new URLSearchParams(prev)), { replace })
+            }
+          />
         ) : null}
 
         {activeSection === 'audit-logs' ? (
-          <AdminAuditLogsSection canReadAuditLogs={hasPermission('ADMIN_AUDIT_READ')} />
+          <AdminAuditLogsSection
+            canReadAuditLogs={hasPermission('ADMIN_AUDIT_READ')}
+            urlSearchParams={searchParams}
+            onUpdateSearchParams={(updater, replace = false) =>
+              setSearchParams((prev) => updater(new URLSearchParams(prev)), { replace })
+            }
+          />
         ) : null}
 
         {activeSection === 'data-dictionary' ? <AdminDataDictionarySection /> : null}

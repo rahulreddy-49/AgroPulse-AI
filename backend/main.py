@@ -1817,11 +1817,23 @@ def create_app(rate_limit_store: RateLimitStore | None = None) -> FastAPI:
 
     @application.get("/admin/users", dependencies=[Depends(rate_limit_admin_read)])
     def admin_list_users(
+        search: str = Query("", max_length=120, description="Optional literal search across email, display_name, id"),
+        role: str = Query("", max_length=40, description="Optional exact RBAC role filter"),
+        account_status: str = Query("", max_length=32, description="Optional exact account status filter"),
         limit: int = Query(50, ge=1, le=200),
         offset: int = Query(0, ge=0),
         _actor: dict = Depends(make_permission_dependency(Permission.ADMIN_USER_MANAGE, allow_admin_api_key=True)),
     ):
-        return auth_service.list_users(limit=limit, offset=offset)
+        try:
+            return auth_service.list_users(
+                limit=limit,
+                offset=offset,
+                search=search or None,
+                role=role or None,
+                account_status=account_status or None,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc))
 
     @application.post(
         "/admin/users",
@@ -1905,12 +1917,29 @@ def create_app(rate_limit_store: RateLimitStore | None = None) -> FastAPI:
 
     @application.get("/admin/audit-logs", dependencies=[Depends(rate_limit_admin_read)])
     def admin_get_audit_logs(
-        action: str = Query("", description="Optional action filter"),
+        action: str = Query("", max_length=100, description="Optional exact action filter"),
+        outcome: str = Query("", max_length=24, description="Optional outcome filter (SUCCESS, DENIED, FAILED)"),
+        actor_user_id: str = Query("", max_length=100, description="Optional exact actor user ID filter"),
+        resource_type: str = Query("", max_length=80, description="Optional exact resource type filter"),
+        date_from: str = Query("", alias="from", max_length=64, description="Optional ISO-8601 start date/timestamp"),
+        date_to: str = Query("", alias="to", max_length=64, description="Optional ISO-8601 end date/timestamp"),
         limit: int = Query(50, ge=1, le=200),
         offset: int = Query(0, ge=0),
         _actor: dict = Depends(make_permission_dependency(Permission.ADMIN_AUDIT_READ, allow_admin_api_key=True)),
     ):
-        return auth_service.query_audit_logs(limit=limit, offset=offset, action=action or None)
+        try:
+            return auth_service.query_audit_logs(
+                limit=limit,
+                offset=offset,
+                action=action or None,
+                outcome=outcome or None,
+                actor_user_id=actor_user_id or None,
+                resource_type=resource_type or None,
+                date_from=date_from or None,
+                date_to=date_to or None,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc))
 
     @application.get("/admin/db/reliability", dependencies=[Depends(rate_limit_admin_read)])
     def admin_db_reliability_status(

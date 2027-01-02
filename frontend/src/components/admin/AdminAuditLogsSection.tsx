@@ -24,42 +24,242 @@ import {
   formatAuditTimestamp,
   formatCountOrUnavailable,
   isRequestAborted,
+  validateAuditDateRangeFilter,
 } from './adminConsoleHelpers';
 
 export interface AdminAuditLogsSectionProps {
   canReadAuditLogs?: boolean;
+  urlSearchParams?: URLSearchParams;
+  onUpdateSearchParams?: (
+    updater: (next: URLSearchParams) => URLSearchParams,
+    replace?: boolean
+  ) => void;
 }
 
 export const AdminAuditLogsSection: React.FC<AdminAuditLogsSectionProps> = ({
   canReadAuditLogs,
+  urlSearchParams,
+  onUpdateSearchParams,
 }) => {
   const { hasPermission } = useAuth();
   const allowed = canReadAuditLogs ?? hasPermission('ADMIN_AUDIT_READ');
 
-  // Server-side supported filters & pagination
-  const [actionPreset, setActionPreset] = useState('');
-  const [customAction, setCustomAction] = useState('');
-  const [limit, setLimit] = useState(50);
-  const [offset, setOffset] = useState(0);
+  const initialActionParam = urlSearchParams?.get('a_action') ?? '';
+  const initialIsPreset = AUDIT_ACTION_PRESETS.some((p) => p.value === initialActionParam);
+  const initialOutcomeParam = urlSearchParams?.get('a_outcome') ?? '';
+  const initialActorParam = urlSearchParams?.get('a_actor') ?? '';
+  const initialResourceParam = urlSearchParams?.get('a_resource') ?? '';
+  const initialFromParam = urlSearchParams?.get('a_from') ?? '';
+  const initialToParam = urlSearchParams?.get('a_to') ?? '';
+  const initialLimit = (() => {
+    const raw = Number(urlSearchParams?.get('a_limit'));
+    return Number.isFinite(raw) && raw >= 1 && raw <= 200 ? raw : 50;
+  })();
+  const initialOffset = (() => {
+    const raw = Number(urlSearchParams?.get('a_offset'));
+    return Number.isFinite(raw) && raw >= 0 ? raw : 0;
+  })();
 
-  // Client-side filters strictly scoped to current loaded page
-  const [outcomeFilter, setOutcomeFilter] = useState('');
+  // Existing state slots 0..8 preserved in exact order for unit-test hook parity
+  const [actionPreset, setActionPreset] = useState(initialIsPreset ? initialActionParam : '');
+  const [customAction, setCustomAction] = useState(initialIsPreset ? '' : initialActionParam);
+  const [limit, setLimit] = useState(initialLimit);
+  const [offset, setOffset] = useState(initialOffset);
+  const [outcomeFilter, setOutcomeFilter] = useState(initialOutcomeParam);
   const [pageSearch, setPageSearch] = useState('');
 
   const [data, setData] = useState<AdminAuditLogsResponse | null>(null);
   const [loading, setLoading] = useState(allowed);
   const [error, setError] = useState<{ kind: string; message: string } | null>(null);
 
+  // Extended P5.1 W2 server-side filters (appended after slots 0..8)
+  const [debouncedCustomAction, setDebouncedCustomAction] = useState(
+    (initialIsPreset ? '' : initialActionParam).trim()
+  );
+  const [actorInput, setActorInput] = useState(initialActorParam);
+  const [debouncedActor, setDebouncedActor] = useState(initialActorParam.trim());
+  const [resourceInput, setResourceInput] = useState(initialResourceParam);
+  const [debouncedResource, setDebouncedResource] = useState(initialResourceParam.trim());
+  const [fromInput, setFromInput] = useState(initialFromParam);
+  const [toInput, setToInput] = useState(initialToParam);
+  const [debouncedFrom, setDebouncedFrom] = useState(initialFromParam.trim());
+  const [debouncedTo, setDebouncedTo] = useState(initialToParam.trim());
+
   const seqRef = useRef(0);
   const ctrlRef = useRef<AbortController | null>(null);
+  const prevUrlRef = useRef({
+    action: initialActionParam,
+    outcome: initialOutcomeParam,
+    actor: initialActorParam,
+    resource: initialResourceParam,
+    from: initialFromParam,
+    to: initialToParam,
+    limit: initialLimit,
+    offset: initialOffset,
+  });
 
-  const effectiveAction = customAction.trim() || actionPreset.trim();
+  const effectiveAction = debouncedCustomAction || actionPreset.trim();
+  const dateValidationError = useMemo(
+    () => validateAuditDateRangeFilter(debouncedFrom, debouncedTo),
+    [debouncedFrom, debouncedTo]
+  );
+
+  const syncAuditUrlParams = useCallback(
+    (
+      next: {
+        action?: string;
+        outcome?: string;
+        actor?: string;
+        resource?: string;
+        from?: string;
+        to?: string;
+        limit?: number;
+        offset?: number;
+      },
+      replace = false
+    ) => {
+      if (!onUpdateSearchParams) return;
+      onUpdateSearchParams((params) => {
+        const setOrDel = (k: string, v: string | undefined) => {
+          if (v && v.trim()) params.set(k, v.trim());
+          else params.delete(k);
+        };
+        setOrDel('a_action', next.action);
+        setOrDel('a_outcome', next.outcome);
+        setOrDel('a_actor', next.actor);
+        setOrDel('a_resource', next.resource);
+        setOrDel('a_from', next.from);
+        setOrDel('a_to', next.to);
+        if (next.limit && next.limit !== 50) params.set('a_limit', String(next.limit));
+        else params.delete('a_limit');
+        if (next.offset && next.offset > 0) params.set('a_offset', String(next.offset));
+        else params.delete('a_offset');
+        return params;
+      }, replace);
+    },
+    [onUpdateSearchParams]
+  );
+
+  // Sync browser Back/Forward URL updates cleanly per field without clobbering sibling typed inputs
+  useEffect(() => {
+    if (!urlSearchParams) return;
+    const urlAction = urlSearchParams.get('a_action') ?? '';
+    const isPreset = AUDIT_ACTION_PRESETS.some((p) => p.value === urlAction);
+    const urlOutcome = urlSearchParams.get('a_outcome') ?? '';
+    const urlActor = urlSearchParams.get('a_actor') ?? '';
+    const urlResource = urlSearchParams.get('a_resource') ?? '';
+    const urlFrom = urlSearchParams.get('a_from') ?? '';
+    const urlTo = urlSearchParams.get('a_to') ?? '';
+    const urlLimitRaw = Number(urlSearchParams.get('a_limit'));
+    const urlLimit = Number.isFinite(urlLimitRaw) && urlLimitRaw >= 1 && urlLimitRaw <= 200 ? urlLimitRaw : 50;
+    const urlOffsetRaw = Number(urlSearchParams.get('a_offset'));
+    const urlOffset = Number.isFinite(urlOffsetRaw) && urlOffsetRaw >= 0 ? urlOffsetRaw : 0;
+
+    const prev = prevUrlRef.current;
+    if (urlAction !== prev.action) {
+      setActionPreset(isPreset ? urlAction : '');
+      setCustomAction(isPreset ? '' : urlAction);
+      setDebouncedCustomAction(isPreset ? '' : urlAction.trim());
+    }
+    if (urlOutcome !== prev.outcome) setOutcomeFilter(urlOutcome);
+    if (urlActor !== prev.actor) {
+      setActorInput(urlActor);
+      setDebouncedActor(urlActor.trim());
+    }
+    if (urlResource !== prev.resource) {
+      setResourceInput(urlResource);
+      setDebouncedResource(urlResource.trim());
+    }
+    if (urlFrom !== prev.from) {
+      setFromInput(urlFrom);
+      setDebouncedFrom(urlFrom.trim());
+    }
+    if (urlTo !== prev.to) {
+      setToInput(urlTo);
+      setDebouncedTo(urlTo.trim());
+    }
+    if (urlLimit !== prev.limit) setLimit(urlLimit);
+    if (urlOffset !== prev.offset) setOffset(urlOffset);
+
+    prevUrlRef.current = {
+      action: urlAction,
+      outcome: urlOutcome,
+      actor: urlActor,
+      resource: urlResource,
+      from: urlFrom,
+      to: urlTo,
+      limit: urlLimit,
+      offset: urlOffset,
+    };
+  }, [urlSearchParams]);
+
+  // Debounce free-text & date inputs and reset pagination on change
+  useEffect(() => {
+    const nextAction = customAction.trim();
+    const nextActor = actorInput.trim();
+    const nextResource = resourceInput.trim();
+    const nextFrom = fromInput.trim();
+    const nextTo = toInput.trim();
+    if (
+      nextAction === debouncedCustomAction &&
+      nextActor === debouncedActor &&
+      nextResource === debouncedResource &&
+      nextFrom === debouncedFrom &&
+      nextTo === debouncedTo
+    ) {
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      setDebouncedCustomAction(nextAction);
+      setDebouncedActor(nextActor);
+      setDebouncedResource(nextResource);
+      setDebouncedFrom(nextFrom);
+      setDebouncedTo(nextTo);
+      setOffset(0);
+      syncAuditUrlParams(
+        {
+          action: nextAction || actionPreset.trim(),
+          outcome: outcomeFilter,
+          actor: nextActor,
+          resource: nextResource,
+          from: nextFrom,
+          to: nextTo,
+          limit,
+          offset: 0,
+        },
+        true
+      );
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [
+    customAction,
+    actorInput,
+    resourceInput,
+    fromInput,
+    toInput,
+    debouncedCustomAction,
+    debouncedActor,
+    debouncedResource,
+    debouncedFrom,
+    debouncedTo,
+    actionPreset,
+    outcomeFilter,
+    limit,
+    syncAuditUrlParams,
+  ]);
 
   const loadLogs = useCallback(async () => {
     if (!allowed) {
       setLoading(false);
       return;
     }
+    if (dateValidationError) {
+      ctrlRef.current?.abort();
+      setLoading(false);
+      setError({ kind: 'invalid_filter', message: dateValidationError });
+      return;
+    }
+
     ctrlRef.current?.abort();
     const controller = new AbortController();
     ctrlRef.current = controller;
@@ -69,7 +269,16 @@ export const AdminAuditLogsSection: React.FC<AdminAuditLogsSectionProps> = ({
     setError(null);
     try {
       const res = await fetchAdminAuditLogs(
-        { action: effectiveAction, limit, offset },
+        {
+          action: effectiveAction || undefined,
+          outcome: outcomeFilter || undefined,
+          actor_user_id: debouncedActor || undefined,
+          resource_type: debouncedResource || undefined,
+          from: debouncedFrom || undefined,
+          to: debouncedTo || undefined,
+          limit,
+          offset,
+        },
         controller.signal
       );
       if (reqSeq !== seqRef.current || controller.signal.aborted) return;
@@ -83,7 +292,18 @@ export const AdminAuditLogsSection: React.FC<AdminAuditLogsSectionProps> = ({
         setLoading(false);
       }
     }
-  }, [allowed, effectiveAction, limit, offset]);
+  }, [
+    allowed,
+    dateValidationError,
+    effectiveAction,
+    outcomeFilter,
+    debouncedActor,
+    debouncedResource,
+    debouncedFrom,
+    debouncedTo,
+    limit,
+    offset,
+  ]);
 
   useEffect(() => {
     void loadLogs();
@@ -93,13 +313,44 @@ export const AdminAuditLogsSection: React.FC<AdminAuditLogsSectionProps> = ({
     };
   }, [loadLogs]);
 
+  const hasActiveServerFilters = Boolean(
+    effectiveAction ||
+      customAction.trim() ||
+      outcomeFilter ||
+      actorInput.trim() ||
+      debouncedActor ||
+      resourceInput.trim() ||
+      debouncedResource ||
+      fromInput.trim() ||
+      debouncedFrom ||
+      toInput.trim() ||
+      debouncedTo
+  );
+
+  const resetAllAuditFilters = useCallback(() => {
+    setActionPreset('');
+    setCustomAction('');
+    setDebouncedCustomAction('');
+    setOutcomeFilter('');
+    setActorInput('');
+    setDebouncedActor('');
+    setResourceInput('');
+    setDebouncedResource('');
+    setFromInput('');
+    setToInput('');
+    setDebouncedFrom('');
+    setDebouncedTo('');
+    setPageSearch('');
+    setOffset(0);
+    setError(null);
+    syncAuditUrlParams({ limit, offset: 0 });
+  }, [limit, syncAuditUrlParams]);
+
   const filteredItems = useMemo(() => {
     if (!data?.items) return [];
-    const outF = outcomeFilter.trim().toUpperCase();
     const q = pageSearch.trim().toLowerCase();
+    if (!q) return data.items;
     return data.items.filter((item) => {
-      if (outF && item.outcome.toUpperCase() !== outF) return false;
-      if (!q) return true;
       const metaText = JSON.stringify(item.metadata || {}).toLowerCase();
       return (
         item.action.toLowerCase().includes(q) ||
@@ -111,7 +362,7 @@ export const AdminAuditLogsSection: React.FC<AdminAuditLogsSectionProps> = ({
         metaText.includes(q)
       );
     });
-  }, [data, outcomeFilter, pageSearch]);
+  }, [data, pageSearch]);
 
   if (!allowed) {
     return (
@@ -131,7 +382,7 @@ export const AdminAuditLogsSection: React.FC<AdminAuditLogsSectionProps> = ({
       <DataStateBanner
         tone="info"
         title="Immutable Read-Only Security Audit Logs (/admin/audit-logs)"
-        detail="Append-only security event trail (HTTP 405 enforced against edits/deletes on backend). Server API filters by exact Action with bounded pagination (max 200); Outcome and text filters narrow the currently loaded page only."
+        detail="Append-only security event trail (HTTP 405 enforced against edits/deletes on backend). Action, Outcome, Actor User ID, Resource Type, and ISO Date/Timestamp windows filter across the entire server log history."
         action={
           <Button
             variant="secondary"
@@ -146,8 +397,8 @@ export const AdminAuditLogsSection: React.FC<AdminAuditLogsSectionProps> = ({
       />
 
       <Card
-        title="Audit Log Query & Filters"
-        subtitle="Server-side Action filter + page-local Outcome/Actor/Resource inspection"
+        title="Audit Log Query & Server Filters"
+        subtitle="Combine Action, Outcome, Actor User ID, Resource Type, and UTC/ISO date-range filters across all audit records"
         badge={
           <Badge tone="info">
             <Lock size={11} />
@@ -163,9 +414,21 @@ export const AdminAuditLogsSection: React.FC<AdminAuditLogsSectionProps> = ({
               value={actionPreset}
               options={[...AUDIT_ACTION_PRESETS]}
               onChange={(e) => {
-                setActionPreset(e.target.value);
+                const nextAction = e.target.value;
+                setActionPreset(nextAction);
                 setCustomAction('');
+                setDebouncedCustomAction('');
                 setOffset(0);
+                syncAuditUrlParams({
+                  action: nextAction,
+                  outcome: outcomeFilter,
+                  actor: debouncedActor,
+                  resource: debouncedResource,
+                  from: debouncedFrom,
+                  to: debouncedTo,
+                  limit,
+                  offset: 0,
+                });
               }}
             />
             <FormField
@@ -174,23 +437,34 @@ export const AdminAuditLogsSection: React.FC<AdminAuditLogsSectionProps> = ({
               inputProps={{
                 value: customAction,
                 placeholder: 'e.g. PERMISSION_DENIED',
-                onChange: (e) => {
-                  setCustomAction(e.target.value);
-                  setOffset(0);
-                },
+                onChange: (e) => setCustomAction(e.target.value),
               }}
             />
             <SelectControl
-              id="admin-audit-outcome-page"
-              label="Outcome (Loaded Page)"
+              id="admin-audit-outcome-server"
+              label="Outcome (Server)"
               value={outcomeFilter}
               options={[
-                { value: '', label: 'All Outcomes on Page' },
+                { value: '', label: 'All Outcomes' },
                 { value: 'SUCCESS', label: 'SUCCESS' },
                 { value: 'DENIED', label: 'DENIED' },
                 { value: 'FAILED', label: 'FAILED' },
               ]}
-              onChange={(e) => setOutcomeFilter(e.target.value)}
+              onChange={(e) => {
+                const nextOutcome = e.target.value;
+                setOutcomeFilter(nextOutcome);
+                setOffset(0);
+                syncAuditUrlParams({
+                  action: effectiveAction,
+                  outcome: nextOutcome,
+                  actor: debouncedActor,
+                  resource: debouncedResource,
+                  from: debouncedFrom,
+                  to: debouncedTo,
+                  limit,
+                  offset: 0,
+                });
+              }}
             />
             <SelectControl
               id="admin-audit-limit"
@@ -203,8 +477,58 @@ export const AdminAuditLogsSection: React.FC<AdminAuditLogsSectionProps> = ({
                 { value: '200', label: '200 events / page' },
               ]}
               onChange={(e) => {
-                setLimit(Number(e.target.value));
+                const nextLimit = Number(e.target.value);
+                setLimit(nextLimit);
                 setOffset(0);
+                syncAuditUrlParams({
+                  action: effectiveAction,
+                  outcome: outcomeFilter,
+                  actor: debouncedActor,
+                  resource: debouncedResource,
+                  from: debouncedFrom,
+                  to: debouncedTo,
+                  limit: nextLimit,
+                  offset: 0,
+                });
+              }}
+            />
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end">
+            <FormField
+              id="admin-audit-actor-id"
+              label="Actor User ID (Server)"
+              inputProps={{
+                value: actorInput,
+                placeholder: 'Exact actor_user_id...',
+                onChange: (e) => setActorInput(e.target.value),
+              }}
+            />
+            <FormField
+              id="admin-audit-resource-type"
+              label="Resource Type (Server)"
+              inputProps={{
+                value: resourceInput,
+                placeholder: 'e.g. user, endpoint, ml_model',
+                onChange: (e) => setResourceInput(e.target.value),
+              }}
+            />
+            <FormField
+              id="admin-audit-from"
+              label="From Date / ISO (Server)"
+              inputProps={{
+                value: fromInput,
+                placeholder: 'YYYY-MM-DD or ISO-8601',
+                onChange: (e) => setFromInput(e.target.value),
+              }}
+            />
+            <FormField
+              id="admin-audit-to"
+              label="To Date / ISO (Server)"
+              inputProps={{
+                value: toInput,
+                placeholder: 'YYYY-MM-DD or ISO-8601',
+                onChange: (e) => setToInput(e.target.value),
               }}
             />
           </div>
@@ -212,9 +536,15 @@ export const AdminAuditLogsSection: React.FC<AdminAuditLogsSectionProps> = ({
           <FilterBar
             searchValue={pageSearch}
             onSearchChange={setPageSearch}
-            searchPlaceholder="Filter loaded page by actor ID, role, resource, correlation ID, or metadata..."
-            searchLabel="Filter loaded audit events"
-          />
+            searchPlaceholder="Quick narrow loaded metadata / correlation IDs on current page..."
+            searchLabel="Filter loaded audit metadata"
+          >
+            {hasActiveServerFilters ? (
+              <Button variant="secondary" size="sm" onClick={resetAllAuditFilters}>
+                Reset All Filters
+              </Button>
+            ) : null}
+          </FilterBar>
         </div>
       </Card>
 
@@ -225,31 +555,31 @@ export const AdminAuditLogsSection: React.FC<AdminAuditLogsSectionProps> = ({
           title={
             error.kind === 'forbidden'
               ? 'Permission Denied (ADMIN_AUDIT_READ Required)'
+              : error.kind === 'invalid_filter'
+              ? 'Invalid Audit Filter Parameters'
               : 'Unable to Load Security Audit Logs'
           }
           message={error.message}
-          onRetry={error.kind === 'forbidden' ? undefined : loadLogs}
+          onRetry={
+            error.kind === 'forbidden'
+              ? undefined
+              : error.kind === 'invalid_filter'
+              ? resetAllAuditFilters
+              : loadLogs
+          }
         />
       ) : !data || data.items.length === 0 ? (
         <EmptyState
           title="No Audit Events Found"
           description={
-            effectiveAction
-              ? `No audit events matched action "${effectiveAction}".`
+            hasActiveServerFilters
+              ? 'No audit events matched the active server filter combination.'
               : 'The audit log stream returned zero events.'
           }
           action={
-            effectiveAction ? (
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() => {
-                  setActionPreset('');
-                  setCustomAction('');
-                  setOffset(0);
-                }}
-              >
-                Clear Server Action Filter
+            hasActiveServerFilters ? (
+              <Button variant="secondary" size="sm" onClick={resetAllAuditFilters}>
+                Clear Server Filters
               </Button>
             ) : undefined
           }
@@ -257,17 +587,16 @@ export const AdminAuditLogsSection: React.FC<AdminAuditLogsSectionProps> = ({
       ) : filteredItems.length === 0 ? (
         <EmptyState
           title="No Events Match Loaded-Page Filter"
-          description="Clear the Outcome or text filter to view all events returned on this page."
+          description="Clear the loaded-page metadata search to view all events returned for this server query."
           action={
             <Button
               variant="secondary"
               size="sm"
               onClick={() => {
-                setOutcomeFilter('');
                 setPageSearch('');
               }}
             >
-              Reset Page Filters
+              Reset Metadata Filter
             </Button>
           }
         />
@@ -371,7 +700,20 @@ export const AdminAuditLogsSection: React.FC<AdminAuditLogsSectionProps> = ({
                   variant="secondary"
                   iconLeft={<ChevronLeft size={14} />}
                   disabled={!canPrev}
-                  onClick={() => setOffset((o) => Math.max(0, o - limit))}
+                  onClick={() => {
+                    const nextOffset = Math.max(0, offset - limit);
+                    setOffset(nextOffset);
+                    syncAuditUrlParams({
+                      action: effectiveAction,
+                      outcome: outcomeFilter,
+                      actor: debouncedActor,
+                      resource: debouncedResource,
+                      from: debouncedFrom,
+                      to: debouncedTo,
+                      limit,
+                      offset: nextOffset,
+                    });
+                  }}
                 >
                   Prev
                 </Button>
@@ -379,7 +721,20 @@ export const AdminAuditLogsSection: React.FC<AdminAuditLogsSectionProps> = ({
                   size="sm"
                   variant="secondary"
                   disabled={!canNext}
-                  onClick={() => setOffset((o) => o + limit)}
+                  onClick={() => {
+                    const nextOffset = offset + limit;
+                    setOffset(nextOffset);
+                    syncAuditUrlParams({
+                      action: effectiveAction,
+                      outcome: outcomeFilter,
+                      actor: debouncedActor,
+                      resource: debouncedResource,
+                      from: debouncedFrom,
+                      to: debouncedTo,
+                      limit,
+                      offset: nextOffset,
+                    });
+                  }}
                 >
                   <span className="inline-flex items-center gap-1">
                     Next <ChevronRight size={14} />

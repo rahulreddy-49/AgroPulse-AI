@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ChevronLeft,
   ChevronRight,
@@ -47,6 +47,11 @@ import {
 
 export interface AdminUsersAccessSectionProps {
   canManageUsers?: boolean;
+  urlSearchParams?: URLSearchParams;
+  onUpdateSearchParams?: (
+    updater: (next: URLSearchParams) => URLSearchParams,
+    replace?: boolean
+  ) => void;
 }
 
 type PendingMutation =
@@ -56,15 +61,29 @@ type PendingMutation =
 
 export const AdminUsersAccessSection: React.FC<AdminUsersAccessSectionProps> = ({
   canManageUsers,
+  urlSearchParams,
+  onUpdateSearchParams,
 }) => {
   const { user: currentUser, hasPermission } = useAuth();
   const allowed = canManageUsers ?? hasPermission('ADMIN_USER_MANAGE');
 
+  const initialLimit = (() => {
+    const raw = Number(urlSearchParams?.get('u_limit'));
+    return Number.isFinite(raw) && raw >= 1 && raw <= 200 ? raw : 25;
+  })();
+  const initialOffset = (() => {
+    const raw = Number(urlSearchParams?.get('u_offset'));
+    return Number.isFinite(raw) && raw >= 0 ? raw : 0;
+  })();
+  const initialSearch = urlSearchParams?.get('u_search') ?? '';
+  const initialRole = (urlSearchParams?.get('u_role') ?? '') as AgroPulseRole | '';
+  const initialStatus = (urlSearchParams?.get('u_status') ?? '') as AdminAccountStatus | '';
+
   const [users, setUsers] = useState<AuthUser[]>([]);
   const [total, setTotal] = useState(0);
-  const [limit, setLimit] = useState(25);
-  const [offset, setOffset] = useState(0);
-  const [pageFilter, setPageFilter] = useState('');
+  const [limit, setLimit] = useState(initialLimit);
+  const [offset, setOffset] = useState(initialOffset);
+  const [pageFilter, setPageFilter] = useState(initialSearch);
   const [expandedPermissionsId, setExpandedPermissionsId] = useState<string | null>(null);
 
   const [draftRoles, setDraftRoles] = useState<Record<string, AgroPulseRole>>({});
@@ -83,8 +102,99 @@ export const AdminUsersAccessSection: React.FC<AdminUsersAccessSectionProps> = (
   const [newRole, setNewRole] = useState<AgroPulseRole>('FARMER');
   const [newPassword, setNewPassword] = useState('');
 
+  // Server-side filters appended after existing state slots for unit-test compatibility
+  const [debouncedSearch, setDebouncedSearch] = useState(initialSearch.trim());
+  const [roleFilter, setRoleFilter] = useState<AgroPulseRole | ''>(initialRole);
+  const [statusFilter, setStatusFilter] = useState<AdminAccountStatus | ''>(initialStatus);
+
   const seqRef = useRef(0);
   const ctrlRef = useRef<AbortController | null>(null);
+  const prevUrlRef = useRef({
+    search: initialSearch,
+    role: initialRole,
+    status: initialStatus,
+    limit: initialLimit,
+    offset: initialOffset,
+  });
+
+  const syncUserUrlParams = useCallback(
+    (
+      next: {
+        search?: string;
+        role?: string;
+        status?: string;
+        limit?: number;
+        offset?: number;
+      },
+      replace = false
+    ) => {
+      if (!onUpdateSearchParams) return;
+      onUpdateSearchParams((params) => {
+        const setOrDel = (k: string, v: string | undefined) => {
+          if (v && v.trim()) params.set(k, v.trim());
+          else params.delete(k);
+        };
+        setOrDel('u_search', next.search);
+        setOrDel('u_role', next.role);
+        setOrDel('u_status', next.status);
+        if (next.limit && next.limit !== 25) params.set('u_limit', String(next.limit));
+        else params.delete('u_limit');
+        if (next.offset && next.offset > 0) params.set('u_offset', String(next.offset));
+        else params.delete('u_offset');
+        return params;
+      }, replace);
+    },
+    [onUpdateSearchParams]
+  );
+
+  useEffect(() => {
+    if (!urlSearchParams) return;
+    const urlSearch = urlSearchParams.get('u_search') ?? '';
+    const urlRole = (urlSearchParams.get('u_role') ?? '') as AgroPulseRole | '';
+    const urlStatus = (urlSearchParams.get('u_status') ?? '') as AdminAccountStatus | '';
+    const urlLimitRaw = Number(urlSearchParams.get('u_limit'));
+    const urlLimit = Number.isFinite(urlLimitRaw) && urlLimitRaw >= 1 && urlLimitRaw <= 200 ? urlLimitRaw : 25;
+    const urlOffsetRaw = Number(urlSearchParams.get('u_offset'));
+    const urlOffset = Number.isFinite(urlOffsetRaw) && urlOffsetRaw >= 0 ? urlOffsetRaw : 0;
+
+    const prev = prevUrlRef.current;
+    if (urlSearch !== prev.search) {
+      setPageFilter(urlSearch);
+      setDebouncedSearch(urlSearch.trim());
+    }
+    if (urlRole !== prev.role) setRoleFilter(urlRole);
+    if (urlStatus !== prev.status) setStatusFilter(urlStatus);
+    if (urlLimit !== prev.limit) setLimit(urlLimit);
+    if (urlOffset !== prev.offset) setOffset(urlOffset);
+
+    prevUrlRef.current = {
+      search: urlSearch,
+      role: urlRole,
+      status: urlStatus,
+      limit: urlLimit,
+      offset: urlOffset,
+    };
+  }, [urlSearchParams]);
+
+  useEffect(() => {
+    const trimmed = pageFilter.trim();
+    if (trimmed === debouncedSearch) return;
+    const timer = window.setTimeout(() => {
+      setDebouncedSearch(trimmed);
+      setOffset(0);
+      syncUserUrlParams(
+        {
+          search: trimmed,
+          role: roleFilter,
+          status: statusFilter,
+          limit,
+          offset: 0,
+        },
+        true
+      );
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [pageFilter, debouncedSearch, roleFilter, statusFilter, limit, syncUserUrlParams]);
 
   const loadUsers = useCallback(async () => {
     if (!allowed) {
@@ -99,7 +209,16 @@ export const AdminUsersAccessSection: React.FC<AdminUsersAccessSectionProps> = (
     setLoading(true);
     setError(null);
     try {
-      const res = await fetchAdminUsers({ limit, offset }, controller.signal);
+      const res = await fetchAdminUsers(
+        {
+          search: debouncedSearch || undefined,
+          role: roleFilter || undefined,
+          account_status: statusFilter || undefined,
+          limit,
+          offset,
+        },
+        controller.signal
+      );
       if (reqSeq !== seqRef.current || controller.signal.aborted) return;
       setUsers(res.items || []);
       setTotal(res.total ?? 0);
@@ -120,7 +239,7 @@ export const AdminUsersAccessSection: React.FC<AdminUsersAccessSectionProps> = (
         setLoading(false);
       }
     }
-  }, [allowed, limit, offset]);
+  }, [allowed, debouncedSearch, roleFilter, statusFilter, limit, offset]);
 
   useEffect(() => {
     void loadUsers();
@@ -130,18 +249,18 @@ export const AdminUsersAccessSection: React.FC<AdminUsersAccessSectionProps> = (
     };
   }, [loadUsers]);
 
-  const filteredUsers = useMemo(() => {
-    const q = pageFilter.trim().toLowerCase();
-    if (!q) return users;
-    return users.filter(
-      (u) =>
-        u.email.toLowerCase().includes(q) ||
-        u.display_name.toLowerCase().includes(q) ||
-        u.role.toLowerCase().includes(q) ||
-        u.account_status.toLowerCase().includes(q) ||
-        u.id.toLowerCase().includes(q)
-    );
-  }, [pageFilter, users]);
+  const hasActiveFilters = Boolean(pageFilter.trim() || debouncedSearch || roleFilter || statusFilter);
+
+  const resetUserFilters = useCallback(() => {
+    setPageFilter('');
+    setDebouncedSearch('');
+    setRoleFilter('');
+    setStatusFilter('');
+    setOffset(0);
+    syncUserUrlParams({ search: '', role: '', status: '', limit, offset: 0 });
+  }, [limit, syncUserUrlParams]);
+
+  const filteredUsers = users;
 
   const executeConfirmedMutation = async () => {
     if (!pendingMutation || mutating) return;
@@ -385,7 +504,7 @@ export const AdminUsersAccessSection: React.FC<AdminUsersAccessSectionProps> = (
       <DataStateBanner
         tone="info"
         title="RBAC User & Access Governance (/admin/users)"
-        detail="Server-side paginated user directory with explicit confirmation for role escalation, account suspension/deactivation, and backend-enforced last active PLATFORM_ADMIN protection. Password hashes and secrets are never returned."
+        detail="Server-side searchable & role/status-filterable user directory with explicit confirmation for role escalation, account suspension/deactivation, and backend-enforced last active PLATFORM_ADMIN protection."
         action={
           <div className="flex flex-wrap gap-2">
             <Button
@@ -501,9 +620,51 @@ export const AdminUsersAccessSection: React.FC<AdminUsersAccessSectionProps> = (
       <FilterBar
         searchValue={pageFilter}
         onSearchChange={setPageFilter}
-        searchPlaceholder="Filter current loaded page by email, name, role, status, or ID..."
-        searchLabel="Filter loaded users"
+        searchPlaceholder="Server search across all accounts by email, display name, or ID..."
+        searchLabel="Search all users on server"
       >
+        <SelectControl
+          id="admin-users-role-filter"
+          label="Role Filter"
+          value={roleFilter}
+          options={[
+            { value: '', label: 'All Roles' },
+            ...AGROPULSE_ROLE_OPTIONS.map((r) => ({ value: r.value, label: r.value })),
+          ]}
+          onChange={(e) => {
+            const nextRole = e.target.value as AgroPulseRole | '';
+            setRoleFilter(nextRole);
+            setOffset(0);
+            syncUserUrlParams({
+              search: debouncedSearch,
+              role: nextRole,
+              status: statusFilter,
+              limit,
+              offset: 0,
+            });
+          }}
+        />
+        <SelectControl
+          id="admin-users-status-filter"
+          label="Account Status"
+          value={statusFilter}
+          options={[
+            { value: '', label: 'All Statuses' },
+            ...ACCOUNT_STATUS_OPTIONS,
+          ]}
+          onChange={(e) => {
+            const nextStatus = e.target.value as AdminAccountStatus | '';
+            setStatusFilter(nextStatus);
+            setOffset(0);
+            syncUserUrlParams({
+              search: debouncedSearch,
+              role: roleFilter,
+              status: nextStatus,
+              limit,
+              offset: 0,
+            });
+          }}
+        />
         <SelectControl
           id="admin-users-limit"
           label="Page Size"
@@ -516,15 +677,28 @@ export const AdminUsersAccessSection: React.FC<AdminUsersAccessSectionProps> = (
             { value: '200', label: '200 / page' },
           ]}
           onChange={(e) => {
-            setLimit(Number(e.target.value));
+            const nextLimit = Number(e.target.value);
+            setLimit(nextLimit);
             setOffset(0);
+            syncUserUrlParams({
+              search: debouncedSearch,
+              role: roleFilter,
+              status: statusFilter,
+              limit: nextLimit,
+              offset: 0,
+            });
           }}
         />
+        {hasActiveFilters ? (
+          <Button variant="secondary" size="sm" onClick={resetUserFilters}>
+            Reset Filters
+          </Button>
+        ) : null}
       </FilterBar>
 
       <Card
         title="Registered Platform Accounts"
-        subtitle={`Server-side paginated directory (${formatCountOrUnavailable(total)} total accounts); quick filter applies to loaded page only`}
+        subtitle={`Server-side filtered & paginated directory (${formatCountOrUnavailable(total)} matching accounts)`}
         badge={
           <Badge tone="verified">
             <Users size={11} />
@@ -548,9 +722,16 @@ export const AdminUsersAccessSection: React.FC<AdminUsersAccessSectionProps> = (
           <EmptyState
             title="No Matching Users"
             description={
-              users.length === 0
-                ? 'The backend user directory returned zero accounts.'
-                : 'No users on the current page matched your text filter.'
+              hasActiveFilters
+                ? 'No user accounts matched the active server search, role, or account status filters.'
+                : 'The backend user directory returned zero accounts.'
+            }
+            action={
+              hasActiveFilters ? (
+                <Button variant="secondary" size="sm" onClick={resetUserFilters}>
+                  Clear Server Filters
+                </Button>
+              ) : undefined
             }
           />
         ) : (
@@ -646,7 +827,17 @@ export const AdminUsersAccessSection: React.FC<AdminUsersAccessSectionProps> = (
                   variant="secondary"
                   iconLeft={<ChevronLeft size={14} />}
                   disabled={!canPrev || mutating}
-                  onClick={() => setOffset((o) => Math.max(0, o - limit))}
+                  onClick={() => {
+                    const nextOffset = Math.max(0, offset - limit);
+                    setOffset(nextOffset);
+                    syncUserUrlParams({
+                      search: debouncedSearch,
+                      role: roleFilter,
+                      status: statusFilter,
+                      limit,
+                      offset: nextOffset,
+                    });
+                  }}
                 >
                   Prev
                 </Button>
@@ -654,7 +845,17 @@ export const AdminUsersAccessSection: React.FC<AdminUsersAccessSectionProps> = (
                   size="sm"
                   variant="secondary"
                   disabled={!canNext || mutating}
-                  onClick={() => setOffset((o) => o + limit)}
+                  onClick={() => {
+                    const nextOffset = offset + limit;
+                    setOffset(nextOffset);
+                    syncUserUrlParams({
+                      search: debouncedSearch,
+                      role: roleFilter,
+                      status: statusFilter,
+                      limit,
+                      offset: nextOffset,
+                    });
+                  }}
                 >
                   <span className="inline-flex items-center gap-1">
                     Next <ChevronRight size={14} />

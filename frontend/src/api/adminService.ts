@@ -133,6 +133,9 @@ export const fetchExternalImportRuns = async (
 
 export const fetchAdminUsers = async (
   params: {
+    search?: string;
+    role?: AgroPulseRole | '';
+    account_status?: AdminAccountStatus | '';
     limit?: number;
     offset?: number;
   } = {},
@@ -140,8 +143,16 @@ export const fetchAdminUsers = async (
 ): Promise<AdminUsersListResponse> => {
   const boundedLimit = Math.max(1, Math.min(Number(params.limit ?? 25) || 25, 200));
   const boundedOffset = Math.max(0, Number(params.offset ?? 0) || 0);
+  const queryParams: Record<string, string | number> = {
+    limit: boundedLimit,
+    offset: boundedOffset,
+  };
+  if (params.search?.trim()) queryParams.search = params.search.trim();
+  if (params.role?.trim()) queryParams.role = params.role.trim();
+  if (params.account_status?.trim()) queryParams.account_status = params.account_status.trim();
+
   const { data } = await api.get<AdminUsersListResponse>('/admin/users', {
-    params: { limit: boundedLimit, offset: boundedOffset },
+    params: queryParams,
     signal,
   });
   return data;
@@ -184,6 +195,11 @@ export const updateAdminUserStatus = async (
 export const fetchAdminAuditLogs = async (
   params: {
     action?: string;
+    outcome?: string;
+    actor_user_id?: string;
+    resource_type?: string;
+    from?: string;
+    to?: string;
     limit?: number;
     offset?: number;
   } = {},
@@ -195,9 +211,13 @@ export const fetchAdminAuditLogs = async (
     limit: boundedLimit,
     offset: boundedOffset,
   };
-  if (params.action?.trim()) {
-    queryParams.action = params.action.trim();
-  }
+  if (params.action?.trim()) queryParams.action = params.action.trim();
+  if (params.outcome?.trim()) queryParams.outcome = params.outcome.trim();
+  if (params.actor_user_id?.trim()) queryParams.actor_user_id = params.actor_user_id.trim();
+  if (params.resource_type?.trim()) queryParams.resource_type = params.resource_type.trim();
+  if (params.from?.trim()) queryParams.from = params.from.trim();
+  if (params.to?.trim()) queryParams.to = params.to.trim();
+
   const { data } = await api.get<AdminAuditLogsResponse>('/admin/audit-logs', {
     params: queryParams,
     signal,

@@ -40,8 +40,41 @@ PLACEHOLDER_SECRETS = {
 _DEV_EPHEMERAL_SECRET: Optional[bytes] = None
 
 _EMAIL_RE = re.compile(r"^[^@\s]{1,64}@[^@\s]{1,253}\.[^@\s]{2,63}$")
+_DATE_ONLY_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 _SAFE_LANGS = {"en", "hi", "te", "ta", "kn", "bn", "mr", "pa"}
+_VALID_ACCOUNT_STATUSES = {"ACTIVE", "DEACTIVATED", "SUSPENDED"}
+_VALID_AUDIT_OUTCOMES = {"SUCCESS", "DENIED", "FAILED"}
 _SENSITIVE_METADATA_KEYS = ("password", "token", "secret", "api_key", "authorization", "cookie", "key")
+
+
+def _escape_like(term: str) -> str:
+    """Escape SQLite LIKE metacharacters so user search input behaves strictly as literal text."""
+    return term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
+def _parse_audit_iso_bound(raw: str, *, is_end: bool) -> datetime:
+    """Parse ISO-8601 date or datetime strings into timezone-aware UTC datetimes."""
+    text = raw.strip()
+    if _DATE_ONLY_RE.match(text):
+        try:
+            year, month, day = (int(part) for part in text.split("-"))
+            if is_end:
+                return datetime(year, month, day, 23, 59, 59, 999999, tzinfo=timezone.utc)
+            return datetime(year, month, day, 0, 0, 0, 0, tzinfo=timezone.utc)
+        except ValueError as exc:
+            raise ValueError(f"Invalid ISO date {raw!r}.") from exc
+
+    normalized = f"{text[:-1]}+00:00" if text.endswith(("Z", "z")) else text
+    try:
+        dt = datetime.fromisoformat(normalized)
+    except ValueError as exc:
+        raise ValueError(f"Invalid ISO timestamp {raw!r}.") from exc
+
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    else:
+        dt = dt.astimezone(timezone.utc)
+    return dt
 
 ARGON2_TIME_COST = 3
 ARGON2_MEMORY_COST = 65536  # 64 MiB
@@ -307,7 +340,7 @@ class AuthService:
         correlation_id: str = "",
     ) -> str:
         event_id = uuid.uuid4().hex
-        now_iso = datetime.now(timezone.utc).isoformat()
+        now_iso = datetime.now(timezone.utc).isoformat(timespec="microseconds")
         conn.execute(
             """
             INSERT INTO audit_logs (
@@ -967,14 +1000,50 @@ class AuthService:
             updated = conn.execute("SELECT * FROM users WHERE id = ?", (target_user_id,)).fetchone()
             return _public_user_dict(updated)
 
-    def list_users(self, *, limit: int = 50, offset: int = 0) -> dict:
+    def list_users(
+        self,
+        *,
+        limit: int = 50,
+        offset: int = 0,
+        search: Optional[str] = None,
+        role: Optional[str] = None,
+        account_status: Optional[str] = None,
+    ) -> dict:
+        clauses: List[str] = []
+        params: List[Any] = []
+
+        if search and search.strip():
+            term = search.strip()
+            if len(term) > 120:
+                raise ValueError("search query must not exceed 120 characters.")
+            like_pattern = f"%{_escape_like(term.lower())}%"
+            clauses.append(
+                "(LOWER(email) LIKE ? ESCAPE '\\' OR LOWER(display_name) LIKE ? ESCAPE '\\' OR LOWER(id) LIKE ? ESCAPE '\\')"
+            )
+            params.extend([like_pattern, like_pattern, like_pattern])
+
+        if role and role.strip():
+            canonical_role = parse_role(role.strip()).value
+            clauses.append("role = ?")
+            params.append(canonical_role)
+
+        if account_status and account_status.strip():
+            norm_status = account_status.strip().upper()
+            if norm_status not in _VALID_ACCOUNT_STATUSES:
+                raise ValueError(
+                    f"Invalid account_status {account_status!r}; expected one of ACTIVE, DEACTIVATED, SUSPENDED."
+                )
+            clauses.append("account_status = ?")
+            params.append(norm_status)
+
+        where_sql = f"WHERE {' AND '.join(clauses)}" if clauses else ""
         with self.db.connect(write=False) as conn:
-            total = conn.execute("SELECT COUNT(*) FROM users").fetchone()[0]
+            total = conn.execute(f"SELECT COUNT(*) FROM users {where_sql}", params).fetchone()[0]
             rows = conn.execute(
-                "SELECT * FROM users ORDER BY created_at DESC LIMIT ? OFFSET ?",
-                (limit, offset),
+                f"SELECT * FROM users {where_sql} ORDER BY created_at DESC, id ASC LIMIT ? OFFSET ?",
+                [*params, limit, offset],
             ).fetchall()
-            return {"total": int(total), "items": [_public_user_dict(r) for r in rows]}
+            return {"total": int(total), "limit": limit, "offset": offset, "items": [_public_user_dict(r) for r in rows]}
 
     def get_preferences(self, user_id: str) -> dict:
         with self.db.connect(write=False) as conn:
@@ -1077,16 +1146,63 @@ class AuthService:
             ).fetchone()
             return dict(row)
 
-    def query_audit_logs(self, *, limit: int = 50, offset: int = 0, action: Optional[str] = None) -> dict:
-        where_sql = ""
+    def query_audit_logs(
+        self,
+        *,
+        limit: int = 50,
+        offset: int = 0,
+        action: Optional[str] = None,
+        outcome: Optional[str] = None,
+        actor_user_id: Optional[str] = None,
+        resource_type: Optional[str] = None,
+        date_from: Optional[str] = None,
+        date_to: Optional[str] = None,
+    ) -> dict:
+        clauses: List[str] = []
         params: List[Any] = []
+
         if action and action.strip():
-            where_sql = "WHERE action = ?"
-            params.append(action.strip())
+            clauses.append("action = ?")
+            params.append(action.strip()[:100])
+
+        if outcome and outcome.strip():
+            norm_outcome = outcome.strip().upper()
+            if norm_outcome not in _VALID_AUDIT_OUTCOMES:
+                raise ValueError(
+                    f"Invalid outcome {outcome!r}; expected one of SUCCESS, DENIED, FAILED."
+                )
+            clauses.append("outcome = ?")
+            params.append(norm_outcome)
+
+        if actor_user_id and actor_user_id.strip():
+            clauses.append("actor_user_id = ?")
+            params.append(actor_user_id.strip()[:100])
+
+        if resource_type and resource_type.strip():
+            clauses.append("resource_type = ?")
+            params.append(resource_type.strip()[:80])
+
+        from_dt: Optional[datetime] = None
+        to_dt: Optional[datetime] = None
+        if date_from and date_from.strip():
+            from_dt = _parse_audit_iso_bound(date_from, is_end=False)
+        if date_to and date_to.strip():
+            to_dt = _parse_audit_iso_bound(date_to, is_end=True)
+        if from_dt is not None and to_dt is not None and from_dt > to_dt:
+            raise ValueError("Invalid date range: 'from' must not be later than 'to'.")
+
+        if from_dt is not None:
+            clauses.append("timestamp >= ?")
+            params.append(from_dt.isoformat(timespec="microseconds"))
+        if to_dt is not None:
+            clauses.append("timestamp <= ?")
+            params.append(to_dt.isoformat(timespec="microseconds"))
+
+        where_sql = f"WHERE {' AND '.join(clauses)}" if clauses else ""
         with self.db.connect(write=False) as conn:
             total = conn.execute(f"SELECT COUNT(*) FROM audit_logs {where_sql}", params).fetchone()[0]
             rows = conn.execute(
-                f"SELECT * FROM audit_logs {where_sql} ORDER BY timestamp DESC LIMIT ? OFFSET ?",
+                f"SELECT * FROM audit_logs {where_sql} ORDER BY timestamp DESC, id ASC LIMIT ? OFFSET ?",
                 [*params, limit, offset],
             ).fetchall()
             items = []

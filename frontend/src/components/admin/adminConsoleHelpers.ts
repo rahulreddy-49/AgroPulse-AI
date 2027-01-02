@@ -156,6 +156,57 @@ export function formatAuditMetadataEntries(
   });
 }
 
+const ISO_DATE_ONLY_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+function parseFilterIsoTimestamp(raw: string, isEnd: boolean): Date | null {
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  if (ISO_DATE_ONLY_RE.test(trimmed)) {
+    const [y, m, d] = trimmed.split('-').map((n) => Number(n));
+    const dt = isEnd
+      ? new Date(Date.UTC(y, m - 1, d, 23, 59, 59, 999))
+      : new Date(Date.UTC(y, m - 1, d, 0, 0, 0, 0));
+    if (
+      dt.getUTCFullYear() !== y ||
+      dt.getUTCMonth() !== m - 1 ||
+      dt.getUTCDate() !== d
+    ) {
+      return null;
+    }
+    return dt;
+  }
+  const parsed = new Date(trimmed);
+  if (Number.isNaN(parsed.getTime())) return null;
+  return parsed;
+}
+
+export function validateAuditDateRangeFilter(
+  fromRaw: string | null | undefined,
+  toRaw: string | null | undefined
+): string | null {
+  const fromStr = (fromRaw ?? '').trim();
+  const toStr = (toRaw ?? '').trim();
+  let fromDt: Date | null = null;
+  let toDt: Date | null = null;
+
+  if (fromStr) {
+    fromDt = parseFilterIsoTimestamp(fromStr, false);
+    if (!fromDt) {
+      return `Invalid "From" date/timestamp ("${fromStr}"). Use YYYY-MM-DD or ISO-8601 (e.g. 2027-01-02T00:00:00Z).`;
+    }
+  }
+  if (toStr) {
+    toDt = parseFilterIsoTimestamp(toStr, true);
+    if (!toDt) {
+      return `Invalid "To" date/timestamp ("${toStr}"). Use YYYY-MM-DD or ISO-8601 (e.g. 2027-01-02T23:59:59Z).`;
+    }
+  }
+  if (fromDt && toDt && fromDt.getTime() > toDt.getTime()) {
+    return 'Invalid date range: "From" timestamp must not be later than "To" timestamp.';
+  }
+  return null;
+}
+
 export function formatAuditTimestamp(iso: string | null | undefined): string {
   if (!iso) return 'Unavailable';
   const parsed = new Date(iso);
