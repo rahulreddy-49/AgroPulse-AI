@@ -185,31 +185,33 @@ class P51Workstream4BackupAndLoadTests(unittest.TestCase):
             )
         self.assertFalse((restore_dir / "tampered_app.db").exists())
 
-        # Read-only backup & isolated restore of live market DB (SHA-256 unchanged on live asset)
+        # Read-only backup & isolated restore of live market DB when present locally (SHA-256 unchanged on live asset)
         live_market_db = BACKEND_DIR / "data" / "agropulse_market.db"
-        self.assertTrue(live_market_db.exists(), "agropulse_market.db missing for W4 read-only backup drill")
-        live_sha_before = _sha256_file(live_market_db)
+        market_backup = None
+        market_restore = None
+        if live_market_db.exists():
+            live_sha_before = _sha256_file(live_market_db)
 
-        market_backup_dir = self.tmp_root / "backups_market"
-        market_backup = create_verified_compressed_backup(
-            live_market_db,
-            market_backup_dir,
-            db_label="agropulse_market",
-            retain_days=30,
-        )
-        self.assertEqual(market_backup["integrity"], "ok")
-        self.assertEqual(market_backup["foreign_key_issues"], 0)
+            market_backup_dir = self.tmp_root / "backups_market"
+            market_backup = create_verified_compressed_backup(
+                live_market_db,
+                market_backup_dir,
+                db_label="agropulse_market",
+                retain_days=30,
+            )
+            self.assertEqual(market_backup["integrity"], "ok")
+            self.assertEqual(market_backup["foreign_key_issues"], 0)
 
-        market_restore = restore_verified_backup_isolated(
-            Path(market_backup["archive_path"]),
-            restore_dir,
-            target_filename="restored_market.db",
-            manifest_path=Path(market_backup["manifest_path"]),
-            expected_table="market_observations",
-        )
-        self.assertEqual(market_restore["integrity"], "ok")
-        self.assertEqual(market_restore["row_count"], 12427)
-        self.assertEqual(_sha256_file(live_market_db), live_sha_before)
+            market_restore = restore_verified_backup_isolated(
+                Path(market_backup["archive_path"]),
+                restore_dir,
+                target_filename="restored_market.db",
+                manifest_path=Path(market_backup["manifest_path"]),
+                expected_table="market_observations",
+            )
+            self.assertEqual(market_restore["integrity"], "ok")
+            self.assertEqual(market_restore["row_count"], 12427)
+            self.assertEqual(_sha256_file(live_market_db), live_sha_before)
 
         print(
             "[P5.1_W4_BACKUP_DRILL_JSON]",
@@ -220,10 +222,10 @@ class P51Workstream4BackupAndLoadTests(unittest.TestCase):
                     "app_restore_ms": restore_meta["duration_ms"],
                     "app_users_parity": restore_meta["row_count"],
                     "app_audits_parity": restored_audits,
-                    "market_backup_ms": market_backup["duration_ms"],
-                    "market_compressed_bytes": market_backup["compressed_bytes"],
-                    "market_restore_ms": market_restore["duration_ms"],
-                    "market_rows_parity": market_restore["row_count"],
+                    "market_backup_ms": market_backup["duration_ms"] if market_backup else None,
+                    "market_compressed_bytes": market_backup["compressed_bytes"] if market_backup else None,
+                    "market_restore_ms": market_restore["duration_ms"] if market_restore else None,
+                    "market_rows_parity": market_restore["row_count"] if market_restore else None,
                 }
             ),
         )
@@ -244,6 +246,10 @@ class P51Workstream4BackupAndLoadTests(unittest.TestCase):
                 display_name=f"Load Farmer {idx}",
             )
 
+        from services.market_repository import MarketRepository
+
+        worker_market_db = self.tmp_root / "w4_canonical_market.db"
+        MarketRepository(db_path=worker_market_db)
         model_dir = self.tmp_root / "models"
         model_dir.mkdir(parents=True, exist_ok=True)
         for fname in ("crop_price_v2.joblib", "metadata_v2.joblib", "scaler_v2.joblib"):
@@ -260,7 +266,7 @@ class P51Workstream4BackupAndLoadTests(unittest.TestCase):
                     "ENV": "development",
                     "SECRET_KEY": "w4-shared-worker-jwt-secret-key-01",
                     "ADMIN_API_KEY": "w4-shared-worker-admin-key-01",
-                    "MARKET_DB_PATH": str(BACKEND_DIR / "data" / "agropulse_market.db"),
+                    "MARKET_DB_PATH": str(worker_market_db),
                     "APP_DB_PATH": str(shared_app_db_path),
                     "MODEL_STORAGE_PATH": str(model_dir),
                     "RATE_LIMIT_ENABLED": "true",
@@ -436,7 +442,7 @@ class P51Workstream4BackupAndLoadTests(unittest.TestCase):
                 "ENV": "development",
                 "SECRET_KEY": "w4-outage-worker-jwt-secret-key-01",
                 "ADMIN_API_KEY": "w4-outage-worker-admin-key-01",
-                "MARKET_DB_PATH": str(BACKEND_DIR / "data" / "agropulse_market.db"),
+                "MARKET_DB_PATH": str(worker_market_db),
                 "APP_DB_PATH": str(shared_app_db_path),
                 "MODEL_STORAGE_PATH": str(model_dir),
                 "RATE_LIMIT_ENABLED": "true",

@@ -222,6 +222,10 @@ class P51Workstream3MultiWorkerSecurityTests(unittest.TestCase):
         self.tmp_dir.cleanup()
 
     def test_two_real_uvicorn_processes_share_redis_rate_limiter_and_headers(self) -> None:
+        from services.market_repository import MarketRepository
+
+        worker_market_db = self.tmp_root / "w3_canonical_market.db"
+        MarketRepository(db_path=worker_market_db)
         model_dir = self.tmp_root / "models"
         model_dir.mkdir(parents=True, exist_ok=True)
         for fname in ("crop_price_v2.joblib", "metadata_v2.joblib", "scaler_v2.joblib"):
@@ -237,7 +241,7 @@ class P51Workstream3MultiWorkerSecurityTests(unittest.TestCase):
                     "ENV": "development",
                     "SECRET_KEY": "w3-shared-worker-jwt-secret-key-01",
                     "ADMIN_API_KEY": "w3-shared-worker-admin-key-01",
-                    "MARKET_DB_PATH": str(BACKEND_DIR / "data" / "agropulse_market.db"),
+                    "MARKET_DB_PATH": str(worker_market_db),
                     "APP_DB_PATH": str(self.tmp_root / "shared_workers_app.db"),
                     "MODEL_STORAGE_PATH": str(model_dir),
                     "RATE_LIMIT_ENABLED": "true",

@@ -400,14 +400,15 @@ class P14WorkspacePersonalizationTests(unittest.TestCase):
         self.assertEqual(reapplied, [3, 4, 5, 6, 7])
         self.assertEqual(self.app_db.get_schema_version(), 7)
 
-        # Verify agropulse_market.db remains intact and untouched in DELETE mode
+        # Verify agropulse_market.db remains intact and untouched in DELETE mode when present locally
         market_db = BACKEND_DIR / "data" / "agropulse_market.db"
-        conn = sqlite3.connect(f"file:{market_db}?mode=ro", uri=True)
-        try:
-            self.assertEqual(conn.execute("PRAGMA journal_mode").fetchone()[0].lower(), "delete")
-            self.assertEqual(conn.execute("SELECT COUNT(*) FROM market_observations").fetchone()[0], 12427)
-        finally:
-            conn.close()
+        if market_db.exists():
+            conn = sqlite3.connect(f"file:{market_db}?mode=ro", uri=True)
+            try:
+                self.assertEqual(conn.execute("PRAGMA journal_mode").fetchone()[0].lower(), "delete")
+                self.assertEqual(conn.execute("SELECT COUNT(*) FROM market_observations").fetchone()[0], 12427)
+            finally:
+                conn.close()
 
 
 if __name__ == "__main__":

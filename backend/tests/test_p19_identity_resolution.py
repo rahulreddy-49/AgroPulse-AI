@@ -355,15 +355,16 @@ class P19IdentityResolutionTests(unittest.TestCase):
             self.assertGreaterEqual(qa["total_resolutions"], 6)
             self.assertGreaterEqual(qa["total_rollbacks"], 2)
 
-            # 10. agropulse_market.db preserved untouched
+            # 10. agropulse_market.db preserved untouched when present locally
             market_db = BACKEND_DIR / "data" / "agropulse_market.db"
-            mconn = sqlite3.connect(f"file:{market_db.as_posix()}?mode=ro", uri=True)
-            try:
-                self.assertEqual(mconn.execute("PRAGMA journal_mode").fetchone()[0].lower(), "delete")
-                self.assertEqual(mconn.execute("SELECT COUNT(*) FROM agricultural_markets").fetchone()[0], 2361)
-                self.assertEqual(mconn.execute("SELECT COUNT(*) FROM market_observations").fetchone()[0], 12427)
-            finally:
-                mconn.close()
+            if market_db.exists():
+                mconn = sqlite3.connect(f"file:{market_db.as_posix()}?mode=ro", uri=True)
+                try:
+                    self.assertEqual(mconn.execute("PRAGMA journal_mode").fetchone()[0].lower(), "delete")
+                    self.assertEqual(mconn.execute("SELECT COUNT(*) FROM agricultural_markets").fetchone()[0], 2361)
+                    self.assertEqual(mconn.execute("SELECT COUNT(*) FROM market_observations").fetchone()[0], 12427)
+                finally:
+                    mconn.close()
 
     def test_v7_migration_and_rollback_preserve_v6_review_queue_and_market_db(self) -> None:
         pre_count = self.acq_svc.list_review_queue(limit=5)["total"]

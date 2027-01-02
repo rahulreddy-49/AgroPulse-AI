@@ -70,7 +70,11 @@ export function readCsrfCookie(): string {
  * without loosening backend `CORSMiddleware(allow_credentials=False)`.
  */
 export function resolveAuthBaseUrl(): string {
-  if (typeof window !== 'undefined' && API_BASE_URL.startsWith('http://localhost:8000')) {
+  if (
+    !import.meta.env.PROD &&
+    typeof window !== 'undefined' &&
+    API_BASE_URL.startsWith('http://localhost:8000')
+  ) {
     return '';
   }
   return API_BASE_URL;
