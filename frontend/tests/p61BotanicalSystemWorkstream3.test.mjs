@@ -85,8 +85,8 @@ test('P6.1 Workstream 3: AdminOverviewSection adds Reference 05 executive gauges
     'utf8'
   );
 
-  assert.ok(adminOvSource.includes('Data Acceptance Ratio'));
-  assert.ok(adminOvSource.includes('Model Holdout Fit (R²)'));
+  assert.ok(adminOvSource.includes('Historical Ingestion Acceptance'));
+  assert.ok(adminOvSource.includes('Legacy Model Static Holdout R²'));
   assert.ok(adminOvSource.includes('System & Source Posture'));
   assert.ok(adminOvSource.includes('RadialProgressRing'));
   assert.ok(adminOvSource.includes('DomainStatusBadge'));

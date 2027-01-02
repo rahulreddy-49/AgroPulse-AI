@@ -118,26 +118,26 @@ export const AdminOverviewSection: React.FC<AdminOverviewSectionProps> = ({
     marketSummary?.available && typeof marketSummary.total_observations === 'number'
       ? marketSummary.total_observations
       : null;
+  const quarantinedCount =
+    marketSummary?.available && typeof marketSummary.quarantined_records === 'number'
+      ? marketSummary.quarantined_records
+      : 0;
+  const rejectedCount =
+    marketSummary?.available && typeof marketSummary.rejected_records === 'number'
+      ? marketSummary.rejected_records
+      : 0;
+  const totalProcessedRecords =
+    totalObsCount !== null ? totalObsCount + quarantinedCount + rejectedCount : null;
   const cleanAcceptancePct =
-    totalObsCount !== null && totalObsCount > 0
-      ? Math.max(
-          0,
-          Math.min(
-            100,
-            ((totalObsCount -
-              (marketSummary?.quarantined_records ?? 0) -
-              (marketSummary?.rejected_records ?? 0)) /
-              totalObsCount) *
-              100
-          )
-        )
+    totalObsCount !== null && totalProcessedRecords !== null && totalProcessedRecords > 0
+      ? Math.max(0, Math.min(100, (totalObsCount / totalProcessedRecords) * 100))
       : null;
 
   const pendingReviewCount =
     overview?.geospatial_governance?.review_queue_by_status?.PENDING ?? null;
 
   return (
-    <div className="space-y-4 min-w-0 w-full max-w-full overflow-x-hidden">
+    <div className="space-y-4 min-w-0 w-full max-w-full">
       <DataStateBanner
         tone="info"
         title="Governance Overview & Runtime Inspection"
@@ -249,9 +249,13 @@ export const AdminOverviewSection: React.FC<AdminOverviewSectionProps> = ({
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-12 gap-4 min-w-0">
             <Card
               className="xl:col-span-4"
-              title="Data Acceptance Ratio"
-              subtitle="Clean SQLite observations vs quarantined/rejected rows"
-              badge={<Badge tone={cleanAcceptancePct !== null ? 'verified' : 'warning'}>{cleanAcceptancePct !== null ? 'Audited Ratio' : 'Unavailable'}</Badge>}
+              title="Historical Ingestion Acceptance"
+              subtitle="Accepted SQLite rows vs (accepted + quarantined + rejected)"
+              badge={
+                <Badge tone={cleanAcceptancePct !== null ? 'verified' : 'warning'}>
+                  {cleanAcceptancePct !== null ? 'Audited SQLite Ratio' : 'Unavailable'}
+                </Badge>
+              }
             >
               <div className="flex flex-wrap items-center gap-4">
                 <RadialProgressRing
@@ -260,10 +264,10 @@ export const AdminOverviewSection: React.FC<AdminOverviewSectionProps> = ({
                   variant="semicircle"
                   color="teal"
                   size={136}
-                  label="Clean Acceptance"
+                  label="Acceptance Share"
                   sublabel={
-                    totalObsCount !== null
-                      ? `${formatIndianNumber(totalObsCount, 0)} rows`
+                    totalProcessedRecords !== null
+                      ? `${formatIndianNumber(totalProcessedRecords, 0)} processed`
                       : 'Market DB unavailable'
                   }
                 />
@@ -280,14 +284,18 @@ export const AdminOverviewSection: React.FC<AdminOverviewSectionProps> = ({
                     <span className="text-[var(--ap-text-muted)]">Rejected</span>
                     <strong className="ap-font-mono">{formatCountOrUnavailable(marketSummary?.rejected_records)}</strong>
                   </div>
+                  <div className="flex justify-between gap-2 pt-1 border-t border-[var(--ap-border-subtle)]">
+                    <span className="text-[var(--ap-text-muted)]">Denominator</span>
+                    <strong className="ap-font-mono">{formatCountOrUnavailable(totalProcessedRecords)}</strong>
+                  </div>
                 </div>
               </div>
             </Card>
 
             <Card
               className="xl:col-span-4"
-              title="Model Holdout Fit (R²)"
-              subtitle="Active forecast artifact goodness-of-fit"
+              title="Legacy Model Static Holdout R²"
+              subtitle="Historical artifact fit (metadata_v2.joblib) — not live accuracy"
               badge={
                 <Badge tone={overview.model_summary?.is_synthetic ? 'illustrative' : 'live'}>
                   v{overview.model_summary?.version ?? 'Unavailable'}
@@ -302,15 +310,15 @@ export const AdminOverviewSection: React.FC<AdminOverviewSectionProps> = ({
                   color="gold"
                   size={136}
                   label="Holdout R²"
-                  sublabel={`MAE ${formatFloatOrUnavailable(overview.model_summary?.mae, 2)}`}
+                  sublabel={`MAE ${formatFloatOrUnavailable(overview.model_summary?.mae, 2)} · Static`}
                 />
                 <div className="min-w-0 flex-1 space-y-1.5 text-xs">
                   <div className="flex justify-between gap-2">
-                    <span className="text-[var(--ap-text-muted)]">Holdout R²</span>
+                    <span className="text-[var(--ap-text-muted)]">Artifact Holdout R²</span>
                     <strong className="ap-font-mono">{formatFloatOrUnavailable(overview.model_summary?.r2, 4)}</strong>
                   </div>
                   <div className="flex justify-between gap-2">
-                    <span className="text-[var(--ap-text-muted)]">Samples</span>
+                    <span className="text-[var(--ap-text-muted)]">Training Samples</span>
                     <strong className="ap-font-mono">{formatCountOrUnavailable(overview.model_summary?.samples)}</strong>
                   </div>
                   <div className="flex justify-between gap-2">
@@ -329,11 +337,15 @@ export const AdminOverviewSection: React.FC<AdminOverviewSectionProps> = ({
             >
               <div className="space-y-2.5 text-xs">
                 <div className="flex items-center justify-between gap-2 rounded-[var(--ap-radius-sm)] border border-[var(--ap-border-subtle)] bg-[var(--ap-bg-subtle)] px-3 py-2">
-                  <span className="font-semibold text-[var(--ap-text-secondary)]">Core App Database</span>
-                  <DomainStatusBadge
-                    status={runtimeHealth.data?.database_ready ? 'available' : 'unavailable'}
-                    label={runtimeHealth.data?.database_ready ? 'Available' : 'Unavailable'}
-                  />
+                  <span className="font-semibold text-[var(--ap-text-secondary)]">Market &amp; App DB (/health)</span>
+                  {runtimeHealth.status === 'loading' || runtimeHealth.status === 'idle' ? (
+                    <Badge tone="neutral">Checking...</Badge>
+                  ) : (
+                    <DomainStatusBadge
+                      status={runtimeHealth.data?.database_ready ? 'available' : 'unavailable'}
+                      label={runtimeHealth.data?.database_ready ? 'Available' : 'Unavailable'}
+                    />
+                  )}
                 </div>
                 <div className="flex items-center justify-between gap-2 rounded-[var(--ap-radius-sm)] border border-[var(--ap-border-subtle)] bg-[var(--ap-bg-subtle)] px-3 py-2">
                   <span className="font-semibold text-[var(--ap-text-secondary)]">AI Providers (Groq/Gemini)</span>

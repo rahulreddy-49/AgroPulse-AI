@@ -357,7 +357,7 @@ export const RuralServicesView: React.FC = () => {
   const showGuidesSection = activeTab === 'all' || activeTab === 'guides';
 
   return (
-    <div className="space-y-5 min-w-0 w-full max-w-full overflow-x-hidden">
+    <div className="space-y-5 min-w-0 w-full max-w-full">
       {/* A. Page Header & Farmer Context */}
       <PageHeader
         title={pageTitleTxt.text}
@@ -1334,7 +1334,7 @@ export const RuralServicesView: React.FC = () => {
               title="Complete 13-Category Capability Register"
               subtitle="Audited separation across independent utilities, unavailable live directories, and workflows"
               badge={
-                <Badge tone="verified" className="whitespace-nowrap">
+                <Badge tone="verified">
                   13 / 13 Classified
                 </Badge>
               }
@@ -1490,7 +1490,7 @@ export const RuralServicesView: React.FC = () => {
         title="Farmer Journeys & Platform Module Handoffs"
         subtitle="Context-aware pathways across Weather, Crop & Soil, Market Comparison, Farm Economics, and Pre-Mandi Prep"
         badge={
-          <Badge tone="verified" className="whitespace-nowrap">
+          <Badge tone="verified">
             Authoritative Modules
           </Badge>
         }
@@ -1508,7 +1508,7 @@ export const RuralServicesView: React.FC = () => {
               <h3 className="text-xs sm:text-sm font-bold text-[var(--ap-text-primary)]">
                 Coherent Farmer Planning Journeys (4 Workflows)
               </h3>
-              <Badge tone="neutral" className="whitespace-nowrap">
+              <Badge tone="neutral">
                 Planning Links Only
               </Badge>
             </div>

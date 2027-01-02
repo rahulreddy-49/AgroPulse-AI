@@ -308,7 +308,7 @@ export const CropSoilIntelligenceView: React.FC = () => {
   };
 
   return (
-    <div className="space-y-5 min-w-0 w-full max-w-full overflow-x-hidden">
+    <div className="space-y-5 min-w-0 w-full max-w-full">
       <PageHeader
         title="Crop & Soil Intelligence"
         subtitle="Canonical crop registry, user-entered Soil Health Card nutrient screening, NASA POWER root-zone moisture (7 anchors), and heuristic leaf screening."
@@ -541,7 +541,7 @@ export const CropSoilIntelligenceView: React.FC = () => {
                           </div>
 
                           <div className="flex flex-wrap items-center justify-between gap-1.5">
-                            <Badge tone={clsBadge.tone} className="whitespace-nowrap shrink-0">
+                            <Badge tone={clsBadge.tone} className="shrink-0">
                               {clsBadge.label}
                             </Badge>
                             <span className="text-[11px] text-[var(--ap-text-secondary)]">
